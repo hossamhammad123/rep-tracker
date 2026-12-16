@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تتبع المناديب - صفحة المندوب</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--blue:#101c3d;--gold:#b8923c;--zone:#f8f3e6;--line:#e3d7b8;--ink:#0b0d14;--mut:#5a6275}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--blue);color:#fff;border-bottom:4px solid var(--gold);padding:10px 14px;display:flex;gap:10px;align-items:center}
+header h1{font-size:20px;margin:0;flex:1}
+#repMap{height:320px;direction:ltr}
+#repList{padding:10px}
+.pt{border:1px solid var(--line);border-inline-start:6px solid #888;border-radius:8px;padding:8px 10px;margin:8px 0;background:#fff}
+.pt h4{margin:0;font-size:15px;display:flex;gap:6px;align-items:center}
+.pt .n{background:var(--blue);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.st{display:inline-block;border-radius:5px;padding:0 8px;font-size:12px;color:#fff}
+.mut{color:var(--mut);font-size:13px}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.stats span{background:var(--zone);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px}
+.mk{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.big button{min-height:48px;border:0;border-radius:8px;color:#fff;font-weight:700;font:inherit;cursor:pointer}
+.near{background:#fff3d6;border:1px solid var(--gold);border-radius:8px;padding:6px 10px;margin:6px 0}
+#gps{padding:6px 10px;font-size:14px}
+.ok{color:#067647}.bad{color:#b42318;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>تتبع المناديب · EGY FILTER</h1><span id="hdr"></span></header>
+<div id="gps" class="mut">جاري تحديد مكانك… اسمح للمتصفح بالوصول للموقع.</div>
+<div id="repMap"></div>
+<div id="repList"></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbycLs6nQ3RfzrS8bkcBdt8eVBFB88P2D9fdpLkxohgk8DN3fRHV1EmgNPxcv8spEC4/exec';
+const K=new URLSearchParams(location.search).get('k')||'';
+const ST={pending:['معلّقة','#7b8294'],arrived:['وصل المندوب','#2563eb'],sold:['تم البيع','#067647'],nosale:['زيارة بدون طلب','#d97706'],closed:['المحل مقفول','#b42318'],postponed:['مؤجّلة','#7a3fb0']};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(o){const r=await fetch(API+'?api='+encodeURIComponent(JSON.stringify(o)));const j=await r.json();if(j.error)throw new Error(j.error);return j}
+const today=()=>new Date(Date.now()+2*3600e3).toISOString().slice(0,10);
+const dist=(a,b)=>{const R=6371e3,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const gmaps=p=>'https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng;
+const numIcon=(n,c)=>L.divIcon({className:'',html:'<div class="mk" style="background:'+c+'">'+n+'</div>',iconSize:[26,26],iconAnchor:[13,13]});
+
+const map=L.map('repMap').setView([30.5,31],9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
+let RS=null,me=null,lastSent=0,fit=false,sendErr=0;
+
+function startGps(){
+  if(!navigator.geolocation){$('#gps').innerHTML='<span class="bad">⚠ الجهاز مش بيدعم تحديد المكان</span>';return}
+  navigator.geolocation.watchPosition(p=>{
+    me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    if(Date.now()-lastSent>12000){lastSent=Date.now();call({action:'repPing',token:K,lat:me.lat,lng:me.lng,acc:Math.round(me.acc)}).then(()=>{sendErr=0;$('#gps').innerHTML='<span class="ok">📍 مكانك بيتبعت للمدير (دقة '+Math.round(me.acc)+' م)</span>'}).catch(e=>{$('#gps').innerHTML='<span class="bad">⚠ تعذّر إرسال المكان: '+esc(e.message)+'</span>'})}
+    lyMe.clearLayers();L.circleMarker([me.lat,me.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(lyMe);
+    render(false);
+  },err=>{$('#gps').innerHTML='<span class="bad">⚠ الموقع مش متاح ('+esc(err.message)+'). فعّل الموقع واسمح للمتصفح بالوصول إليه ثم حدّث الصفحة.</span>'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+async function poll(){try{RS=await call({action:'repState',token:K,date:today()});render(true)}catch(e){$('#repList').textContent='⚠ '+e.message}}
+function render(redraw){
+  if(!RS)return;
+  $('#hdr').textContent=RS.me.name;
+  const pts=RS.points.slice().sort((a,b)=>a.seq-b.seq),done=pts.filter(p=>p.status!=='pending'&&p.status!=='arrived').length;
+  let h='<div class="stats"><span>اليوم: '+pts.length+' نقطة</span><span>خلصت: '+done+'</span></div>';
+  pts.forEach((p,i)=>{
+    const s=ST[p.status]||ST.pending,d=me&&p.lat!=null?dist(me,p):null,near=d!=null&&d<150&&p.status==='pending';
+    h+='<div class="pt" style="border-inline-start-color:'+s[1]+'"><h4><span class="n">'+(i+1)+'</span>'+esc(p.name)+' <span class="st" style="background:'+s[1]+'">'+s[0]+'</span></h4>'+
+    '<div class="mut">'+(p.phone?'<a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a> · ':'')+(d!=null?(d<1000?Math.round(d)+' م':(d/1000).toFixed(1)+' كم')+' منك · ':'')+'<a href="'+gmaps(p)+'" target="_blank">افتح في جوجل مابس</a></div>'+(p.note?'<div class="mut">📝 '+esc(p.note)+'</div>':'')+
+    (near?'<div class="near">إنت قريب من النقطة دي — دوس "وصلت"</div>':'')+
+    '<div class="big">'+Object.keys(ST).filter(k=>k!=='pending').map(k=>'<button style="background:'+ST[k][1]+(p.status===k?';outline:3px solid #000':'')+'" data-s="'+k+'" data-i="'+p.id+'">'+(k==='arrived'?'وصلت':ST[k][0])+'</button>').join('')+'</div></div>';
+  });
+  if(!pts.length)h+='<p>مفيش نقاط ليك النهارده.</p>';
+  if($('#repList').dataset.h!==h){$('#repList').innerHTML=h;$('#repList').dataset.h=h}
+  if(redraw){lyPts.clearLayers();const all=[];pts.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);L.marker([p.lat,p.lng],{icon:numIcon(i+1,(ST[p.status]||ST.pending)[1])}).addTo(lyPts)});
+    if(all.length>1)L.polyline(all,{color:'#101c3d',weight:4,opacity:.7}).addTo(lyPts);
+    if(!fit&&all.length){map.fitBounds(all,{padding:[30,30],maxZoom:15});fit=true}}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-s]');if(!b)return;
+  const k=b.dataset.s;let note;
+  if(k==='nosale'||k==='closed'||k==='postponed')note=prompt('سبب (اختياري)؟')||'';
+  b.disabled=true;
+  try{await call({action:'repStatus',token:K,id:b.dataset.i,status:k,repNote:note});await poll()}catch(x){alert('حصل خطأ: '+x.message)}
+});
+if(!K){$('#repList').textContent='اللينك ناقص. اطلب لينكك من المدير.'}else{startGps();poll();setInterval(poll,8000);try{if(navigator.wakeLock)navigator.wakeLock.request('screen')}catch(e){}}
+</script>
+</body>
+</html>
