@@ -48,8 +48,54 @@ const numIcon=(n,c)=>L.divIcon({className:'',html:'<div class="mk" style="backgr
 
 const map=L.map('repMap').setView([30.5,31],9);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
+const lyRoute=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
 let RS=null,me=null,lastSent=0,fit=false,sendErr=0;
+let MB='';
+const STOP=10;
+const CC={low:'#2a9d4b',unknown:'#4b78d6',moderate:'#f59e0b',heavy:'#e11d48',severe:'#7f1d1d'};
+const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+let etaById={},routeInfo=null,routeBusy=false,lastRouteAt=0,lastRouteKey='';
+function etaTxt(id){const e=etaById[id];return e?'🕒 وصول متوقع <b>'+hm(e)+'</b> (بعد '+Math.max(1,Math.round((e-Date.now())/60000))+' د) · ':''}
+function kmTxt(){return routeInfo?'<span>المسافة ~'+routeInfo.km.toFixed(1)+' كم</span><span>الوقت ~'+Math.round(routeInfo.min)+' د</span><span style="color:#2a9d4b">● سالك</span><span style="color:#d97706">● متوسط</span><span style="color:#e11d48">● زحمة</span>':''}
+async function mbChunk(ch){
+  try{
+    const u='https://api.mapbox.com/directions/v5/mapbox/driving-traffic/'+ch.map(p=>(+p.lng).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?geometries=geojson&overview=full&annotations=congestion&access_token='+MB;
+    const j=await (await fetch(u)).json();const r=j.routes&&j.routes[0];if(!r)return null;
+    const co=r.geometry.coordinates,cg=[].concat(...r.legs.map(l=>(l.annotation&&l.annotation.congestion)||[]));
+    const segs=[];let cur=null;
+    for(let i=0;i<co.length-1;i++){const c=cg[i]||'unknown',a=[co[i][1],co[i][0]],b=[co[i+1][1],co[i+1][0]];
+      if(cur&&cur.c===c)cur.pts.push(b);else{cur={c,pts:[a,b]};segs.push(cur)}}
+    return {segs,legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60};
+  }catch(e){return null}
+}
+async function trafficRoute(wps){
+  if(wps.length<2||wps.length>40)return null;
+  const out={segs:[],legs:[],km:0,min:0};
+  for(let i=0;i<wps.length-1;i+=2){
+    const r=await mbChunk(wps.slice(i,i+3));if(!r)return null;
+    out.segs.push(...r.segs);out.legs.push(...r.legs);out.km+=r.km;out.min+=r.min;
+  }
+  return out;
+}
+async function updateRoute(){
+  if(!RS||!me||!MB)return;
+  const stops=RS.points.slice().sort((a,b)=>a.seq-b.seq).filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));
+  const key=stops.map(p=>p.id+p.status).join(',');
+  if(routeBusy||(key===lastRouteKey&&Date.now()-lastRouteAt<180000))return;
+  routeBusy=true;
+  try{
+    const wps=[{lat:me.lat,lng:me.lng}].concat(stops);
+    const r=stops.length?await trafficRoute(wps):null;
+    lyRoute.clearLayers();etaById={};routeInfo=null;
+    if(r){
+      r.segs.forEach(s=>L.polyline(s.pts,{color:CC[s.c]||CC.unknown,weight:6,opacity:.9}).addTo(lyRoute));
+      let t=Date.now();r.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])etaById[stops[i].id]=t;t+=STOP*60000});
+      routeInfo={km:r.km,min:r.min};
+    }
+  }finally{routeBusy=false;lastRouteAt=Date.now();lastRouteKey=key}
+  render(false);
+}
+
 
 function startGps(){
   if(!navigator.geolocation){$('#gps').innerHTML='<span class="bad">⚠ الجهاز مش بيدعم تحديد المكان</span>';return}
@@ -60,24 +106,24 @@ function startGps(){
     render(false);
   },err=>{$('#gps').innerHTML='<span class="bad">⚠ الموقع مش متاح ('+esc(err.message)+'). فعّل الموقع واسمح للمتصفح بالوصول إليه ثم حدّث الصفحة.</span>'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-async function poll(){try{RS=await call({action:'repState',token:K,date:today()});render(true)}catch(e){$('#repList').textContent='⚠ '+e.message}}
+async function poll(){try{RS=await call({action:'repState',token:K,date:today()});MB=RS.mb||MB;render(true)}catch(e){$('#repList').textContent='⚠ '+e.message}}
 function render(redraw){
   if(!RS)return;
   $('#hdr').textContent=RS.me.name;
   const pts=RS.points.slice().sort((a,b)=>a.seq-b.seq),done=pts.filter(p=>p.status!=='pending'&&p.status!=='arrived').length;
-  let h='<div class="stats"><span>اليوم: '+pts.length+' نقطة</span><span>خلصت: '+done+'</span></div>';
+  let h='<div class="stats"><span>اليوم: '+pts.length+' نقطة</span><span>خلصت: '+done+'</span>'+kmTxt()+'</div>';
   pts.forEach((p,i)=>{
     const s=ST[p.status]||ST.pending,d=me&&p.lat!=null?dist(me,p):null,near=d!=null&&d<150&&p.status==='pending';
     h+='<div class="pt" style="border-inline-start-color:'+s[1]+'"><h4><span class="n">'+(i+1)+'</span>'+esc(p.name)+' <span class="st" style="background:'+s[1]+'">'+s[0]+'</span></h4>'+
-    '<div class="mut">'+(p.phone?'<a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a> · ':'')+(d!=null?(d<1000?Math.round(d)+' م':(d/1000).toFixed(1)+' كم')+' منك · ':'')+'<a href="'+gmaps(p)+'" target="_blank">افتح في جوجل مابس</a></div>'+(p.note?'<div class="mut">📝 '+esc(p.note)+'</div>':'')+
+    '<div class="mut">'+etaTxt(p.id)+(p.phone?'<a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a> · ':'')+(d!=null?(d<1000?Math.round(d)+' م':(d/1000).toFixed(1)+' كم')+' منك · ':'')+'<a href="'+gmaps(p)+'" target="_blank">افتح في جوجل مابس</a></div>'+(p.note?'<div class="mut">📝 '+esc(p.note)+'</div>':'')+
     (near?'<div class="near">إنت قريب من النقطة دي — دوس "وصلت"</div>':'')+
     '<div class="big">'+Object.keys(ST).filter(k=>k!=='pending').map(k=>'<button style="background:'+ST[k][1]+(p.status===k?';outline:3px solid #000':'')+'" data-s="'+k+'" data-i="'+p.id+'">'+(k==='arrived'?'وصلت':ST[k][0])+'</button>').join('')+'</div></div>';
   });
   if(!pts.length)h+='<p>مفيش نقاط ليك النهارده.</p>';
   if($('#repList').dataset.h!==h){$('#repList').innerHTML=h;$('#repList').dataset.h=h}
   if(redraw){lyPts.clearLayers();const all=[];pts.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);L.marker([p.lat,p.lng],{icon:numIcon(i+1,(ST[p.status]||ST.pending)[1])}).addTo(lyPts)});
-    if(all.length>1)L.polyline(all,{color:'#101c3d',weight:4,opacity:.7}).addTo(lyPts);
     if(!fit&&all.length){map.fitBounds(all,{padding:[30,30],maxZoom:15});fit=true}}
+  updateRoute();
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-s]');if(!b)return;
