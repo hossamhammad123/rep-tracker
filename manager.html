@@ -184,6 +184,7 @@ const cairoDate=(t=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Afric
 const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const ago=ms=>{const m=Math.round(ms/60000);if(m<1)return 'دلوقتي';if(m<60)return 'من '+m+' د';const h=Math.floor(m/60);return h<24?'من '+h+' س':'من '+Math.floor(h/24)+' يوم'};
 const clk=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+const VEH={car:['🚗','عربية'],moto:['🏍️','موتوسيكل'],walk:['🚶','ماشي']};
 function tickTimers(){document.querySelectorAll('.rtm[data-ts]').forEach(e=>{if(!e.dataset.te)e.textContent='⏱ '+clk(Date.now()-+e.dataset.ts)})}
 setInterval(tickTimers,1000);
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'س '+(m%60)+'د':m+' د'};
@@ -283,7 +284,7 @@ function renderMap(full){
     if(r.lat==null)return;
     const s=repStat(r),c=repColor(r.id);
     const line=[s.stop?'🛑 واقف '+dur(now-s.stop):s.spd!=null?(s.spd===0?'🛑 واقف':'🚀 '+s.spd+' كم/س'):'',s.trip!=null&&!s.T?'⏱ '+dur(s.trip):'',s.km>0.05?'🛣 '+s.km.toFixed(1)+' كم':''].filter(Boolean).join(' · ')||ago(now-r.ts);
-    const html='<div class="rmk'+(s.rec?'':' old')+'" style="'+(s.rec?'border-color:'+c:'')+'">'+(s.T?'<div class="rtm'+(s.T.end?' done':'')+'" data-ts="'+s.T.start+'" data-te="'+(s.T.end||'')+'">'+(s.T.end?'🏁 '+clk(s.T.end-s.T.start):'')+'</div>':'')+'<span class="e">🚗</span><div><b>'+esc(r.name)+'</b><small>'+line+'</small></div></div>';
+    const html='<div class="rmk'+(s.rec?'':' old')+'" style="'+(s.rec?'border-color:'+c:'')+'">'+(s.T?'<div class="rtm'+(s.T.end?' done':'')+'" data-ts="'+s.T.start+'" data-te="'+(s.T.end||'')+'">'+(s.T.end?'🏁 '+clk(s.T.end-s.T.start):'')+'</div>':'')+'<span class="e">'+(VEH[r.veh]||VEH.car)[0]+'</span><div><b>'+esc(r.name)+'</b><small>'+line+'</small></div></div>';
     let m=markers.get(r.id);const fresh=!m||m._h!==html;
     if(!m){m=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html,iconSize:null}),zIndexOffset:1000}).addTo(map);m.on('click',()=>{sel=r.id;tab='route';schedule(true)});m._h=html;markers.set(r.id,m)}
     else{if(m._h!==html){m.setIcon(L.divIcon({className:'',html,iconSize:null}));m._h=html}glide(m,[r.lat,r.lng])}
@@ -379,7 +380,8 @@ function repsHtml(){
   const rs=sortedReps();
   let h='<div class="sec">المناديب ('+rs.length+')</div><div class="row" style="margin:0 0 12px"><input id="nrep" placeholder="اسم المندوب الجديد" style="flex:1;border:1px solid #e6e8ef;border-radius:10px;padding:8px 10px"><button class="b pri" id="addrep">+ إضافة</button></div>';
   rs.forEach(r=>{const c=repColor(r.id);h+='<div class="rc" style="cursor:default"><div class="h"><div class="av" style="background:'+c+'">'+esc(initials(r.name))+'</div><div style="flex:1"><div class="nm">'+esc(r.name)+'</div><div class="sub" style="direction:ltr;text-align:right">'+REP_URL+r.id+'</div></div></div>'+
-   '<div class="row"><button class="b pri" data-copy="'+r.id+'">📋 نسخ اللينك</button><a class="b" style="text-decoration:none;color:#16a34a" target="_blank" href="https://wa.me/?text='+encodeURIComponent('لينك تتبع المناديب بتاعك (افتحه وسيبه مفتوح طول اليوم واسمح بالموقع):\n'+REP_URL+r.id)+'">واتساب</a><button class="b" data-ren="'+r.id+'">تغيير الاسم</button><button class="b red" data-delrep="'+r.id+'">حذف</button></div></div>'});
+   '<div class="row"><button class="b pri" data-copy="'+r.id+'">📋 نسخ اللينك</button><a class="b" style="text-decoration:none;color:#16a34a" target="_blank" href="https://wa.me/?text='+encodeURIComponent('لينك تتبع المناديب بتاعك (افتحه وسيبه مفتوح طول اليوم واسمح بالموقع):\n'+REP_URL+r.id)+'">واتساب</a><button class="b" data-ren="'+r.id+'">تغيير الاسم</button><button class="b red" data-delrep="'+r.id+'">حذف</button></div>'+
+   '<div class="row" style="margin-top:6px;align-items:center"><span style="font-size:12.5px;color:#6b7280">الأيقونة:</span>'+Object.keys(VEH).map(k=>'<button class="b'+((r.veh||'car')===k?' pri':'')+'" data-veh="'+k+'" data-vrep="'+r.id+'">'+VEH[k][0]+' '+VEH[k][1]+'</button>').join('')+'</div></div>'});
   const MURL=location.origin+location.pathname;
   h+='<div class="sec" style="margin-top:18px">👔 مديرين تانيين يتابعوا معاك</div><div class="m" style="font-size:12.5px;margin-bottom:8px">ضيف إيميل جوجل بتاع المدير، وابعتله لينك الصفحة. هيدخل بحسابه ويشوف نفس الشاشة لايف (ويقدر يضيف ويعدّل نقاط).</div>'+
    '<div class="row" style="margin:0 0 8px"><input id="nadm" type="email" placeholder="name@gmail.com" style="flex:1;direction:ltr;border:1px solid #e6e8ef;border-radius:10px;padding:8px 10px"><button class="b pri" id="addadm">+ إضافة</button></div>'+
@@ -404,6 +406,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='fit'){fitted=false;follow='';schedule(true);return}
   if(t.id==='addrep'){const n=$('#nrep').value.trim();if(!n)return toast('اكتب اسم المندوب');const id=tok();await setDoc(doc(db,'reps',id),{name:n,created:Date.now(),color:COLORS[reps.size%COLORS.length]});toast('اتضاف '+n);return}
   if(ds.copy){const u=REP_URL+ds.copy;try{await navigator.clipboard.writeText(u);toast('اتنسخ اللينك ✓')}catch(x){prompt('انسخ اللينك:',u)}return}
+  if(ds.veh){try{await updateDoc(doc(db,'reps',ds.vrep),{veh:ds.veh});toast('اتغيرت الأيقونة ✓')}catch(x){toast('⚠ '+x.message)}return}
   if(ds.ren){const r=reps.get(ds.ren);form('تغيير اسم المندوب',[['name','الاسم','text',r.name]],async v=>{if(v.name.trim())await updateDoc(doc(db,'reps',ds.ren),{name:v.name.trim()})});return}
   if(ds.delrep){const r=reps.get(ds.delrep);confirmBox('حذف المندوب "'+r.name+'"؟','هيتمسح المندوب ولينكه هيقف. نقاطه القديمة مش هتظهر.',async()=>{const id=ds.delrep;for(const sub of ['points','track']){const s=await getDocs(collection(db,'reps',id,sub));let b=writeBatch(db),n=0;for(const d of s.docs){b.delete(d.ref);if(++n%400===0){await b.commit();b=writeBatch(db)}}await b.commit()}await deleteDoc(doc(db,'reps',id));toast('اتمسح')});return}
   const list=pts.get(sel)||[];
