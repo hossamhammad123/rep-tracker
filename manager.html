@@ -176,7 +176,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ST={pending:['معلّقة','#7b8294'],arrived:['وصل المندوب','#2563eb'],sold:['تم البيع','#16a34a'],nosale:['زيارة بدون طلب','#d97706'],closed:['المحل مقفول','#dc2626'],postponed:['مؤجّلة','#7c3aed']};
 const COLORS=['#2563eb','#db2777','#0891b2','#7c3aed','#ea580c','#16a34a','#ca8a04','#475569'];
 const CC={low:'#22a05a',unknown:'#4b78d6',moderate:'#f59e0b',heavy:'#e11d48',severe:'#7f1d1d'};
-const STOP=10;
+const STOP=5;
 const cairoDate=(t=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date(t));
 const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const ago=ms=>{const m=Math.round(ms/60000);if(m<1)return 'دلوقتي';if(m<60)return 'من '+m+' د';const h=Math.floor(m/60);return h<24?'من '+h+' س':'من '+Math.floor(h/24)+' يوم'};
@@ -352,11 +352,12 @@ function routeHtml(){
   const list=pts.get(sel)||[],d=routeCache.data,dn=list.filter(p=>p.status!=='pending'&&p.status!=='arrived').length;
   let h='<div class="sec"><select id="rsel" style="border:1px solid #e6e8ef;border-radius:10px;padding:6px 10px;font-weight:800">'+rs.map(r=>'<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select><button class="b" id="fit">عرض الكل</button></div>';
   h+='<div class="stats"><span>'+list.length+' نقطة</span><span>خلص '+dn+'</span>'+(d?'<span>~'+d.km.toFixed(1)+' كم</span><span>~'+Math.round(d.min)+' د سواقة</span>':'')+'</div>';
+  {const np=list.filter(p=>p.status==='pending'&&p.lat!=null).length;if(d&&np){const tot=(d.min+STOP*np)*60000;h+='<div class="hint" style="background:#eef6ff;border:1px solid #93c5fd">⏱ الوقت المتوقع لإنهاء '+(dn?'الباقي':'الخطة')+': <b>'+dur(tot)+'</b><br><small>سواقة '+dur(d.min*60000)+' + '+np+' نقطة × '+STOP+' د انتظار'+(routeCache.live?' · يخلص حوالي <b>'+hm(Date.now()+tot)+'</b>':'')+'</small></div>'}}
   if(d&&!d.noTraffic)h+='<div class="lg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>';
   h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.<br><button class="b gold" id="imp" style="margin-top:8px">📥 إضافة مجموعة عملاء من شيت</button></div>';
   if(!list.length)h+='<div class="empty">مفيش نقاط للمندوب ده يوم '+D+'.</div>';
   const R=reps.get(sel),T=R&&R.trip&&R.trip.date===D?R.trip:null;
-  if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(T.end-T.start)+')':'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(now-T.start)):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
+  if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(T.end-T.start)+')':'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(now-T.start)+(T.plan&&Object.keys(T.plan).length?'<br><small>🎯 الخطة وقت البداية كانت تخلص '+hm(Math.max(...Object.values(T.plan))+STOP*60000)+' (مدة متوقعة '+dur(Math.max(...Object.values(T.plan))+STOP*60000-T.start)+')</small>':'')):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
   list.forEach((p,i)=>{const s=ST[p.status]||ST.pending,e=etaById[p.id],pl=T&&T.plan&&T.plan[p.id],dl=R?delayOf(R,p):null;
     h+='<div class="pt"><div class="h"><span class="num" style="background:'+s[1]+'">'+(i+1)+'</span><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div>'+
     (e?'<div class="m eta">🕒 وصول متوقع '+hm(e)+' (بعد '+Math.max(1,Math.round((e-now)/60000))+' د)</div>':'')+
@@ -439,7 +440,7 @@ function showPick(place,fromClick){
 const RPT={from:'',to:'',rep:'',data:null,busy:false,err:''};
 async function loadReport(){
   RPT.from=RPT.from||D;RPT.to=RPT.to||D;if(RPT.to<RPT.from){const x=RPT.from;RPT.from=RPT.to;RPT.to=x}
-  RPT.busy=true;RPT.err='';renderPanel();
+  RPT.busy=true;RPT.err='';RPT.adh={};renderPanel();
   try{const rs=sortedReps().filter(r=>!RPT.rep||r.id===RPT.rep),out=[];
     await Promise.all(rs.map(async r=>{const s=await getDocs(query(collection(db,'reps',r.id,'points'),where('date','>=',RPT.from),where('date','<=',RPT.to)));s.docs.forEach(d=>out.push({id:d.id,rep:r.id,repName:r.name,...d.data()}))}));
     out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.repName||'').localeCompare(b.repName||'')||(a.seq||0)-(b.seq||0));RPT.data=out}
@@ -468,6 +469,7 @@ function reportHtml(){
     g.forEach((v,x)=>{const q=rptCount(v);s+='<tr style="border-bottom:1px solid #eef0f5"><td style="text-align:right;padding:5px;font-weight:700">'+esc(x)+'</td><td>'+q.all+'</td><td>'+q.visited+'</td><td>'+q.ok+'</td><td style="color:#16a34a;font-weight:800">'+q.sold+'</td><td style="color:#dc2626">'+q.closed+'</td></tr>'});return s+'</table></div>'};
   if(!RPT.rep&&sortedReps().length>1)h+=tbl('حسب المندوب',grp('repName'),'المندوب');
   if(f!==t)h+=tbl('حسب اليوم',grp('date'),'اليوم');
+  h+=adhHtml(L);
   h+='<div class="sec">العملاء اللي اتزاروا ('+c.visited+')<button class="b" id="rCsv">⬇️ Excel</button></div>';
   L.filter(p=>p.status!=='pending').forEach(p=>{const s=ST[p.status]||ST.pending;
     h+='<div class="pt"><div class="h"><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div><div class="m">'+p.date+(p.statusTs?' · '+hm(p.statusTs):'')+' · '+esc(p.repName)+(p.phone?' · 📞 '+esc(p.phone):'')+'</div>'+(p.repNote?'<div class="m">💬 '+esc(p.repNote)+'</div>':'')+'</div>'});
@@ -482,6 +484,43 @@ document.addEventListener('change',e=>{const id=e.target.id;if(id==='rFrom')RPT.
 document.addEventListener('click',e=>{const b=e.target.closest('#rGo,#rCsv,[data-rq]');if(!b)return;
   if(b.id==='rGo')return loadReport();if(b.id==='rCsv')return reportCsv();
   const v=b.dataset.rq,td=cairoDate();if(v==='0'){RPT.from=RPT.to=td}else if(v==='1'){RPT.from=RPT.to=addDays(td,-1)}else if(v==='7'){RPT.from=addDays(td,-6);RPT.to=td}else{RPT.from=td.slice(0,8)+'01';RPT.to=td}loadReport()});
+/* ---------- route adherence ---------- */
+function lisLen(a){const t=[];a.forEach(x=>{let lo=0,hi=t.length;while(lo<hi){const m=(lo+hi)>>1;if(t[m]<x)lo=m+1;else hi=m}t[lo]=x});return t.length}
+function orderAdh(list){const v=list.filter(p=>p.status!=='pending'&&p.statusTs).sort((a,b)=>a.statusTs-b.statusTs);if(v.length<2)return null;return {n:v.length,inOrder:lisLen(v.map(p=>p.seq||0)),pct:Math.round(lisLen(v.map(p=>p.seq||0))*100/v.length)}}
+function distToLine(p,line){const k=Math.cos(p.lat*Math.PI/180)*111320,m=110540;let best=Infinity;
+  for(let i=0;i<line.length-1;i++){const ax=(line[i][1]-p.lng)*k,ay=(line[i][0]-p.lat)*m,bx=(line[i+1][1]-p.lng)*k,by=(line[i+1][0]-p.lat)*m,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+    let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const x=ax+t*dx,y=ay+t*dy,d=Math.sqrt(x*x+y*y);if(d<best)best=d}return best}
+async function osrmFull(wps){const out={line:[],km:0,min:0};for(let i=0;i<wps.length-1;i+=60){const ch=wps.slice(i,i+61);
+  const j=await (await fetch('https://router.project-osrm.org/route/v1/driving/'+ch.map(p=>(+p.lng).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?overview=full&geometries=geojson')).json();const r=j.routes&&j.routes[0];if(!r)return null;
+  out.line.push(...r.geometry.coordinates.map(c=>[c[1],c[0]]));out.km+=r.distance/1000;out.min+=r.duration/60}return out}
+async function pathAdh(repId,day,list){
+  const [s,e]=dayRange(day);const tq=await getDocs(query(collection(db,'reps',repId,'track'),where('ts','>=',s),where('ts','<',e),orderBy('ts')));
+  const r=reps.get(repId),T=r&&r.trip&&r.trip.date===day?r.trip:null;
+  let tr=tq.docs.map(d=>d.data()).filter(t=>cairoDate(t.ts)===day);if(T)tr=tr.filter(t=>t.ts>=T.start-60000&&(!T.end||t.ts<=T.end+60000));
+  const pts=list.filter(p=>p.lat!=null).sort((a,b)=>(a.seq||0)-(b.seq||0));if(pts.length<1||tr.length<3)return {err:tr.length<3?'مفيش GPS كفاية':'مفيش نقاط'};
+  const wps=[{lat:tr[0].lat,lng:tr[0].lng}].concat(pts);const rt=await osrmFull(wps);if(!rt)return {err:'تعذّر حساب الطريق'};
+  let near=0,km=0;tr.forEach((t,i)=>{if(distToLine(t,rt.line)<=300)near++;if(i){const d=hav(tr[i-1].lat,tr[i-1].lng,t.lat,t.lng);if(t.ts-tr[i-1].ts<900000&&d<20000)km+=d}});km/=1000;
+  const vis=list.filter(p=>p.status!=='pending'&&p.statusTs),lastTs=vis.length?Math.max(...vis.map(p=>p.statusTs)):null;
+  return {path:Math.round(near*100/tr.length),km,planKm:rt.km,planMin:rt.min+5*pts.length,actMin:lastTs?(lastTs-(T?T.start:tr[0].ts))/60000:null}}
+async function runAdh(){const L=RPT.data||[];const g=new Map();L.forEach(p=>{const k=p.rep+'|'+p.date;if(!g.has(k))g.set(k,[]);g.get(k).push(p)});
+  const keys=[...g.keys()].filter(k=>g.get(k).some(p=>p.status!=='pending')).slice(0,20);RPT.adhBusy=true;RPT.adh=RPT.adh||{};renderPanel();
+  for(const k of keys){const [rep,day]=k.split('|');try{RPT.adh[k]=await pathAdh(rep,day,g.get(k))}catch(x){RPT.adh[k]={err:x.message}}renderPanel()}
+  RPT.adhBusy=false;renderPanel()}
+function adhHtml(L){const g=new Map();L.forEach(p=>{const k=p.rep+'|'+p.date;if(!g.has(k))g.set(k,[]);g.get(k).push(p)});
+  const rows=[...g.entries()].filter(([k,v])=>v.some(p=>p.status!=='pending'));if(!rows.length)return '';
+  const col=v=>v==null?'#6b7280':v>=80?'#16a34a':v>=60?'#d97706':'#dc2626';
+  let h='<div class="sec">🧭 الالتزام بخط السير<button class="b gold" id="rAdh">'+(RPT.adhBusy?'… بيحسب':'احسب المسار')+'</button></div>'+
+   '<div class="m" style="font-size:11.5px;margin-bottom:6px"><b>الترتيب</b> = نسبة النقاط اللي زارها بنفس ترتيب خط السير. <b>المسار</b> = نسبة الوقت اللي كان فيه ماشي على الطريق المخطط (في حدود 300 م). <b>الالتزام</b> = متوسطهم. <b>المتوقع</b> = الطريق + 5 د لكل نقطة.</div>'+
+   '<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center"><tr style="background:#f6f7fb;font-weight:800"><td style="text-align:right;padding:5px">المندوب / اليوم</td><td>الترتيب</td><td>المسار</td><td>الالتزام</td><td>كم فعلي / مخطط</td><td>وقت متوقع / فعلي</td></tr>';
+  rows.forEach(([k,v])=>{const o=orderAdh(v),a=(RPT.adh||{})[k]||{},score=o&&a.path!=null?Math.round((o.pct+a.path)/2):o?o.pct:a.path!=null?a.path:null;
+    h+='<tr style="border-bottom:1px solid #eef0f5"><td style="text-align:right;padding:5px;font-weight:700">'+esc(v[0].repName)+'<br><small style="color:#6b7280">'+v[0].date+'</small></td>'+
+     '<td style="color:'+col(o&&o.pct)+';font-weight:800">'+(o?o.pct+'%<br><small>'+o.inOrder+'/'+o.n+'</small>':'—')+'</td>'+
+     '<td style="color:'+col(a.path)+';font-weight:800">'+(a.path!=null?a.path+'%':a.err?'<small>'+esc(a.err)+'</small>':'—')+'</td>'+
+     '<td style="color:'+col(score)+';font-weight:900;font-size:14px">'+(score!=null?score+'%':'—')+'</td>'+
+     '<td>'+(a.planKm!=null?a.km.toFixed(1)+' / '+a.planKm.toFixed(1)+(a.planKm>0?'<br><small style="color:'+(a.km>a.planKm*1.25?'#dc2626':'#6b7280')+'">'+(a.km>=a.planKm?'+':'')+Math.round((a.km/a.planKm-1)*100)+'%</small>':''):'—')+'</td>'+
+     '<td>'+(a.planMin!=null?dur(a.planMin*60000)+' / '+(a.actMin!=null?dur(a.actMin*60000):'—'):'—')+'</td></tr>'});
+  return h+'</table></div>'}
+document.addEventListener('click',e=>{if(e.target.closest('#rAdh')&&!RPT.adhBusy)runAdh()});
 /* ---------- bulk import (paste from Google Sheets / CSV) ---------- */
 const IMPF=[['name','اسم العميل',['اسم العميل','العميل','المحل','اسم المحل','الاسم','اسم','name','customer']],['phone','التليفون',['تليفون','موبايل','هاتف','رقم','phone','mobile','tel']],['loc','اللوكيشن / لينك الخريطة',['لوكيشن','اللوكيشن','location','الموقع','موقع','لينك','رابط','map','خريطة']],['lat','خط العرض (lat)',['lat','latitude','خط العرض']],['lng','خط الطول (lng)',['lng','lon','long','longitude','خط الطول']],['addr','العنوان',['العنوان','عنوان','address']],['area','المنطقة',['المنطقة','منطقة','area','المركز','مركز','الحي','حي','zone']],['note','ملاحظة',['ملاحظ','note','notes']],['date','تاريخ الزيارة',['تاريخ الزيارة','تاريخ','ميعاد','date','اليوم','يوم']]];
 function parseTable(txt){txt=String(txt||'').replace(/\r/g,'');const tab=txt.includes('\t'),d=tab?'\t':(txt.split('\n')[0].split(';').length>txt.split('\n')[0].split(',').length?';':',');
