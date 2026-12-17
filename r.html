@@ -163,7 +163,7 @@ function renderTrip(){const el=$('#trip');if(!el)return;if(!ME){el.innerHTML='';
 async function startTrip(){
   if(!me){toast('استنى لحد ما الموقع (GPS) يشتغل');return}
   const b=$('#tStart');b.disabled=true;b.textContent='بيحسب خط السير…';
-  try{const stops=PTS.filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));const plan={},t0=Date.now();
+  try{const stops=PTS.filter(p=>p.lat!=null&&p.status==='pending');const plan={},t0=Date.now();
     const r=stops.length&&stops.length<40?await getRoute([{lat:me.lat,lng:me.lng}].concat(stops)):null;
     if(r){let t=t0;r.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])plan[stops[i].id]=Math.round(t);t+=STOP*60000})}
     await updateDoc(doc(db,'reps',K),{trip:{date:today(),start:t0,end:null,plan}});toast('بدأت الرحلة ✓ بالتوفيق');if(navigator.vibrate)navigator.vibrate(60)}
@@ -181,7 +181,7 @@ async function mbChunk(ch){try{const u='https://api.mapbox.com/directions/v5/map
 async function osrm(w){try{const j=await (await fetch('https://router.project-osrm.org/route/v1/driving/'+w.map(p=>p.lng+','+p.lat).join(';')+'?overview=full&geometries=geojson')).json();const r=j.routes&&j.routes[0];if(!r)return null;return {segs:[{c:'unknown',pts:r.geometry.coordinates.map(c=>[c[1],c[0]])}],legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60,nt:1}}catch(e){return null}}
 async function getRoute(w){if(!MB)return osrm(w);const o={segs:[],legs:[],km:0,min:0};for(let i=0;i<w.length-1;i+=2){const r=await mbChunk(w.slice(i,i+3));if(!r)return osrm(w);o.segs.push(...r.segs);o.legs.push(...r.legs);o.km+=r.km;o.min+=r.min}return o}
 async function updateRoute(){
-  if(!me)return;const stops=PTS.filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));
+  if(!me)return;const stops=PTS.filter(p=>p.lat!=null&&p.status==='pending');
   const key=stops.map(p=>p.id+p.status).join(',');
   if(rBusy||(key===rKey&&Date.now()-rAt<180000))return;rBusy=true;
   try{route=stops.length&&stops.length<40?await getRoute([{lat:me.lat,lng:me.lng}].concat(stops)):null;lyRoute.clearLayers();etaById={};
@@ -211,7 +211,7 @@ function render(redraw){
     '<div class="m">'+[e?'<span class="eta">🕒 '+hm(e)+'</span>':'',d!=null?dtxt(d):'',p.addr?esc(p.addr):''].filter(Boolean).join(' · ')+'</div>'+(p.repNote?'<div class="m">💬 '+esc(p.repNote)+'</div>':'')+
     '<details class="more" data-id="'+p.id+'"><summary class="m">تغيير الحالة / ملاحة</summary><div class="acts">'+(p.lat!=null?'<a class="nav" target="_blank" href="'+gnav(p)+'">🧭 ملاحة</a>':'')+(p.phone?'<a class="call" href="tel:'+esc(p.phone)+'">📞 اتصل</a>':'')+'</div>'+stsHtml(p)+'</details></div>'});
   if(h!==lastH){const op=[...document.querySelectorAll('details[open]')].map(d=>d.dataset.id);$('#list').innerHTML=h;lastH=h;op.forEach(i=>{const d=document.querySelector('details[data-id="'+i+'"]');if(d)d.open=true})}
-  if(redraw){lyPts.clearLayers();const all=[];PTS.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);const s=ST[p.status]||ST.pending;L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:'+s[1]+'"><span>'+(i+1)+'</span></div>',iconSize:null})}).addTo(lyPts)});
+  if(redraw){lyPts.clearLayers();const all=[];PTS.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);const s=ST[p.status]||ST.pending;L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:'+(p.status==='pending'?s[1]:'#16a34a')+(p.status!=='pending'&&p.status!=='sold'?';border:3px solid '+s[1]:'')+'"><span>'+(p.status==='pending'?(i+1):'✓')+'</span></div>',iconSize:null})}).addTo(lyPts)});
     if(me)all.push([me.lat,me.lng]);if(!fit&&all.length){map.fitBounds(all,{padding:[30,30],maxZoom:15});fit=true}rKey=''}
   updateRoute();
 }
