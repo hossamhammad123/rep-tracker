@@ -203,7 +203,7 @@ function start(){
   if(started)return;started=true;
   $('#date').value=D;
   map=L.map('map',{zoomControl:true}).setView([30.45,31.05],9);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   L_route=L.layerGroup().addTo(map);L_trail=L.layerGroup().addTo(map);L_pts=L.layerGroup().addTo(map);L_draft=L.layerGroup().addTo(map);
   map.on('click',e=>{if(e.originalEvent.target.closest&&e.originalEvent.target.closest('.leaflet-marker-icon'))return;showPick({n:'',sub:'نقطة على الخريطة',lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)},true)});
   map.on('dragstart',()=>{if(follow){follow='';renderPanel()}});
