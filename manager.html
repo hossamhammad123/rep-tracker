@@ -198,7 +198,7 @@ onAuthStateChanged(auth,u=>{if(u){$('#login').hidden=true;$('#app').hidden=false
 
 /* ---------- map ---------- */
 let map,L_pts,L_route,L_trail,L_draft;
-let started=false;
+let started=false,ADM=[];
 function start(){
   if(started)return;started=true;
   $('#date').value=D;
@@ -208,6 +208,7 @@ function start(){
   map.on('click',e=>{if(e.originalEvent.target.closest&&e.originalEvent.target.closest('.leaflet-marker-icon'))return;showPick({n:'',sub:'نقطة على الخريطة',lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)},true)});
   map.on('dragstart',()=>{if(follow){follow='';renderPanel()}});
   onSnapshot(doc(db,'cfg','public'),s=>{MB=(s.data()||{}).mb||''},()=>{});
+  onSnapshot(collection(db,'admins'),s=>{ADM=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.added||0)-(b.added||0));renderPanel()},()=>{});
   onSnapshot(collection(db,'reps'),snap=>{
     $('#conn').classList.remove('off');
     const seen=new Set();
@@ -216,7 +217,7 @@ function start(){
     if(!sel||!reps.has(sel))sel=sortedReps()[0]?.id||'';
     schedule(true);
   },err=>{$('#conn').classList.add('off');
-    if(err.code==='permission-denied'){$('#pbody').innerHTML='<div class="empty">⛔ الحساب <b>'+esc(auth.currentUser?.email)+'</b> مش مسموح له يدخل لوحة المدير.<br><br><button class="b pri" id="so">دخول بحساب تاني</button></div>';$('#so').onclick=()=>signOut(auth).then(()=>location.reload())}
+    if(err.code==='permission-denied'){$('#pbody').innerHTML='<div class="empty">⛔ الحساب <b>'+esc(auth.currentUser?.email)+'</b> مش مسموح له يدخل لوحة المدير.<br>اطلب من المدير الأساسي يضيف إيميلك من تبويب 👥 المناديب.<br><br><button class="b pri" id="so">دخول بحساب تاني</button></div>';$('#so').onclick=()=>signOut(auth).then(()=>location.reload())}
     else toast('⚠ '+err.message)});
   setInterval(()=>{now=Date.now();schedule(false)},15000);
   renderPanel();
@@ -372,6 +373,11 @@ function repsHtml(){
   let h='<div class="sec">المناديب ('+rs.length+')</div><div class="row" style="margin:0 0 12px"><input id="nrep" placeholder="اسم المندوب الجديد" style="flex:1;border:1px solid #e6e8ef;border-radius:10px;padding:8px 10px"><button class="b pri" id="addrep">+ إضافة</button></div>';
   rs.forEach(r=>{const c=repColor(r.id);h+='<div class="rc" style="cursor:default"><div class="h"><div class="av" style="background:'+c+'">'+esc(initials(r.name))+'</div><div style="flex:1"><div class="nm">'+esc(r.name)+'</div><div class="sub" style="direction:ltr;text-align:right">'+REP_URL+r.id+'</div></div></div>'+
    '<div class="row"><button class="b pri" data-copy="'+r.id+'">📋 نسخ اللينك</button><a class="b" style="text-decoration:none;color:#16a34a" target="_blank" href="https://wa.me/?text='+encodeURIComponent('لينك تتبع المناديب بتاعك (افتحه وسيبه مفتوح طول اليوم واسمح بالموقع):\n'+REP_URL+r.id)+'">واتساب</a><button class="b" data-ren="'+r.id+'">تغيير الاسم</button><button class="b red" data-delrep="'+r.id+'">حذف</button></div></div>'});
+  const MURL=location.origin+location.pathname;
+  h+='<div class="sec" style="margin-top:18px">👔 مديرين تانيين يتابعوا معاك</div><div class="m" style="font-size:12.5px;margin-bottom:8px">ضيف إيميل جوجل بتاع المدير، وابعتله لينك الصفحة. هيدخل بحسابه ويشوف نفس الشاشة لايف (ويقدر يضيف ويعدّل نقاط).</div>'+
+   '<div class="row" style="margin:0 0 8px"><input id="nadm" type="email" placeholder="name@gmail.com" style="flex:1;direction:ltr;border:1px solid #e6e8ef;border-radius:10px;padding:8px 10px"><button class="b pri" id="addadm">+ إضافة</button></div>'+
+   ADM.map(a=>'<div class="row" style="align-items:center;margin:0 0 6px;background:#f6f7fb;border-radius:10px;padding:6px 10px"><span style="flex:1;direction:ltr;text-align:right;font-weight:700">'+esc(a.id)+'</span><button class="b red" data-deladm="'+esc(a.id)+'">إزالة</button></div>').join('')+
+   '<div class="row"><button class="b" data-copyurl="'+esc(MURL)+'">📋 نسخ لينك صفحة المدير</button><a class="b" style="text-decoration:none;color:#16a34a" target="_blank" href="https://wa.me/?text='+encodeURIComponent('لينك متابعة المناديب لايف (ادخل بحساب جوجل بتاعك):\n'+MURL)+'">واتساب</a></div>';
   h+='<div class="m" style="color:#6b7280;font-size:12.5px;margin-top:8px">الدخول باسم: '+esc(auth.currentUser?.email)+' · <a href="#" id="logout">خروج</a></div>';
   return h;
 }
@@ -385,6 +391,9 @@ document.addEventListener('click',async e=>{
   if(ds.follow){const id=ds.follow;follow=follow===id?'':id;sel=id;routeCache.key='';schedule(true);if(follow&&window.innerWidth<760)$('#panel').classList.add('hide');return}
   if(ds.goroute){sel=ds.goroute;tab='route';fitted=false;routeCache.key='';schedule(true);return}
   if(t.id==='imp'){importStart();return}
+  if(t.id==='addadm'){const em=($('#nadm').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast('اكتب إيميل صحيح');try{await setDoc(doc(db,'admins',em),{added:Date.now(),by:auth.currentUser?.email||''});toast('اتضاف '+em+' ✓ ابعتله اللينك')}catch(x){toast(x.code==='permission-denied'?'⚠ المدير الأساسي بس هو اللي يقدر يضيف مديرين':'⚠ '+x.message)}return}
+  if(ds.deladm){confirmBox('إزالة '+ds.deladm+'؟','مش هيقدر يدخل صفحة المدير تاني.',async()=>{try{await deleteDoc(doc(db,'admins',ds.deladm))}catch(x){throw new Error(x.code==='permission-denied'?'المدير الأساسي بس هو اللي يقدر يشيل مديرين':x.message)}});return}
+  if(ds.copyurl){try{await navigator.clipboard.writeText(ds.copyurl);toast('اتنسخ اللينك ✓')}catch(x){prompt('انسخ اللينك:',ds.copyurl)}return}
   if(t.id==='fit'){fitted=false;follow='';schedule(true);return}
   if(t.id==='addrep'){const n=$('#nrep').value.trim();if(!n)return toast('اكتب اسم المندوب');const id=tok();await setDoc(doc(db,'reps',id),{name:n,created:Date.now(),color:COLORS[reps.size%COLORS.length]});toast('اتضاف '+n);return}
   if(ds.copy){const u=REP_URL+ds.copy;try{await navigator.clipboard.writeText(u);toast('اتنسخ اللينك ✓')}catch(x){prompt('انسخ اللينك:',u)}return}
