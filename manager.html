@@ -235,9 +235,11 @@ $('#date').onchange=e=>{D=e.target.value||cairoDate();[...subs.keys()].forEach(k
 
 /* ---------- stats ---------- */
 function repStat(r){
-  const tr=trk.get(r.id)||[],o={spd:null,trip:null,km:0,live:false,rec:false};
+  const tr=trk.get(r.id)||[],o={spd:null,trip:null,km:0,live:false,rec:false,stop:null,T:null};
   const age=r.ts?now-r.ts:Infinity;o.live=age<120000;o.rec=age<600000;
-  if(tr.length>1){
+  const T=r.trip&&r.trip.date===D?r.trip:null;o.T=T;
+  if(T){o.trip=(T.end||now)-T.start;const tt=tr.filter(x=>x.ts>=T.start&&(!T.end||x.ts<=T.end));for(let i=1;i<tt.length;i++){const d=hav(tt[i-1].lat,tt[i-1].lng,tt[i].lat,tt[i].lng),dt=tt[i].ts-tt[i-1].ts;if(dt<900000&&d<20000)o.km+=d}o.km/=1000}
+  else if(tr.length>1){
     let si=-1;for(let i=1;i<tr.length;i++){if(hav(tr[0].lat,tr[0].lng,tr[i].lat,tr[i].lng)>150){si=i-1;break}}
     if(si>=0){o.trip=(o.rec?now:tr[tr.length-1].ts)-tr[si].ts;for(let i=si+1;i<tr.length;i++){const d=hav(tr[i-1].lat,tr[i-1].lng,tr[i].lat,tr[i].lng),dt=tr[i].ts-tr[i-1].ts;if(dt<900000&&d<20000)o.km+=d}o.km/=1000}
   }
@@ -245,9 +247,21 @@ function repStat(r){
     if(typeof r.spd==='number'&&r.spd>=0)o.spd=r.spd*3.6;
     else if(tr.length>1){const e=tr[tr.length-1];let b=null;for(let i=tr.length-2;i>=0;i--){if(e.ts-tr[i].ts>=60000){b=tr[i];break}}if(b){const h=(e.ts-b.ts)/3600e3;o.spd=hav(b.lat,b.lng,e.lat,e.lng)/1000/h}}
     if(o.spd!=null)o.spd=o.spd<3?0:Math.round(o.spd);
+    let st=null;if(typeof r.still==='number')st=r.still;
+    else if(tr.length>1&&r.lat!=null){let i=tr.length-1;while(i>0&&hav(tr[i-1].lat,tr[i-1].lng,r.lat,r.lng)<60)i--;if(hav(tr[i].lat,tr[i].lng,r.lat,r.lng)<60)st=tr[i].ts}
+    if(st&&now-st>=180000){o.stop=st;o.spd=0}
   }
   return o;
 }
+function delayOf(r,p){const T=r&&r.trip&&r.trip.date===D?r.trip:null,pl=T&&T.plan&&T.plan[p.id];if(!pl)return null;
+  if(p.status!=='pending'&&p.statusTs)return p.statusTs-pl;
+  const e=r.id===sel?etaById[p.id]:null;if(e)return e-pl;return now>pl?now-pl:null}
+function delayTxt(d){if(d==null)return '';const m=Math.round(d/60000);if(m>20)return '<span style="color:#dc2626;font-weight:800">🔴 متأخر '+dur(d)+'</span>';if(m>5)return '<span style="color:#d97706;font-weight:800">🟠 متأخر '+dur(d)+'</span>';if(m<-5)return '<span style="color:#16a34a;font-weight:800">🟢 بدري '+dur(-d)+'</span>';return '<span style="color:#16a34a;font-weight:800">🟢 في الميعاد</span>'}
+function repAlerts(r,s,list){const a=[];const T=s.T;
+  if(T)a.push(T.end?'🏁 الرحلة خلصت '+hm(T.end):'▶️ بدأ الرحلة '+hm(T.start));else a.push('<span style="color:#6b7280">⏸ لسه ما بدأش الرحلة</span>');
+  if(s.stop)a.push('<span style="color:#dc2626;font-weight:800">🛑 واقف من '+hm(s.stop)+' ('+dur(now-s.stop)+')</span>');
+  const nx=list.find(p=>p.status==='pending'||p.status==='arrived');const d=nx?delayOf(r,nx):null;if(d!=null)a.push(delayTxt(d)+' <small>(النقطة الجاية: '+esc(nx.name)+')</small>');
+  return '<div class="m" style="margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px">'+a.map(x=>'<div>'+x+'</div>').join('')+'</div>'}
 const spdTxt=s=>s==null?'—':s===0?'واقف':s+' كم/س';
 
 /* ---------- render scheduling ---------- */
@@ -261,7 +275,7 @@ function renderMap(full){
   reps.forEach(r=>{
     if(r.lat==null)return;
     const s=repStat(r),c=repColor(r.id);
-    const line=[s.spd!=null?(s.spd===0?'🛑 واقف':'🚀 '+s.spd+' كم/س'):'',s.trip!=null?'⏱ '+dur(s.trip):'',s.km>0.05?'🛣 '+s.km.toFixed(1)+' كم':''].filter(Boolean).join(' · ')||ago(now-r.ts);
+    const line=[s.stop?'🛑 واقف '+dur(now-s.stop):s.spd!=null?(s.spd===0?'🛑 واقف':'🚀 '+s.spd+' كم/س'):'',s.trip!=null?'⏱ '+dur(s.trip):'',s.km>0.05?'🛣 '+s.km.toFixed(1)+' كم':''].filter(Boolean).join(' · ')||ago(now-r.ts);
     const html='<div class="rmk'+(s.rec?'':' old')+'" style="'+(s.rec?'border-color:'+c:'')+'"><span class="e">🚗</span><div><b>'+esc(r.name)+'</b><small>'+line+'</small></div></div>';
     let m=markers.get(r.id);
     if(!m){m=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html,iconSize:null}),zIndexOffset:1000}).addTo(map);m.on('click',()=>{sel=r.id;tab='route';schedule(true)});m._h=html;markers.set(r.id,m)}
@@ -330,7 +344,7 @@ function liveHtml(){
     const where=r.ts?(s.live?'لايف الآن':ago(now-r.ts)):'لسه ما فتحش اللينك';
     return '<div class="rc'+(r.id===sel?' on':'')+'" data-sel="'+r.id+'"><div class="h"><div class="av" style="background:'+c+'">'+esc(initials(r.name))+'<span class="s '+(s.live?'live':s.rec?'rec':'')+'"></span></div><div style="flex:1"><div class="nm">'+esc(r.name)+'</div><div class="sub">'+where+' · '+dn+'/'+list.length+' نقطة · '+sold+' بيع</div></div></div>'+
       '<div class="kp"><div><b>'+spdTxt(s.spd)+'</b><small>السرعة</small></div><div><b>'+(s.trip!=null?dur(s.trip):'—')+'</b><small>مدة الرحلة</small></div><div><b>'+(s.km>0.05?s.km.toFixed(1)+' كم':'—')+'</b><small>المسافة</small></div></div>'+
-      '<div class="bar"><i style="width:'+(list.length?Math.round(dn*100/list.length):0)+'%"></i></div>'+
+      repAlerts(r,s,list)+'<div class="bar"><i style="width:'+(list.length?Math.round(dn*100/list.length):0)+'%"></i></div>'+
       '<div class="row"><button class="b '+(follow===r.id?'gold':'pri')+'" data-follow="'+r.id+'">'+(follow===r.id?'⏹ إيقاف التتبع':'🎯 تتبّع لايف')+'</button><button class="b" data-goroute="'+r.id+'">🗺 خط السير</button></div></div>'}).join('');
 }
 function routeHtml(){
@@ -341,9 +355,12 @@ function routeHtml(){
   if(d&&!d.noTraffic)h+='<div class="lg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>';
   h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.</div>';
   if(!list.length)h+='<div class="empty">مفيش نقاط للمندوب ده يوم '+D+'.</div>';
-  list.forEach((p,i)=>{const s=ST[p.status]||ST.pending,e=etaById[p.id];
+  const R=reps.get(sel),T=R&&R.trip&&R.trip.date===D?R.trip:null;
+  if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(T.end-T.start)+')':'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(now-T.start)):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
+  list.forEach((p,i)=>{const s=ST[p.status]||ST.pending,e=etaById[p.id],pl=T&&T.plan&&T.plan[p.id],dl=R?delayOf(R,p):null;
     h+='<div class="pt"><div class="h"><span class="num" style="background:'+s[1]+'">'+(i+1)+'</span><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div>'+
     (e?'<div class="m eta">🕒 وصول متوقع '+hm(e)+' (بعد '+Math.max(1,Math.round((e-now)/60000))+' د)</div>':'')+
+    (pl?'<div class="m">🎯 الميعاد وقت بداية الرحلة '+hm(pl)+(dl!=null?' · '+delayTxt(dl):'')+'</div>':'')+
     (p.addr?'<div class="m">📍 '+esc(p.addr)+'</div>':'')+(p.phone?'<div class="m">📞 '+esc(p.phone)+'</div>':'')+(p.note?'<div class="m">📝 '+esc(p.note)+'</div>':'')+
     (p.repNote?'<div class="m">💬 المندوب: '+esc(p.repNote)+'</div>':'')+(p.statusTs&&p.status!=='pending'?'<div class="m">⏰ '+hm(p.statusTs)+'</div>':'')+
     '<div class="row"><button class="b" data-up="'+p.id+'">▲</button><button class="b" data-down="'+p.id+'">▼</button><button class="b" data-fly="'+p.id+'">على الخريطة</button><button class="b" data-edit="'+p.id+'">تعديل</button><button class="b red" data-del="'+p.id+'">حذف</button></div></div>'});
