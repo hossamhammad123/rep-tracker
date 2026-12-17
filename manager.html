@@ -103,6 +103,7 @@ a{color:var(--blue2)}
 .rmk{position:relative}
 .rtm{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#e7c77a,#b8923c);color:#101c3d;font-weight:800;font-size:15px;border-radius:10px;padding:2px 10px;box-shadow:0 4px 12px rgba(0,0,0,.3);direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rtm.done{background:#16a34a;color:#fff}
+.rtm.brk{background:#f59e0b;color:#fff}
 .rpin{position:relative;width:54px;height:54px;transform:translate(-50%,-50%)}
 .ric{width:54px;height:54px;border-radius:50%;background:#fff;border:4px solid var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1;box-sizing:border-box}
 .rpin.old .ric{filter:grayscale(1);opacity:.8}
@@ -190,6 +191,7 @@ const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-dig
 const ago=ms=>{const m=Math.round(ms/60000);if(m<1)return 'دلوقتي';if(m<60)return 'من '+m+' د';const h=Math.floor(m/60);return h<24?'من '+h+' س':'من '+Math.floor(h/24)+' يوم'};
 const clk=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
 const VEH={car:['🚗','عربية'],moto:['🏍️','موتوسيكل'],walk:['🚶','ماشي']};
+const tAct=T=>Math.max(0,(T.end||T.brk||Date.now())-T.start-(T.brkMs||0));
 function tickTimers(){document.querySelectorAll('.rtm[data-ts]').forEach(e=>{if(!e.dataset.te)e.textContent='⏱ '+clk(Date.now()-+e.dataset.ts)})}
 setInterval(tickTimers,1000);
 const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'س '+(m%60)+'د':m+' د'};
@@ -251,7 +253,7 @@ function repStat(r){
   const tr=trk.get(r.id)||[],o={spd:null,trip:null,km:0,live:false,rec:false,stop:null,T:null};
   const age=r.ts?now-r.ts:Infinity;o.live=age<120000;o.rec=age<600000;
   const T=r.trip&&r.trip.date===D?r.trip:null;o.T=T;
-  if(T){o.trip=(T.end||now)-T.start;const tt=tr.filter(x=>x.ts>=T.start&&(!T.end||x.ts<=T.end));for(let i=1;i<tt.length;i++){const d=hav(tt[i-1].lat,tt[i-1].lng,tt[i].lat,tt[i].lng),dt=tt[i].ts-tt[i-1].ts;if(dt<900000&&d<20000)o.km+=d}o.km/=1000}
+  if(T){o.trip=tAct(T);const tt=tr.filter(x=>x.ts>=T.start&&(!T.end||x.ts<=T.end));for(let i=1;i<tt.length;i++){const d=hav(tt[i-1].lat,tt[i-1].lng,tt[i].lat,tt[i].lng),dt=tt[i].ts-tt[i-1].ts;if(dt<900000&&d<20000)o.km+=d}o.km/=1000}
   else if(tr.length>1){
     let si=-1;for(let i=1;i<tr.length;i++){if(hav(tr[0].lat,tr[0].lng,tr[i].lat,tr[i].lng)>150){si=i-1;break}}
     if(si>=0){o.trip=(o.rec?now:tr[tr.length-1].ts)-tr[si].ts;for(let i=si+1;i<tr.length;i++){const d=hav(tr[i-1].lat,tr[i-1].lng,tr[i].lat,tr[i].lng),dt=tr[i].ts-tr[i-1].ts;if(dt<900000&&d<20000)o.km+=d}o.km/=1000}
@@ -262,7 +264,7 @@ function repStat(r){
     if(o.spd!=null)o.spd=o.spd<3?0:Math.round(o.spd);
     let st=null;if(typeof r.still==='number')st=r.still;
     else if(tr.length>1&&r.lat!=null){let i=tr.length-1;while(i>0&&hav(tr[i-1].lat,tr[i-1].lng,r.lat,r.lng)<60)i--;if(hav(tr[i].lat,tr[i].lng,r.lat,r.lng)<60)st=tr[i].ts}
-    if(st&&now-st>=180000){o.stop=st;o.spd=0}
+    if(st&&now-st>=180000&&!(T&&T.brk)){o.stop=st;o.spd=0}
   }
   return o;
 }
@@ -271,7 +273,7 @@ function delayOf(r,p){const T=r&&r.trip&&r.trip.date===D?r.trip:null,pl=T&&T.pla
   const e=r.id===sel?etaById[p.id]:null;if(e)return e-pl;return now>pl?now-pl:null}
 function delayTxt(d){if(d==null)return '';const m=Math.round(d/60000);if(m>20)return '<span style="color:#dc2626;font-weight:800">🔴 متأخر '+dur(d)+'</span>';if(m>5)return '<span style="color:#d97706;font-weight:800">🟠 متأخر '+dur(d)+'</span>';if(m<-5)return '<span style="color:#16a34a;font-weight:800">🟢 بدري '+dur(-d)+'</span>';return '<span style="color:#16a34a;font-weight:800">🟢 في الميعاد</span>'}
 function repAlerts(r,s,list){const a=[];const T=s.T;
-  if(T)a.push(T.end?'🏁 الرحلة خلصت '+hm(T.end):'▶️ بدأ الرحلة '+hm(T.start));else a.push('<span style="color:#6b7280">⏸ لسه ما بدأش الرحلة</span>');
+  if(T)a.push(T.end?'🏁 الرحلة خلصت '+hm(T.end)+' · '+dur(tAct(T)):T.brk?'<span style="color:#b45309;font-weight:800">☕ في استراحة من '+hm(T.brk)+' ('+dur(now-T.brk)+')</span>':'▶️ بدأ الرحلة '+hm(T.start)+(T.brkMs?' · استراحات '+dur(T.brkMs):''));else a.push('<span style="color:#6b7280">⏸ لسه ما بدأش الرحلة</span>');
   if(s.stop)a.push('<span style="color:#dc2626;font-weight:800">🛑 واقف من '+hm(s.stop)+' ('+dur(now-s.stop)+')</span>');
   const nx=list.find(p=>p.status==='pending'||p.status==='arrived');const d=nx?delayOf(r,nx):null;if(d!=null)a.push(delayTxt(d)+' <small>(النقطة الجاية: '+esc(nx.name)+')</small>');
   return '<div class="m" style="margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px">'+a.map(x=>'<div>'+x+'</div>').join('')+'</div>'}
@@ -289,7 +291,7 @@ function renderMap(full){
     if(r.lat==null)return;
     const s=repStat(r),c=repColor(r.id);
     const line=[s.stop?'🛑 واقف '+dur(now-s.stop):s.spd!=null?(s.spd===0?'🛑 واقف':'🚀 '+s.spd+' كم/س'):'',s.trip!=null&&!s.T?'⏱ '+dur(s.trip):'',s.km>0.05?'🛣 '+s.km.toFixed(1)+' كم':''].filter(Boolean).join(' · ')||ago(now-r.ts);
-    const html='<div class="rpin'+(s.rec?'':' old')+'"><div class="rmk'+(s.rec?'':' old')+'" style="'+(s.rec?'border-color:'+c:'')+'">'+(s.T?'<div class="rtm'+(s.T.end?' done':'')+'" data-ts="'+s.T.start+'" data-te="'+(s.T.end||'')+'">'+(s.T.end?'🏁 '+clk(s.T.end-s.T.start):'')+'</div>':'')+'<div><b>'+esc(r.name)+'</b><small>'+line+'</small></div></div><div class="ric" style="'+(s.rec?'border-color:'+c:'')+'">'+(VEH[r.veh]||VEH.car)[0]+'</div></div>';
+    const html='<div class="rpin'+(s.rec?'':' old')+'"><div class="rmk'+(s.rec?'':' old')+'" style="'+(s.rec?'border-color:'+c:'')+'">'+(s.T?'<div class="rtm'+(s.T.end?' done':s.T.brk?' brk':'')+'" data-ts="'+(s.T.start+(s.T.brkMs||0))+'" data-te="'+(s.T.end||s.T.brk||'')+'">'+(s.T.end?'🏁 '+clk(tAct(s.T)):s.T.brk?'☕ '+clk(tAct(s.T)):'')+'</div>':'')+'<div><b>'+esc(r.name)+'</b><small>'+line+'</small></div></div><div class="ric" style="'+(s.rec?'border-color:'+c:'')+'">'+(VEH[r.veh]||VEH.car)[0]+'</div></div>';
     let m=markers.get(r.id);const fresh=!m||m._h!==html;
     if(!m){m=L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html,iconSize:null}),zIndexOffset:1000}).addTo(map);m.on('click',()=>{sel=r.id;tab='route';schedule(true)});m._h=html;markers.set(r.id,m)}
     else{if(m._h!==html){m.setIcon(L.divIcon({className:'',html,iconSize:null}));m._h=html}glide(m,[r.lat,r.lng])}
@@ -371,7 +373,7 @@ function routeHtml(){
   h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.<br><button class="b gold" id="imp" style="margin-top:8px">📥 إضافة مجموعة عملاء من شيت</button></div>';
   if(!list.length)h+='<div class="empty">مفيش نقاط للمندوب ده يوم '+D+'.</div>';
   const R=reps.get(sel),T=R&&R.trip&&R.trip.date===D?R.trip:null;
-  if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(T.end-T.start)+')':'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(now-T.start)+(T.plan&&Object.keys(T.plan).length?'<br><small>🎯 الخطة وقت البداية كانت تخلص '+hm(Math.max(...Object.values(T.plan))+STOP*60000)+' (مدة متوقعة '+dur(Math.max(...Object.values(T.plan))+STOP*60000-T.start)+')</small>':'')):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
+  if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(tAct(T))+')':(T.brk?'☕ في استراحة من '+hm(T.brk)+' · ':'')+'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(tAct(T))+(T.plan&&Object.keys(T.plan).length?'<br><small>🎯 الخطة وقت البداية كانت تخلص '+hm(Math.max(...Object.values(T.plan))+STOP*60000)+' (مدة متوقعة '+dur(Math.max(...Object.values(T.plan))+STOP*60000-T.start)+')</small>':'')):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
   list.forEach((p,i)=>{const s=ST[p.status]||ST.pending,e=etaById[p.id],pl=T&&T.plan&&T.plan[p.id],dl=R?delayOf(R,p):null;
     h+='<div class="pt"><div class="h"><span class="num" style="background:'+s[1]+'">'+(i+1)+'</span><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div>'+
     (e?'<div class="m eta">🕒 وصول متوقع '+hm(e)+' (بعد '+Math.max(1,Math.round((e-now)/60000))+' د)</div>':'')+
