@@ -73,6 +73,8 @@ header{background:linear-gradient(135deg,#101c3d,#24366e);color:#fff;padding:14p
 .tbtn:disabled{opacity:.7}
 .trow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border-radius:14px;padding:8px 10px;font-size:14px;font-weight:700}
 .trow span{flex:1}
+.trow button.brk{background:#f59e0b}
+.trow button.go{background:#16a34a}
 .trow button{border:0;border-radius:10px;background:#ef4444;color:#fff;font-weight:800;padding:8px 12px;cursor:pointer}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;padding:10px 18px;border-radius:12px;z-index:4000;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
 #toast.on{opacity:1}
@@ -157,8 +159,9 @@ function startGps(repRef){
 function renderTrip(){const el=$('#trip');if(!el)return;if(!ME){el.innerHTML='';return}
   const t=ME.trip&&ME.trip.date===today()?ME.trip:null;
   if(!t)el.innerHTML='<button class="tbtn" id="tStart">▶️ ابدأ الرحلة</button>';
-  else if(!t.end)el.innerHTML='<div class="trow"><span>⏱ الرحلة شغالة من '+hm(t.start)+' · '+durx(Date.now()-t.start)+'</span><button id="tEnd">⏹ إنهاء</button></div>';
-  else el.innerHTML='<div class="trow"><span>🏁 الرحلة خلصت: '+durx(t.end-t.start)+' ('+hm(t.start)+' ← '+hm(t.end)+')</span></div>';
+  else if(!t.end&&t.brk)el.innerHTML='<div class="trow"><span>☕ استراحة من '+hm(t.brk)+' · '+durx(Date.now()-t.brk)+'</span><button class="go" id="tRes">▶️ كمّل</button></div>';
+  else if(!t.end)el.innerHTML='<div class="trow"><span>⏱ الرحلة شغالة من '+hm(t.start)+' · '+durx(tAct(t))+'</span><button class="brk" id="tBrk">☕ استراحة</button><button id="tEnd">⏹ إنهاء</button></div>';
+  else el.innerHTML='<div class="trow"><span>🏁 الرحلة خلصت: '+durx(tAct(t))+' ('+hm(t.start)+' ← '+hm(t.end)+')</span><button class="go" id="tAgain">▶️ كمّل الرحلة</button></div>';
 }
 async function startTrip(){
   if(!me){toast('استنى لحد ما الموقع (GPS) يشتغل');return}
@@ -169,8 +172,13 @@ async function startTrip(){
     await updateDoc(doc(db,'reps',K),{trip:{date:today(),start:t0,end:null,plan}});toast('بدأت الرحلة ✓ بالتوفيق');if(navigator.vibrate)navigator.vibrate(60)}
   catch(e){toast('⚠ '+e.message);b.disabled=false;b.textContent='▶️ ابدأ الرحلة'}
 }
-async function endTrip(){if(!confirm('تنهي الرحلة؟'))return;try{await updateDoc(doc(db,'reps',K),{'trip.end':Date.now()});toast('الرحلة خلصت ✓')}catch(e){toast('⚠ '+e.message)}}
-document.addEventListener('click',e=>{if(e.target.closest('#tStart'))startTrip();else if(e.target.closest('#tEnd'))endTrip()});
+const tAct=t=>Math.max(0,(t.end||t.brk||Date.now())-t.start-(t.brkMs||0));
+async function tUpd(o,m){try{await updateDoc(doc(db,'reps',K),o);toast(m);if(navigator.vibrate)navigator.vibrate(40)}catch(e){toast('⚠ '+e.message)}}
+function breakTrip(){tUpd({'trip.brk':Date.now()},'استراحة ☕ العداد واقف')}
+function resumeTrip(){const t=ME.trip;tUpd({'trip.brk':null,'trip.brkMs':(t.brkMs||0)+(Date.now()-t.brk)},'رجعنا للرحلة ✓')}
+function againTrip(){const t=ME.trip;tUpd({'trip.end':null,'trip.brkMs':(t.brkMs||0)+(Date.now()-t.end)},'الرحلة كملت ✓')}
+async function endTrip(){if(!confirm('تنهي الرحلة؟'))return;const t=ME.trip,u={'trip.end':Date.now()};if(t&&t.brk){u['trip.brk']=null;u['trip.brkMs']=(t.brkMs||0)+(Date.now()-t.brk)}try{await updateDoc(doc(db,'reps',K),u);toast('الرحلة خلصت ✓')}catch(e){toast('⚠ '+e.message)}}
+document.addEventListener('click',e=>{if(e.target.closest('#tStart'))startTrip();else if(e.target.closest('#tEnd'))endTrip();else if(e.target.closest('#tBrk'))breakTrip();else if(e.target.closest('#tRes'))resumeTrip();else if(e.target.closest('#tAgain'))againTrip()});
 function setGps(c,t){const g=$('#gps');g.className='gps '+c;g.querySelector('span').textContent=t}
 
 /* route with traffic */
