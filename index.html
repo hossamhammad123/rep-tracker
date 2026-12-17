@@ -68,6 +68,12 @@ header{background:linear-gradient(135deg,#101c3d,#24366e);color:#fff;padding:14p
 .sc .row button{flex:1;min-height:50px;border-radius:14px;border:0;font-weight:800;cursor:pointer}
 .empty{text-align:center;color:var(--mut);padding:30px 10px;background:#fff;border-radius:18px}
 .done{background:linear-gradient(135deg,#ecfdf5,#fff);border:2px solid #86efac;border-radius:20px;padding:18px;text-align:center;font-weight:800;color:#166534}
+.trip{margin-top:12px}
+.tbtn{width:100%;min-height:54px;border:0;border-radius:14px;background:linear-gradient(135deg,#e7c77a,#b8923c);color:#101c3d;font-weight:800;font-size:18px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.tbtn:disabled{opacity:.7}
+.trow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border-radius:14px;padding:8px 10px;font-size:14px;font-weight:700}
+.trow span{flex:1}
+.trow button{border:0;border-radius:10px;background:#ef4444;color:#fff;font-weight:800;padding:8px 12px;cursor:pointer}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;padding:10px 18px;border-radius:12px;z-index:4000;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
 #toast.on{opacity:1}
 </style>
@@ -76,6 +82,7 @@ header{background:linear-gradient(135deg,#101c3d,#24366e);color:#fff;padding:14p
 <header>
   <div class="hr"><h1 id="nm">جاري التحميل…<small>EGY FILTER · تتبع المناديب</small></h1><span class="gps" id="gps"><i></i><span>الموقع…</span></span></div>
   <div class="prog"><div><b id="pTot">0</b><small>نقاط النهارده</small></div><div><b id="pDone">0</b><small>خلصت</small></div><div><b id="pSold">0</b><small>بيع</small></div></div>
+  <div class="trip" id="trip"></div>
 </header>
 <div id="msg" hidden></div>
 <div id="map"></div>
@@ -110,18 +117,19 @@ const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([30.
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
 const lyRoute=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
 let ME=null,PTS=[],MB='',me=null,fit=false,etaById={},route=null,rBusy=false,rAt=0,rKey='';
-let lastW=null,lastT=null;
+let lastW=null,lastT=null,anchor=null;
+const durx=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
 
 if(!K){$('#nm').innerHTML='اللينك ناقص<small>اطلب لينكك من المدير</small>';msg('افتح اللينك اللي المدير بعتهولك.')}
 else{
   const repRef=doc(db,'reps',K);
   onSnapshot(doc(db,'cfg','public'),s=>{MB=(s.data()||{}).mb||''},()=>{});
   onSnapshot(repRef,s=>{if(!s.exists()){$('#nm').innerHTML='اللينك مش شغال<small>اطلب لينك جديد من المدير</small>';msg('⚠ المندوب ده مش موجود. اطلب لينك جديد من المدير.');return}
-    ME=s.data();$('#nm').innerHTML=esc(ME.name)+'<small>EGY FILTER · '+today()+'</small>'},e=>msg('⚠ '+esc(e.message)));
+    ME=s.data();$('#nm').innerHTML=esc(ME.name)+'<small>EGY FILTER · '+today()+'</small>';renderTrip()},e=>msg('⚠ '+esc(e.message)));
   let dsub=null,dday='';
   const subDay=()=>{const d=today();if(d===dday)return;dday=d;if(dsub)dsub();
     dsub=onSnapshot(query(collection(db,'reps',K,'points'),where('date','==',d)),s=>{PTS=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.seq||0)-(b.seq||0));render(true)},e=>msg('⚠ '+esc(e.message)))};
-  subDay();setInterval(subDay,60000);
+  subDay();setInterval(subDay,60000);setInterval(renderTrip,30000);
   startGps(repRef);
   try{navigator.wakeLock&&navigator.wakeLock.request('screen');document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})})}catch(e){}
 }
@@ -132,10 +140,11 @@ function startGps(repRef){
     const c=p.coords;me={lat:c.latitude,lng:c.longitude,acc:c.accuracy,spd:c.speed};const t=Date.now();
     setGps('ok','الموقع شغال');msg('');
     // send live location: moved 15m+, or 30s passed (min 8s between writes)
+    if(!anchor||hav(anchor.lat,anchor.lng,me.lat,me.lng)>60)anchor={lat:me.lat,lng:me.lng,t};
     const moved=lastW?hav(lastW.lat,lastW.lng,me.lat,me.lng):1e9;
     if(!lastW||(t-lastW.t>8000&&(moved>15||t-lastW.t>30000))){
       lastW={lat:me.lat,lng:me.lng,t};
-      updateDoc(repRef,{lat:+me.lat.toFixed(6),lng:+me.lng.toFixed(6),acc:Math.round(me.acc||0),ts:t,spd:(typeof c.speed==='number'&&!isNaN(c.speed))?+c.speed.toFixed(2):null}).catch(e=>setGps('bad','تعذّر الإرسال'));
+      updateDoc(repRef,{lat:+me.lat.toFixed(6),lng:+me.lng.toFixed(6),acc:Math.round(me.acc||0),ts:t,still:anchor.t,spd:(typeof c.speed==='number'&&!isNaN(c.speed))?+c.speed.toFixed(2):null}).catch(e=>setGps('bad','تعذّر الإرسال'));
     }
     // trip trail: every 40m+ or 2 min
     const mv2=lastT?hav(lastT.lat,lastT.lng,me.lat,me.lng):1e9;
@@ -144,6 +153,24 @@ function startGps(repRef){
     render(false);
   },err=>{setGps('bad','الموقع مقفول');msg('⚠ لازم تفتح الموقع (GPS) وتسمح للمتصفح بالوصول ليه، وبعدين اعمل تحديث للصفحة. ('+esc(err.message)+')')},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
+/* trip */
+function renderTrip(){const el=$('#trip');if(!el)return;if(!ME){el.innerHTML='';return}
+  const t=ME.trip&&ME.trip.date===today()?ME.trip:null;
+  if(!t)el.innerHTML='<button class="tbtn" id="tStart">▶️ ابدأ الرحلة</button>';
+  else if(!t.end)el.innerHTML='<div class="trow"><span>⏱ الرحلة شغالة من '+hm(t.start)+' · '+durx(Date.now()-t.start)+'</span><button id="tEnd">⏹ إنهاء</button></div>';
+  else el.innerHTML='<div class="trow"><span>🏁 الرحلة خلصت: '+durx(t.end-t.start)+' ('+hm(t.start)+' ← '+hm(t.end)+')</span></div>';
+}
+async function startTrip(){
+  if(!me){toast('استنى لحد ما الموقع (GPS) يشتغل');return}
+  const b=$('#tStart');b.disabled=true;b.textContent='بيحسب خط السير…';
+  try{const stops=PTS.filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));const plan={},t0=Date.now();
+    const r=stops.length&&stops.length<40?await getRoute([{lat:me.lat,lng:me.lng}].concat(stops)):null;
+    if(r){let t=t0;r.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])plan[stops[i].id]=Math.round(t);t+=STOP*60000})}
+    await updateDoc(doc(db,'reps',K),{trip:{date:today(),start:t0,end:null,plan}});toast('بدأت الرحلة ✓ بالتوفيق');if(navigator.vibrate)navigator.vibrate(60)}
+  catch(e){toast('⚠ '+e.message);b.disabled=false;b.textContent='▶️ ابدأ الرحلة'}
+}
+async function endTrip(){if(!confirm('تنهي الرحلة؟'))return;try{await updateDoc(doc(db,'reps',K),{'trip.end':Date.now()});toast('الرحلة خلصت ✓')}catch(e){toast('⚠ '+e.message)}}
+document.addEventListener('click',e=>{if(e.target.closest('#tStart'))startTrip();else if(e.target.closest('#tEnd'))endTrip()});
 function setGps(c,t){const g=$('#gps');g.className='gps '+c;g.querySelector('span').textContent=t}
 
 /* route with traffic */
