@@ -100,7 +100,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ST={pending:['معلّقة','#7b8294'],arrived:['وصلت','#2563eb'],sold:['تم البيع','#16a34a'],nosale:['بدون طلب','#d97706'],closed:['المحل مقفول','#dc2626'],postponed:['مؤجّلة','#7c3aed']};
 const CC={low:'#22a05a',unknown:'#4b78d6',moderate:'#f59e0b',heavy:'#e11d48',severe:'#7f1d1d'};
 const REASONS={nosale:['السعر','عنده بضاعة','صاحب المحل مش موجود','مش محتاج دلوقتي','عايز يجرب الأول'],closed:['مقفول النهارده','المحل اتنقل','مقفول نهائي'],postponed:['يكلمني بكرة','بعد الضهر','الأسبوع الجاي']};
-const STOP=10;
+const STOP=5;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
 const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const hav=(a,b,c,d)=>{const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,q=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(q))};
@@ -204,7 +204,7 @@ function render(redraw){
      '<div class="m">'+(d!=null?'على بعد <b>'+dtxt(d)+'</b>':'')+(e?' · <span class="eta">توصل حوالي '+hm(e)+'</span>':'')+'</div>'+(nx.note?'<div class="m">📝 '+esc(nx.note)+'</div>':'')+
      (d!=null&&d<150&&nx.status==='pending'?'<div class="near">✅ إنت وصلت قريب من المحل، دوس "وصلت"</div>':'')+
      '<div class="acts">'+(nx.lat!=null?'<a class="nav" target="_blank" href="'+gnav(nx)+'">🧭 ابدأ الملاحة</a>':'')+(nx.phone?'<a class="call" href="tel:'+esc(nx.phone)+'">📞 اتصل</a>':'')+'</div>'+stsHtml(nx)+'</div>'}
-  if(route)h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>باقي ~'+route.km.toFixed(1)+' كم · ~'+Math.round(route.min)+' د سواقة</span></div>'+(route.nt?'':'<div class="leg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>');
+  if(route)h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>باقي ~'+route.km.toFixed(1)+' كم · ~'+Math.round(route.min)+' د سواقة · الإجمالي مع الانتظار ~'+Math.round(route.min+STOP*PTS.filter(p=>p.status==='pending'&&p.lat!=null).length)+' د</span></div>'+(route.nt?'':'<div class="leg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>');
   if(PTS.length)h+='<div class="sec">كل نقاط النهارده</div>';
   PTS.forEach((p,i)=>{if(p===nx)return;const s=ST[p.status]||ST.pending,d=me&&p.lat!=null?hav(me.lat,me.lng,p.lat,p.lng):null,e=etaById[p.id];
     h+='<div class="pt" style="border-inline-start-color:'+s[1]+'"><div class="h"><span class="num" style="background:'+s[1]+'">'+(i+1)+'</span><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div>'+
