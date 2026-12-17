@@ -2,137 +2,214 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تتبع المناديب - صفحة المندوب</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>EGY FILTER · المندوب</title>
+<link rel="manifest" href="manifest-rep.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-:root{--blue:#101c3d;--gold:#b8923c;--zone:#f8f3e6;--line:#e3d7b8;--ink:#0b0d14;--mut:#5a6275}
+:root{--blue:#101c3d;--blue2:#1b2b5c;--gold:#b8923c;--gold2:#e7c77a;--bg:#f4f5f8;--line:#e6e8ef;--ink:#111827;--mut:#6b7280;--sh:0 8px 24px rgba(16,28,61,.14)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;font:16px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:#fff}
-header{background:var(--blue);color:#fff;border-bottom:4px solid var(--gold);padding:10px 14px;display:flex;gap:10px;align-items:center}
-header h1{font-size:20px;margin:0;flex:1}
-#repMap{height:320px;direction:ltr}
-#repList{padding:10px}
-.pt{border:1px solid var(--line);border-inline-start:6px solid #888;border-radius:8px;padding:8px 10px;margin:8px 0;background:#fff}
-.pt h4{margin:0;font-size:15px;display:flex;gap:6px;align-items:center}
-.pt .n{background:var(--blue);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
-.st{display:inline-block;border-radius:5px;padding:0 8px;font-size:12px;color:#fff}
-.mut{color:var(--mut);font-size:13px}
-.stats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.stats span{background:var(--zone);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:13px}
-.mk{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.big button{min-height:48px;border:0;border-radius:8px;color:#fff;font-weight:700;font:inherit;cursor:pointer}
-.near{background:#fff3d6;border:1px solid var(--gold);border-radius:8px;padding:6px 10px;margin:6px 0}
-#gps{padding:6px 10px;font-size:14px}
-.ok{color:#067647}.bad{color:#b42318;font-weight:700}
+body{margin:0;font:16px/1.55 Cairo,system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+button,input,textarea{font:inherit;color:inherit}
+header{background:linear-gradient(135deg,#101c3d,#24366e);color:#fff;padding:14px 16px 16px;padding-top:calc(14px + env(safe-area-inset-top));border-bottom:3px solid var(--gold)}
+.hr{display:flex;align-items:center;gap:10px}
+.hr h1{font-size:19px;margin:0;flex:1;font-weight:800}
+.hr h1 small{display:block;font-size:12.5px;font-weight:600;color:var(--gold2)}
+.gps{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700}
+.gps i{width:9px;height:9px;border-radius:50%;background:#9ca3af}
+.gps.ok i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.3)}
+.gps.bad i{background:#ef4444}
+.prog{margin-top:12px;display:flex;gap:8px}
+.prog div{flex:1;background:rgba(255,255,255,.1);border-radius:12px;padding:6px 8px;text-align:center}
+.prog b{display:block;font-size:18px;line-height:1.2}
+.prog small{font-size:11.5px;color:#cbd5e1}
+#msg{margin:10px 12px 0;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;background:#fef2f2;color:#b91c1c}
+#map{height:36vh;min-height:220px;direction:ltr;margin:12px;border-radius:18px;box-shadow:var(--sh);overflow:hidden}
+.wrap{padding:0 12px 24px}
+.sec{font-weight:800;color:var(--blue);margin:14px 4px 8px}
+.next{background:#fff;border-radius:20px;box-shadow:var(--sh);padding:14px;border:2px solid var(--gold)}
+.next .lbl{color:var(--gold);font-weight:800;font-size:13px}
+.next h2{margin:2px 0 2px;font-size:21px;color:var(--blue)}
+.m{color:var(--mut);font-size:13.5px}
+.eta{color:var(--blue);font-weight:800}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.acts a,.acts button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;border-radius:14px;border:0;font-weight:800;text-decoration:none;color:#fff;font-size:15.5px;cursor:pointer}
+.nav{background:#2563eb}.call{background:#0f766e}
+.sts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.sts button{min-height:52px;border-radius:14px;border:0;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.sts button.cur{outline:3px solid #111;outline-offset:1px}
+.near{margin-top:10px;background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:12px;padding:8px 10px;font-weight:700;font-size:14px}
+.pt{background:#fff;border-radius:16px;padding:12px;margin-bottom:8px;box-shadow:0 2px 8px rgba(16,28,61,.06);border-inline-start:6px solid #9ca3af}
+.pt .h{display:flex;align-items:center;gap:8px}
+.num{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.pt .t{flex:1;font-weight:800}
+.st{border-radius:999px;padding:1px 10px;font-size:12px;color:#fff;font-weight:700;white-space:nowrap}
+.pt .more{margin-top:8px}
+.leg{display:flex;gap:10px;font-size:12px;color:var(--mut);margin:0 6px}
+.leg i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-left:4px}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:translate(-50%,-100%) rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.pin span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:13px;font-family:Cairo,sans-serif}
+.me{width:20px;height:20px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 7px rgba(37,99,235,.25);transform:translate(-50%,-50%)}
+#sheet{position:fixed;inset:0;background:rgba(10,15,30,.45);z-index:3000;display:flex;align-items:flex-end}
+.sc{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sc h3{margin:0 0 10px;color:var(--blue)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
+.chips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.sc textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.sc .row{display:flex;gap:8px;margin-top:12px}
+.sc .row button{flex:1;min-height:50px;border-radius:14px;border:0;font-weight:800;cursor:pointer}
+.empty{text-align:center;color:var(--mut);padding:30px 10px;background:#fff;border-radius:18px}
+.done{background:linear-gradient(135deg,#ecfdf5,#fff);border:2px solid #86efac;border-radius:20px;padding:18px;text-align:center;font-weight:800;color:#166534}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;padding:10px 18px;border-radius:12px;z-index:4000;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
+#toast.on{opacity:1}
 </style>
 </head>
 <body>
-<header><h1>تتبع المناديب · EGY FILTER</h1><span id="hdr"></span></header>
-<div id="gps" class="mut">جاري تحديد مكانك… اسمح للمتصفح بالوصول للموقع.</div>
-<div id="repMap"></div>
-<div id="repList"></div>
-<script>
-const API='https://script.google.com/macros/s/AKfycbycLs6nQ3RfzrS8bkcBdt8eVBFB88P2D9fdpLkxohgk8DN3fRHV1EmgNPxcv8spEC4/exec';
-const K=new URLSearchParams(location.search).get('k')||'';
-const ST={pending:['معلّقة','#7b8294'],arrived:['وصل المندوب','#2563eb'],sold:['تم البيع','#067647'],nosale:['زيارة بدون طلب','#d97706'],closed:['المحل مقفول','#b42318'],postponed:['مؤجّلة','#7a3fb0']};
+<header>
+  <div class="hr"><h1 id="nm">جاري التحميل…<small>EGY FILTER · تتبع المناديب</small></h1><span class="gps" id="gps"><i></i><span>الموقع…</span></span></div>
+  <div class="prog"><div><b id="pTot">0</b><small>نقاط النهارده</small></div><div><b id="pDone">0</b><small>خلصت</small></div><div><b id="pSold">0</b><small>بيع</small></div></div>
+</header>
+<div id="msg" hidden></div>
+<div id="map"></div>
+<div class="wrap" id="list"></div>
+<div id="sheet" hidden></div>
+<div id="toast"></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {initializeFirestore,persistentLocalCache,doc,collection,onSnapshot,query,where,updateDoc,addDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
+const db=initializeFirestore(app,{localCache:persistentLocalCache()});
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function call(o){const r=await fetch(API+'?api='+encodeURIComponent(JSON.stringify(o)));const j=await r.json();if(j.error)throw new Error(j.error);return j}
-const today=()=>new Date(Date.now()+2*3600e3).toISOString().slice(0,10);
-const dist=(a,b)=>{const R=6371e3,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-const gmaps=p=>'https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng;
-const numIcon=(n,c)=>L.divIcon({className:'',html:'<div class="mk" style="background:'+c+'">'+n+'</div>',iconSize:[26,26],iconAnchor:[13,13]});
-
-const map=L.map('repMap').setView([30.5,31],9);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const lyRoute=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
-let RS=null,me=null,lastSent=0,fit=false,sendErr=0;
-let MB='';
+const ST={pending:['معلّقة','#7b8294'],arrived:['وصلت','#2563eb'],sold:['تم البيع','#16a34a'],nosale:['بدون طلب','#d97706'],closed:['المحل مقفول','#dc2626'],postponed:['مؤجّلة','#7c3aed']};
+const CC={low:'#22a05a',unknown:'#4b78d6',moderate:'#f59e0b',heavy:'#e11d48',severe:'#7f1d1d'};
+const REASONS={nosale:['السعر','عنده بضاعة','صاحب المحل مش موجود','مش محتاج دلوقتي','عايز يجرب الأول'],closed:['مقفول النهارده','المحل اتنقل','مقفول نهائي'],postponed:['يكلمني بكرة','بعد الضهر','الأسبوع الجاي']};
 const STOP=10;
-const CC={low:'#2a9d4b',unknown:'#4b78d6',moderate:'#f59e0b',heavy:'#e11d48',severe:'#7f1d1d'};
-const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
-let etaById={},routeInfo=null,routeBusy=false,lastRouteAt=0,lastRouteKey='';
-function etaTxt(id){const e=etaById[id];return e?'🕒 وصول متوقع <b>'+hm(e)+'</b> (بعد '+Math.max(1,Math.round((e-Date.now())/60000))+' د) · ':''}
-function kmTxt(){return routeInfo?'<span>المسافة ~'+routeInfo.km.toFixed(1)+' كم</span><span>الوقت ~'+Math.round(routeInfo.min)+' د</span><span style="color:#2a9d4b">● سالك</span><span style="color:#d97706">● متوسط</span><span style="color:#e11d48">● زحمة</span>':''}
-async function mbChunk(ch){
-  try{
-    const u='https://api.mapbox.com/directions/v5/mapbox/driving-traffic/'+ch.map(p=>(+p.lng).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?geometries=geojson&overview=full&annotations=congestion&access_token='+MB;
-    const j=await (await fetch(u)).json();const r=j.routes&&j.routes[0];if(!r)return null;
-    const co=r.geometry.coordinates,cg=[].concat(...r.legs.map(l=>(l.annotation&&l.annotation.congestion)||[]));
-    const segs=[];let cur=null;
-    for(let i=0;i<co.length-1;i++){const c=cg[i]||'unknown',a=[co[i][1],co[i][0]],b=[co[i+1][1],co[i+1][0]];
-      if(cur&&cur.c===c)cur.pts.push(b);else{cur={c,pts:[a,b]};segs.push(cur)}}
-    return {segs,legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60};
-  }catch(e){return null}
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
+const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+const hav=(a,b,c,d)=>{const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,q=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(q))};
+const dtxt=d=>d<1000?Math.round(d)+' م':(d/1000).toFixed(1)+' كم';
+const gnav=p=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+p.lat+','+p.lng;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
+function msg(t){$('#msg').hidden=!t;$('#msg').innerHTML=t||''}
+
+// token: from link, or remembered on this phone
+let K=new URLSearchParams(location.search).get('k')||'';
+if(K)localStorage.setItem('repK',K);else K=localStorage.getItem('repK')||'';
+
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([30.45,31.05],9);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+const lyRoute=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
+let ME=null,PTS=[],MB='',me=null,fit=false,etaById={},route=null,rBusy=false,rAt=0,rKey='';
+let lastW=null,lastT=null;
+
+if(!K){$('#nm').innerHTML='اللينك ناقص<small>اطلب لينكك من المدير</small>';msg('افتح اللينك اللي المدير بعتهولك.')}
+else{
+  const repRef=doc(db,'reps',K);
+  onSnapshot(doc(db,'cfg','public'),s=>{MB=(s.data()||{}).mb||''},()=>{});
+  onSnapshot(repRef,s=>{if(!s.exists()){$('#nm').innerHTML='اللينك مش شغال<small>اطلب لينك جديد من المدير</small>';msg('⚠ المندوب ده مش موجود. اطلب لينك جديد من المدير.');return}
+    ME=s.data();$('#nm').innerHTML=esc(ME.name)+'<small>EGY FILTER · '+today()+'</small>'},e=>msg('⚠ '+esc(e.message)));
+  let dsub=null,dday='';
+  const subDay=()=>{const d=today();if(d===dday)return;dday=d;if(dsub)dsub();
+    dsub=onSnapshot(query(collection(db,'reps',K,'points'),where('date','==',d)),s=>{PTS=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.seq||0)-(b.seq||0));render(true)},e=>msg('⚠ '+esc(e.message)))};
+  subDay();setInterval(subDay,60000);
+  startGps(repRef);
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen');document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})})}catch(e){}
 }
-async function trafficRoute(wps){
-  if(wps.length<2||wps.length>40)return null;
-  const out={segs:[],legs:[],km:0,min:0};
-  for(let i=0;i<wps.length-1;i+=2){
-    const r=await mbChunk(wps.slice(i,i+3));if(!r)return null;
-    out.segs.push(...r.segs);out.legs.push(...r.legs);out.km+=r.km;out.min+=r.min;
-  }
-  return out;
-}
-async function updateRoute(){
-  if(!RS||!me||!MB)return;
-  const stops=RS.points.slice().sort((a,b)=>a.seq-b.seq).filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));
-  const key=stops.map(p=>p.id+p.status).join(',');
-  if(routeBusy||(key===lastRouteKey&&Date.now()-lastRouteAt<180000))return;
-  routeBusy=true;
-  try{
-    const wps=[{lat:me.lat,lng:me.lng}].concat(stops);
-    const r=stops.length?await trafficRoute(wps):null;
-    lyRoute.clearLayers();etaById={};routeInfo=null;
-    if(r){
-      r.segs.forEach(s=>L.polyline(s.pts,{color:CC[s.c]||CC.unknown,weight:6,opacity:.9}).addTo(lyRoute));
-      let t=Date.now();r.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])etaById[stops[i].id]=t;t+=STOP*60000});
-      routeInfo={km:r.km,min:r.min};
+
+function startGps(repRef){
+  if(!navigator.geolocation){setGps('bad','الجهاز مش بيدعم الموقع');return}
+  navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;me={lat:c.latitude,lng:c.longitude,acc:c.accuracy,spd:c.speed};const t=Date.now();
+    setGps('ok','الموقع شغال');msg('');
+    // send live location: moved 15m+, or 30s passed (min 8s between writes)
+    const moved=lastW?hav(lastW.lat,lastW.lng,me.lat,me.lng):1e9;
+    if(!lastW||(t-lastW.t>8000&&(moved>15||t-lastW.t>30000))){
+      lastW={lat:me.lat,lng:me.lng,t};
+      updateDoc(repRef,{lat:+me.lat.toFixed(6),lng:+me.lng.toFixed(6),acc:Math.round(me.acc||0),ts:t,spd:(typeof c.speed==='number'&&!isNaN(c.speed))?+c.speed.toFixed(2):null}).catch(e=>setGps('bad','تعذّر الإرسال'));
     }
-  }finally{routeBusy=false;lastRouteAt=Date.now();lastRouteKey=key}
+    // trip trail: every 40m+ or 2 min
+    const mv2=lastT?hav(lastT.lat,lastT.lng,me.lat,me.lng):1e9;
+    if(!lastT||(t-lastT.t>15000&&(mv2>40||t-lastT.t>120000))){lastT={lat:me.lat,lng:me.lng,t};addDoc(collection(db,'reps',K,'track'),{ts:t,lat:+me.lat.toFixed(6),lng:+me.lng.toFixed(6)}).catch(()=>{})}
+    lyMe.clearLayers();L.marker([me.lat,me.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:null})}).addTo(lyMe);
+    render(false);
+  },err=>{setGps('bad','الموقع مقفول');msg('⚠ لازم تفتح الموقع (GPS) وتسمح للمتصفح بالوصول ليه، وبعدين اعمل تحديث للصفحة. ('+esc(err.message)+')')},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+function setGps(c,t){const g=$('#gps');g.className='gps '+c;g.querySelector('span').textContent=t}
+
+/* route with traffic */
+async function mbChunk(ch){try{const u='https://api.mapbox.com/directions/v5/mapbox/driving-traffic/'+ch.map(p=>(+p.lng).toFixed(6)+','+(+p.lat).toFixed(6)).join(';')+'?geometries=geojson&overview=full&annotations=congestion&access_token='+MB;
+  const j=await (await fetch(u)).json();const r=j.routes&&j.routes[0];if(!r)return null;const co=r.geometry.coordinates,cg=[].concat(...r.legs.map(l=>(l.annotation&&l.annotation.congestion)||[]));const segs=[];let cur=null;
+  for(let i=0;i<co.length-1;i++){const c=cg[i]||'unknown',a=[co[i][1],co[i][0]],b=[co[i+1][1],co[i+1][0]];if(cur&&cur.c===c)cur.pts.push(b);else{cur={c,pts:[a,b]};segs.push(cur)}}
+  return {segs,legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60}}catch(e){return null}}
+async function osrm(w){try{const j=await (await fetch('https://router.project-osrm.org/route/v1/driving/'+w.map(p=>p.lng+','+p.lat).join(';')+'?overview=full&geometries=geojson')).json();const r=j.routes&&j.routes[0];if(!r)return null;return {segs:[{c:'unknown',pts:r.geometry.coordinates.map(c=>[c[1],c[0]])}],legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60,nt:1}}catch(e){return null}}
+async function getRoute(w){if(!MB)return osrm(w);const o={segs:[],legs:[],km:0,min:0};for(let i=0;i<w.length-1;i+=2){const r=await mbChunk(w.slice(i,i+3));if(!r)return osrm(w);o.segs.push(...r.segs);o.legs.push(...r.legs);o.km+=r.km;o.min+=r.min}return o}
+async function updateRoute(){
+  if(!me)return;const stops=PTS.filter(p=>p.lat!=null&&(p.status==='pending'||p.status==='arrived'));
+  const key=stops.map(p=>p.id+p.status).join(',');
+  if(rBusy||(key===rKey&&Date.now()-rAt<180000))return;rBusy=true;
+  try{route=stops.length&&stops.length<40?await getRoute([{lat:me.lat,lng:me.lng}].concat(stops)):null;lyRoute.clearLayers();etaById={};
+    if(route){route.segs.forEach(s=>{L.polyline(s.pts,{color:'#fff',weight:9,opacity:.9}).addTo(lyRoute);L.polyline(s.pts,{color:CC[s.c]||CC.unknown,weight:6}).addTo(lyRoute)});let t=Date.now();route.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])etaById[stops[i].id]=t;t+=STOP*60000})}
+  }finally{rBusy=false;rAt=Date.now();rKey=key}
   render(false);
 }
 
-
-function startGps(){
-  if(!navigator.geolocation){$('#gps').innerHTML='<span class="bad">⚠ الجهاز مش بيدعم تحديد المكان</span>';return}
-  navigator.geolocation.watchPosition(p=>{
-    me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
-    if(Date.now()-lastSent>12000){lastSent=Date.now();call({action:'repPing',token:K,lat:me.lat,lng:me.lng,acc:Math.round(me.acc)}).then(()=>{sendErr=0;$('#gps').innerHTML='<span class="ok">📍 مكانك بيتبعت للمدير (دقة '+Math.round(me.acc)+' م)</span>'}).catch(e=>{$('#gps').innerHTML='<span class="bad">⚠ تعذّر إرسال المكان: '+esc(e.message)+'</span>'})}
-    lyMe.clearLayers();L.circleMarker([me.lat,me.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(lyMe);
-    render(false);
-  },err=>{$('#gps').innerHTML='<span class="bad">⚠ الموقع مش متاح ('+esc(err.message)+'). فعّل الموقع واسمح للمتصفح بالوصول إليه ثم حدّث الصفحة.</span>'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
-}
-async function poll(){try{RS=await call({action:'repState',token:K,date:today()});MB=RS.mb||MB;render(true)}catch(e){$('#repList').textContent='⚠ '+e.message}}
+/* render */
+let lastH='';
 function render(redraw){
-  if(!RS)return;
-  $('#hdr').textContent=RS.me.name;
-  const pts=RS.points.slice().sort((a,b)=>a.seq-b.seq),done=pts.filter(p=>p.status!=='pending'&&p.status!=='arrived').length;
-  let h='<div class="stats"><span>اليوم: '+pts.length+' نقطة</span><span>خلصت: '+done+'</span>'+kmTxt()+'</div>';
-  pts.forEach((p,i)=>{
-    const s=ST[p.status]||ST.pending,d=me&&p.lat!=null?dist(me,p):null,near=d!=null&&d<150&&p.status==='pending';
-    h+='<div class="pt" style="border-inline-start-color:'+s[1]+'"><h4><span class="n">'+(i+1)+'</span>'+esc(p.name)+' <span class="st" style="background:'+s[1]+'">'+s[0]+'</span></h4>'+
-    '<div class="mut">'+etaTxt(p.id)+(p.phone?'<a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a> · ':'')+(d!=null?(d<1000?Math.round(d)+' م':(d/1000).toFixed(1)+' كم')+' منك · ':'')+'<a href="'+gmaps(p)+'" target="_blank">افتح في جوجل مابس</a></div>'+(p.note?'<div class="mut">📝 '+esc(p.note)+'</div>':'')+
-    (near?'<div class="near">إنت قريب من النقطة دي — دوس "وصلت"</div>':'')+
-    '<div class="big">'+Object.keys(ST).filter(k=>k!=='pending').map(k=>'<button style="background:'+ST[k][1]+(p.status===k?';outline:3px solid #000':'')+'" data-s="'+k+'" data-i="'+p.id+'">'+(k==='arrived'?'وصلت':ST[k][0])+'</button>').join('')+'</div></div>';
-  });
-  if(!pts.length)h+='<p>مفيش نقاط ليك النهارده.</p>';
-  if($('#repList').dataset.h!==h){$('#repList').innerHTML=h;$('#repList').dataset.h=h}
-  if(redraw){lyPts.clearLayers();const all=[];pts.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);L.marker([p.lat,p.lng],{icon:numIcon(i+1,(ST[p.status]||ST.pending)[1])}).addTo(lyPts)});
-    if(!fit&&all.length){map.fitBounds(all,{padding:[30,30],maxZoom:15});fit=true}}
+  const done=PTS.filter(p=>p.status!=='pending'&&p.status!=='arrived'),sold=PTS.filter(p=>p.status==='sold');
+  $('#pTot').textContent=PTS.length;$('#pDone').textContent=done.length;$('#pSold').textContent=sold.length;
+  const open=PTS.filter(p=>p.status==='pending'||p.status==='arrived'),nx=open[0];
+  let h='';
+  if(!PTS.length)h='<div class="empty">مفيش نقاط ليك النهارده 👌<br><small>أول ما المدير يضيف نقاط هتظهر هنا لوحدها.</small></div>';
+  else if(!nx)h='<div class="done">🎉 خلصت كل نقاط النهارده! ('+sold.length+' بيع من '+PTS.length+')</div>';
+  if(nx){const i=PTS.indexOf(nx),d=me&&nx.lat!=null?hav(me.lat,me.lng,nx.lat,nx.lng):null,e=etaById[nx.id];
+    h+='<div class="next"><div class="lbl">النقطة الجاية · رقم '+(i+1)+'</div><h2>'+esc(nx.name)+'</h2>'+(nx.addr?'<div class="m">📍 '+esc(nx.addr)+'</div>':'')+
+     '<div class="m">'+(d!=null?'على بعد <b>'+dtxt(d)+'</b>':'')+(e?' · <span class="eta">توصل حوالي '+hm(e)+'</span>':'')+'</div>'+(nx.note?'<div class="m">📝 '+esc(nx.note)+'</div>':'')+
+     (d!=null&&d<150&&nx.status==='pending'?'<div class="near">✅ إنت وصلت قريب من المحل، دوس "وصلت"</div>':'')+
+     '<div class="acts">'+(nx.lat!=null?'<a class="nav" target="_blank" href="'+gnav(nx)+'">🧭 ابدأ الملاحة</a>':'')+(nx.phone?'<a class="call" href="tel:'+esc(nx.phone)+'">📞 اتصل</a>':'')+'</div>'+stsHtml(nx)+'</div>'}
+  if(route)h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>باقي ~'+route.km.toFixed(1)+' كم · ~'+Math.round(route.min)+' د سواقة</span></div>'+(route.nt?'':'<div class="leg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>');
+  if(PTS.length)h+='<div class="sec">كل نقاط النهارده</div>';
+  PTS.forEach((p,i)=>{if(p===nx)return;const s=ST[p.status]||ST.pending,d=me&&p.lat!=null?hav(me.lat,me.lng,p.lat,p.lng):null,e=etaById[p.id];
+    h+='<div class="pt" style="border-inline-start-color:'+s[1]+'"><div class="h"><span class="num" style="background:'+s[1]+'">'+(i+1)+'</span><span class="t">'+esc(p.name)+'</span><span class="st" style="background:'+s[1]+'">'+s[0]+'</span></div>'+
+    '<div class="m">'+[e?'<span class="eta">🕒 '+hm(e)+'</span>':'',d!=null?dtxt(d):'',p.addr?esc(p.addr):''].filter(Boolean).join(' · ')+'</div>'+(p.repNote?'<div class="m">💬 '+esc(p.repNote)+'</div>':'')+
+    '<details class="more" data-id="'+p.id+'"><summary class="m">تغيير الحالة / ملاحة</summary><div class="acts">'+(p.lat!=null?'<a class="nav" target="_blank" href="'+gnav(p)+'">🧭 ملاحة</a>':'')+(p.phone?'<a class="call" href="tel:'+esc(p.phone)+'">📞 اتصل</a>':'')+'</div>'+stsHtml(p)+'</details></div>'});
+  if(h!==lastH){const op=[...document.querySelectorAll('details[open]')].map(d=>d.dataset.id);$('#list').innerHTML=h;lastH=h;op.forEach(i=>{const d=document.querySelector('details[data-id="'+i+'"]');if(d)d.open=true})}
+  if(redraw){lyPts.clearLayers();const all=[];PTS.forEach((p,i)=>{if(p.lat==null)return;all.push([p.lat,p.lng]);const s=ST[p.status]||ST.pending;L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:'+s[1]+'"><span>'+(i+1)+'</span></div>',iconSize:null})}).addTo(lyPts)});
+    if(me)all.push([me.lat,me.lng]);if(!fit&&all.length){map.fitBounds(all,{padding:[30,30],maxZoom:15});fit=true}rKey=''}
   updateRoute();
 }
-document.addEventListener('click',async e=>{
+function stsHtml(p){return '<div class="sts">'+['arrived','sold','nosale','closed','postponed'].map(k=>'<button class="'+(p.status===k?'cur':'')+'" style="background:'+ST[k][1]+'" data-s="'+k+'" data-i="'+p.id+'">'+(k==='arrived'?'📍 وصلت':k==='sold'?'✅ تم البيع':k==='nosale'?'🙅 بدون طلب':k==='closed'?'🔒 مقفول':'⏳ مؤجّلة')+'</button>').join('')+'</div>'}
+
+document.addEventListener('click',e=>{
   const b=e.target.closest('[data-s]');if(!b)return;
-  const k=b.dataset.s;let note;
-  if(k==='nosale'||k==='closed'||k==='postponed')note=prompt('سبب (اختياري)؟')||'';
-  b.disabled=true;
-  try{await call({action:'repStatus',token:K,id:b.dataset.i,status:k,repNote:note});await poll()}catch(x){alert('حصل خطأ: '+x.message)}
+  const k=b.dataset.s,id=b.dataset.i;
+  if(REASONS[k])return askReason(k,id);
+  setStatus(id,k,'');
 });
-if(!K){$('#repList').textContent='اللينك ناقص. اطلب لينكك من المدير.'}else{startGps();poll();setInterval(poll,8000);try{if(navigator.wakeLock)navigator.wakeLock.request('screen')}catch(e){}}
+function askReason(k,id){
+  const sh=$('#sheet');let pick='';
+  sh.innerHTML='<div class="sc"><h3>'+ST[k][0]+' · السبب؟</h3><div class="chips">'+REASONS[k].map(r=>'<button data-r="'+esc(r)+'">'+esc(r)+'</button>').join('')+'</div><textarea id="rn" rows="2" placeholder="ملاحظة (اختياري)"></textarea><div class="row"><button id="rok" style="background:'+ST[k][1]+';color:#fff">حفظ</button><button id="rno" style="background:#f1f5f9">إلغاء</button></div></div>';
+  sh.hidden=false;
+  sh.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{sh.querySelectorAll('[data-r]').forEach(y=>y.classList.remove('on'));x.classList.add('on');pick=x.dataset.r});
+  $('#rno').onclick=()=>{sh.hidden=true};
+  sh.onclick=ev=>{if(ev.target===sh)sh.hidden=true};
+  $('#rok').onclick=()=>{const n=[pick,$('#rn').value.trim()].filter(Boolean).join(' - ');sh.hidden=true;setStatus(id,k,n)};
+}
+function setStatus(id,k,note){
+  updateDoc(doc(db,'reps',K,'points',id),{status:k,statusTs:Date.now(),repNote:note||''}).catch(e=>toast('⚠ '+e.message));
+  toast('اتسجّل: '+ST[k][0]+' ✓');
+  if(navigator.vibrate)navigator.vibrate(40);
+}
 </script>
 </body>
 </html>
