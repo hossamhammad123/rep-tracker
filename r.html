@@ -107,7 +107,7 @@ let K=new URLSearchParams(location.search).get('k')||'';
 if(K)localStorage.setItem('repK',K);else K=localStorage.getItem('repK')||'';
 
 const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([30.45,31.05],9);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
 const lyRoute=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map),lyMe=L.layerGroup().addTo(map);
 let ME=null,PTS=[],MB='',me=null,fit=false,etaById={},route=null,rBusy=false,rAt=0,rKey='';
 let lastW=null,lastT=null;
