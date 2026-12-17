@@ -353,7 +353,7 @@ function routeHtml(){
   let h='<div class="sec"><select id="rsel" style="border:1px solid #e6e8ef;border-radius:10px;padding:6px 10px;font-weight:800">'+rs.map(r=>'<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select><button class="b" id="fit">عرض الكل</button></div>';
   h+='<div class="stats"><span>'+list.length+' نقطة</span><span>خلص '+dn+'</span>'+(d?'<span>~'+d.km.toFixed(1)+' كم</span><span>~'+Math.round(d.min)+' د سواقة</span>':'')+'</div>';
   if(d&&!d.noTraffic)h+='<div class="lg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>';
-  h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.</div>';
+  h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.<br><button class="b gold" id="imp" style="margin-top:8px">📥 إضافة مجموعة عملاء من شيت</button></div>';
   if(!list.length)h+='<div class="empty">مفيش نقاط للمندوب ده يوم '+D+'.</div>';
   const R=reps.get(sel),T=R&&R.trip&&R.trip.date===D?R.trip:null;
   if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(T.end-T.start)+')':'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(now-T.start)):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
@@ -383,6 +383,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='logout'){e.preventDefault();signOut(auth).then(()=>location.reload());return}
   if(ds.follow){const id=ds.follow;follow=follow===id?'':id;sel=id;routeCache.key='';schedule(true);if(follow&&window.innerWidth<760)$('#panel').classList.add('hide');return}
   if(ds.goroute){sel=ds.goroute;tab='route';fitted=false;routeCache.key='';schedule(true);return}
+  if(t.id==='imp'){importStart();return}
   if(t.id==='fit'){fitted=false;follow='';schedule(true);return}
   if(t.id==='addrep'){const n=$('#nrep').value.trim();if(!n)return toast('اكتب اسم المندوب');const id=tok();await setDoc(doc(db,'reps',id),{name:n,created:Date.now(),color:COLORS[reps.size%COLORS.length]});toast('اتضاف '+n);return}
   if(ds.copy){const u=REP_URL+ds.copy;try{await navigator.clipboard.writeText(u);toast('اتنسخ اللينك ✓')}catch(x){prompt('انسخ اللينك:',u)}return}
@@ -434,6 +435,75 @@ function showPick(place,fromClick){
   if(!fromClick)map.flyTo([place.lat,place.lng],Math.max(map.getZoom(),16));
 }
 
+/* ---------- bulk import (paste from Google Sheets / CSV) ---------- */
+const IMPF=[['name','اسم العميل',['اسم العميل','العميل','المحل','اسم المحل','الاسم','اسم','name','customer']],['phone','التليفون',['تليفون','موبايل','هاتف','رقم','phone','mobile','tel']],['loc','اللوكيشن / لينك الخريطة',['لوكيشن','اللوكيشن','location','الموقع','موقع','لينك','رابط','map','خريطة']],['lat','خط العرض (lat)',['lat','latitude','خط العرض']],['lng','خط الطول (lng)',['lng','lon','long','longitude','خط الطول']],['addr','العنوان',['العنوان','عنوان','address']],['area','المنطقة',['المنطقة','منطقة','area','المركز','مركز','الحي','حي','zone']],['note','ملاحظة',['ملاحظ','note','notes']]];
+function parseTable(txt){txt=String(txt||'').replace(/\r/g,'');const tab=txt.includes('\t'),d=tab?'\t':(txt.split('\n')[0].split(';').length>txt.split('\n')[0].split(',').length?';':',');
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];
+    if(q){if(c==='"'){if(txt[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"'&&cell==='')q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(Boolean))}
+function parseLoc(s){s=String(s||'').trim();if(!s)return null;try{s=decodeURIComponent(s)}catch(e){}
+  const m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll|destination|daddr|center)=(?:loc:)?(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d{3,})\s*[,،\s]\s*(-?\d{1,3}\.\d{3,})/);
+  if(!m)return null;let a=+m[1],b=+m[2];if(a>b&&a>32&&b<32)[a,b]=[b,a];if(Math.abs(a)>90||Math.abs(b)>180)return null;return {lat:a,lng:b}}
+function guessCols(h){const o={},used=new Set(),hl=h.map(x=>String(x).toLowerCase());
+  ['lat','lng','loc','phone','area','addr','note','name'].forEach(k=>{const kw=IMPF.find(f=>f[0]===k)[2];let best=-1;
+    for(const w of kw){const i=hl.findIndex((x,j)=>!used.has(j)&&(k==='lat'||k==='lng'?x===w||x.startsWith(w+' ')||x.includes('('+w):x.includes(w)));if(i>=0){best=i;break}}
+    if(best>=0){o[k]=best;used.add(best)}});return o}
+function orderRoute(items,start){if(items.length<3&&!start)return items;const left=items.slice(),out=[];let cur=start||left.shift();if(!start)out.push(cur);
+  while(left.length){let bi=0,bd=Infinity;left.forEach((p,i)=>{const d=hav(cur.lat,cur.lng,p.lat,p.lng);if(d<bd){bd=d;bi=i}});cur=left.splice(bi,1)[0];out.push(cur)}
+  const pts=start?[start,...out]:out,n=pts.length;let imp=true,guard=0;
+  while(imp&&guard++<50){imp=false;for(let i=(start?1:0);i<n-2;i++)for(let j=i+2;j<n-1;j++){const a=pts[i],b=pts[i+1],c=pts[j],d=pts[j+1];
+    if(hav(a.lat,a.lng,c.lat,c.lng)+hav(b.lat,b.lng,d.lat,d.lng)<hav(a.lat,a.lng,b.lat,b.lng)+hav(c.lat,c.lng,d.lat,d.lng)-1){pts.splice(i+1,j-i,...pts.slice(i+1,j+1).reverse());imp=true}}}
+  return start?pts.slice(1):pts}
+let IMP=null;
+function importStart(){
+  if(!sortedReps().length){toast('ضيف مندوب الأول');tab='reps';renderPanel();return}
+  $('#modal').innerHTML='<div class="mcard" style="width:min(640px,100%)"><h3>📥 إضافة مجموعة عملاء مرة واحدة</h3>'+
+   '<div style="color:#6b7280;font-size:13.5px">١) افتح ملف جوجل شيت وحدّد الصفوف <b>ومعاها صف العناوين</b> (اسم العميل، التليفون، اللوكيشن…) واعمل نسخ (Ctrl+C).<br>٢) الصق هنا (Ctrl+V). اللوكيشن ممكن يكون إحداثيات زي <span dir="ltr">30.04, 31.23</span> أو لينك جوجل مابس كامل.</div>'+
+   '<label>الصق الصفوف هنا<textarea id="impTxt" rows="7" style="direction:ltr;font-size:12.5px" placeholder="اسم العميل	التليفون	اللوكيشن"></textarea></label>'+
+   '<label>أو اختار ملف CSV<input type="file" id="impFile" accept=".csv,.tsv,.txt"></label>'+
+   '<div class="row"><button class="b pri" id="impGo">التالي ←</button><button class="b" id="mno">إلغاء</button></div></div>';
+  $('#modal').hidden=false;$('#mno').onclick=closeModal;$('#impTxt').focus();
+  $('#impFile').onchange=async e=>{const f=e.target.files[0];if(f)$('#impTxt').value=await f.text()};
+  $('#impGo').onclick=()=>{const rows=parseTable($('#impTxt').value);if(rows.length<2)return toast('الصق صف العناوين + صف عميل واحد على الأقل');
+    const head=rows[0],w=Math.max(...rows.map(r=>r.length));while(head.length<w)head.push('عمود '+(head.length+1));
+    IMP={head,rows:rows.slice(1),map:guessCols(head),rep:sel,date:D,area:'',opt:true,off:new Set()};importStep2()}}
+function impItems(){const m=IMP.map,g=(r,k)=>m[k]!=null?(r[m[k]]||'').trim():'';
+  return IMP.rows.map((r,i)=>{let ll=null;if(m.lat!=null&&m.lng!=null){const a=parseFloat(g(r,'lat')),b=parseFloat(g(r,'lng'));if(!isNaN(a)&&!isNaN(b))ll={lat:a,lng:b}}
+    if(!ll&&m.loc!=null)ll=parseLoc(g(r,'loc'));if(!ll)ll=parseLoc(r.find(c=>/maps|goo\.gl|@\d|\d{2}\.\d{4,}\s*,/.test(c))||'');
+    return {i,name:g(r,'name')||('عميل '+(i+1)),phone:g(r,'phone'),addr:g(r,'addr'),area:g(r,'area'),note:g(r,'note'),lat:ll?+ll.lat.toFixed(6):null,lng:ll?+ll.lng.toFixed(6):null,raw:g(r,'loc')}})}
+function importStep2(){
+  const its=impItems(),areas=[...new Set(its.map(x=>x.area).filter(Boolean))].sort();
+  const vis=its.filter(x=>!IMP.area||x.area===IMP.area),ok=vis.filter(x=>x.lat!=null&&!IMP.off.has(x.i)),bad=vis.filter(x=>x.lat==null);
+  const sel1=(k,lab)=>'<label style="margin-top:6px">'+lab+'<select data-map="'+k+'"><option value="">— مش موجود —</option>'+IMP.head.map((h,i)=>'<option value="'+i+'"'+(IMP.map[k]===i?' selected':'')+'>'+esc(h)+'</option>').join('')+'</select></label>';
+  $('#modal').innerHTML='<div class="mcard" style="width:min(720px,100%)"><h3>📥 راجع العملاء قبل الإضافة</h3>'+
+   '<details'+(IMP.map.name==null||(IMP.map.loc==null&&IMP.map.lat==null)?' open':'')+'><summary style="cursor:pointer;font-weight:700;color:#1b2b5c;margin-top:6px">⚙️ الأعمدة (اتعرفت لوحدها، غيّرها لو غلط)</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'+IMPF.map(f=>sel1(f[0],f[1])).join('')+'</div></details>'+
+   '<div style="display:grid;grid-template-columns:1fr 1fr'+(areas.length?' 1fr':'')+';gap:0 10px">'+
+   '<label>المندوب<select id="impRep">'+repOpts().map(o=>'<option value="'+o[0]+'"'+(o[0]===IMP.rep?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>'+
+   '<label>اليوم<input type="date" id="impDate" value="'+IMP.date+'"></label>'+
+   (areas.length?'<label>المنطقة<select id="impArea"><option value="">كل المناطق ('+its.length+')</option>'+areas.map(a=>'<option'+(a===IMP.area?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select></label>':'')+'</div>'+
+   '<label style="display:flex;gap:8px;align-items:center;font-weight:700;color:#111827"><input type="checkbox" id="impOpt" style="width:auto;margin:0"'+(IMP.opt?' checked':'')+'> رتّب العملاء أقصر خط سير تلقائي</label>'+
+   '<div class="stats" style="margin-top:10px"><span style="background:#ecfdf5;color:#166534">✅ '+ok.length+' هيتضافوا</span>'+(bad.length?'<span style="background:#fef2f2;color:#b91c1c">⚠ '+bad.length+' من غير لوكيشن مفهوم (مش هيتضافوا)</span>':'')+'</div>'+
+   '<div style="max-height:34vh;overflow:auto;border:1px solid #e6e8ef;border-radius:12px">'+vis.map(x=>'<label style="display:flex;gap:8px;align-items:center;margin:0;padding:7px 10px;border-bottom:1px solid #f1f2f6;color:#111827;font-weight:600'+(x.lat==null?';opacity:.55':'')+'"><input type="checkbox" data-it="'+x.i+'" style="width:auto;margin:0"'+(x.lat!=null&&!IMP.off.has(x.i)?' checked':'')+(x.lat==null?' disabled':'')+'><span style="flex:1">'+esc(x.name)+(x.area?' <small style="color:#6b7280">· '+esc(x.area)+'</small>':'')+(x.phone?' <small style="color:#6b7280">· '+esc(x.phone)+'</small>':'')+'</span><small style="color:'+(x.lat==null?'#dc2626':'#6b7280')+';direction:ltr">'+(x.lat==null?'لوكيشن مش مفهوم'+(/goo\.gl/.test(x.raw)?' (لينك مختصر)':''):x.lat.toFixed(4)+', '+x.lng.toFixed(4))+'</small></label>').join('')+'</div>'+
+   (bad.some(x=>/goo\.gl/.test(x.raw))?'<div class="m" style="font-size:12.5px;color:#b45309;margin-top:6px">💡 اللينكات المختصرة (maps.app.goo.gl) مش بتبيّن الإحداثيات. افتح اللينك وانسخ الرابط الطويل من المتصفح، أو حط الإحداثيات نفسها.</div>':'')+
+   '<div class="row"><button class="b pri" id="impSave"'+(ok.length?'':' disabled')+'>➕ إضافة '+ok.length+' عميل</button><button class="b" id="impBack">رجوع</button><button class="b" id="mno">إلغاء</button></div></div>';
+  $('#modal').hidden=false;
+  L_draft.clearLayers();ok.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:6,color:'#b8923c',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(L_draft));
+  $('#modal').querySelectorAll('[data-map]').forEach(s=>s.onchange=()=>{const v=s.value;if(v==='')delete IMP.map[s.dataset.map];else IMP.map[s.dataset.map]=+v;importStep2()});
+  $('#impRep').onchange=e=>IMP.rep=e.target.value;$('#impDate').onchange=e=>IMP.date=e.target.value||D;$('#impOpt').onchange=e=>IMP.opt=e.target.checked;
+  if($('#impArea'))$('#impArea').onchange=e=>{IMP.area=e.target.value;importStep2()};
+  $('#modal').querySelectorAll('[data-it]').forEach(c=>c.onchange=()=>{const i=+c.dataset.it;if(c.checked)IMP.off.delete(i);else IMP.off.add(i);importStep2()});
+  $('#mno').onclick=closeModal;$('#impBack').onclick=importStart;
+  $('#impSave').onclick=async()=>{const b=$('#impSave');b.disabled=true;b.textContent='جاري الإضافة…';
+    try{let list=ok.slice();const r=reps.get(IMP.rep),startPt=r&&r.lat!=null&&now-(r.ts||0)<3600e3?{lat:r.lat,lng:r.lng}:null;if(IMP.opt&&list.length>1)list=orderRoute(list,startPt);
+      const ex=await getDocs(query(collection(db,'reps',IMP.rep,'points'),where('date','==',IMP.date)));let seq=ex.docs.reduce((m,d)=>Math.max(m,d.data().seq||0),0);
+      let bt=writeBatch(db),n=0;for(const x of list){bt.set(doc(collection(db,'reps',IMP.rep,'points')),{name:x.name,addr:x.addr||x.area||'',phone:x.phone,note:x.note,date:IMP.date,lat:x.lat,lng:x.lng,seq:++seq,status:'pending',statusTs:0,repNote:'',created:Date.now()});if(++n%400===0){await bt.commit();bt=writeBatch(db)}}
+      await bt.commit();closeModal();toast('اتضاف '+list.length+' عميل ✓');sel=IMP.rep;tab='route';fitted=false;routeCache.key='';
+      if(IMP.date!==D){$('#date').value=IMP.date;$('#date').onchange({target:$('#date')})}else schedule(true)}
+    catch(x){toast('⚠ '+x.message);b.disabled=false;b.textContent='➕ إضافة'}}
+}
 /* ---------- search ---------- */
 let qt,qres=[],qk=-1;
 $('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(doGeo,380)});
