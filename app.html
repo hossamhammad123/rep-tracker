@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="45">
+<meta name="build" content="46">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=45; let updSeen=0, updLast=0;
+const BUILD=46; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1805,6 +1805,9 @@ function startChatData(){
     });
     first=false; chatBadge(); chatRefreshUI();
   },err));
+  { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>25000){ lastBeat=Date.now(); setDoc(doc(db,'chatReads',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
+    ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
+    document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat(); }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if(route==='chat'&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
 }
@@ -3153,7 +3156,7 @@ async function pushSub(ask){
 async function pushTo(emails,n){
   try{
     const c=pushCfg(); if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off'};
-    const to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self));
+    const to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self)).filter(e=>!(n.k==='chat'&&Date.now()-(+(S.rd?.[e]?.pr)||0)<100000));
     const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?1:0,ts:Date.now()}));
     const list=[], meta=[];
     for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
