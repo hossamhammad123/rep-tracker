@@ -438,7 +438,8 @@ function openOrder(id){
     ${acts.length?`<div class="card" style="margin-top:8px"><b>الخطوة الجاية</b>
       ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${ROLES[u.role]})</option>`).join('')}</select>`:''}
       ${o.status==='out'?`<label>اسم المستلم</label><input id="pv_name" placeholder="مين استلم؟"><label>صورة إثبات التسليم (اختياري)</label><input id="pv_ph" type="file" accept="image/*" capture="environment">`:''}
-      <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}">${a.label}</button>`).join('')}</div></div>`:''}
+      <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}" ${(a.to==='arrived'||a.to==='ready')&&short.length?'disabled style="opacity:.45"':''}>${a.label}</button>`).join('')}</div>
+      ${acts.some(a=>a.to==='arrived'||a.to==='ready')&&short.length?`<div class="muted" style="margin-top:4px">🔒 ${o.status==='supply'?'"وصلت المخزن"':'"جاهزة"'} مقفولة لحد ما التوريد يتستلم في المخزن (الكمية لسه مش كفاية). بعد الاستلام من 🚚 التوريد أو فاتورة مشتريات، الفاتورة بتتحول لوصلت لوحدها.</div>`:''}</div>`:''}
     ${live&&rem>0.009&&can('admin','sales','delivery','rep')?`<div class="card"><b>تسجيل دفعة</b><div class="row"><input id="pa" type="number" class="grow" value="${Math.round(rem*100)/100}"><select id="pm" style="width:auto">${Object.entries(PAYM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="t" id="pbtn">💵 سجّل</button></div>
       <div id="chqf" style="display:none" class="row"><input id="cq_no" class="grow" placeholder="رقم الشيك"><input id="cq_bank" class="grow" placeholder="البنك"><input id="cq_due" type="date" class="grow"></div></div>`:''}
     ${(o.pays||[]).length?`<div class="muted"><b>الدفعات:</b><br>${o.pays.map(payLabel).join('<br>')}</div>`:''}
@@ -471,6 +472,7 @@ function openOrder(id){
   window._mRefresh=draw; draw();
 }
 async function advance(o,to,short){
+  if((to==='arrived'||to==='ready')&&!o.stockOut&&(short||[]).length) return toast('مينفعش: الكمية في المخزن مش كفاية ('+short.map(l=>l.name+' ناقص '+(l.qty-l.av)).join('، ')+'). استلم التوريد الأول من 🚚 التوريد (✅ وصلت) أو فاتورة مشتريات.');
   const now=Date.now(), upd={status:to,[`stages.${to}`]:{ts:now,by:ME}};
   try{
     if(to==='notready') upd.missing=short.map(l=>({itemId:l.itemId,name:l.name,need:l.qty-l.av}));
