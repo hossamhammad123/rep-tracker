@@ -136,7 +136,7 @@ const isDelivered=o=>['delivered','collected'].includes(o.status)||!!o.stages?.d
 const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة', cheque:'شيك'};
 
 let U=null, ME='', P=null; // auth user, my email, my profile
-const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), chats:new Map(), reads:{}, cfg:{}};
+const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), chats:new Map(), reads:{}, cfg:{}};
 const unsubs=[];
 let route='home', ordFilter='open', draft=null;
 
@@ -204,6 +204,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
+  unsubs.push(onSnapshot(isA()?query(collection(db,'loans'),orderBy('ts','desc'),limit(1000)):query(collection(db,'loans'),where('u','==',ME)),mapL('loans','loans'),err));
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
@@ -888,7 +889,8 @@ function incomeOf(e,month){
   const man=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled);
   const manEgp=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
   const comm=Math.round(collE*rate/100*100)/100;
-  return {sal,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,abs:L.absNo,late:L.late,man,manEgp,dr,net:Math.round((sal+comm-attEgp-manEgp)*100)/100};
+  const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
+  return {ln,lnEgp,sal,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,abs:L.absNo,late:L.late,man,manEgp,dr,net:Math.round((sal+comm-attEgp-manEgp-lnEgp)*100)/100};
 }
 function incomeCard(I,e,full){
   return `<div class="card"><b>💰 ${e===ME?'دخلي':'الدخل'} الشهر ده</b>
@@ -897,9 +899,37 @@ function incomeCard(I,e,full){
    ${I.lostComm>0.009?`<tr><td class="muted">عمولة ضاعت بسبب تأخير التحصيل</td><td class="num muted">${money(I.lostComm)}</td></tr>`:''}
    <tr><td>خصم الغياب والتأخير (${I.attDays} يوم · غياب ${I.abs} · تأخير ${I.late})</td><td class="num" style="color:var(--r)">− ${money(I.attEgp)}</td></tr>
    ${I.man.map(d=>`<tr><td>خصم: ${esc(d.why||'—')} <span class="muted">(${d.kind==='days'?d.v+' يوم':'مبلغ'})</span></td><td class="num" style="color:var(--r)">− ${money(d.kind==='days'?d.v*I.dr:d.v)}</td></tr>`).join('')}
+   ${I.ln.map(x=>`<tr><td>سلفة من ${x.l.src==='comm'?'العمولة':'المرتب'}${x.n>1?` (قسط ${x.k} من ${x.n})`:''} <span class="muted">${esc(x.l.why||'')}</span></td><td class="num" style="color:var(--r)">− ${money(x.part)}</td></tr>`).join('')}
    <tr><td><b>الصافي المتوقع</b></td><td class="num"><b>${money(I.net)}</b></td></tr></table>
    <p class="muted">${I.dr?`أجر اليوم ${money(I.dr)}. `:''}الحساب تقريبي لحد آخر الشهر، والمرتب النهائي بيعتمده المدير.</p></div>`;
 }
+/* ----- salary advances (سلف) ----- */
+const addMonth=(m,k)=>{const [y,mo]=m.split('-').map(Number); const d=new Date(y,mo-1+k,1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
+function loanRows(e,month){ const out=[];
+  for(const l of S.loans.values()){ if(l.u!==e||l.st!=='approved') continue; const n=Math.max(1,+l.n||1);
+    for(let k=0;k<n;k++) if(addMonth(l.from,k)===month){ const base=Math.floor((+l.a||0)/n*100)/100; out.push({l,k:k+1,n,part:k===n-1?Math.round(((+l.a||0)-base*(n-1))*100)/100:base}); } }
+  return out; }
+const LNS={pending:'⏳ مستنية موافقة',approved:'✅ اتصرفت',rejected:'❌ اترفضت',cancelled:'اتلغت'};
+function loanForm(u){
+  const adm=isA(), us=[...S.users.values()].filter(x=>x.active!==false).sort((a,b)=>a.name.localeCompare(b.name)), m=today().slice(0,7);
+  openM(`<div class="row"><b class="grow">${adm?'💸 صرف سلفة لموظف':'💸 طلب سلفة'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   ${adm?`<label>الموظف</label><select id="ln_u">${us.map(x=>`<option value="${esc(x.id)}" ${x.id===u?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+   <div class="row"><div class="grow"><label>المبلغ</label><input id="ln_a" type="number" min="0"></div><div class="grow"><label>تتخصم من</label><select id="ln_s"><option value="sal">المرتب</option><option value="comm">العمولة</option></select></div></div>
+   <div class="row"><div class="grow"><label>تتقسط على كام شهر</label><input id="ln_n" type="number" min="1" value="1"></div><div class="grow"><label>أول شهر خصم</label><input id="ln_f" type="month" value="${m}"></div></div>
+   <div id="ln_i" class="muted"></div>
+   <label>السبب</label><input id="ln_w" placeholder="${adm?'اختياري':'مثال: ظرف طارئ'}">
+   <div class="row" style="margin-top:10px"><button class="o" id="ln_save">${adm?'💾 صرف السلفة':'📨 ابعت الطلب للمدير'}</button></div>`);
+  const info=()=>{ const a=+$('#ln_a').value||0, n=Math.max(1,+$('#ln_n').value||1); $('#ln_i').textContent=a?`هيتخصم ${money(a/n)} كل شهر لمدة ${n} شهر`:''; };
+  ['ln_a','ln_n'].forEach(i=>$('#'+i).oninput=info);
+  $('#ln_save').onclick=async()=>{ const a=+$('#ln_a').value||0; if(a<=0) return toast('اكتب مبلغ السلفة'); const why=$('#ln_w').value.trim(); if(!adm&&!why) return toast('اكتب السبب');
+    const d={u:adm?$('#ln_u').value:ME,a,src:$('#ln_s').value,n:Math.max(1,Math.min(24,+$('#ln_n').value||1)),from:$('#ln_f').value||m,why,by:ME,ts:Date.now(),st:adm?'approved':'pending',...(adm?{decidedBy:ME,decidedAt:Date.now()}:{})};
+    try{ await addDoc(collection(db,'loans'),d); log(adm?'صرف سلفة':'طلب سلفة',uname(d.u),money(a)+' · '+d.n+' شهر'); closeM(); toast(adm?'اتصرفت السلفة وهتتخصم من الدخل':'الطلب اتبعت للمدير'); }catch(e){err(e)} };
+}
+function loanTable(list,admin){
+  return list.length?`<table><tr>${admin?'<th>الموظف</th>':''}<th>المبلغ</th><th>من</th><th>التقسيط</th><th>السبب</th><th>الحالة</th>${admin?'<th></th>':''}</tr>${list.map(l=>`<tr>${admin?`<td>${esc(uname(l.u))}</td>`:''}<td class="num">${money(l.a)}</td><td>${l.src==='comm'?'العمولة':'المرتب'}</td><td>${l.n>1?`${l.n} شهور من ${esc(l.from)}`:esc(l.from)}</td><td class="muted">${esc(l.why||'')}</td><td>${LNS[l.st]||''}</td>${admin?`<td style="white-space:nowrap">${l.st==='pending'?`<button class="t s" data-lna="${l.id}|approved">صرف</button> <button class="r s" data-lna="${l.id}|rejected">رفض</button>`:l.st==='approved'?`<button class="l s" data-lna="${l.id}|cancelled">إلغاء</button>`:''}</td>`:''}</tr>`).join('')}</table>`:'<p class="muted">مفيش سلف.</p>';
+}
+function bindLoanBtns(){ document.querySelectorAll('[data-lna]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.lna.split('|'); if(st==='cancelled'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;}
+  try{ await updateDoc(doc(db,'loans',id),{st,decidedBy:ME,decidedAt:Date.now()}); const l=S.loans.get(id); log('سلفة: '+LNS[st],uname(l?.u),money(l?.a)); toast(LNS[st]); }catch(e){err(e)} }); }
 function dedForm(u,month){
   const us=[...S.users.values()].filter(x=>x.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
   openM(`<div class="row"><b class="grow">➖ توقيع خصم على موظف</b><button class="l s" onclick="closeM()">✕</button></div>
@@ -1187,6 +1217,7 @@ function vMe(){
   </div>
   ${dueCard(DUE)}
   ${incomeCard(INC,ME)}
+  <div class="card"><div class="row"><b class="grow">💸 سلفي</b><button class="o s" id="myLoan">طلب سلفة</button></div>${loanTable([...S.loans.values()].filter(l=>l.u===ME).sort((a,b)=>b.ts-a.ts).slice(0,10),false)}</div>
   <div class="card"><div class="row"><b class="grow">💼 خزينتي: معاك <span class="num" style="color:var(--o)">${money(treasury(ME).bal)}</span></b><button class="t s" id="myCol">💵 تسجيل تحصيل</button><button class="o s" id="myExp">➕ مصروف</button><button class="l s" id="myTr">كشف الخزينة</button></div>
    <div class="muted" style="margin-top:4px">${(T=>`عهدة ${money(T.adv)} + تحصيلات كاش ${money(T.col)} − مصروفات ${money(T.exp)} − سلّمته ${money(T.hand)}`)(treasury(ME))}</div></div>
   <div class="card"><div class="row"><b class="grow">✅ مهامي (${tasks.length})</b><button class="l s" onclick="go('tasks')">كل المهام</button></div>
@@ -1199,6 +1230,7 @@ function vMe(){
   if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=checkOut;
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
   if($('#notOn')) $('#notOn').onclick=async()=>{ try{ await Notification.requestPermission(); }catch(e){} vMe(); };
+  $('#myLoan').onclick=()=>loanForm(ME);
   $('#myAtt').onclick=()=>attLog(ME); $('#lvNew').onclick=leaveForm; $('#myTr').onclick=()=>treasuryView(ME); $('#myCol').onclick=()=>collectForm(ME,()=>{closeM();}); $('#myExp').onclick=()=>{ treasuryView(ME); $('#tr_exp').click(); };
   document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{draft=newDraft(); draft.customerId=b.dataset.lo; go('new');});
   document.querySelectorAll('[data-lc]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'leaves',b.dataset.lc),{status:'cancelled'}); toast('اتلغى'); }catch(e){err(e)} });
@@ -1251,9 +1283,10 @@ function vTeam(){
        return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td>${r.length}</td><td class="num">${hrs(ms)}</td><td class="num">${hrs(r.length?ms/r.length:0)}</td><td>${lv}</td><td>${bal}</td>${(()=>{const L=lateStats(u.id,teamMonth);return `<td>${L.late}</td><td>${fmtMin(L.lateMin)}</td><td>${L.absNo}</td><td><b>${L.ded} يوم</b>${L.egp?`<br>${money(L.egp)}`:''}</td>`;})()}</tr>`}).join('')}</table>
      <p class="muted">التأخير والخصم محسوبين من "⚙️ قواعد الخصم". أجر اليوم وميعاد الحضور لكل واحد بيتكتبوا في الإعدادات.</p></div>`;
   } else if(teamTab==='pay'){
-    body=`<div class="card"><div class="row"><b class="grow">💰 دخل الموظفين</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="t s" id="dedNew">➖ توقيع خصم</button><button class="l s noprint" onclick="print()">🖨️</button></div>
-     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>غياب وتأخير</th><th>خصومات</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
+    body=`<div class="card"><div class="row"><b class="grow">💰 دخل الموظفين</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="t s" id="dedNew">➖ توقيع خصم</button><button class="o s" id="lnNew">💸 صرف سلفة</button><button class="l s noprint" onclick="print()">🖨️</button></div>
+     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num">${I.lnEgp?'-'+money(I.lnEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
      <p class="muted">المرتب الشهري وأجر اليوم بيتكتبوا من ⚙️ الإعدادات ← المستخدمين. لو أجر اليوم مش مكتوب، بيتحسب المرتب ÷ 26. دوس على أي اسم تشوف التفاصيل.</p></div>
+     <div class="card"><b>💸 السلف${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} طلب مستني)`:'';})()}</b>${loanTable([...S.loans.values()].sort((a,b)=>(a.st==='pending'?0:1)-(b.st==='pending'?0:1)||b.ts-a.ts).slice(0,60),true)}</div>
      <div class="card"><b>الخصومات اللي اتوقعت في ${teamMonth}</b>${(()=>{const l=[...S.deducts.values()].filter(d=>d.month===teamMonth).sort((a,b)=>b.ts-a.ts); return l.length?`<table><tr><th>الموظف</th><th>الخصم</th><th>السبب</th><th>وقّعه</th><th></th></tr>${l.map(d=>`<tr><td>${esc(uname(d.u))}</td><td>${d.kind==='days'?d.v+' يوم ('+money(d.v*dayRateOf(d.u))+')':money(d.v)}</td><td class="muted">${esc(d.why||'')}</td><td class="muted">${esc(uname(d.by))} · ${fmtD(d.ts)}</td><td><button class="l s" data-ddel="${d.id}">إلغاء</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش خصومات.</p>';})()}</div>`;
   } else if(teamTab==='cash'){
     body=`<div class="card"><b>💼 خزاين المناديب والموظفين</b><table><tr><th>الاسم</th><th>معاه دلوقتي</th><th>تحصيلات كاش</th><th>عهدة</th><th>مصروفات</th><th>سلّم</th><th></th></tr>${us.map(u=>{const T=treasury(u.id); return (T.col||T.en.length)?`<tr data-tr="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td class="num"><b>${money(T.bal)}</b></td><td class="num">${money(T.col)}</td><td class="num">${money(T.adv)}</td><td class="num">${money(T.exp)}</td><td class="num">${money(T.hand)}</td><td>${T.pend?`<span class="pill" style="background:#FFF4E5">${T.pend} مصروف مستني</span>`:''}</td></tr>`:'';}).join('')}</table>
@@ -1263,10 +1296,10 @@ function vTeam(){
     body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}</td>
       <td style="white-space:nowrap">${l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
   }
-  $('#main').innerHTML=`<div class="chips"><span class="chip ${teamTab==='att'?'on':''}" data-tt="att">🕒 الحضور اليومي</span><span class="chip ${teamTab==='month'?'on':''}" data-tt="month">📅 ملخص الشهر</span><span class="chip ${teamTab==='lv'?'on':''}" data-tt="lv">🏖️ الإجازات${pend.length?` (${pend.length} مستني)`:''}</span><span class="chip ${teamTab==='cash'?'on':''}" data-tt="cash">💼 الخزاين</span><span class="chip ${teamTab==='pay'?'on':''}" data-tt="pay">💰 المرتبات والخصومات</span><span class="chip" id="hrRules">⚙️ قواعد الخصم</span></div>${body}`;
+  $('#main').innerHTML=`<div class="chips"><span class="chip ${teamTab==='att'?'on':''}" data-tt="att">🕒 الحضور اليومي</span><span class="chip ${teamTab==='month'?'on':''}" data-tt="month">📅 ملخص الشهر</span><span class="chip ${teamTab==='lv'?'on':''}" data-tt="lv">🏖️ الإجازات${pend.length?` (${pend.length} مستني)`:''}</span><span class="chip ${teamTab==='cash'?'on':''}" data-tt="cash">💼 الخزاين</span><span class="chip ${teamTab==='pay'?'on':''}" data-tt="pay">💰 المرتبات والخصومات${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} سلفة مستنية)`:'';})()}</span><span class="chip" id="hrRules">⚙️ قواعد الخصم</span></div>${body}`;
   $('#hrRules').onclick=hrForm; document.querySelectorAll('[data-tr]').forEach(r=>r.onclick=()=>treasuryView(r.dataset.tr)); if($('#trU')) $('#trU').onchange=e=>e.target.value&&treasuryView(e.target.value);
   document.querySelectorAll('[data-tt]').forEach(c=>c.onclick=()=>{teamTab=c.dataset.tt;vTeam()});
-  if($('#dedNew')) $('#dedNew').onclick=()=>dedForm(null,teamMonth);
+  if($('#dedNew')) $('#dedNew').onclick=()=>dedForm(null,teamMonth); if($('#lnNew')) $('#lnNew').onclick=()=>loanForm(null); bindLoanBtns();
   document.querySelectorAll('[data-inc]').forEach(r=>r.onclick=()=>{ openM(`<div class="row"><b class="grow">دخل ${esc(uname(r.dataset.inc))} · ${teamMonth}</b><button class="l s" onclick="closeM()">✕</button></div>${incomeCard(incomeOf(r.dataset.inc,teamMonth),r.dataset.inc,true)}<button class="t" id="dedU">➖ توقيع خصم عليه</button>`); $('#dedU').onclick=()=>dedForm(r.dataset.inc,teamMonth); });
   document.querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;} try{ await updateDoc(doc(db,'deducts',b.dataset.ddel),{cancelled:true,cancelledBy:ME,cancelledAt:Date.now()}); toast('اتلغى الخصم'); }catch(e){err(e)} });
   if($('#tdd')) $('#tdd').onchange=e=>{teamDay=e.target.value;vTeam()}; if($('#tmm')) $('#tmm').onchange=e=>{teamMonth=e.target.value;vTeam()};
