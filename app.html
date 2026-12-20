@@ -101,6 +101,9 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 @keyframes popin{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
 .popmsg{font-size:15px;color:var(--n);margin:3px 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .popx{background:none;color:var(--g);padding:0 4px;font-size:14px}
+.dbr{display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:6px;align-items:center;margin:5px 0;font-size:13px}.dbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbt{background:#f1efe8;border-radius:6px;height:14px;overflow:hidden}.dbt div{height:100%;border-radius:6px}.dbv{text-align:left;font-size:12px;white-space:nowrap}
+.dcol{display:flex;align-items:flex-end;gap:2px;height:170px;margin-top:8px;overflow-x:auto}.dcol div{flex:1;min-width:14px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.dcol i{display:block;width:100%;background:var(--o);border-radius:4px 4px 0 0;min-height:1px}.dcol span{font-size:10px;color:#888}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}tr.today td{background:#FFF8DC}
 </style>
 </head>
 <body>
@@ -136,7 +139,7 @@ const isDelivered=o=>['delivered','collected'].includes(o.status)||!!o.stages?.d
 const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة', cheque:'شيك'};
 
 let U=null, ME='', P=null; // auth user, my email, my profile
-const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), chats:new Map(), reads:{}, cfg:{}};
+const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), reads:{}, cfg:{}};
 const unsubs=[];
 let route='home', ordFilter='open', draft=null;
 
@@ -204,6 +207,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
+  { const pd0=addDays(today(),-62); unsubs.push(onSnapshot(can('admin','sales')?query(collection(db,'plans'),where('date','>=',pd0)):query(collection(db,'plans'),where('rep','==',ME)),mapL('plans','plans'),()=>{})); }
   unsubs.push(onSnapshot(isA()?query(collection(db,'loans'),orderBy('ts','desc'),limit(1000)):query(collection(db,'loans'),where('u','==',ME)),mapL('loans','loans'),err));
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000);
@@ -241,8 +245,8 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['reports','📊 التقارير'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='reports'? can('admin','sales','rep') : true); }
+const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
   <nav id="nav"></nav><main id="main"></main>`;
@@ -256,7 +260,7 @@ function render(){
   if(!P||!$('#main'))return;
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   $('#nav').innerHTML=visTabs().map(([k,l])=>`<a href="#${k}" class="${k===route?'on':''}">${l}</a>`).join('');
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,cal:vCal,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -1215,6 +1219,7 @@ function vMe(){
    <div class="kpi"><span>طلبياتي المفتوحة</span><b>${open}</b></div>
    <div class="kpi"><span>رصيد إجازاتي</span><b>${bal==null?'—':bal}</b><span>${taken?`أخدت ${taken} يوم السنة دي`:''}</span></div>
   </div>
+  ${myPlanCard()}
   ${dueCard(DUE)}
   ${incomeCard(INC,ME)}
   <div class="card"><div class="row"><b class="grow">💸 سلفي</b><button class="o s" id="myLoan">طلب سلفة</button></div>${loanTable([...S.loans.values()].filter(l=>l.u===ME).sort((a,b)=>b.ts-a.ts).slice(0,10),false)}</div>
@@ -1614,14 +1619,16 @@ function userForm(id){
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
    <div class="row"><div class="grow"><label>ميعاد حضوره (لو مختلف عن العام)</label><input type="time" id="u_start" value="${esc(u.start||'')}"></div><div class="grow"><label>المرتب الشهري</label><input type="number" id="u_sal" min="0" value="${payOf(id||'').salary||''}"></div><div class="grow"><label>أجر اليوم (للخصم)</label><input type="number" id="u_rate" min="0" value="${payOf(id||'').dayRate||''}"></div></div>
+   <label>حساب التتبع (المندوب في خريطة التتبع)</label><select id="u_trk"><option value="">—</option></select>
    <label>رصيد الإجازات في السنة (أيام)</label><input id="u_leave" type="number" min="0" value="${u.leaveDays??''}" placeholder="مثال: 21">
    <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label>
    <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
   $('#u_role').value=u.role;
+  getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
@@ -2059,6 +2066,166 @@ function cleanupCall(){
   CALL.local.getTracks().forEach(t=>t.stop());
   CALL=null; callBox(null);
 }
+/* ================= v14: DASHBOARD, TRACKING, VISIT PLANNER ================= */
+/* ---------- dashboard ---------- */
+let dsh=null;
+function bars(list,max,fmt,color){ max=max||Math.max(1,...list.map(x=>x.v)); return list.map(x=>`<div class="dbr"><div class="dbl" title="${esc(x.k)}">${esc(x.k)}</div><div class="dbt"><div style="width:${Math.max(1,x.v/max*100)}%;background:${color||'var(--o)'}"></div></div><div class="dbv">${fmt(x)}</div></div>`).join('')||'<p class="muted">مفيش بيانات.</p>'; }
+function vDash(){
+  const t=today(); dsh=dsh||{from:t.slice(0,8)+'01',to:t,rep:'',cat:'',brand:'',cust:'',pay:''};
+  const F=dsh, inR=ts=>{const k=dayKey(ts);return k>=F.from&&k<=F.to;}, lineF=!!(F.cat||F.brand);
+  const lineOk=l=>{ const it=S.items.get(l.itemId)||{}; return (!F.cat||it.cat===F.cat)&&(!F.brand||it.brand===F.brand); };
+  const invs=[...S.orders.values()].filter(o=>liveInv(o)&&inR(o.createdAt)&&(!F.rep||(o.rep||o.createdBy)===F.rep)&&(!F.cust||o.customerId===F.cust)&&(!F.pay||(o.pay||'cash')===F.pay)&&(!lineF||(o.lines||[]).some(lineOk)));
+  let sales=0,prof=0,miss=0,cash=0,credit=0,rem=0; const byDay={},byItem={},byRep={},byCat={},byBrand={},byCust={};
+  for(const o of invs){ const gross=(o.lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, ratio=(+o.total||0)/gross; let os=0,op=0;
+    for(const l of o.lines||[]){ if(lineF&&!lineOk(l)) continue; const it=S.items.get(l.itemId)||{}, v=lineNet(l)*ratio, c=+S.costs.get(l.itemId)?.cost||0, p=v-c*l.qty; if(!c) miss++;
+      os+=v; op+=p; const bi=byItem[l.itemId]=byItem[l.itemId]||{k:l.name,v:0,q:0,p:0}; bi.v+=v; bi.q+=l.qty; bi.p+=p;
+      const ca=it.cat||'أخرى', br=it.brand||'—'; byCat[ca]=(byCat[ca]||0)+v; byBrand[br]=(byBrand[br]||0)+v; }
+    sales+=os; prof+=op; (o.pay==='credit')?credit++:cash++; rem+=Math.max(0,dueOf(o));
+    const dk=dayKey(o.createdAt); byDay[dk]=(byDay[dk]||0)+os;
+    const r=byRep[o.rep||o.createdBy]=byRep[o.rep||o.createdBy]||{s:0,p:0,n:0,c:0}; r.s+=os; r.p+=op; r.n++;
+    const bc=byCust[o.customerId]=byCust[o.customerId]||{k:o.customerName,v:0,n:0}; bc.v+=os; bc.n++; }
+  let coll=0, ret=0;
+  for(const o of S.orders.values()){ if(!liveInv(o)) continue; if(F.rep&&(o.rep||o.createdBy)!==F.rep) continue; if(F.cust&&o.customerId!==F.cust) continue;
+    for(const p of o.pays||[]) if(p.chq?.st!=='bounced'&&inR(p.ts)){ coll+=+p.a||0; const r=byRep[o.rep||o.createdBy]; if(r) r.c+=+p.a||0; }
+    for(const r of o.returns||[]) if(inR(r.ts)) ret+=+r.total||0; }
+  const days=[]; { let d=F.from; let g=0; while(d<=F.to&&g<400){ days.push(d); d=addDays(d,1); g++; } }
+  const monthly=days.length>62, series=monthly?Object.entries(days.reduce((m,d)=>{m[d.slice(0,7)]=(m[d.slice(0,7)]||0)+(byDay[d]||0);return m;},{})):days.map(d=>[d,byDay[d]||0]);
+  const smax=Math.max(1,...series.map(x=>x[1]));
+  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
+  const cats=[...new Set([...S.items.values()].map(i=>i.cat).filter(Boolean))].sort(), brands=[...new Set([...S.items.values()].map(i=>i.brand).filter(Boolean))].sort();
+  const custs=[...S.custs.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const sel=(id,cur,opts,all)=>`<select id="${id}"><option value="">${all}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const q=(f,to,l)=>`<button class="l s" data-dq="${f}|${to}">${l}</button>`, y=addDays(t,-1), m1=t.slice(0,8)+'01', lm=addMonth(t.slice(0,7),-1);
+  const top=(o,n=10)=>Object.values(o).sort((a,b)=>b.v-a.v).slice(0,n);
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">📊 داشبورد المبيعات</b><button class="l s noprint" onclick="print()">🖨️</button></div>
+   <div class="row"><div class="grow"><label>من</label><input type="date" id="df" value="${F.from}"></div><div class="grow"><label>إلى</label><input type="date" id="dt" value="${F.to}"></div></div>
+   <div class="row" style="margin-top:6px">${q(t,t,'النهارده')}${q(y,y,'امبارح')}${q(addDays(t,-6),t,'آخر 7 أيام')}${q(m1,t,'الشهر ده')}${q(lm+'-01',addDays(m1,-1),'الشهر اللي فات')}${q(t.slice(0,4)+'-01-01',t,'السنة دي')}</div>
+   <div class="row" style="margin-top:6px"><div class="grow"><label>البائع</label>${sel('d_rep',F.rep,reps.map(u=>[u.id,u.name]),'الكل')}</div><div class="grow"><label>النوع</label>${sel('d_cat',F.cat,cats.map(c=>[c,c]),'الكل')}</div><div class="grow"><label>الماركة</label>${sel('d_brand',F.brand,brands.map(c=>[c,c]),'الكل')}</div>
+    <div class="grow"><label>العميل</label>${sel('d_cust',F.cust,custs.map(c=>[c.id,c.name]),'الكل')}</div><div class="grow"><label>الدفع</label>${sel('d_pay',F.pay,[['cash','كاش'],['credit','آجل']],'الكل')}</div></div></div>
+  <div class="kpis">
+   <div class="kpi"><span>المبيعات${lineF?' (للأصناف المختارة)':''}</span><b class="num">${money(sales)}</b><span>${invs.length} فاتورة</span></div>
+   <div class="kpi"><span>متوسط الفاتورة</span><b class="num">${money(invs.length?sales/invs.length:0)}</b></div>
+   ${isA()?`<div class="kpi"><span>مجمل الربح</span><b class="num">${money(prof)}</b><span>${sales?(prof/sales*100).toFixed(1)+'%':''}${miss?` · ${miss} بند من غير تكلفة`:''}</span></div>`:''}
+   <div class="kpi"><span>المرتجعات</span><b class="num">${money(ret)}</b></div>
+   <div class="kpi"><span>التحصيل في الفترة</span><b class="num">${money(coll)}</b></div>
+   <div class="kpi"><span>الباقي على الفواتير دي</span><b class="num">${money(rem)}</b></div>
+   <div class="kpi"><span>كاش / آجل</span><b>${cash} / ${credit}</b></div></div>
+  <div class="card"><b>المبيعات ${monthly?'بالشهر':'باليوم'}</b><div class="dcol">${series.map(([k,v])=>`<div title="${k}: ${money(v)}"><i style="height:${v/smax*100}%"></i><span>${monthly?k.slice(5):k.slice(8)}</span></div>`).join('')}</div></div>
+  <div class="dgrid">
+   <div class="card"><b>أكتر الأصناف</b>${bars(top(byItem),0,x=>`${money(x.v)}<br><span class="muted">${x.q} قطعة${isA()?` · ربح ${money(x.p)}`:''}</span>`)}</div>
+   <div class="card"><b>البائعين</b>${bars(Object.entries(byRep).map(([e,r])=>({k:uname(e),v:r.s,...r})).sort((a,b)=>b.v-a.v),0,x=>`${money(x.v)}<br><span class="muted">${x.n} فاتورة · محصّل ${money(x.c)}${isA()?` · ربح ${money(x.p)}`:''}</span>`,'var(--t)')}</div>
+   <div class="card"><b>حسب النوع</b>${bars(Object.entries(byCat).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v),0,x=>money(x.v),'#14213D')}</div>
+   <div class="card"><b>حسب الماركة</b>${bars(Object.entries(byBrand).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v).slice(0,12),0,x=>money(x.v),'#C9A227')}</div>
+   <div class="card"><b>أكبر العملاء</b>${bars(top(byCust),0,x=>`${money(x.v)}<br><span class="muted">${x.n} فاتورة</span>`,'#6c8ebf')}</div></div>`;
+  $('#df').onchange=e=>{F.from=e.target.value;vDash();}; $('#dt').onchange=e=>{F.to=e.target.value;vDash();};
+  [['d_rep','rep'],['d_cat','cat'],['d_brand','brand'],['d_cust','cust'],['d_pay','pay']].forEach(([i,k])=>$('#'+i).onchange=e=>{F[k]=e.target.value;vDash();});
+  document.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>{[F.from,F.to]=b.dataset.dq.split('|');vDash();});
+}
+
+/* ---------- tracking ---------- */
+const parseLL=s=>{ s=String(s||''); let m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d{2,})\s*,\s*(-?\d{1,3}\.\d{2,})/);
+  if(!m) return null; const lat=+m[1], lng=+m[2]; return (Math.abs(lat)<=90&&Math.abs(lng)<=180)?{lat,lng}:null; };
+const trkOf=e=>(S.pay.get(e)||{}).trk||'';
+function vTrack(){
+  const us=[...S.users.values()].filter(u=>u.active!==false&&['rep','delivery','sales'].includes(u.role));
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🗺️ تتبع المناديب</b><a class="l s" href="manager.html" target="_blank" style="text-decoration:none">فتح في صفحة لوحدها ↗</a></div>
+   <div class="muted">${us.map(u=>`${esc(u.name)}: ${trkOf(u.id)?'✅ مربوط':'<span style="color:var(--r)">مش مربوط</span>'}`).join(' · ')||''} · الربط من ⚙️ الإعدادات ← المستخدمين ← "حساب التتبع".</div></div>
+   <iframe src="manager.html" style="width:100%;height:calc(100vh - 190px);min-height:480px;border:0;border-radius:14px;background:#eee" allow="geolocation"></iframe>`;
+}
+
+/* ---------- visit planner ---------- */
+const PL0={act:14,inact:30,actDays:60,cap:{},areas:{}};
+const plCfg=()=>({...PL0,...(S.cfg.plan||{})});
+let plTab='plan', plRep='', plMonth=null;
+function custRep(c){ return c.rep||plCfg().areas[c.area||'']||''; }
+function lastBuy(cid){ let m=''; for(const o of S.orders.values()) if(o.customerId===cid&&liveInv(o)){ const d=dayKey(o.createdAt); if(d>m) m=d; } return m; }
+function custClass(c,t){ const lb=lastBuy(c.id), C=plCfg(); if(!lb) return {k:'new',f:+C.inact,l:'متوقع'}; return (dayDiff(lb,t)<=+C.actDays)?{k:'act',f:+C.act,l:'نشط'}:{k:'inact',f:+C.inact,l:'مش نشط'}; }
+const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const workDay=d=>{ const H=hrCfg(), dow=new Date(d+'T12:00:00').getDay(); return !(H.off||[]).includes(dow)&&!(H.hol||[]).includes(d); };
+function planRepUsers(){ return [...S.users.values()].filter(u=>u.active!==false&&['rep','sales'].includes(u.role)).sort((a,b)=>a.name.localeCompare(b.name)); }
+async function genPlan(rep,from,to){
+  const C=plCfg(), cap=+(C.cap||{})[rep]||8, t=today();
+  const cs=[...S.custs.values()].filter(c=>custRep(c)===rep);
+  if(!cs.length) return toast('مفيش عملاء متوزعين على المندوب ده (من الإعدادات: المنطقة ← المندوب)',5000);
+  const lastPlan={}; for(const p of S.plans.values()) if(p.rep===rep&&p.date<from) for(const x of p.list||[]) if((lastPlan[x.cid]||'')<p.date) lastPlan[x.cid]=p.date;
+  const due={}, cls={}; for(const c of cs){ cls[c.id]=custClass(c,t); const last=[lastBuy(c.id),lastPlan[c.id]||''].sort().pop(); due[c.id]=last?addDays(last,cls[c.id].f):from; }
+  const b=writeBatch(db); let days=0, visits=0, skipped=0;
+  for(let d=from; d<=to; d=addDays(d,1)){ if(!workDay(d)) continue; const id=rep+'_'+d, ex=S.plans.get(id); if(ex?.sent){ skipped++; for(const x of ex.list||[]) due[x.cid]=addDays(d,cls[x.cid]?.f||30); continue; }
+    let pool=cs.filter(c=>due[c.id]<=d).sort((a,b)=>due[a.id].localeCompare(due[b.id])); const pick=[];
+    while(pool.length&&pick.length<cap){ const area=pool[0].area||''; const same=pool.filter(c=>(c.area||'')===area); for(const c of same){ if(pick.length>=cap) break; pick.push(c); } pool=pool.filter(c=>!pick.includes(c)); }
+    for(const c of pick) due[c.id]=addDays(d,cls[c.id].f);
+    if(!pick.length&&!ex) continue;
+    b.set(doc(db,'plans',id),{rep,date:d,list:pick.map(c=>({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:cls[c.id].k})),by:ME,ts:Date.now(),sent:false}); days++; visits+=pick.length; }
+  try{ await b.commit(); log('توليد خطة زيارات',uname(rep),from+' → '+to); toast(`اتعملت الخطة: ${days} يوم، ${visits} زيارة${skipped?` (${skipped} يوم اتبعت قبل كده ماتغيرش)`:''}`,5000); }catch(e){err(e)}
+}
+function routeOrder(pts){ if(pts.length<3) return pts; const out=[pts[0]], rest=pts.slice(1); while(rest.length){ const l=out[out.length-1]; let bi=0,bd=1e18; rest.forEach((p,i)=>{const d=(p.lat-l.lat)**2+(p.lng-l.lng)**2; if(d<bd){bd=d;bi=i;}}); out.push(rest.splice(bi,1)[0]); } return out; }
+async function sendPlan(p){
+  const trk=trkOf(p.rep); if(!trk) return toast('المندوب ده مش مربوط بحساب تتبع. اربطه من الإعدادات ← المستخدمين.',5000);
+  const withLL=[], noLL=[]; for(const x of p.list||[]){ const c=S.custs.get(x.cid)||{}; const ll=parseLL(c.loc); ll?withLL.push({...x,...ll,addr:c.addr||c.area||''}):noLL.push(x.name); }
+  if(!withLL.length) return toast('مفيش ولا عميل في اليوم ده عنده لوكيشن فيه إحداثيات.',5000);
+  try{ const ex=await getDocs(query(collection(db,'reps',trk,'points'),where('date','==',p.date))); let seq=ex.docs.reduce((m,d)=>Math.max(m,d.data().seq||0),0);
+    const have=new Set(ex.docs.map(d=>d.data().cid).filter(Boolean)); const b=writeBatch(db); const ids=[];
+    for(const x of routeOrder(withLL)){ if(have.has(x.cid)) continue; const r=doc(collection(db,'reps',trk,'points')); ids.push(r.id);
+      b.set(r,{name:x.name,addr:x.addr,phone:x.phone||'',note:'خطة الزيارات',date:p.date,lat:x.lat,lng:x.lng,seq:++seq,status:'pending',statusTs:0,repNote:'',created:Date.now(),cid:x.cid}); }
+    b.update(doc(db,'plans',p.id),{sent:true,sentAt:Date.now(),sentBy:ME}); await b.commit(); log('إرسال خطة لخط السير',uname(p.rep),p.date+' · '+ids.length);
+    toast(`اتبعت ${ids.length} زيارة لخط سير المندوب${noLL.length?`. ${noLL.length} عميل من غير لوكيشن: ${noLL.slice(0,4).join('، ')}`:''}`,7000); }catch(e){err(e)}
+}
+const PST={pending:'⏳ لسه',arrived:'📍 وصل',sold:'✅ باع',nosale:'❌ مباعش',closed:'🔒 مقفول',postponed:'↪️ اتأجل'};
+async function planDay(id){
+  const draw=async()=>{ const p=S.plans.get(id); if(!p){closeM();return;} let st={};
+    if(p.sent&&trkOf(p.rep)&&isA()){ try{ const s=await getDocs(query(collection(db,'reps',trkOf(p.rep),'points'),where('date','==',p.date))); s.docs.forEach(d=>{const x=d.data(); if(x.cid) st[x.cid]=x.status;}); }catch(e){} }
+    const ed=can('admin','sales')&&!p.sent;
+    openM(`<div class="row"><b class="grow">🗓️ ${esc(uname(p.rep))} · ${esc(p.date)}</b><button class="l s" onclick="closeM()">✕</button></div>
+     ${p.sent?'<div class="ok">اتبعتت لخط سير المندوب.</div>':''}
+     <table><tr><th>#</th><th>العميل</th><th>المنطقة</th><th>التصنيف</th><th>${p.sent?'الحالة':''}</th></tr>${(p.list||[]).map((x,k)=>{const c=S.custs.get(x.cid)||{}; return `<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.phone||'')}${parseLL(c.loc)?' · 📍':' · <span style="color:var(--r)">من غير لوكيشن</span>'}</span></td><td>${esc(x.area)}</td><td>${({act:'نشط',inact:'مش نشط',new:'متوقع'})[x.cls]||''}</td><td>${p.sent?(PST[st[x.cid]]||'—'):ed?`<button class="l s" data-px="${k}">✕</button>`:''}</td></tr>`;}).join('')}</table>
+     ${ed?`<label>إضافة عميل</label><input id="pd_q" placeholder="اسم العميل"><div class="res" id="pd_r"></div>`:''}
+     <div class="row" style="margin-top:8px">${isA()&&!p.sent?'<button class="o" id="pd_send">📤 ابعت لخط سير المندوب</button>':''}${p.sent&&isA()?'<button class="l" id="pd_resend">📤 ابعت تاني (يضيف الجديد بس)</button>':''}</div>`);
+    document.querySelectorAll('[data-px]').forEach(b=>b.onclick=async()=>{ const list=[...p.list]; list.splice(+b.dataset.px,1); try{ await updateDoc(doc(db,'plans',id),{list}); }catch(e){err(e)} });
+    if($('#pd_q')) $('#pd_q').oninput=()=>{ $('#pd_r').innerHTML=searchCusts($('#pd_q').value).slice(0,8).map(c=>`<div data-pa="${c.id}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.area||'')}</span></div>`).join('');
+      document.querySelectorAll('[data-pa]').forEach(d=>d.onclick=async()=>{ const c=S.custs.get(d.dataset.pa); try{ await updateDoc(doc(db,'plans',id),{list:[...(p.list||[]),{cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:custClass(c,today()).k}]}); }catch(e){err(e)} }); };
+    if($('#pd_send')) $('#pd_send').onclick=()=>sendPlan(p); if($('#pd_resend')) $('#pd_resend').onclick=()=>sendPlan(p);
+  };
+  window._mRefresh=draw; draw();
+}
+function vPlan(){
+  plMonth=plMonth||today().slice(0,7); const reps=planRepUsers(); if(!plRep&&reps[0]) plRep=P.role==='rep'?ME:reps[0].id; if(P.role==='rep') plRep=ME;
+  const C=plCfg(), adm=can('admin','sales');
+  let body='';
+  if(plTab==='set'&&isA()){
+    const areas=[...new Set([...S.custs.values()].map(c=>c.area||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    const cnt={}; for(const c of S.custs.values()){ const r=custRep(c)||'—'; cnt[r]=(cnt[r]||0)+1; }
+    body=`<div class="card"><b>⚙️ إعدادات الخطة</b>
+      <div class="row"><div class="grow"><label>العميل النشط يتزار كل (يوم)</label><input id="pl_act" type="number" min="1" value="${C.act}"></div><div class="grow"><label>غير النشط / المتوقع كل (يوم)</label><input id="pl_inact" type="number" min="1" value="${C.inact}"></div><div class="grow"><label>يعتبر نشط لو اشترى في آخر (يوم)</label><input id="pl_ad" type="number" min="1" value="${C.actDays}"></div></div>
+      <p class="muted">الإجازات والأجازات الرسمية بتتاخد من "⚙️ قواعد الخصم" في الفريق.</p>
+      <b>عدد الزيارات في اليوم لكل مندوب</b><table>${reps.map(u=>`<tr><td>${esc(u.name)} <span class="muted">(${cnt[u.id]||0} عميل)</span></td><td><input type="number" min="1" data-cap="${esc(u.id)}" value="${+(C.cap||{})[u.id]||8}" style="width:80px"></td></tr>`).join('')}</table>
+      <b>المنطقة ← المندوب</b>${areas.length?`<table>${areas.map(a=>`<tr><td>${esc(a)} <span class="muted">(${[...S.custs.values()].filter(c=>(c.area||'')===a).length})</span></td><td><select data-ar="${esc(a)}"><option value="">—</option>${reps.map(u=>`<option value="${esc(u.id)}" ${(C.areas||{})[a]===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش مناطق في بيانات العملاء.</p>'}
+      ${cnt['—']?`<p class="muted" style="color:var(--r)">${cnt['—']} عميل لسه مش متوزعين على مندوب.</p>`:''}
+      <button class="o" id="pl_save" style="margin-top:8px">💾 حفظ</button></div>`;
+  } else {
+    const [y,m]=plMonth.split('-').map(Number), n=new Date(y,m,0).getDate(); const rows=[];
+    for(let d=1;d<=n;d++){ const ds=`${plMonth}-${String(d).padStart(2,'0')}`; const p=S.plans.get(plRep+'_'+ds); rows.push({ds,p,wd:workDay(ds)}); }
+    const tot=rows.reduce((s,r)=>s+(r.p?.list?.length||0),0), myC=[...S.custs.values()].filter(c=>custRep(c)===plRep);
+    const cl={act:0,inact:0,new:0}; myC.forEach(c=>cl[custClass(c,today()).k]++);
+    body=`<div class="card"><div class="row">${P.role!=='rep'?`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span>
+       ${adm?`<button class="t s" id="pl_gen">⚡ ولّد خطة الشهر</button>`:''}</div>
+      <div class="muted" style="margin-top:6px">${myC.length} عميل (نشط ${cl.act} · مش نشط ${cl.inact} · متوقع ${cl.new}) · ${tot} زيارة في الشهر · ${+(C.cap||{})[plRep]||8} زيارة في اليوم</div></div>
+     <div class="card"><table><tr><th>اليوم</th><th>الزيارات</th><th>المناطق</th><th></th></tr>${rows.map(r=>`<tr ${r.p?`data-pd="${esc(r.p.id)}" style="cursor:pointer"`:''} class="${r.ds===today()?'today':''}"><td>${new Date(r.ds+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric'})}</td><td>${r.wd?(r.p?`<b>${r.p.list.length}</b>`:'—'):'<span class="muted">إجازة</span>'}</td><td class="muted">${r.p?esc([...new Set(r.p.list.map(x=>x.area))].join('، ')):''}</td><td>${r.p?.sent?'📤 اتبعتت':''}</td></tr>`).join('')}</table>
+     <p class="muted">العميل النشط بيتزار كل ${C.act} يوم، والباقي كل ${C.inact} يوم، من آخر فاتورة أو آخر زيارة. دوس على أي يوم تعدّل عملاءه أو تبعته لخط سير المندوب.</p></div>`;
+  }
+  $('#main').innerHTML=`${isA()?`<div class="chips"><span class="chip ${plTab==='plan'?'on':''}" data-pt="plan">🗓️ الخطة</span><span class="chip ${plTab==='set'?'on':''}" data-pt="set">⚙️ الإعدادات</span></div>`:''}${body}`;
+  document.querySelectorAll('[data-pt]').forEach(c=>c.onclick=()=>{plTab=c.dataset.pt;vPlan();});
+  if($('#pl_rep')) $('#pl_rep').onchange=e=>{plRep=e.target.value;vPlan();}; if($('#pl_m')) $('#pl_m').onchange=e=>{plMonth=e.target.value;vPlan();};
+  document.querySelectorAll('[data-pd]').forEach(r=>r.onclick=()=>planDay(r.dataset.pd));
+  if($('#pl_gen')) $('#pl_gen').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد؟ الأيام اللي ماتبعتتش هتتعمل من جديد';return;} const t=today(), from=plMonth===t.slice(0,7)?t:plMonth+'-01', [y,m]=plMonth.split('-').map(Number); genPlan(plRep,from,`${plMonth}-${String(new Date(y,m,0).getDate()).padStart(2,'0')}`); };
+  if($('#pl_save')) $('#pl_save').onclick=async()=>{ const cap={}, areas={}; document.querySelectorAll('[data-cap]').forEach(i=>cap[i.dataset.cap]=+i.value||8); document.querySelectorAll('[data-ar]').forEach(s=>{ if(s.value) areas[s.dataset.ar]=s.value; });
+    try{ await setDoc(doc(db,'settings','plan'),{act:+$('#pl_act').value||14,inact:+$('#pl_inact').value||30,actDays:+$('#pl_ad').value||60,cap,areas}); log('إعدادات خطة الزيارات',''); toast('اتحفظت'); }catch(e){err(e)} };
+}
+function myPlanCard(){
+  const p=S.plans.get(ME+'_'+today()); const trk=trkOf(ME);
+  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${p.list.length})`:''}</b>${trk?`<a class="t s" href="index.html?k=${encodeURIComponent(trk)}" target="_blank" style="text-decoration:none">🗺️ افتح خط السير</a>`:''}</div>
+   ${p&&p.list.length?`<table>${p.list.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.area)}</span></td><td>${x.phone?`<a class="chip" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
+}
+
 </script>
 </body>
 </html>
