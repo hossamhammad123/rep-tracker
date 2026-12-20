@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="41">
+<meta name="build" content="42">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -126,6 +126,15 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .clocal{position:absolute;width:120px;height:160px;object-fit:cover;left:10px;bottom:10px;border-radius:12px;border:2px solid #fff;transform:scaleX(-1)}
 .cbtns{justify-content:center;gap:14px}.callbig{width:62px;height:62px;border-radius:50%;font-size:24px;padding:0}
 .callring{margin:auto;text-align:center}
+#callUI.ph{background:linear-gradient(180deg,#1F2F55 0%,#0F1729 70%)}
+.phone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0 20px;text-align:center}
+.phone .pav{width:128px;height:128px;border-radius:50%;background:#33466E;font-size:56px;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 0 0 10px rgba(255,255,255,.05),0 0 0 22px rgba(255,255,255,.03)}
+.phone h2{font-size:28px;margin:18px 0 4px}.phone .pst{color:#B8C3DB;font-size:17px}
+.pgrid{display:grid;grid-template-columns:repeat(3,84px);gap:22px 26px;justify-content:center;margin:20px 0}
+.pb{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:#DDE4F2}
+.pb button{width:68px;height:68px;border-radius:50%;font-size:26px;padding:0;background:rgba(255,255,255,.14);color:#fff;border:0}.pb button.on{background:#fff;color:#0F1729}
+.pend button{width:74px;height:74px;border-radius:50%;background:#E5483B;color:#fff;font-size:30px;border:0}
+#callUI.min .phone{display:none}#callUI.min #cEnd2{display:inline-block!important}
 
 .recbar{align-items:center}.recdot{width:12px;height:12px;border-radius:50%;background:var(--r);animation:recb 1s infinite}
 @keyframes recb{50%{opacity:.2}}
@@ -158,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=41; let updSeen=0, updLast=0;
+const BUILD=42; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2204,6 +2213,27 @@ function setupCall(id,d,local){
   CALL.unsubDoc=onSnapshot(doc(db,'calls',id),x=>{ if(!CALL||CALL.id!==id||!x.exists()) return; CALL.doc={id,...x.data()}; onCallDoc(CALL.doc); },e=>console.error(e));
   drawCall(); CALL.tick=setInterval(callTick,1000);
 }
+function vmPrompt(chatId,who,why){
+  if(CALL||!S.chats.get(chatId)) return; let rec=null, stream=null, t0=0, iv=null, mode='send', parts=[];
+  openM(`<div class="row"><b class="grow">📩 ${esc(why)}${who?' · '+esc(who):''}</b><button class="l s" id="vmX">✕</button></div><p class="muted">تحب تسيب رسالة صوتية في الشات؟</p>
+   <div class="row" style="justify-content:center;gap:12px"><button class="o" id="vmGo" style="padding:14px 22px;font-size:17px">🎤 ابدأ التسجيل</button></div><div id="vmT" class="center num" style="font-size:22px;margin-top:10px"></div>`);
+  const stop=m=>{ mode=m; if(rec&&rec.state!=='inactive') rec.stop(); else { cleanup(); closeM(); } };
+  const cleanup=()=>{ clearInterval(iv); if(stream) stream.getTracks().forEach(t=>t.stop()); };
+  $('#vmX').onclick=()=>stop('cancel');
+  $('#vmGo').onclick=async()=>{
+    if(rec){ return stop('send'); }
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder) return toast('التسجيل مش مدعوم على المتصفح ده',4000);
+    try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }catch(e){ return toast('لازم تسمح للمايك'); }
+    const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+    try{ rec=new MediaRecorder(stream,mt?{mimeType:mt,audioBitsPerSecond:32000}:undefined); }catch(e){ rec=new MediaRecorder(stream); }
+    rec.ondataavailable=e=>{ if(e.data&&e.data.size) parts.push(e.data); };
+    rec.onstop=async()=>{ cleanup(); const dur=Math.round((Date.now()-t0)/1000); closeM(); if(mode==='cancel'||dur<1) return;
+      const blob=new Blob(parts,{type:(rec.mimeType||mt||'audio/webm').split(';')[0]}); const data=await new Promise(r=>{const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob);});
+      if(data.length>950000) return toast('الرسالة طويلة قوي',4000); toast('📩 بتتبعت...'); await sendMsg({k:'voice',voice:data,dur,t:''},chatId); };
+    t0=Date.now(); rec.start(1000); $('#vmGo').textContent='⬆️ ابعت'; 
+    iv=setInterval(()=>{ const sec=Math.floor((Date.now()-t0)/1000); if($('#vmT')) $('#vmT').textContent=`🔴 ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; if(sec>=60) stop('send'); },250);
+  };
+}
 function sendSig(to,o){ return addDoc(collection(db,'calls',CALL.id,'sig'),{...o,from:ME,to,ts:Date.now()}).catch(e=>console.error(e)); }
 function getPc(p){
   let pc=CALL.pcs.get(p); if(pc) return pc;
@@ -2224,7 +2254,7 @@ async function onSig(m){
   else if(m.type==='ice'){ const c=JSON.parse(m.cand); const pc=CALL.pcs.get(p); if(pc&&pc.remoteDescription) try{ await pc.addIceCandidate(c); }catch(e){} else { if(!CALL.pend.has(p)) CALL.pend.set(p,[]); CALL.pend.get(p).push(c); } }
 }
 function onCallDoc(c){
-  if(c.st==='ended'){ const why=c.why; cleanupCall(); toast(why==='declined'?'المكالمة اترفضت':why==='missed'?'محدش رد':'المكالمة خلصت'); return; }
+  if(c.st==='ended'){ const why=c.why, vmChat=(c.by===ME&&why==='declined')?c.chat:null, vmWho=(c.members||[]).filter(e=>e!==ME).map(uname).join('، '); cleanupCall(); if(vmChat) setTimeout(()=>vmPrompt(vmChat,vmWho,'رفض المكالمة'),400); toast(why==='declined'?'المكالمة اترفضت':why==='missed'?'محدش رد':'المكالمة خلصت'); return; }
   for(const p of [...CALL.pcs.keys()]) if(!(c.joined||[]).includes(p)) dropPeer(p);
   if(CALL.t0&&(c.joined||[]).length<=1&&!(c.members||[]).some(e=>e!==ME&&!(c.joined||[]).includes(e)&&!(c.declined||[]).includes(e)&&Date.now()-c.ts<60000)){ endCall('done'); return; }
   if((c.joined||[]).some(e=>e!==ME)&&CALL.timeout){ clearTimeout(CALL.timeout); CALL.timeout=null; }
@@ -2232,12 +2262,31 @@ function onCallDoc(c){
 }
 function callTick(){ if(CALL&&CALL.t0&&Date.now()-CALL.t0>7000&&CALL.doc.rec&&!CALL.doc.recBy&&!CALL.rec&&CALL.doc.by!==ME&&!CALL.recTry){ CALL.recTry=1; recStart(true); }
   const el=$('#cTime'); if(!el||!CALL) return; if(!CALL.t0){ el.textContent=(CALL.doc.joined||[]).length>1?'بيوصل...':'بيرن...'; return; } const s=Math.floor((Date.now()-CALL.t0)/1000); el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+async function spkApply(){ if(!CALL) return; const auds=[...document.querySelectorAll('[data-pa]')]; if(!auds.length||!auds[0].setSinkId) return;
+  try{ const dv=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'); const ear=dv.find(d=>/earpiece|receiver|handset|سماعة الأذن|سماعة المكالم/i.test(d.label)); CALL.hasEar=!!ear; const id=CALL.spk?(dv.find(d=>/speaker|سماعة خارجية|مكبر/i.test(d.label))||dv.find(d=>d.deviceId==='default')||dv[0]||{}).deviceId:(ear?ear.deviceId:'default'); for(const a of auds) await a.setSinkId(id||'default'); }catch(e){} }
 function drawCall(){
   if(!CALL) return;
+  if(CALL.spk===undefined) CALL.spk=!!CALL.video||!(/Android|iPhone|iPad/i.test(navigator.userAgent));
   const peers=(CALL.doc.joined||[]).filter(e=>e!==ME); const waiting=(CALL.doc.members||[]).filter(e=>e!==ME&&!peers.includes(e)&&!(CALL.doc.declined||[]).includes(e));
   const tiles=peers.map(p=>{ const st=CALL.streams.get(p); const hasV=st&&st.getVideoTracks().some(t=>t.readyState==='live');
     return `<div class="ctile">${hasV?`<video autoplay playsinline data-pv="${esc(p)}"></video>`:`<div class="chav" style="width:72px;height:72px;font-size:30px">${esc((uname(p)||'?').charAt(0))}</div><audio autoplay data-pa="${esc(p)}"></audio>`}<span class="cname">${esc(uname(p))}${st?'':' · بيوصل...'}</span></div>`; }).join('');
   const minimized=$('#callUI')?.classList.contains('min');
+  if(!CALL.video){
+    const names=peers.length?peers.map(uname).join('، '):(waiting.map(uname).join('، ')||'...'); const st=peers.length&&CALL.t0?'':(peers.length?'بيوصل...':'بيرن...');
+    callBox(`<div class="callhead"><span class="grow"></span><button class="r s" id="cEnd2" style="display:none">📵 إنهاء</button><button class="l s" id="cMin">${minimized?'⬆️ كبّر':'⬇️ صغّر'}</button></div>
+      <div class="phone"><div><div class="pav">${esc((names||'?').charAt(0))}</div><h2>${esc(names)}</h2><div class="pst"><span id="cTime" class="num">${st}</span></div>${CALL.doc.rec?'<div style="color:#ff8a8a;font-weight:700;margin-top:8px">🔴 المكالمة بتتسجل</div>':''}${waiting.length&&peers.length?`<div class="pst" style="margin-top:6px;font-size:14px">لسه مردّوش: ${esc(waiting.map(uname).join('، '))}</div>`:''}</div>
+      <div style="display:none">${peers.map(p=>`<audio autoplay data-pa="${esc(p)}"></audio>`).join('')}</div>
+      <div><div class="pgrid"><div class="pb"><button class="${CALL.muted?'on':''}" id="cMute">${CALL.muted?'🔇':'🎤'}</button>كتم</div><div class="pb"><button class="${CALL.spk?'on':''}" id="cSpk">🔊</button>${CALL.spk?'سبيكر':'سماعة'}</div><div class="pb"><button id="cVid">📹</button>فيديو</div></div>
+      <div class="pend"><button id="cEnd" title="إنهاء">📵</button></div></div></div>`);
+    if(minimized) $('#callUI').classList.add('min'); $('#callUI').classList.add('ph');
+    document.querySelectorAll('[data-pa]').forEach(a=>{ const st=CALL.streams.get(a.dataset.pa); if(st) a.srcObject=st; });
+    $('#cMute').onclick=()=>{ CALL.muted=!CALL.muted; CALL.local.getAudioTracks().forEach(t=>t.enabled=!CALL.muted); drawCall(); };
+    $('#cSpk').onclick=async()=>{ CALL.spk=!CALL.spk; drawCall(); const a=document.querySelector('[data-pa]'); if(!a||!a.setSinkId) toast('الايفون مش بيسمح للتطبيق يغيّر السماعة. استخدم زرار الصوت أو سماعات.',5000); else if(!CALL.spk&&CALL.hasEar===false) toast('جهازك مش بيعرض سماعة الأذن للمتصفح، فالصوت ماشي على الافتراضي.',5000); };
+    $('#cVid').onclick=()=>toast('الفيديو بيتشغل من بداية المكالمة. أنهي واتصل فيديو.',4000);
+    $('#cEnd').onclick=()=>leaveCall(false); $('#cEnd2').onclick=()=>leaveCall(false);
+    $('#cMin').onclick=()=>{ $('#callUI').classList.toggle('min'); $('#cMin').textContent=$('#callUI').classList.contains('min')?'⬆️ كبّر':'⬇️ صغّر'; };
+    spkApply(); callTick(); return;
+  }
   callBox(`<div class="callhead"><b>${CALL.video?'📹':'📞'} ${esc(callPeersLabel(CALL.doc))}</b><span id="cTime" class="num"></span>${CALL.doc.rec?'<span style="color:#ff6b6b;font-weight:700;font-size:13px">🔴 بتتسجل</span>':''}<span class="grow"></span><button class="l s" id="cMin">${minimized?'⬆️ كبّر':'⬇️ صغّر'}</button></div>
    <div class="cgrid">${tiles||`<div class="ctile"><div class="muted" style="color:#ccd">بيرن على ${esc(waiting.map(uname).join('، ')||'...')}</div></div>`}
    ${CALL.local.getVideoTracks().length?`<video autoplay playsinline muted id="cLocal" class="clocal"></video>`:''}</div>
@@ -2275,6 +2324,7 @@ async function endCall(why,quiet){
   const reallyMissed = why==='missed' && !t0;
   try{ await updateDoc(doc(db,'calls',id),{st:'ended',act:[],endedAt:Date.now(),why:reallyMissed?'missed':'done'}); }catch(e){}
   cleanupCall();
+  if(reallyMissed&&!quiet&&d.by===ME) setTimeout(()=>vmPrompt(d.chat,(d.members||[]).filter(e=>e!==ME).map(uname).join('، '),'محدش رد'),400);
   const ch=S.chats.get(d.chat);
   if(ch&&(ch.members||[]).includes(ME)){
     const dur=t0?Math.round((Date.now()-t0)/1000):0;
