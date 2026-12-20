@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="34">
+<meta name="build" content="36">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=34; let updSeen=0, updLast=0;
+const BUILD=36; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2830,6 +2830,18 @@ function aiFind(){
   if(isA()) for(const u of S.users.values()){ if(u.active===false||u.role!=='rep') continue; const late=duesFor(u.id).filter(x=>x.late>1), lastInv=Math.max(0,...[...S.orders.values()].filter(o=>liveInv(o)&&sellerOf(o)===u.id).map(o=>o.createdAt)); const L=lateStats(u.id,thisMonth());
     const why=[late.length?`${late.length} تحصيل متأخر بـ ${money(late.reduce((a,x)=>a+x.a,0))}`:'',lastInv&&now-lastInv>7*864e5?`مفيش فواتير من ${Math.floor((now-lastInv)/864e5)} يوم`:'',L.late>=3?`اتأخر ${L.late} مرات الشهر ده`:'',L.absNo>=2&&[...S.att.values()].some(x=>x.by===u.id&&String(x.date).startsWith(thisMonth()))?`غاب ${L.absNo} أيام من غير إذن`:''].filter(Boolean);
     if(why.length) add(`rep_${u.id}_${wk}`,'sug','🧑‍💼',`${u.name} محتاج متابعة: ${why.join('، ')}`,[{t:'الفريق',go:'team'}]); }
+  // v36: more checks
+  { const tdy=today(), byC={}; for(const o of S.orders.values()) if(liveInv(o)&&o.customerId) (byC[o.customerId]=byC[o.customerId]||[]).push(o);
+    for(const o of S.orders.values()){ if(!liveInv(o)||o.createdAt<now-7*864e5) continue; const prev=(byC[o.customerId]||[]).filter(x=>x.id!==o.id&&x.createdAt<o.createdAt);
+      if(prev.length>=3){ const avg=prev.reduce((a,x)=>a+(+x.total||0),0)/prev.length; if((+o.total||0)>avg*3&&(+o.total||0)>5000) add('big_'+o.id,'rev','📈',`فاتورة #${o.no} (${o.customerName}) بـ ${money(o.total)}، أكتر من 3 أضعاف متوسطه (${money(avg)})`,[{t:'افتح الفاتورة',o:o.id}]); } }
+    for(const [cid,l] of Object.entries(byC)){ const old=l.filter(o=>isDelivered(o)&&!(o.inst||[]).length&&delTs(o)&&now-delTs(o)>30*864e5&&dueOf(o)>0.009); if(!old.length) continue; const tot=old.reduce((a,o)=>a+dueOf(o),0);
+      add(`old30_${cid}_${Math.round(tot)}`,'sug','⏰',`${l[0].customerName}: ${old.length} فاتورة مسلّمة من أكتر من 30 يوم لسه عليها ${money(tot)} من غير ميعاد تحصيل`,[{t:'افتح العميل',c:cid}]); }
+    for(const o of S.orders.values()) for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending'&&p.chq.due&&p.chq.due<tdy) add(`chq_${o.id}_${p.chq.no||p.ts}`,'rev','🧾',`شيك ${p.chq.no||''} (${o.customerName}) بـ ${money(p.a)} ميعاده ${p.chq.due} عدّى ولسه متصرفش`,[{t:'افتح الفاتورة',o:o.id}]);
+    const sold={}; for(const o of S.orders.values()) if(liveInv(o)&&o.createdAt>=now-90*864e5) for(const l of o.lines||[]) sold[l.itemId]=1;
+    const dead=[...S.items.values()].filter(i=>i.active!==false&&(+i.qty||0)>0&&!sold[i.id]&&(i.createdAt||0)<now-90*864e5);
+    if(dead.length) add(`dead_${dead.length}_${wk}`,'sug','🧊',`${dead.length} صنف موجود في المخزن ومتباعش من 90 يوم، منهم: ${dead.slice(0,4).map(i=>i.name).join('، ')}`,[{t:'افتح الأصناف',go:'items'}]);
+    for(const i of S.items.values()) if(i.active!==false&&(+i.qty||0)<0) add('neg_'+i.id+'_'+i.qty,'rev','❗',`"${i.name}" كميته بالسالب (${i.qty}). راجع الجرد`,[{t:'افتح الصنف',i:i.id}]);
+    const noA=[...S.custs.values()].filter(c=>!(c.area||'').trim()).length; if(noA) add('gap_carea_'+noA,'rev','📋',`${noA} عميل من غير منطقة (مش هيدخل في خطة الزيارات)`,[{t:'افتح العملاء',go:'custs'}]); }
   return F;
 }
 async function aiAutoFix(){ if(aiBusy||!isA()) return; const todo=[];
@@ -2873,6 +2885,20 @@ function aiAsk(q){ const n=arNorm(q); if(!n) return ''; const [f,t,lbl]=aiPeriod
   const usr=sellersList().find(u=>{ const w=arNorm(u.name).split(' ')[0]; return w.length>=3&&n.includes(w); });
   const cust=[...S.custs.values()].filter(c=>{ const x=arNorm(c.name); return x.length>=4&&n.includes(x); }).sort((a,b)=>b.name.length-a.name.length)[0];
   const invs=[...S.orders.values()].filter(liveInv), tbl=(h,rows)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="muted">مفيش نتايج.</p>';
+  { const STOP=new Set(['سعر','كام','متاح','موجود','كميه','مخزون','صنف','عندنا','عندي','ايه','الي','اللي','في','من','علي','على','عن','هل','فيه','كمية']);
+    if(/سعر|كام|متاح|موجود|كميه|كمية|مخزون|عندنا|رصيد صنف/.test(n)){ const tk=n.split(/\s+/).filter(w=>w.length>=3&&!STOP.has(w));
+      if(tk.length){ const rm=resMap(), sc=[...S.items.values()].filter(i=>i.active!==false).map(i=>{ const nm=arNorm([i.name,i.code,i.barcode,(i.oems||[]).join(' ')].join(' ')); return {i,h:tk.filter(w=>nm.includes(w)).length}; }).filter(x=>x.h>=Math.min(2,tk.length)&&x.h/tk.length>=0.6).sort((a,b)=>b.h-a.h).slice(0,10);
+        if(sc.length) return `<b>أصناف مطابقة (${sc.length})</b>`+tbl(['الصنف','الكود','جملة','قطاعي','المتاح','محجوز','المورد'],sc.map(({i})=>[esc(i.name),esc(i.code||''),money(i.priceW),money(i.priceR),(+i.qty||0)-(rm[i.id]||0),rm[i.id]||0,esc(i.supplier||'')])); } }
+    if(/مورد|موردين/.test(n)&&isA()){ const sp=[...S.sups.values()], one=sp.find(x=>{ const w=arNorm(x.name); return w.length>=3&&n.includes(w); });
+      const rows=(one?[one]:sp).map(x=>[x,stmtData('s',x.id,'','')]).filter(x=>x[1]&&Math.abs(x[1].end)>0.009).sort((a,b)=>b[1].end-a[1].end);
+      return `<b>${one?'رصيد '+esc(one.name):'مستحقات الموردين'}: ${money(rows.reduce((a,x)=>a+x[1].end,0))}</b>`+tbl(['المورد','المستحق له'],rows.slice(0,40).map(([x,d])=>[esc(x.name),money(d.end)])); }
+    if(/واقف|متعطل|عالق/.test(n)){ const now=Date.now(), LIM={new:2,confirmed:2,notready:3,supply:7,arrived:2,ready:2,sorted:2,out:2}, rows=[]; for(const o of invs){ const lim=LIM[o.status]; if(!lim) continue; const d=(now-(o.stages?.[o.status]?.ts||o.createdAt))/864e5; if(d>lim) rows.push([ '#'+o.no,esc(o.customerName),esc(ST[o.status]),Math.floor(d)+' يوم']); }
+      return `<b>فواتير واقفة أكتر من المعتاد (${rows.length})</b>`+tbl(['الفاتورة','العميل','المرحلة','من'],rows.slice(0,60)); }
+    if(/شيك|شيكات/.test(n)){ const rows=[]; for(const o of invs) for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending') rows.push([esc(p.chq.due||''),esc(o.customerName),esc(p.chq.no||''),esc(p.chq.bank||''),money(p.a)]); rows.sort((a,b)=>a[0].localeCompare(b[0]));
+      return `<b>شيكات لسه متصرفتش (${rows.length})</b>`+tbl(['الاستحقاق','العميل','رقم الشيك','البنك','المبلغ'],rows.slice(0,60)); }
+    if(/جديد|جداد/.test(n)&&/عميل|عملاء/.test(n)){ const rows=[...S.custs.values()].filter(c=>inP(c.createdAt)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)); return `<b>عملاء جداد ${lbl} (${rows.length})</b>`+tbl(['العميل','المنطقة','التليفون'],rows.slice(0,60).map(c=>[esc(c.name),esc(c.area||''),esc(c.phone||'')])); }
+    if(/مرتجع|مرتجعات/.test(n)){ const rows=[]; for(const o of invs) for(const r of o.returns||[]) if(inP(r.ts)&&(!usr||sellerOf(o)===usr.id)) rows.push([fmtD(r.ts),'#'+o.no,esc(o.customerName),money(r.total)]);
+      return `<b>مرتجعات ${lbl}: ${money(rows.reduce((a,r)=>a+(parseFloat(String(r[3]).replace(/[^\d.]/g,''))||0),0))} (${rows.length})</b>`+tbl(['التاريخ','الفاتورة','العميل','القيمة'],rows.slice(0,60)); } }
   if(/ماشتر|مشترا|ما اشتر|مااشتر|بطل|وقف/.test(n)){ let d=60; const m=n.match(/(\d+)\s*(يوم|اسبوع|اسابيع|شهر|شهور)/); if(m) d=+m[1]*(m[2].startsWith('يوم')?1:m[2].startsWith('اس')?7:30); else if(/شهرين/.test(n)) d=60; else if(/اسبوعين/.test(n)) d=14; else if(/شهر/.test(n)) d=30; else if(/اسبوع/.test(n)) d=7;
     const lb=lastBuyMap(), td=today(); const rows=[...S.custs.values()].map(c=>({c,l:lb[c.id]})).filter(x=>!x.l||dayDiff(x.l,td)>=d).sort((a,b)=>String(b.l||'').localeCompare(String(a.l||''))).slice(0,60);
     return `<b>عملاء ماشتروش من ${d} يوم أو أكتر (${rows.length})</b>`+tbl(['العميل','المنطقة','آخر شراء'],rows.map(x=>[esc(x.c.name),esc(x.c.area||''),x.l?`${esc(x.l)} (من ${dayDiff(x.l,td)} يوم)`:'عمره ما اشترى'])); }
@@ -2897,7 +2923,7 @@ function vAI(){
   if(!isA()&&aiTab!=='ask') aiTab=aiTab==='fu'?'fu':'fu'; if(isA()) setTimeout(aiAutoFix,300);
   const card=x=>`<div class="card row" style="align-items:flex-start"><span style="font-size:20px">${x.ic}</span><span class="grow">${esc(x.txt)}</span>${x.acts.map((a,k)=>`<button class="${a.merge||a.po?'o':'l'} s" data-aia="${esc(x.key)}|${k}">${esc(a.t)}</button>`).join('')}<button class="l s" data-aid="${esc(x.key)}" title="تجاهل">تجاهل</button></div>`;
   const tabs=isA()?[['rev',`🔎 مراجعة (${rev.length})`],['sug',`💡 اقتراحات (${sug.length})`],['fu',`📞 متابعة العملاء (${FU.length})`],['ask','💬 اسأل المساعد']]:[['fu',`📞 متابعة العملاء (${FU.length})`],['ask','💬 اسأل المساعد']];
-  const EX=['مبيعات الشهر ده','مبيعات النهارده','مين ماشتراش من شهرين؟','التحصيل الأسبوع ده','الدفعات المتأخرة','مديونية العملاء','أكتر صنف اتباع الشهر ده','أحسن عميل الشهر ده','الأصناف الناقصة',...(isA()?['الربح الشهر ده','العمولات']:[])];
+  const EX=['مبيعات الشهر ده','مبيعات النهارده','مين ماشتراش من شهرين؟','التحصيل الأسبوع ده','الدفعات المتأخرة','مديونية العملاء','أكتر صنف اتباع الشهر ده','أحسن عميل الشهر ده','الأصناف الناقصة','الفواتير الواقفة','الشيكات','عملاء جداد الشهر ده','المرتجعات الشهر ده','سعر فلتر هواء النترا',...(isA()?['الربح الشهر ده','العمولات','مستحقات الموردين']:[])];
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🤖 المساعد</b><span class="muted">${new Date().toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'})}</span></div>
     <p class="muted">بيراجع البيانات بقواعد ثابتة جوه التطبيق وبيقترح، وأي حاجة فيها فلوس أو كميات مش بتتنفذ غير لما تدوس انت.</p>
     <div class="chips">${tabs.map(([k,l])=>`<span class="chip ${aiTab===k?'on':''}" data-ait="${k}">${l}</span>`).join('')}</div></div>
