@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="43">
+<meta name="build" content="44">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=43; let updSeen=0, updLast=0;
+const BUILD=44; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2278,6 +2278,7 @@ function drawCall(){
   const tiles=peers.map(p=>{ const st=CALL.streams.get(p); const hasV=st&&st.getVideoTracks().some(t=>t.readyState==='live');
     return `<div class="ctile">${hasV?`<video autoplay playsinline data-pv="${esc(p)}"></video>`:`<div class="chav" style="width:72px;height:72px;font-size:30px">${esc((uname(p)||'?').charAt(0))}</div><audio autoplay data-pa="${esc(p)}"></audio>`}<span class="cname">${esc(uname(p))}${st?'':' · بيوصل...'}</span></div>`; }).join('');
   const minimized=$('#callUI')?.classList.contains('min');
+  if(!CALL.video&&peers.some(p=>CALL.streams.get(p)?.getVideoTracks().some(t=>t.readyState==='live'))) CALL.video=true;
   if(!CALL.video){
     const names=peers.length?peers.map(uname).join('، '):(waiting.map(uname).join('، ')||'...'); const st=peers.length&&CALL.t0?'':(peers.length?'بيوصل...':'بيرن...');
     callBox(`<div class="callhead"><span class="grow"></span><button class="r s" id="cEnd2" style="display:none">📵 إنهاء</button><button class="l s" id="cMin">${minimized?'⬆️ كبّر':'⬇️ صغّر'}</button></div>
@@ -2289,7 +2290,7 @@ function drawCall(){
     document.querySelectorAll('[data-pa]').forEach(a=>{ const st=CALL.streams.get(a.dataset.pa); if(st) a.srcObject=st; });
     $('#cMute').onclick=()=>{ CALL.muted=!CALL.muted; CALL.local.getAudioTracks().forEach(t=>t.enabled=!CALL.muted); drawCall(); };
     $('#cSpk').onclick=async()=>{ CALL.spk=!CALL.spk; drawCall(); const a=document.querySelector('[data-pa]'); if(!a||!a.setSinkId) toast('الايفون مش بيسمح للتطبيق يغيّر السماعة. استخدم زرار الصوت أو سماعات.',5000); else if(!CALL.spk&&CALL.hasEar===false) toast('جهازك مش بيعرض سماعة الأذن للمتصفح، فالصوت ماشي على الافتراضي.',5000); };
-    $('#cVid').onclick=()=>toast('الفيديو بيتشغل من بداية المكالمة. أنهي واتصل فيديو.',4000);
+    $('#cVid').onclick=upgradeVideo;
     $('#cEnd').onclick=()=>leaveCall(false); $('#cEnd2').onclick=()=>leaveCall(false);
     $('#cMin').onclick=()=>{ $('#callUI').classList.toggle('min'); $('#cMin').textContent=$('#callUI').classList.contains('min')?'⬆️ كبّر':'⬇️ صغّر'; };
     spkApply(); callTick(); return;
@@ -2313,6 +2314,16 @@ function drawCall(){
   $('#cEnd').onclick=()=>leaveCall(false);
   $('#cMin').onclick=()=>{ $('#callUI').classList.toggle('min'); $('#cMin').textContent=$('#callUI').classList.contains('min')?'⬆️ كبّر':'⬇️ صغّر'; };
   callTick();
+}
+async function upgradeVideo(){
+  if(!CALL||CALL.upg) return; if(CALL.local.getVideoTracks().length){ CALL.video=true; return drawCall(); }
+  CALL.upg=1; const b=$('#cVid'); if(b) b.disabled=true;
+  try{ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}}); const vt=s.getVideoTracks()[0];
+    CALL.local.addTrack(vt); CALL.video=true; CALL.front=true;
+    for(const [p,pc] of CALL.pcs){ pc.addTrack(vt,CALL.local); await makeOffer(p); }
+    toast('📹 الكاميرا اتفتحت',2500); drawCall();
+  }catch(e){ toast(/NotAllowed|Permission/i.test(e.name||'')?'لازم تسمح للكاميرا':'مش قادر أفتح الكاميرا',4000); drawCall(); }
+  finally{ if(CALL) CALL.upg=0; }
 }
 async function flipCam(){
   try{ CALL.front=!CALL.front; const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:CALL.front?'user':'environment'}}); const nt=s.getVideoTracks()[0];
