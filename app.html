@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="28">
+<meta name="build" content="29">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=28; let updSeen=0, updLast=0;
+const BUILD=29; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -562,7 +562,7 @@ function locGate(msg,retry){ let g=$('#locGate'); if(!g){ g=document.createEleme
   const b=$('#lgRetry'); if(b) b.onclick=()=>locCheck(true); }
 function locOpen(){ const g=$('#locGate'); if(g) g.remove(); }
 function locCheck(force){
-  if(!P||P.role!=='rep') return locOpen(); if(LG.busy) return; if(!navigator.geolocation){ return locGate('المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.',false); }
+  if(!P||P.role!=='rep'||S.cfg.loc?.off) return locOpen(); if(LG.busy) return; if(!navigator.geolocation){ return locGate('المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.',false); }
   LG.busy=true; if(!LG.ok||force) locGate('بنتأكد من اللوكيشن...',false);
   navigator.geolocation.getCurrentPosition(pos=>{ LG.busy=false; LG.ok=true; LG.fails=0; LG.err=0; LG.t=Date.now(); LG.pos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0),ts:Date.now()}; if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } locOpen(); },
     e=>{ LG.busy=false; LG.fails=(LG.fails||0)+1; if(e.code!==1&&LG.fails<3){ LG.ok=true; locOpen(); setTimeout(()=>locCheck(true),6000); return; } LG.ok=false; LG.err=e.code||0; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1737,8 +1737,10 @@ function vSettings(){
    <p class="muted">كل واحد بيدخل بحساب جوجل بتاعه. ضيف الإيميل والدور، وابعتله لينك الصفحة دي.</p>
    <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.map(u=>`<tr data-u="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[u.role]||u.role}</td><td>${u.active===false?'موقوف':'شغال'}</td></tr>`).join('')}</table></div>
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
+   <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
   $('#unew').onclick=()=>userForm(null); $('#audit').onclick=showAudit;
+  $('#locsw').onclick=async()=>{ const off=!S.cfg.loc?.off; try{ await setDoc(doc(db,'settings','loc'),{off,ts:Date.now(),by:ME}); S.cfg.loc={off}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
 }
