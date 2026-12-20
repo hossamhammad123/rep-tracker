@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="40">
+<meta name="build" content="41">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -111,7 +111,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .chmsgs{flex:1;overflow:auto;padding:10px;background:#F3EFE6}
 .chm{max-width:78%;width:fit-content;background:#fff;border-radius:12px;padding:6px 10px;margin:4px auto 4px 0;box-shadow:0 1px 1px rgba(0,0,0,.06)}
 .chm.me{background:#FFE3C4;margin:4px 0 4px auto}
-.chwho{font-size:12px;font-weight:800;color:var(--t)}.cht{word-break:break-word}.chtime{font-size:11px;color:var(--g);text-align:left}
+.chwho{font-size:12px;font-weight:800;color:var(--t)}.cht{word-break:break-word}.chtime{font-size:11px;color:var(--g);text-align:left}.tk{font-size:13px;font-weight:700;letter-spacing:-3px;margin-right:4px;color:#8A97A6}.tk.rd{color:#34B7F1}
 .chimg{max-width:240px;max-height:260px;border-radius:8px;display:block;cursor:zoom-in}.chm audio{max-width:240px;height:40px}
 .chday{text-align:center;font-size:12px;color:var(--g);margin:10px 0}
 .chbar{display:flex;gap:6px;align-items:flex-end;padding:8px;border-top:1px solid var(--line);background:#fff}
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=40; let updSeen=0, updLast=0;
+const BUILD=41; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1768,6 +1768,8 @@ function userForm(id){
 /* ---------------- CHAT (internal staff messaging) ---------------- */
 let chatOpen=null, chatMsgs=[], chatMsgUnsub=null, chatMode='mine', chatT0=Date.now(), chatRec=null, chatAudioCtx=null;
 const dmId=(a,b)=>'d_'+[a,b].sort().join('__');
+S.rd={}; S.dlv={};
+const chatTick=(m,c)=>{ if(!c||m.by!==ME||m.k==='call') return ''; const o=(c.members||[]).filter(x=>x!==ME); if(!o.length) return '<span class="tk">✓</span>'; let rd=true,dl=true; for(const u of o){ const x=S.rd[u]||{}, r=+(x.r?.[c.id])||0, dv=Math.max(+(x.d?.[c.id])||0,r); if(r<m.ts) rd=false; if(dv<m.ts) dl=false; } return rd?'<span class="tk rd">✓✓</span>':dl?'<span class="tk">✓✓</span>':'<span class="tk">✓</span>'; };
 const chatUnread=c=>!!(c.last&&c.last.by!==ME&&(c.members||[]).includes(ME)&&c.last.ts>(S.reads[c.id]||0));
 const unreadCount=()=>[...S.chats.values()].filter(chatUnread).length;
 function chatTitle(c){
@@ -1786,10 +1788,12 @@ function startChatData(){
   unsubs.push(onSnapshot(q,s=>{
     s.docChanges().forEach(c=>{ if(c.type==='removed'){S.chats.delete(c.doc.id);return;}
       const d={id:c.doc.id,...c.doc.data()}; const old=S.chats.get(d.id); S.chats.set(d.id,d);
+      if(d.last&&d.last.by!==ME&&(d.members||[]).includes(ME)&&d.last.ts>(S.dlv[d.id]||0)){ S.dlv[d.id]=d.last.ts; setDoc(doc(db,'chatReads',ME),{d:{[d.id]:d.last.ts}},{merge:true}).catch(()=>{}); }
       if(!first && d.last && d.last.by!==ME && (d.members||[]).includes(ME) && d.last.ts>chatT0 && (!old||old.last?.ts!==d.last.ts)) chatNotify(d);
     });
     first=false; chatBadge(); chatRefreshUI();
   },err));
+  unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if(route==='chat'&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
 }
 function chatBadge(){
@@ -1951,7 +1955,7 @@ function drawMsgs(){
       ${m.k==='rec'?`<a href="#" class="chfile" data-rec="${esc(m.id)}"><span class="fi">🎙️</span><span class="fn"><b>تسجيل مكالمة</b><small>${m.dur?Math.floor(m.dur/60)+' د '+(m.dur%60)+' ث · ':''}${fileSize(m.size)} · دوس للسماع ▶️</small></span></a>`:''}
       ${m.k==='voice'?`<audio controls preload="none" src="${esc(m.voice)}"></audio>${m.dur?`<span class="muted" style="font-size:11px"> ${m.dur} ث</span>`:''}`:''}
       ${m.t?`<div class="cht">${esc(m.t).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}</div>`:''}
-      <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}</div></div>`;
+      <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}${chatTick(m,c)}</div></div>`;
   }
   box.innerHTML=h||'<p class="muted center" style="padding:30px">ابدأ الكلام 👋</p>';
   box.querySelectorAll('[data-zoom]').forEach(i=>i.onclick=()=>openM(`<div class="row"><span class="grow"></span><button class="l s" onclick="closeM()">✕</button></div><img src="${i.src}" style="width:100%;border-radius:10px">`));
