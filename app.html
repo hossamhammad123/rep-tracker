@@ -113,7 +113,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch, increment, getDocs, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch, increment, getDocs, arrayUnion, arrayRemove, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const fbApp = initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const auth = getAuth(fbApp);
@@ -2161,31 +2161,292 @@ function vTrack(){
    <iframe src="manager.html" style="width:100%;height:calc(100vh - 190px);min-height:480px;border:0;border-radius:14px;background:#eee" allow="geolocation"></iframe>`;
 }
 
-/* ---------- visit planner ---------- */
-const PL0={act:14,inact:30,actDays:60,cap:{},areas:{}};
-const plCfg=()=>({...PL0,...(S.cfg.plan||{})});
-let plTab='plan', plRep='', plMonth=null;
-function custRep(c){ return c.rep||plCfg().areas[c.area||'']||''; }
-function lastBuy(cid){ let m=''; for(const o of S.orders.values()) if(o.customerId===cid&&liveInv(o)){ const d=dayKey(o.createdAt); if(d>m) m=d; } return m; }
-function custClass(c,t){ const lb=lastBuy(c.id), C=plCfg(); if(!lb) return {k:'new',f:+C.inact,l:'متوقع'}; return (dayDiff(lb,t)<=+C.actDays)?{k:'act',f:+C.act,l:'نشط'}:{k:'inact',f:+C.inact,l:'مش نشط'}; }
+/* ---------- visit planner (port of the standalone planner: areas, weeks/days grid, delivery lag, classes, capacity) ---------- */
+const WDN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'], WDS=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+const MNN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const PLD={lag:2,lagIn:false,govLag:{},actDays:60,holidays:[],reps:{},classes:{'نشط':{v:2,gap:14},'غير نشط':{v:1,gap:30},'غير محدد':{v:1,gap:30},'متوقع':{v:2,gap:14}}};
+const PLT={'نشط':'متعامل','غير نشط':'غير متعامل','غير محدد':'غير محدد','متوقع':'متوقع'};
+function plCfg(){ const p=S.cfg.plan||{}, c={...PLD,...p}; c.off=Array.isArray(p.off)?p.off:(hrCfg().off||[0]); c.classes={...PLD.classes,...(p.classes||{})}; c.hol=[...new Set([...(c.holidays||[]),...(hrCfg().hol||[])])]; c.govLag=p.govLag||{}; c.reps=p.reps||{}; return c; }
+let plTab='plan', plRep='', plMonth=null, plAllMonth=null, PLsel={gov:'',rep:'',day:'',wk:'',q:'',act:false}, PLK={days:[],wks:[],v:'-'}, plLast=null;
+const PL={areas:[],cus:{},none:[]};
+const plNorm=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+const plGov=t=>String(t||'').replace(/^\s*محافظ[ةه]\s+/,'').replace(/\s+/g,' ').trim();
+const DAYMS=864e5, dn=(y,m,d)=>Math.floor(Date.UTC(y,m,d)/DAYMS), wday=n=>(n+4)%7, isoN=n=>new Date(n*DAYMS).toISOString().slice(0,10);
+const fromIso=s=>{const [y,m,d]=String(s).split('-').map(Number);return y&&m&&d?dn(y,m-1,d):null};
+const shortD=n=>{const d=new Date(n*DAYMS);return d.getUTCDate()+' '+MNN[d.getUTCMonth()]};
+const fullD=n=>{const d=new Date(n*DAYMS);return d.getUTCDate()+' '+MNN[d.getUTCMonth()]+' '+d.getUTCFullYear()};
+function lastBuyMap(){ const m={}; for(const o of S.orders.values()) if(liveInv(o)&&o.customerId){ const d=dayKey(o.createdAt); if(d>(m[o.customerId]||'')) m[o.customerId]=d; } return m; }
 const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
-const workDay=d=>{ const H=hrCfg(), dow=new Date(d+'T12:00:00').getDay(); return !(H.off||[]).includes(dow)&&!(H.hol||[]).includes(d); };
-function planRepUsers(){ return [...S.users.values()].filter(u=>u.active!==false&&['rep','sales'].includes(u.role)).sort((a,b)=>a.name.localeCompare(b.name)); }
-async function genPlan(rep,from,to){
-  const C=plCfg(), cap=+(C.cap||{})[rep]||8, t=today();
-  const cs=[...S.custs.values()].filter(c=>custRep(c)===rep);
-  if(!cs.length) return toast('مفيش عملاء متوزعين على المندوب ده (من الإعدادات: المنطقة ← المندوب)',5000);
-  const lastPlan={}; for(const p of S.plans.values()) if(p.rep===rep&&p.date<from) for(const x of p.list||[]) if((lastPlan[x.cid]||'')<p.date) lastPlan[x.cid]=p.date;
-  const due={}, cls={}; for(const c of cs){ cls[c.id]=custClass(c,t); const last=[lastBuy(c.id),lastPlan[c.id]||''].sort().pop(); due[c.id]=last?addDays(last,cls[c.id].f):from; }
-  const b=writeBatch(db); let days=0, visits=0, skipped=0;
-  for(let d=from; d<=to; d=addDays(d,1)){ if(!workDay(d)) continue; const id=rep+'_'+d, ex=S.plans.get(id); if(ex?.sent){ skipped++; for(const x of ex.list||[]) due[x.cid]=addDays(d,cls[x.cid]?.f||30); continue; }
-    let pool=cs.filter(c=>due[c.id]<=d).sort((a,b)=>due[a.id].localeCompare(due[b.id])); const pick=[];
-    while(pool.length&&pick.length<cap){ const area=pool[0].area||''; const same=pool.filter(c=>(c.area||'')===area); for(const c of same){ if(pick.length>=cap) break; pick.push(c); } pool=pool.filter(c=>!pick.includes(c)); }
-    for(const c of pick) due[c.id]=addDays(d,cls[c.id].f);
-    if(!pick.length&&!ex) continue;
-    b.set(doc(db,'plans',id),{rep,date:d,list:pick.map(c=>({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:cls[c.id].k})),by:ME,ts:Date.now(),sent:false}); days++; visits+=pick.length; }
-  try{ await b.commit(); log('توليد خطة زيارات',uname(rep),from+' → '+to); toast(`اتعملت الخطة: ${days} يوم، ${visits} زيارة${skipped?` (${skipped} يوم اتبعت قبل كده ماتغيرش)`:''}`,5000); }catch(e){err(e)}
+function plPrep(){
+  const m=(S.cfg.areas&&S.cfg.areas.m)||{}; PL.areas=Object.entries(m).map(([id,a])=>({id,...a}));
+  const idx=new Map(); PL.areas.forEach(a=>{const k=plNorm(a.area); if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(a);});
+  const lb=lastBuyMap(), t=today(), C=plCfg(); PL.cus={}; PL.none=[];
+  for(const c of S.custs.values()){ const cand=idx.get(plNorm(c.area||'')); let a=null;
+    if(cand){ a=cand[0]; if(cand.length>1&&c.gov) a=cand.find(x=>plNorm(plGov(x.gov))===plNorm(plGov(c.gov)))||a; }
+    const l=lb[c.id], cls=l?(dayDiff(l,t)<=+C.actDays?'نشط':'غير نشط'):'غير محدد';
+    const x={cid:c.id,name:c.name,phone:c.phone||'',cls,last:l||'',area:c.area||''};
+    if(a){ (PL.cus[a.id]=PL.cus[a.id]||[]).push(x); } else PL.none.push(x); }
 }
+function custClass(c,t){ const l=lastBuyMap()[c.id]; const k=!l?'new':(dayDiff(l,t)<=+plCfg().actDays?'act':'inact'); return {k}; }
+const plRepU=id=>{ const u=S.users.get(id); if(!u) return null; const r=plCfg().reps[id]||{}; return {id,name:u.name,cap:+r.cap||12,off:Array.isArray(r.off)?r.off:null,exc:r.exc||[]}; };
+function planRepUsers(){ return [...S.users.values()].filter(u=>u.active!==false&&['rep','sales'].includes(u.role)).sort((a,b)=>a.name.localeCompare(b.name,'ar')); }
+const plRepOff=r=>r&&Array.isArray(r.off)?r.off:plCfg().off;
+const plOffName=l=>l.length?l.map(i=>WDN[i]).join(' و'):'من غير إجازة';
+const tlabP=k=>PLT[k]||k;
+const dayN=n=>n===1?'يوم':n===2?'يومين':n>=3&&n<=10?n+' أيام':n+' يوم';
+const lagOf=gov=>{ const c=plCfg(), g=plNorm(plGov(gov)), k=Object.keys(c.govLag).find(x=>plNorm(plGov(x))===g); return k?c.govLag[k]:{d:Number(c.lag)||0,in:!!c.lagIn}; };
+const lagTxt=l=>!Number(l.d)?'في نفس يوم الزيارة':(l.in?'خلال ':'بعد ')+dayN(Number(l.d));
+const weekOf=n=>Math.min(4,Math.ceil(new Date(n*DAYMS).getUTCDate()/7));
+const GW=[1,2,3,4], WKT=['الأول (1-7)','التاني (8-14)','التالت (15-21)','الرابع (22-آخر الشهر)'];
+const gridOf=a=>a.wd&&typeof a.wd==='object'?Object.fromEntries(GW.map(w=>[w,(a.wd[w]||[]).slice().sort()])):null;
+const weeksOfA=a=>{const g=gridOf(a);return g?GW.filter(w=>g[w].length):a.wk||[]};
+const daysOfA=a=>{const g=gridOf(a);return g?[...new Set(GW.flatMap(w=>g[w]))].sort():a.days||[]};
+const slotOk=(a,w,d)=>{const g=gridOf(a);if(g)return g[w].includes(d)||!weeksOfA(a).length;const dy=a.days||[],wk=a.wk||[];return(!dy.length||dy.includes(d))&&(!wk.length||wk.includes(w))};
+function visitsIn(a,byType,m){const v=a.v,w=weeksOfA(a).length;if(v==='odd'||v==='even')return(m%2===0)===(v==='odd')?1:0;return Number(v)||(w?Math.min(byType,w):byType)}
+function buildPlan(repId,y,m){
+  const c=plCfg(),warn=[],out=[],first=dn(y,m,1),last=dn(y,m+1,1)-1;
+  const hol=new Set((c.hol||[]).map(fromIso)),off=new Set(c.off), isWork=n=>!off.has(wday(n))&&!hol.has(n);
+  const rep=plRepU(repId), pOff=new Set(),half=new Set(),pNote={};
+  ((rep&&rep.exc)||[]).forEach(x=>{const n=fromIso(x.date);if(n==null)return;(x.type==='half'?half:pOff).add(n);pNote[n]=x.note||''});
+  const offR=new Set(plRepOff(rep)), isWorkR=n=>!offR.has(wday(n))&&!hol.has(n)&&!pOff.has(n);
+  const offDayR=n=>pOff.has(n)?'إجازة خاصة'+(pNote[n]?' ('+pNote[n]+')':''):hol.has(n)?'إجازة رسمية':'إجازة أسبوعية';
+  const wd=[];for(let n=first;n<=last;n++)if(isWorkR(n))wd.push(n);
+  const W=wd.length, rule={};
+  const del=(n,l)=>{let d=n+(Number(l.d)||0);if(l.in)while(!isWork(d)&&d>n)d--;if(l.in&&d<=n&&Number(l.d))d=n+Number(l.d);while(!isWork(d))d++;return d};
+  if(!rep)return{act:[],miss:0,missTxt:'',rows:[],sum:[],warn:['اختار مندوب'],W,wd,cap:0,used:{},total:0,first,last,isWork:isWorkR,offDay:()=>'',cp:()=>0,capT:0,half};
+  const cap=Math.max(1,Number(rep.cap)||1),used={}, cp=d=>half.has(d)?Math.max(1,Math.floor(cap/2)):cap, capT=wd.reduce((p,d)=>p+cp(d),0);
+  const areas=PL.areas.filter(a=>a.rep===repId).sort((a,b)=>(a.gov||'').localeCompare(b.gov||'','ar')||(Number(a.order)||0)-(Number(b.order)||0));
+  if(!areas.length)warn.push('المندوب ده مفيش مناطق متسجلة له. حدد المندوب في تاب المناطق.');
+  let maxV=0;
+  areas.forEach(a=>{
+    const cs=(PL.cus[a.id]||[]).map(x=>({cid:x.cid,name:x.name,phone:x.phone,cls:x.cls||'نشط',days:[],last:x.last?fromIso(x.last):null}));
+    for(let i=cs.length;i<(Number(a.expected)||0);i++)cs.push({name:'عميل متوقع',cls:'متوقع',ph:1,days:[]});
+    const wk=weeksOfA(a);a._ok=wd.filter(d=>slotOk(a,weekOf(d),wday(d)));
+    if(!a._ok.length)warn.push('منطقة '+a.area+' أيامها وأسابيعها مفيهاش يوم شغل للمندوب، فمش هتتزار. غيّرها من تاب المناطق.');
+    if(!cs.length)warn.push('منطقة '+a.area+' مفيهاش عملاء ولا عدد متوقع، فاتخطّت.');
+    cs.forEach(x=>{const k=c.classes[x.cls]||c.classes['نشط'];x.v=visitsIn(a,Number(k.v)||1,m);x.gap=Number(k.gap)||0;
+      if(wk.length)x.gap=0;else if(Number(a.v))x.gap=Math.min(x.gap,Math.floor(28/Number(a.v)));maxV=Math.max(maxV,x.v)});
+    a._cs=cs;
+  });
+  let miss=0;const missBy=new Map();
+  const queue=areas.filter(a=>a._ok.length<W).concat(areas.filter(a=>a._ok.length===W)),free=d=>cp(d)-(used[d]||0);
+  for(let r=0;r<maxV;r++)queue.forEach(a=>{
+    const ok=a._ok,L=ok.length,todo=a._cs.filter(x=>x.v>r);if(!todo.length)return;
+    const wks=[...new Set(ok.map(weekOf))],nw=weeksOfA(a).length;
+    todo.forEach(x=>{
+      if(L&&nw&&x.v<=nw){const w=wks[Math.min(Math.floor(r*wks.length/x.v),wks.length-1)];x.e=ok.find(d=>weekOf(d)===w);if(x.prev!=null)x.e=Math.max(x.e,ok.find(d=>weekOf(d)>weekOf(x.prev))??Infinity);else if(x.last!=null)x.e=Math.max(x.e,x.last+x.gap);return}
+      x.e=L?ok[Math.min(Math.floor(r*L/x.v),L-1)]:Infinity;if(x.prev!=null)x.e=Math.max(x.e,x.prev+Math.max(1,x.gap));else if(x.last!=null)x.e=Math.max(x.e,x.last+x.gap)});
+    const from=Math.max(...todo.map(x=>x.e)),tied=nw&&todo.some(x=>x.v<=nw&&x.v>r+1),whole=ok.find(d=>d>=from&&free(d)>=todo.length&&(!tied||weekOf(d)===weekOf(from)));
+    todo.forEach(x=>{
+      const d=whole??ok.find(d=>d>=x.e&&free(d)>0);
+      if(d==null){miss++;missBy.set(a.area,(missBy.get(a.area)||0)+1);return}
+      used[d]=(used[d]||0)+1;x.prev=d;if(x.days)x.days.push(d);
+      out.push({day:d,a,name:x.name,ph:x.ph,cid:x.cid,phone:x.phone,cls:x.cls,act:x.cls==='نشط'})});
+  });
+  const missTxt=[...missBy].sort((p,q)=>q[1]-p[1]).slice(0,6).map(([n,k])=>n+' ('+k+')').join('، ')+(missBy.size>6?' ومناطق تانية':'');
+  if(miss)warn.push(miss+' زيارة مالقتلهاش مكان في الشهر: '+missTxt+'. قلّل زيارات المناطق دي أو غيّر أيامها وأسابيعها من تاب المناطق، أو زوّد زيارات المندوب في اليوم.');
+  const map=new Map(),rows=[];
+  out.forEach(u=>{const k=u.day+'|'+u.a.id;if(!map.has(k)){const g={day:u.day,a:u.a,names:[],act:[],oth:[],cus:[],ph:0,n:0};map.set(k,g);rows.push(g)}const g=map.get(k);g.n++;if(u.ph)g.ph++;else{g.names.push(u.name);(u.act?g.act:g.oth).push(u.name);g.cus.push({cid:u.cid,name:u.name,phone:u.phone,cls:u.cls})}});
+  rows.sort((p,q)=>p.day-q.day||(Number(p.a.order)||0)-(Number(q.a.order)||0));
+  rows.forEach(g=>{const l=rule[g.a.gov]||(rule[g.a.gov]=lagOf(g.a.gov));g.din=!!l.in&&Number(l.d)>0;g.del=del(g.day,l)});
+  const sm=new Map();
+  rows.forEach(g=>{if(!sm.has(g.a.id))sm.set(g.a.id,{a:g.a,days:[],dels:[],v:0});const s=sm.get(g.a.id);s.days.push(g.day);s.dels.push(g.del);s.din=g.din;s.v+=g.n});
+  const sum=[...sm.values()].map(s=>{const st=[s.days[0]];for(let i=1;i<s.days.length;i++)if(s.days[i]-s.days[i-1]>3)st.push(s.days[i]);const gaps=st.slice(1).map((d,i)=>d-st[i]);s.rounds=st.length;s.every=gaps.length?Math.round(gaps.reduce((p,q)=>p+q,0)/gaps.length):null;return s});
+  const act=areas.map(a=>({a,n:a._cs.filter(x=>!x.ph).length,list:a._cs.filter(x=>x.cls==='نشط')}));
+  return{act,miss,missTxt,rows,sum,warn,W,wd,cap,used,total:out.length,first,last,isWork:isWorkR,offDay:offDayR,cp,capT,half};
+}
+const actAllA=a=>(a._cs||[]).filter(x=>!x.ph&&x.cls==='نشط').length;
+const actTxtG=g=>{const t=actAllA(g.a);return !t?'':(g.act.length<t?g.act.length+' من '+t:t)+' متعامل'};
+const delDayG=g=>(g.din?'لحد ':'')+WDN[wday(g.del)]+' '+shortD(g.del);
+function delLinesG(gs){const m=new Map();gs.forEach(g=>{const k=delDayG(g);m.has(k)?m.get(k).add(g.a.gov||''):m.set(k,new Set([g.a.gov||'']))});return m.size===1?[[...m.keys()][0]]:[...m].map(([k,v])=>[...v].join(' و')+': '+k)}
+const chipNamesG=g=>`<div class="pl-names">${g.act.length?`<b class="pl-ok">المتعاملين:</b> ${esc(g.act.join('، '))}${g.oth.length?'<br><b>الباقي:</b> ':''}`:''}${esc(g.oth.join('، '))}${g.ph?esc(' + '+g.ph+' عميل متوقع'):''}</div>`;
+const dayBoxG=gs=>gs.length?`<div class="pl-box">${gs.map(g=>`<div class="pl-chip" data-nm><b>${esc(g.a.area)}</b> · ${g.n} عميل${actTxtG(g)?` · <span class="pl-ok">${actTxtG(g)}</span>`:''}${chipNamesG(g)}</div>`).join('')}<div class="pl-dlv">${(l=>l.length>1?'التوصيل:<br>'+l.map(esc).join('<br>'):'التوصيل: '+esc(l[0]))(delLinesG(gs))}</div></div>`:'';
+function plCss(){ if(document.getElementById('plcss')) return; document.head.insertAdjacentHTML('beforeend',`<style id="plcss">.pl-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.pl-day{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}.pl-day.off{background:#f3f3f6;border-style:dashed}.pl-day.pv{border:2px solid #7a3fb0;background:#f3eafa}.pl-day.half{border-color:#b8923c;background:#fbf4e2}.pl-day.low{border-color:#d97706}.pl-day.empty{border-color:var(--r)}.pl-day h4{margin:0 0 4px;display:flex;justify-content:space-between;font-size:14px}.pl-day h4 small{color:var(--mut,#667);font-weight:400}.pl-box{background:#f8f3e6;border-inline-start:4px solid #b8923c;border-radius:6px;margin:6px 0;padding:2px 0}.pl-chip{padding:5px 8px;font-size:13px;cursor:pointer}.pl-chip+.pl-chip{border-top:1px solid var(--line)}.pl-names{display:none;font-size:12px;margin-top:3px}.pl-chip.open .pl-names{display:block}.pl-dlv{border-top:1px solid var(--line);padding:4px 8px;font-size:12px;color:#667}.pl-ok{color:#067647;font-weight:700}.pl-bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.pl-bar i{display:block;height:100%;background:#b8923c}.pl-tag{display:inline-block;background:var(--r);color:#fff;font-size:11px;border-radius:5px;padding:1px 6px}.pl-tag.or{background:#d97706}.pl-tag.hf{background:#b8923c}.pl-tag.pv{background:#7a3fb0}.pl-dz{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:38px;min-height:32px;margin:1px;cursor:pointer;font:inherit;font-size:12px}.pl-dz.on{background:var(--n);color:#fff;border-color:var(--n)}.pl-dz:disabled{opacity:.4;text-decoration:line-through}.pl-wl{display:inline-block;min-width:54px;font-size:12px;color:#667}.pl-wl.on{background:#b8923c;color:#101c3d;border-radius:5px;font-weight:700;text-align:center}.pl-rg{border-inline-start:3px solid var(--line);padding-inline-start:8px;margin:6px 0}.plx table td,.plx table th{vertical-align:middle}.plx input,.plx select{min-height:36px}.pl-det summary{cursor:pointer;padding:6px 0}.pl-r{color:var(--r)}</style>`); }
+function plParts(P){
+  const o={}, pct=P.capT?Math.round(P.total/P.capT*100):0;
+  o.stats=[[P.W,'يوم شغل'],[P.total||0,'زيارة في الشهر'],[P.cap,'زيارة في اليوم'],[pct+'%','من قدرة المندوب']].map(s=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:22px">${esc(s[0])}</b><div class="muted">${esc(s[1])}</div></div>`).join('');
+  const fr=P.wd.map(d=>({d,f:P.cp(d)-((P.used||{})[d]||0)})).filter(x=>x.f>0), freeT=fr.reduce((p,x)=>p+x.f,0), fullD0=fr.filter(x=>x.f===P.cp(x.d));
+  const k=plCfg().classes['نشط']||{v:2}, newC=Math.floor(freeT/Math.max(1,Number(k.v)||1));
+  o.free=!P.cap?'':!P.total?`<b>المندوب فاضي بالكامل: ${P.capT} زيارة متاحة في الشهر</b>`:freeT?`<b>المندوب عنده مكان لمناطق جديدة</b><p>فاضل <b>${freeT}</b> زيارة في الشهر، يعني حوالي <b>${newC}</b> عميل جديد (بمعدل ${esc(k.v)} زيارة للعميل في الشهر).</p>${fullD0.length?`<p class="muted">أيام فاضية بالكامل (${fullD0.length}): ${fullD0.map(x=>WDN[wday(x.d)]+' '+shortD(x.d)).join('، ')}</p>`:''}`:'<b style="color:#067647">المندوب مليان طول الشهر.</b>';
+  o.warn=P.warn.map(w=>`<p class="pl-r">⚠️ ${esc(w)}</p>`).join('');
+  const byDay={};P.rows.forEach(g=>(byDay[g.day]=byDay[g.day]||[]).push(g));
+  const lowDays=P.wd.filter(d=>((P.used||{})[d]||0)<P.cp(d));
+  o.low=lowDays.length?`<span class="pl-r"><b>أيام زياراتها أقل من المعدل (${lowDays.length}):</b></span> ${lowDays.map(d=>WDN[wday(d)]+' '+shortD(d)+' ('+((P.used||{})[d]||0)+' من '+P.cp(d)+')').join('، ')}`:'<b style="color:#067647">كل أيام الشغل على المعدل أو أكتر.</b>';
+  const cells=[];
+  for(let d=P.first;d<=P.last;d++){
+    if(!P.isWork(d)){const pv=P.offDay(d).startsWith('إجازة خاصة');cells.push(`<div class="pl-day off${pv?' pv':''}"><h4><span>${WDN[wday(d)]} ${shortD(d)}</span><small>${esc(P.offDay(d))}</small></h4>${pv?'<span class="pl-tag pv">إجازة خاصة</span>':'<span class="muted">إجازة</span>'}</div>`);continue}
+    const gs=byDay[d]||[],n=gs.reduce((p,g)=>p+g.n,0),low=n<P.cp(d), adm=can('admin','sales');
+    cells.push(`<div class="pl-day${P.half.has(d)?' half':''}${low?(n?' low':' empty'):''}"><h4><span>${WDN[wday(d)]} ${shortD(d)}</span><small>${n} / ${P.cp(d)}${P.half.has(d)?' · نص يوم':''}</small></h4>${P.half.has(d)?'<span class="pl-tag hf">نص يوم</span> ':''}${low?`<span class="pl-tag${n?' or':''}">${n?'أقل من المعدل':'يوم فاضي'}</span>`:''}${dayBoxG(gs)}<div class="pl-bar"><i style="width:${Math.min(100,Math.round(n/P.cp(d)*100))}%"></i></div>${adm&&n?`<button class="l s" style="margin-top:6px" data-pin="${d}">📌 ثبّت وابعت لخط السير</button>`:''}</div>`);
+  }
+  o.days=cells.join('');
+  o.sum=`<tr><th>المنطقة</th><th>المحافظة</th><th>العملاء</th><th>متعاملين</th><th>زيارات</th><th>مرات الوصول</th><th>كل كام يوم</th><th>أيام الزيارة</th><th>التوصيل</th></tr>`+P.sum.map(s=>`<tr><td>${esc(s.a.area)}</td><td>${esc(s.a.gov)}</td><td>${(s.a._cs||[]).length}</td><td>${actAllA(s.a)?`<span class="pl-ok">${actAllA(s.a)}</span>`:'0'}</td><td>${s.v}</td><td>${s.rounds}</td><td>${s.every??'مرة'}</td><td>${s.days.map(shortD).join('، ')}</td><td>${s.din?'لحد ':''}${[...new Set(s.dels)].map(shortD).join('، ')}</td></tr>`).join('');
+  return o;
+}
+const plOpenA=new Set();
+function plActHtml(P,rep){
+  const on=P.act.filter(x=>x.list.length).sort((p,q)=>q.list.length-p.list.length), no=P.act.filter(x=>!x.list.length&&x.n), tot=on.reduce((t,x)=>t+x.list.length,0);
+  const miss=on.reduce((t,x)=>t+x.list.filter(c=>c.v&&!c.days.length).length,0);
+  return (!tot?`<p class="muted">${P.act.some(x=>x.n)?'مفيش عملاء متعاملين في مناطق المندوب ده.':'لسه مفيش عملاء في مناطق المندوب ده.'}</p>`:`<p class="muted">${esc(rep?rep.name:'')} عنده <b>${tot}</b> عميل متعامل في ${on.length} منطقة. دوس على المنطقة تشوف الأسماء وأيام الزيارة.</p>${miss?`<p class="pl-r">${miss} عميل متعامل مالهمش زيارة في الشهر ده لأن أيام المندوب مليانة.</p>`:''}`)+
+   on.map(x=>`<details class="pl-det" data-a="${esc(x.a.id)}"${plOpenA.has(x.a.id)?' open':''}><summary><b>${esc(x.a.area)}</b> <span class="muted">${esc(x.a.gov||'')}</span> · <span class="pl-ok">${x.list.length} متعامل</span> <span class="muted">من ${x.n} عميل</span></summary><table>${x.list.map(c=>`<tr><td>${esc(c.name)}</td><td><bdi dir="ltr">${esc(c.phone||'—')}</bdi></td><td>${c.days.length?c.days.map(d=>WDN[wday(d)]+' '+shortD(d)).join('، '):'<span class="pl-r">مالوش زيارة الشهر ده</span>'}</td></tr>`).join('')}</table></details>`).join('')+
+   (no.length?`<p class="muted">مناطق مفيهاش متعاملين (${no.length}): ${no.map(x=>esc(x.a.area)).join('، ')}</p>`:'');
+}
+async function plPut(patch){ try{ await updateDoc(doc(db,'settings','plan'),patch); }catch(e){ try{ await setDoc(doc(db,'settings','plan'),patch,{merge:true}); }catch(e2){ err(e2); return false; } } return true; }
+const plArea=(id,patch)=>setDoc(doc(db,'settings','areas'),{m:{[id]:patch}},{merge:true}).catch(err);
+const visOptsP=v=>[['','حسب النوع'],['1','مرة'],['2','مرتين'],['3','3 مرات'],['4','4 مرات'],['5','5 مرات'],['6','6 مرات'],['7','7 مرات'],['8','8 مرات'],['odd','مرة كل شهرين (يناير، مارس…)'],['even','مرة كل شهرين (فبراير، أبريل…)']].map(([k,t])=>`<option value="${k}"${k===String(v??'')?' selected':''}>${t}</option>`).join('');
+const visValP=v=>v===''?null:(v==='odd'||v==='even')?v:Number(v);
+const plAreaOff=a=>{ const r=a.rep&&plRepU(a.rep); return r?plRepOff(r):[]; };
+const plDayBtns=(on,off,attr)=>WDS.map((n,i)=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-d="${i}" title="${WDN[i]}"${off.includes(i)&&!on.includes(i)?' disabled':''}>${n}</button>`).join('');
+const plWkBtns=(on,attr)=>GW.map(i=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-w="${i}" title="الأسبوع ${WKT[i-1]}">${i}</button>`).join('');
+function plToGrid(a){const g=gridOf(a);if(g)return g;const wk=a.wk||[],dy=a.days||[],off=plAreaOff(a),d=dy.length?dy.slice().sort():[0,1,2,3,4,5,6].filter(i=>!off.includes(i));return Object.fromEntries(GW.map(w=>[w,(wk.length||dy.length)&&(!wk.length||wk.includes(w))?d.slice():[]]))}
+const plWkList=l=>l.length===4?[]:l.slice().sort();
+function plFromGrid(a){const g=gridOf(a),w=weeksOfA(a);return{wd:null,days:w.length?g[w[0]]:[],wk:plWkList(w)}}
+const plSetDays=(a,days)=>gridOf(a)?{wd:null,days,wk:plWkList(weeksOfA(a))}:{days};
+function plSetWeeks(a,wk){const g=gridOf(a);if(!g)return{wk};if(!wk.length)return{wd:null,days:daysOfA(a),wk:[]};return{wd:Object.fromEntries(GW.map(w=>[w,!wk.includes(w)?[]:g[w].length?g[w]:daysOfA(a)]))}}
+const plSched=a=>{const g=gridOf(a),off=plAreaOff(a);return g?`${GW.map(w=>`<div><span class="pl-wl${g[w].length?' on':''}">أسبوع ${w}</span>${plDayBtns(g[w],off,'data-g="'+w+'"')}</div>`).join('')}<button type="button" class="l s" data-mode="same">نفس الأيام كل أسبوع</button>`:`${plDayBtns(a.days||[],off)}<div><span class="pl-wl">الأسبوع</span>${plWkBtns(a.wk||[])} <button type="button" class="l s" data-mode="grid">يوم مختلف لكل أسبوع</button></div>`};
+function plMatch(a){ const g=PLsel.gov,p=PLsel.rep,d=PLsel.day,w=+PLsel.wk,q=plNorm(PLsel.q);
+  return(!g||(a.gov||'')===g)&&(!p||(p==='-'?!plRepU(a.rep):a.rep===p))&&(!d||(d==='none'?!daysOfA(a).length:d==='some'?!!daysOfA(a).length:daysOfA(a).includes(+d)&&(!w||slotOk(a,w,+d))))&&(!w||[0,1,2,3,4,5,6].some(i=>slotOk(a,w,i)))&&(!q||plNorm(a.area+' '+(a.kw||'')).includes(q))&&(!PLsel.act||(PL.cus[a.id]||[]).some(c=>c.cls==='نشط')); }
+const plSorted=()=>PL.areas.slice().sort((a,b)=>(a.gov||'').localeCompare(b.gov||'','ar')||(Number(a.order)||0)-(Number(b.order)||0));
+function plAreasHtml(){
+  const reps=planRepUsers(), govs=[...new Set(PL.areas.map(a=>a.gov||''))].filter(Boolean).sort((x,y)=>x.localeCompare(y,'ar'));
+  const shown=plSorted().filter(plMatch); plShown=shown;
+  const repOpts=id=>'<option value="">—</option>'+reps.map(r=>`<option value="${esc(r.id)}"${r.id===id?' selected':''}>${esc(r.name)}</option>`).join('');
+  const fOn=PLsel.gov||PLsel.rep||PLsel.day||PLsel.wk||PLsel.q||PLsel.act;
+  const ncs=S.custs.size-PL.none.length, areaNames=new Set(PL.areas.map(a=>plNorm(a.area)));
+  const missingN=[...new Set([...S.custs.values()].map(c=>(c.area||'').trim()).filter(x=>x&&!areaNames.has(plNorm(x))))].length;
+  return `<div class="card"><div class="muted">لكل منطقة حدد المندوب وأيام الزيارة وأسابيعها وكام زيارة في الشهر (سيب الأيام أو الأسابيع فاضية لو أي يوم). رتّب المناطق جغرافيًا بالرقم (المتجاورة أرقام متتالية). لو المنطقة لسه مفيهاش عملاء اكتب العدد المتوقع.</div>
+   <div class="row" style="margin-top:8px">${missingN?`<button class="o s" id="pa_mk">➕ اعمل ${missingN} منطقة من عناوين العملاء</button>`:''}<span class="muted">${PL.areas.length} منطقة · ${ncs} عميل داخل مناطق${PL.none.length?` · <span class="pl-r">${PL.none.length} عميل من غير منطقة مسجلة</span>`:''}</span></div></div>
+   <div class="card"><b>تحديد مندوب لمحافظة كاملة</b><div class="row"><select id="pb_gov" style="width:auto">${govs.map(g=>`<option>${esc(g)}</option>`).join('')}</select><select id="pb_rep" style="width:auto">${repOpts('')}</select><label class="muted"><input type="checkbox" id="pb_only" checked style="width:auto"> المناطق اللي من غير مندوب بس</label><button class="o s" id="pb_go">تحديد</button></div></div>
+   <div class="card"><b>فلتر وتطبيق على المناطق الظاهرة</b><div class="row">
+    <select id="pf_gov" style="width:auto"><option value="">كل المحافظات</option>${govs.map(g=>`<option${PLsel.gov===g?' selected':''}>${esc(g)}</option>`).join('')}</select>
+    <select id="pf_rep" style="width:auto"><option value="">كل المناديب</option><option value="-"${PLsel.rep==='-'?' selected':''}>من غير مندوب</option>${reps.map(r=>`<option value="${esc(r.id)}"${PLsel.rep===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select>
+    <select id="pf_day" style="width:auto"><option value="">أي يوم</option><option value="none"${PLsel.day==='none'?' selected':''}>لسه مش محددة</option><option value="some"${PLsel.day==='some'?' selected':''}>محددة</option>${WDN.map((w,i)=>`<option value="${i}"${PLsel.day===String(i)?' selected':''}>${w}</option>`).join('')}</select>
+    <select id="pf_wk" style="width:auto"><option value="">كل الأسابيع</option>${GW.map(w=>`<option value="${w}"${PLsel.wk===String(w)?' selected':''}>أسبوع ${w}</option>`).join('')}</select>
+    <input id="pf_q" placeholder="بحث باسم المنطقة" value="${esc(PLsel.q)}" style="width:150px"><label class="muted"><input type="checkbox" id="pf_act" ${PLsel.act?'checked':''} style="width:auto"> فيها متعاملين بس</label><button class="l s" id="pf_clr">شيل الفلتر</button></div>
+    <p class="muted">${fOn?`ظاهر ${shown.length} من ${PL.areas.length} منطقة`:`كل المناطق: ${PL.areas.length}`}</p>
+    <div class="row"><span>الأيام</span><span>${plDayBtns(PLK.days,[],'data-kd')}</span><button class="o s" id="pk_days"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
+    <div class="row"><span>الأسابيع</span><span>${plWkBtns(PLK.wks,'data-kw')}</span><button class="o s" id="pk_wks"${fOn&&shown.length?'':' disabled'}>طبّق</button><button class="l s" id="pk_alt"${fOn&&shown.length>1?'':' disabled'}>قسّمهم أسبوع وأسبوع</button></div>
+    <div class="row"><span>زيارات في الشهر</span><select id="pk_v" style="width:auto"><option value="-">اختار</option>${visOptsP('-')}</select><button class="o s" id="pk_vgo"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
+    <p class="muted">الأسبوع 1 من 1 لـ 7، و2 من 8 لـ 14، و3 من 15 لـ 21، و4 من 22 لآخر الشهر. "قسّمهم" بيوزّع مناطق كل يوم مجموعتين: أسبوع 1 و3، وأسبوع 2 و4.</p></div>
+   <div class="card" style="overflow-x:auto"><table class="plx"><tr><th>المحافظة</th><th>المنطقة</th><th>ترتيب</th><th>المندوب</th><th>أيام الزيارة وأسابيعها</th><th>زيارات/شهر</th><th>عملاء</th><th>متوقع</th><th>كلمات تعريف</th><th></th></tr>${shown.slice(0,150).map(a=>`<tr data-id="${esc(a.id)}"><td><input data-f="gov" value="${esc(a.gov||'')}" style="width:100px"></td><td><input data-f="area" value="${esc(a.area||'')}" style="width:130px"></td><td><input data-f="order" type="number" value="${esc(a.order??'')}" style="width:56px"></td><td><select data-f="rep">${repOpts(a.rep)}</select></td><td>${plSched(a)}</td><td><select data-f="v">${visOptsP(a.v)}</select></td><td>${(PL.cus[a.id]||[]).length}</td><td><input data-f="expected" type="number" min="0" value="${esc(a.expected||'')}" style="width:56px"></td><td><input data-f="kw" value="${esc(a.kw||'')}" style="width:100px" placeholder="كلمات"></td><td><button class="l s" data-del>🗑️</button></td></tr>`).join('')}</table>${shown.length>150?`<p class="muted">ظاهر أول 150 منطقة. استخدم الفلتر.</p>`:''}</div>
+   <div class="card"><b>إضافة منطقة</b><div class="row"><input id="pn_gov" placeholder="المحافظة" list="pn_gl" style="width:140px"><datalist id="pn_gl">${govs.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><input id="pn_area" placeholder="المنطقة" style="width:160px"><button class="o s" id="pn_add">إضافة</button></div></div>`;
+}
+let plShown=[];
+function plRepsHtml(){
+  const reps=planRepUsers(), cfg=plCfg();
+  const offOpts=r=>{ const v=!r.off?'':r.off.length?String(r.off[0]):'x'; return `<option value="">${esc(plOffName(cfg.off))} (زي الإعدادات)</option>`+WDN.map((d,i)=>`<option value="${i}"${v===String(i)?' selected':''}>${d}</option>`).join('')+`<option value="x"${v==='x'?' selected':''}>من غير إجازة</option>`; };
+  const y=new Date().getFullYear();
+  return `<div class="card"><table class="plx"><tr><th>المندوب</th><th>زيارات في اليوم</th><th>الإجازة الأسبوعية</th><th>مناطق</th></tr>${reps.map(u=>{const r=plRepU(u.id);return `<tr data-r="${esc(u.id)}"><td><b>${esc(u.name)}</b></td><td><input data-rf="cap" type="number" min="1" value="${r.cap}" style="width:70px"></td><td><select data-rf="off">${offOpts(r)}</select></td><td>${PL.areas.filter(a=>a.rep===u.id).length}</td></tr>`}).join('')||'<tr><td class="muted">مفيش مناديب</td></tr>'}</table></div>
+   <div class="card"><b>إجازات وأيام خاصة للمندوب</b><p class="muted">الإجازة بتشيل اليوم من الخطة، ونص اليوم بيقلل قدرة المندوب في اليوم ده للنص.</p>
+   <div class="row"><select id="pe_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><input type="date" id="pe_date" style="width:auto"><select id="pe_type" style="width:auto"><option value="off">إجازة (يوم كامل)</option><option value="half">نص يوم</option></select><input id="pe_note" placeholder="ملاحظة" style="width:140px"><button class="o s" id="pe_add">إضافة</button></div>
+   ${reps.map(u=>{const l=(plRepU(u.id).exc||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));return l.length?`<p><b>${esc(u.name)}</b>: ${l.map(x=>`<button class="l s" data-ex="${esc(u.id)}|${esc(x.date)}">${esc(x.date)} · ${x.type==='half'?'نص يوم':'إجازة'}${x.note?' · '+esc(x.note):''} ×</button>`).join(' ')}</p>`:''}).join('')}</div>`;
+}
+function plSetHtml(){
+  const c=plCfg(), lr=(k,n,l)=>`<tr data-g="${esc(k)}"><td>${esc(n)}</td><td><input data-l="d" type="number" min="0" value="${esc(l.d)}" style="width:70px"></td><td><select data-l="in"><option value="">بعد المدة</option><option value="1"${l.in?' selected':''}>خلال المدة</option></select></td><td>${k?'<button class="l s" data-del>×</button>':''}</td></tr>`;
+  const hasG=new Set(Object.keys(c.govLag).map(k=>plNorm(plGov(k))));
+  const govOpts=[...new Set(['القاهرة','الجيزة',...PL.areas.map(a=>plGov(a.gov))])].filter(g=>g&&!hasG.has(plNorm(g))).sort((x,y)=>x.localeCompare(y,'ar'));
+  return `<div class="card"><div class="row"><b>إجازة التوصيل الأسبوعية</b><select id="ps_off" style="width:auto">${WDN.map((d,i)=>`<option value="${i}"${c.off.includes(i)?' selected':''}>${d}</option>`).join('')}<option value="x"${c.off.length?'':' selected'}>كل الأيام فيها توصيل</option></select></div><p class="muted">اليوم اللي مفيهوش توصيل. إجازة كل مندوب بتتحدد من تاب المناديب. الإجازات الرسمية بتتضاف تحت (وبتتاخد كمان من قواعد الخصم).</p></div>
+   <div class="card"><b>ميعاد التوصيل لكل محافظة</b><table class="plx"><tr><th>المحافظة</th><th>عدد الأيام</th><th>التوصيل</th><th></th></tr>${Object.entries(c.govLag).map(([k,l])=>lr(k,k,l)).join('')}${lr('',Object.keys(c.govLag).length?'باقي المحافظات':'كل المحافظات',{d:c.lag,in:c.lagIn})}</table>
+   <div class="row" style="margin-top:8px"><select id="ps_lg" style="width:auto">${govOpts.map(g=>`<option>${esc(g)}</option>`).join('')}</select><button class="l s" id="ps_lga">إضافة محافظة بميعاد مختلف</button></div><p class="muted">الأيام من يوم الزيارة. "بعد المدة": لو الميعاد وقع في إجازة بيتأجل لأول يوم شغل. "خلال المدة": آخر ميعاد، ولو وقع في إجازة بيتقدّم لآخر يوم شغل قبلها.</p></div>
+   <div class="card"><b>عدد الزيارات والفاصل لكل فئة عملاء</b><table class="plx"><tr><th>الفئة</th><th>زيارات في الشهر</th><th>أقل فاصل (يوم)</th></tr>${Object.entries(c.classes).map(([k,v])=>`<tr data-k="${esc(k)}"><td>${esc(tlabP(k))}${k==='متوقع'?' <span class="muted">(للمناطق اللي مفيهاش عملاء)</span>':''}</td><td><input data-cf="v" type="number" min="1" value="${esc(v.v)}" style="width:70px"></td><td><input data-cf="gap" type="number" min="0" value="${esc(v.gap)}" style="width:70px"></td></tr>`).join('')}</table>
+   <div class="row" style="margin-top:6px"><span>العميل يعتبر متعامل لو اشترى في آخر</span><input id="ps_ad" type="number" min="1" value="${esc(c.actDays)}" style="width:70px"><span>يوم (من فواتير التطبيق)</span><button class="l s" id="ps_adg">حفظ</button></div>
+   <p class="muted">متعامل = اشترى في المدة دي، غير متعامل = اشترى قبلها، غير محدد = عميل مفيش له فاتورة. لو المنطقة ليها عدد أو أسابيع محددة من تاب المناطق، اختيار المنطقة هو اللي بيمشي.</p></div>
+   <div class="card"><b>إجازات رسمية</b><div class="row"><input type="date" id="ps_hd" style="width:auto"><button class="l s" id="ps_ha">إضافة</button></div><p>${(c.holidays||[]).map(h=>`<button class="l s" data-h="${esc(h)}">${esc(h)} ×</button>`).join(' ')||'<span class="muted">مفيش إجازات رسمية هنا.</span>'}</p></div>`;
+}
+function plAllHtml(){
+  const mm=plAllMonth||plMonth, [y,m]=mm.split('-').map(Number), reps=planRepUsers();
+  const Ps=reps.map(u=>({u,P:buildPlan(u.id,y,m-1)})).filter(x=>x.P.rows.length||PL.areas.some(a=>a.rep===x.u.id));
+  const tot=Ps.reduce((t,x)=>t+x.P.total,0), cap=Ps.reduce((t,x)=>t+x.P.capT,0), miss=Ps.reduce((t,x)=>t+x.P.miss,0);
+  return `<div class="card"><div class="row"><input type="month" id="pg_m" value="${mm}" style="width:auto"></div><div class="row" style="margin-top:8px">${[[Ps.length,'مندوب'],[tot,'زيارة في الشهر'],[cap,'قدرة المناديب'],[miss,'زيارات بلا مكان']].map(s=>`<div class="card" style="flex:1;min-width:100px;text-align:center"><b class="num" style="font-size:22px">${s[0]}</b><div class="muted">${s[1]}</div></div>`).join('')}</div></div>
+   <div class="card"><b>مقارنة المناديب</b><table class="plx"><tr><th>المندوب</th><th>مناطق</th><th>أيام شغل</th><th>زيارات</th><th>قدرة</th><th>استخدام</th><th>بلا مكان</th></tr>${Ps.map(x=>`<tr><td>${esc(x.u.name)}</td><td>${PL.areas.filter(a=>a.rep===x.u.id).length}</td><td>${x.P.W}</td><td>${x.P.total}</td><td>${x.P.capT}</td><td>${x.P.capT?Math.round(x.P.total/x.P.capT*100):0}%</td><td>${x.P.miss?`<span class="pl-r">${x.P.miss}</span>`:'0'}</td></tr>`).join('')}</table></div>
+   ${Ps.map(x=>`<details class="card pl-det"><summary><b>${esc(x.u.name)}</b> · ${x.P.total} زيارة</summary><table class="plx"><tr><th>اليوم</th><th>المناطق</th><th>زيارات</th><th>التوصيل</th></tr>${(()=>{const by={};x.P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));return Object.keys(by).map(Number).sort((a,b)=>a-b).map(d=>`<tr><td>${WDN[wday(d)]} ${shortD(d)}</td><td>${esc(by[d].map(g=>g.a.area+' ('+g.n+')').join('، '))}</td><td>${by[d].reduce((t,g)=>t+g.n,0)}</td><td>${esc(delLinesG(by[d]).join(' | '))}</td></tr>`).join('')})()}</table></details>`).join('')}`;
+}
+function plPrintHtml(P,rep,mm){
+  const by={};P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));
+  let rowsH='';for(let d=P.first;d<=P.last;d++){ if(!P.isWork(d)){rowsH+=`<tr class="o"><td>${WDN[wday(d)]} ${shortD(d)}</td><td colspan="4">${esc(P.offDay(d))}</td></tr>`;continue}
+    const gs=by[d]||[]; rowsH+=gs.length?`<tr><td>${WDN[wday(d)]} ${shortD(d)}${P.half.has(d)?' (نص يوم)':''}</td><td>${esc(gs.map(g=>g.a.area).join('، '))}</td><td>${gs.reduce((t,g)=>t+g.n,0)}</td><td>${esc(gs.map(g=>g.names.join('، ')+(g.ph?' + '+g.ph+' متوقع':'')).join(' | '))}</td><td>${esc(delLinesG(gs).join(' | '))}</td></tr>`:`<tr class="e"><td>${WDN[wday(d)]} ${shortD(d)}</td><td colspan="4">يوم فاضي</td></tr>`; }
+  return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة ${esc(rep.name)} ${mm}</title><style>@page{size:A4 portrait;margin:10mm}body{font:12px/1.5 system-ui,Tahoma,sans-serif;color:#111}h1{font-size:20px;margin:0;color:#101c3d}.hd{border-bottom:3px solid #b8923c;padding-bottom:8px;margin-bottom:8px}table{width:100%;border-collapse:collapse}th{background:#101c3d;color:#fff;padding:4px 6px;text-align:start;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{padding:4px 6px;border-bottom:1px solid #e3d7b8;vertical-align:top}tr{break-inside:avoid}.o td{background:#e9e9ee;color:#555;font-weight:700}.e td{background:#fdecea;color:#b42318}</style><body onload="print()"><div class="hd"><h1>خطة زيارات ${esc(rep.name)} — ${esc(mm)}</h1><div>${P.total} زيارة · ${P.W} يوم شغل · ${P.cap} زيارة في اليوم</div></div><table><tr><th>اليوم</th><th>المناطق</th><th>زيارات</th><th>العملاء</th><th>التوصيل</th></tr>${rowsH}</table></body></html>`;
+}
+async function plPin(rep,day){
+  const g=(plLast?plLast.rows:[]).filter(r=>r.day===day); if(!g.length) return;
+  const date=isoN(day), id=rep+'_'+date, ex=S.plans.get(id);
+  if(ex?.sent) return planDay(id);
+  const list=g.flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||'',cls:({'نشط':'act','غير نشط':'inact'})[c.cls]||'new'})));
+  if(!list.length) return toast('اليوم ده مفيهوش عملاء متسجلين (متوقعين بس)',4000);
+  try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:false}); log('تثبيت يوم في خطة الزيارات',uname(rep),date); planDay(id); }catch(e){err(e)}
+}
+function vPlan(){
+  plCss(); plPrep(); plMonth=plMonth||today().slice(0,7);
+  const reps=planRepUsers(), adm=can('admin','sales'), rep0=P.role==='rep';
+  if(rep0) plRep=ME; else if(!plRep||!S.users.get(plRep)) plRep=(reps[0]||{}).id||'';
+  if(!isA()&&['areas','reps','set'].includes(plTab)) plTab='plan';
+  if(rep0&&plTab==='all') plTab='plan';
+  const tabs=[['plan','🗓️ الخطة']]; if(adm&&!rep0) tabs.push(['all','📋 الخطة الكلية']); if(isA()) tabs.push(['areas','📍 المناطق'],['reps','👤 المناديب'],['set','⚙️ الإعدادات']);
+  let body='';
+  if(plTab==='areas') body=plAreasHtml(); else if(plTab==='reps') body=plRepsHtml(); else if(plTab==='set') body=plSetHtml(); else if(plTab==='all') body=plAllHtml();
+  else{
+    const [y,m]=plMonth.split('-').map(Number), Pn=plLast=buildPlan(plRep,y,m-1), o=plParts(Pn), rep=plRepU(plRep);
+    body=`<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span><button class="l s" id="pl_prn">🖨️ طباعة</button></div></div>
+     <div class="row">${o.stats}</div>${o.warn?`<div class="card">${o.warn}</div>`:''}<div class="card">${o.free}</div>
+     <div class="card"><b>أيام الشهر</b><p>${o.low}</p><p class="muted">دوس على المنطقة تشوف أسماء العملاء.</p><div class="pl-days">${o.days}</div></div>
+     <div class="card"><b>العملاء المتعاملين في كل منطقة</b>${plActHtml(Pn,rep)}</div>
+     <div class="card" style="overflow-x:auto"><b>بنوصل كل منطقة كل قد إيه</b><table class="plx">${o.sum}</table></div>`;
+  }
+  $('#main').innerHTML=`<div class="plx"><div class="chips">${tabs.map(([k,l])=>`<span class="chip ${plTab===k?'on':''}" data-pt="${k}">${l}</span>`).join('')}</div>${body}</div>`;
+  plWire();
+}
+function plWire(){
+  const q=(s,f)=>{const e=document.querySelector(s); if(e) f(e);};
+  document.querySelectorAll('[data-pt]').forEach(c=>c.onclick=()=>{plTab=c.dataset.pt;vPlan();});
+  q('#pl_rep',e=>e.onchange=()=>{plRep=e.value;vPlan();}); q('#pl_m',e=>e.onchange=()=>{plMonth=e.value||plMonth;vPlan();}); q('#pg_m',e=>e.onchange=()=>{plAllMonth=e.value||plMonth;vPlan();});
+  document.querySelectorAll('.pl-chip').forEach(c=>c.onclick=()=>c.classList.toggle('open'));
+  document.querySelectorAll('.pl-det[data-a]').forEach(d=>d.ontoggle=()=>{d.open?plOpenA.add(d.dataset.a):plOpenA.delete(d.dataset.a)});
+  document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>plPin(plRep,+b.dataset.pin));
+  q('#pl_prn',b=>b.onclick=()=>{ const rep=plRepU(plRep); if(!rep||!plLast) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة'); w.document.write(plPrintHtml(plLast,rep,plMonth)); w.document.close(); });
+  if(plTab==='areas') plWireAreas(); if(plTab==='reps') plWireReps(); if(plTab==='set') plWireSet();
+}
+function plWireAreas(){
+  const q=(s,f)=>{const e=document.querySelector(s); if(e) f(e);}, R=()=>vPlan();
+  q('#pa_mk',b=>b.onclick=async()=>{ const have=new Set(PL.areas.map(a=>plNorm(a.area))), cnt={}; for(const c of S.custs.values()){ const n=(c.area||'').trim(); if(n&&!have.has(plNorm(n))){ const k=plNorm(n); cnt[k]=cnt[k]||{area:n,gov:(c.gov||'').trim(),n:0}; cnt[k].n++; } }
+    const m={}, ord={}; PL.areas.forEach(a=>ord[a.gov||'']=Math.max(ord[a.gov||'']||0,+a.order||0));
+    Object.values(cnt).sort((x,y)=>x.gov.localeCompare(y.gov,'ar')||y.n-x.n).forEach((x,i)=>{ const id='a'+Date.now().toString(36)+i.toString(36); ord[x.gov]=(ord[x.gov]||0)+1; m[id]={gov:x.gov,area:x.area,order:ord[x.gov],rep:'',expected:0,kw:''}; });
+    try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتعملت '+Object.keys(m).length+' منطقة'); }catch(e){err(e)} });
+  [['#pf_gov','gov'],['#pf_rep','rep'],['#pf_day','day'],['#pf_wk','wk']].forEach(([s,k])=>q(s,e=>e.onchange=()=>{PLsel[k]=e.value;R();}));
+  q('#pf_q',e=>e.onchange=()=>{PLsel.q=e.value;R();}); q('#pf_act',e=>e.onchange=()=>{PLsel.act=e.checked;R();}); q('#pf_clr',b=>b.onclick=()=>{PLsel={gov:'',rep:'',day:'',wk:'',q:'',act:false};R();});
+  document.querySelectorAll('[data-kd]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d,i=PLK.days.indexOf(d);i<0?PLK.days.push(d):PLK.days.splice(i,1);R();});
+  document.querySelectorAll('[data-kw]').forEach(b=>b.onclick=()=>{const d=+b.dataset.w,i=PLK.wks.indexOf(d);i<0?PLK.wks.push(d):PLK.wks.splice(i,1);R();});
+  const bulk=async of=>{ const m={}; plShown.forEach(a=>{m[a.id]=of(a)}); if(!plShown.length) return; try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتحفظ التغيير لـ '+plShown.length+' منطقة'); }catch(e){err(e)} };
+  q('#pk_days',b=>b.onclick=()=>{const d=PLK.days.slice().sort(); bulk(a=>plSetDays(a,d));});
+  q('#pk_wks',b=>b.onclick=()=>{const w=PLK.wks.slice().sort(); bulk(a=>plSetWeeks(a,w));});
+  q('#pk_vgo',b=>b.onclick=()=>{const v=document.querySelector('#pk_v').value; if(v==='-') return toast('اختار عدد الزيارات'); bulk(()=>({v:visValP(v)}));});
+  q('#pk_alt',b=>b.onclick=()=>{const load={},to=new Map(); plShown.forEach(a=>{const k=daysOfA(a).join(),l=load[k]=load[k]||[0,0],g=l[0]<=l[1]?0:1;l[g]+=Math.max((PL.cus[a.id]||[]).length,+a.expected||0,1);to.set(a.id,g?[2,4]:[1,3])}); bulk(a=>plSetWeeks(a,to.get(a.id)));});
+  q('#pb_go',b=>b.onclick=async()=>{ const gov=$('#pb_gov').value, rep=$('#pb_rep').value, only=$('#pb_only').checked; if(!rep) return toast('اختار المندوب'); const l=PL.areas.filter(a=>(a.gov||'')===gov&&a.rep!==rep&&(!only||!plRepU(a.rep))); if(!l.length) return toast('مفيش مناطق تتحدد'); const m={}; l.forEach(a=>m[a.id]={rep}); try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتحدد '+uname(rep)+' لـ '+l.length+' منطقة'); }catch(e){err(e)} });
+  q('#pn_add',b=>b.onclick=async()=>{ const gov=$('#pn_gov').value.trim(), area=$('#pn_area').value.trim(); if(!gov||!area) return toast('اكتب المحافظة والمنطقة'); const order=Math.max(0,...PL.areas.filter(a=>a.gov===gov).map(a=>+a.order||0))+1; await plArea('a'+Date.now().toString(36),{gov,area,order,rep:'',expected:0,kw:''}); });
+  const tbl=document.querySelector('.plx table'); const T=document.querySelector('[data-f]')?.closest('table'); if(!T) return;
+  T.onchange=async e=>{ const tr=e.target.closest('tr'),f=e.target.dataset.f; if(!tr||!f) return; let v=e.target.value; if(f==='order'||f==='expected') v=Number(v)||0; if(f==='v') v=visValP(v); await plArea(tr.dataset.id,{[f]:v}); };
+  T.onclick=async e=>{ const tr=e.target.closest('tr'); if(!tr||!tr.dataset.id) return; const a=PL.areas.find(x=>x.id===tr.dataset.id); if(!a) return;
+    const md=e.target.closest('[data-mode]'); if(md){ await plArea(a.id,md.dataset.mode==='grid'?{wd:plToGrid(a)}:plFromGrid(a)); return; }
+    const z=e.target.closest('.pl-dz'); if(z){ if(z.dataset.g){ const g=plToGrid(a),w=z.dataset.g,d=+z.dataset.d; g[w]=g[w].includes(d)?g[w].filter(x=>x!==d):[...g[w],d].sort(); await plArea(a.id,{wd:g}); }
+      else{ const k=z.dataset.w?'wk':'days', d=+(z.dataset.w||z.dataset.d), cur=new Set(a[k]||[]); cur.has(d)?cur.delete(d):cur.add(d); await plArea(a.id,{[k]:[...cur].sort()}); } return; }
+    if(e.target.closest('[data-del]')){ const n=(PL.cus[a.id]||[]).length; if(!e.target.dataset.sure){ e.target.dataset.sure=1; e.target.textContent='متأكد؟'; return; } try{ await updateDoc(doc(db,'settings','areas'),{['m.'+a.id]:deleteField()}); }catch(er){err(er)} } };
+}
+function plWireReps(){
+  const q=(s,f)=>{const e=document.querySelector(s); if(e) f(e);};
+  document.querySelectorAll('[data-rf]').forEach(e=>e.onchange=async()=>{ const id=e.closest('tr').dataset.r, f=e.dataset.rf, cur=plCfg().reps[id]||{}; let v=e.value; if(f==='cap') v=Math.max(1,+v||12); if(f==='off') v=v===''?null:v==='x'?[]:[+v]; await plPut({reps:{...plCfg().reps,[id]:{...cur,[f]:v}}}); });
+  q('#pe_add',b=>b.onclick=async()=>{ const id=$('#pe_rep').value, date=$('#pe_date').value; if(!id||!date) return toast('اختار المندوب والتاريخ'); const cur=plCfg().reps[id]||{}, exc=(cur.exc||[]).filter(x=>x.date!==date); exc.push({date,type:$('#pe_type').value,note:$('#pe_note').value.trim()}); await plPut({reps:{...plCfg().reps,[id]:{...cur,exc}}}); });
+  document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{ const [id,date]=b.dataset.ex.split('|'), cur=plCfg().reps[id]||{}; await plPut({reps:{...plCfg().reps,[id]:{...cur,exc:(cur.exc||[]).filter(x=>x.date!==date)}}}); });
+}
+function plWireSet(){
+  const q=(s,f)=>{const e=document.querySelector(s); if(e) f(e);};
+  q('#ps_off',e=>e.onchange=()=>plPut({off:e.value==='x'?[]:[+e.value]}));
+  document.querySelectorAll('[data-l]').forEach(e=>e.onchange=()=>{ const k=e.closest('tr').dataset.g, f=e.dataset.l, v=f==='d'?Math.max(0,+e.value||0):!!e.value, c=plCfg(); if(!k) return plPut(f==='d'?{lag:v}:{lagIn:v}); plPut({govLag:{...c.govLag,[k]:{...c.govLag[k],[f]:v}}}); });
+  document.querySelectorAll('[data-g] [data-del]').forEach(b=>b.onclick=()=>{ const g={...plCfg().govLag}; delete g[b.closest('tr').dataset.g]; plPut({govLag:g}); });
+  q('#ps_lga',b=>b.onclick=()=>{ const g=$('#ps_lg').value; if(!g) return; const c=plCfg(); plPut({govLag:{...c.govLag,[g]:{d:+c.lag||0,in:!!c.lagIn}}}); });
+  document.querySelectorAll('[data-cf]').forEach(e=>e.onchange=()=>{ const k=e.closest('tr').dataset.k, cl=JSON.parse(JSON.stringify(plCfg().classes)); cl[k][e.dataset.cf]=+e.value||0; plPut({classes:cl}); });
+  q('#ps_adg',b=>b.onclick=()=>plPut({actDays:+$('#ps_ad').value||60}).then(()=>toast('اتحفظت')));
+  q('#ps_ha',b=>b.onclick=()=>{ const v=$('#ps_hd').value; if(!v) return; plPut({holidays:[...new Set([...(plCfg().holidays||[]),v])].sort()}); });
+  document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>plPut({holidays:(plCfg().holidays||[]).filter(h=>h!==b.dataset.h)}));
+}
+
 function routeOrder(pts){ if(pts.length<3) return pts; const out=[pts[0]], rest=pts.slice(1); while(rest.length){ const l=out[out.length-1]; let bi=0,bd=1e18; rest.forEach((p,i)=>{const d=(p.lat-l.lat)**2+(p.lng-l.lng)**2; if(d<bd){bd=d;bi=i;}}); out.push(rest.splice(bi,1)[0]); } return out; }
 async function sendPlan(p){
   const trk=trkOf(p.rep); if(!trk) return toast('المندوب ده مش مربوط بحساب تتبع. اربطه من الإعدادات ← المستخدمين.',5000);
@@ -2214,39 +2475,6 @@ async function planDay(id){
     if($('#pd_send')) $('#pd_send').onclick=()=>sendPlan(p); if($('#pd_resend')) $('#pd_resend').onclick=()=>sendPlan(p);
   };
   window._mRefresh=draw; draw();
-}
-function vPlan(){
-  plMonth=plMonth||today().slice(0,7); const reps=planRepUsers(); if(!plRep&&reps[0]) plRep=P.role==='rep'?ME:reps[0].id; if(P.role==='rep') plRep=ME;
-  const C=plCfg(), adm=can('admin','sales');
-  let body='';
-  if(plTab==='set'&&isA()){
-    const areas=[...new Set([...S.custs.values()].map(c=>c.area||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-    const cnt={}; for(const c of S.custs.values()){ const r=custRep(c)||'—'; cnt[r]=(cnt[r]||0)+1; }
-    body=`<div class="card"><b>⚙️ إعدادات الخطة</b>
-      <div class="row"><div class="grow"><label>العميل النشط يتزار كل (يوم)</label><input id="pl_act" type="number" min="1" value="${C.act}"></div><div class="grow"><label>غير النشط / المتوقع كل (يوم)</label><input id="pl_inact" type="number" min="1" value="${C.inact}"></div><div class="grow"><label>يعتبر نشط لو اشترى في آخر (يوم)</label><input id="pl_ad" type="number" min="1" value="${C.actDays}"></div></div>
-      <p class="muted">الإجازات والأجازات الرسمية بتتاخد من "⚙️ قواعد الخصم" في الفريق.</p>
-      <b>عدد الزيارات في اليوم لكل مندوب</b><table>${reps.map(u=>`<tr><td>${esc(u.name)} <span class="muted">(${cnt[u.id]||0} عميل)</span></td><td><input type="number" min="1" data-cap="${esc(u.id)}" value="${+(C.cap||{})[u.id]||8}" style="width:80px"></td></tr>`).join('')}</table>
-      <b>المنطقة ← المندوب</b>${areas.length?`<table>${areas.map(a=>`<tr><td>${esc(a)} <span class="muted">(${[...S.custs.values()].filter(c=>(c.area||'')===a).length})</span></td><td><select data-ar="${esc(a)}"><option value="">—</option>${reps.map(u=>`<option value="${esc(u.id)}" ${(C.areas||{})[a]===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش مناطق في بيانات العملاء.</p>'}
-      ${cnt['—']?`<p class="muted" style="color:var(--r)">${cnt['—']} عميل لسه مش متوزعين على مندوب.</p>`:''}
-      <button class="o" id="pl_save" style="margin-top:8px">💾 حفظ</button></div>`;
-  } else {
-    const [y,m]=plMonth.split('-').map(Number), n=new Date(y,m,0).getDate(); const rows=[];
-    for(let d=1;d<=n;d++){ const ds=`${plMonth}-${String(d).padStart(2,'0')}`; const p=S.plans.get(plRep+'_'+ds); rows.push({ds,p,wd:workDay(ds)}); }
-    const tot=rows.reduce((s,r)=>s+(r.p?.list?.length||0),0), myC=[...S.custs.values()].filter(c=>custRep(c)===plRep);
-    const cl={act:0,inact:0,new:0}; myC.forEach(c=>cl[custClass(c,today()).k]++);
-    body=`<div class="card"><div class="row">${P.role!=='rep'?`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span>
-       ${adm?`<button class="t s" id="pl_gen">⚡ ولّد خطة الشهر</button>`:''}</div>
-      <div class="muted" style="margin-top:6px">${myC.length} عميل (نشط ${cl.act} · مش نشط ${cl.inact} · متوقع ${cl.new}) · ${tot} زيارة في الشهر · ${+(C.cap||{})[plRep]||8} زيارة في اليوم</div></div>
-     <div class="card"><table><tr><th>اليوم</th><th>الزيارات</th><th>المناطق</th><th></th></tr>${rows.map(r=>`<tr ${r.p?`data-pd="${esc(r.p.id)}" style="cursor:pointer"`:''} class="${r.ds===today()?'today':''}"><td>${new Date(r.ds+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric'})}</td><td>${r.wd?(r.p?`<b>${r.p.list.length}</b>`:'—'):'<span class="muted">إجازة</span>'}</td><td class="muted">${r.p?esc([...new Set(r.p.list.map(x=>x.area))].join('، ')):''}</td><td>${r.p?.sent?'📤 اتبعتت':''}</td></tr>`).join('')}</table>
-     <p class="muted">العميل النشط بيتزار كل ${C.act} يوم، والباقي كل ${C.inact} يوم، من آخر فاتورة أو آخر زيارة. دوس على أي يوم تعدّل عملاءه أو تبعته لخط سير المندوب.</p></div>`;
-  }
-  $('#main').innerHTML=`${isA()?`<div class="chips"><span class="chip ${plTab==='plan'?'on':''}" data-pt="plan">🗓️ الخطة</span><span class="chip ${plTab==='set'?'on':''}" data-pt="set">⚙️ الإعدادات</span></div>`:''}${body}`;
-  document.querySelectorAll('[data-pt]').forEach(c=>c.onclick=()=>{plTab=c.dataset.pt;vPlan();});
-  if($('#pl_rep')) $('#pl_rep').onchange=e=>{plRep=e.target.value;vPlan();}; if($('#pl_m')) $('#pl_m').onchange=e=>{plMonth=e.target.value;vPlan();};
-  document.querySelectorAll('[data-pd]').forEach(r=>r.onclick=()=>planDay(r.dataset.pd));
-  if($('#pl_gen')) $('#pl_gen').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد؟ الأيام اللي ماتبعتتش هتتعمل من جديد';return;} const t=today(), from=plMonth===t.slice(0,7)?t:plMonth+'-01', [y,m]=plMonth.split('-').map(Number); genPlan(plRep,from,`${plMonth}-${String(new Date(y,m,0).getDate()).padStart(2,'0')}`); };
-  if($('#pl_save')) $('#pl_save').onclick=async()=>{ const cap={}, areas={}; document.querySelectorAll('[data-cap]').forEach(i=>cap[i.dataset.cap]=+i.value||8); document.querySelectorAll('[data-ar]').forEach(s=>{ if(s.value) areas[s.dataset.ar]=s.value; });
-    try{ await setDoc(doc(db,'settings','plan'),{act:+$('#pl_act').value||14,inact:+$('#pl_inact').value||30,actDays:+$('#pl_ad').value||60,cap,areas}); log('إعدادات خطة الزيارات',''); toast('اتحفظت'); }catch(e){err(e)} };
 }
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const trk=trkOf(ME);
