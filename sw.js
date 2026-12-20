@@ -18,10 +18,13 @@ self.addEventListener('push',e=>{
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const d=e.notification.data||{};
+  /* what to open: k kind, i id, u tab, s section, g group */
+  const tgt={k:d.k||'',i:d.i||'',u:d.u||'',s:d.s||'',g:d.g||''};
+  const enc=o=>{ const b=new TextEncoder().encode(JSON.stringify(o)); let s=''; b.forEach(x=>s+=String.fromCharCode(x)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
   e.waitUntil((async()=>{
     const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     const c=all.find(x=>x.url.indexOf('app.html')>=0);
-    if(c){ try{ await c.focus(); }catch(x){} c.postMessage({go:d.u||'home',chat:d.k==='chat'?d.g:''}); return; }
-    await self.clients.openWindow('app.html'+(d.u?'#'+d.u:''));
+    if(c){ try{ await c.focus(); }catch(x){} c.postMessage({open:tgt,go:d.u||'home',chat:d.k==='chat'?d.g:''}); return; }
+    await self.clients.openWindow('app.html?n='+enc(tgt)+(d.u?'#'+d.u:''));
   })());
 });
