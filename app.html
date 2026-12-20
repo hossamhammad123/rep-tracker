@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="42">
+<meta name="build" content="43">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -122,7 +122,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 #callUI.min{top:auto;padding:8px 12px}#callUI.min .cgrid,#callUI.min>.muted{display:none}#callUI.min .callbig{width:46px;height:46px;font-size:18px}
 .callhead{display:flex;gap:10px;align-items:center}.cgrid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:10px 0;position:relative}
 .ctile{background:#1C2742;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;min-height:180px}
-.ctile video{width:100%;height:100%;object-fit:cover}.cname{position:absolute;bottom:8px;right:10px;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;font-size:13px}
+.ctile video{width:100%;height:100%;object-fit:contain;background:#000}.cgrid{align-content:center;max-width:900px;width:100%;margin:10px auto}.ctile{max-height:min(68vh,540px)}.cname{position:absolute;bottom:8px;right:10px;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;font-size:13px}
 .clocal{position:absolute;width:120px;height:160px;object-fit:cover;left:10px;bottom:10px;border-radius:12px;border:2px solid #fff;transform:scaleX(-1)}
 .cbtns{justify-content:center;gap:14px}.callbig{width:62px;height:62px;border-radius:50%;font-size:24px;padding:0}
 .callring{margin:auto;text-align:center}
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=42; let updSeen=0, updLast=0;
+const BUILD=43; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1961,7 +1961,7 @@ function drawMsgs(){
     h+=`<div class="chm ${mine?'me':''}">${!mine&&c?.type!=='dm'?`<div class="chwho">${esc(uname(m.by))}</div>`:''}
       ${m.k==='img'?`<img src="${esc(m.img)}" class="chimg" data-zoom="${esc(m.id)}">`:''}
       ${m.k==='file'?`<a href="#" class="chfile" data-file="${esc(m.id)}"><span class="fi">${fileIcon(m.name)}</span><span class="fn"><b>${esc(m.name||'ملف')}</b><small>${fileSize(m.size)} · دوس للتحميل ⬇️</small></span></a>`:''}
-      ${m.k==='rec'?`<a href="#" class="chfile" data-rec="${esc(m.id)}"><span class="fi">🎙️</span><span class="fn"><b>تسجيل مكالمة</b><small>${m.dur?Math.floor(m.dur/60)+' د '+(m.dur%60)+' ث · ':''}${fileSize(m.size)} · دوس للسماع ▶️</small></span></a>`:''}
+      ${m.k==='rec'?`<a href="#" class="chfile" data-rec="${esc(m.id)}"><span class="fi">${m.vid?'🎥':'🎙️'}</span><span class="fn"><b>${m.vid?'تسجيل مكالمة فيديو':'تسجيل مكالمة'}</b><small>${m.dur?Math.floor(m.dur/60)+' د '+(m.dur%60)+' ث · ':''}${fileSize(m.size)} · دوس للسماع ▶️</small></span></a>`:''}
       ${m.k==='voice'?`<audio controls preload="none" src="${esc(m.voice)}"></audio>${m.dur?`<span class="muted" style="font-size:11px"> ${m.dur} ث</span>`:''}`:''}
       ${m.t?`<div class="cht">${esc(m.t).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}</div>`:''}
       <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}${chatTick(m,c)}</div></div>`;
@@ -1970,7 +1970,7 @@ function drawMsgs(){
   box.querySelectorAll('[data-zoom]').forEach(i=>i.onclick=()=>openM(`<div class="row"><span class="grow"></span><button class="l s" onclick="closeM()">✕</button></div><img src="${i.src}" style="width:100%;border-radius:10px">`));
   box.querySelectorAll('[data-rec]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); const m=chatMsgs.find(x=>x.id===a.dataset.rec); if(!m||a.dataset.busy) return; a.dataset.busy='1';
     try{ toast('⏳ بيتحمل التسجيل...',60000); const parts=[]; for(let i=0;i<(m.n||1);i++){ const sn=await getDoc(doc(collection(db,'chats',chatOpen,'files'),m.fid+'_'+i)); if(!sn.exists()) throw new Error('التسجيل ناقص'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
-      const url=URL.createObjectURL(new Blob(parts,{type:m.mime||'audio/webm'})); const au=document.createElement('audio'); au.controls=true; au.autoplay=true; au.src=url; au.style.cssText='max-width:260px;display:block;margin-top:6px'; a.replaceWith(au); toast('',1); $('#toast').style.display='none';
+      const url=URL.createObjectURL(new Blob(parts,{type:m.mime||'audio/webm'})); const au=document.createElement(m.vid?'video':'audio'); au.controls=true; au.autoplay=true; au.playsInline=true; au.src=url; au.style.cssText=m.vid?'max-width:280px;width:100%;display:block;margin-top:6px;border-radius:8px;background:#000':'max-width:260px;display:block;margin-top:6px'; a.replaceWith(au); toast('',1); $('#toast').style.display='none';
     }catch(x){ err(x); a.dataset.busy=''; } });
   box.querySelectorAll('[data-file]').forEach(a=>a.onclick=e=>{ e.preventDefault(); const m=chatMsgs.find(x=>x.id===a.dataset.file); if(m) getFile(m,chatOpen); });
   if(atEnd||!box._init){ box.scrollTop=box.scrollHeight; box._init=1; }
@@ -2185,21 +2185,28 @@ function recAdd(stream){ const R=CALL&&CALL.rec; if(!R||!stream||R.srcs.has(stre
 function recStart(force){
   if(!CALL||CALL.rec||!CALL.doc.rec||(CALL.doc.by!==ME&&!force)||!window.MediaRecorder) return;
   try{ const ctx=new (window.AudioContext||window.webkitAudioContext)(), dest=ctx.createMediaStreamDestination(); if(ctx.state==='suspended') ctx.resume();
-    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-    const mr=new MediaRecorder(dest.stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{}); const R={ctx,dest,mr,chunks:[],srcs:new Map(),t0:Date.now(),mime:mr.mimeType||mime||'audio/webm',chat:CALL.doc.chat,callId:CALL.id};
+    const vid=!!CALL.video&&!!HTMLCanvasElement.prototype.captureStream; let cv=null, cx=null, rstream=dest.stream, mime, mr;
+    if(vid){ cv=document.createElement('canvas'); cv.width=480; cv.height=270; cx=cv.getContext('2d'); rstream=new MediaStream([...cv.captureStream(10).getVideoTracks(),...dest.stream.getAudioTracks()]);
+      mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||''; try{ mr=new MediaRecorder(rstream,mime?{mimeType:mime,videoBitsPerSecond:150000,audioBitsPerSecond:24000}:{videoBitsPerSecond:150000}); }catch(e){ mr=null; } }
+    let isVid=vid&&!!mr;
+    if(!mr){ rstream=dest.stream; mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||''; mr=new MediaRecorder(rstream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{}); }
+    const R={ctx,dest,mr,chunks:[],srcs:new Map(),t0:Date.now(),mime:mr.mimeType||mime||(isVid?'video/webm':'audio/webm'),chat:CALL.doc.chat,callId:CALL.id,vid:isVid};
+    if(isVid){ R.iv=setInterval(()=>{ try{ cx.fillStyle='#000'; cx.fillRect(0,0,480,270); const vs=[...document.querySelectorAll('[data-pv]')].filter(v=>v.videoWidth); const n=Math.max(1,vs.length), w=480/n;
+        vs.forEach((v,k)=>{ const sc=Math.min(w/v.videoWidth,270/v.videoHeight), dw=v.videoWidth*sc, dh=v.videoHeight*sc; cx.drawImage(v,k*w+(w-dw)/2,(270-dh)/2,dw,dh); });
+        const L=document.getElementById('cLocal'); if(L&&L.videoWidth){ cx.save(); cx.translate(480,0); cx.scale(-1,1); cx.drawImage(L,350,196,120,68); cx.restore(); cx.strokeStyle='#fff'; cx.strokeRect(10,196,120,68); } }catch(e){} },100); }
     mr.ondataavailable=e=>{ if(e.data&&e.data.size) R.chunks.push(e.data); }; CALL.rec=R; recAdd(CALL.local); for(const st of CALL.streams.values()) recAdd(st);
-    mr.start(2000); updateDoc(doc(db,'calls',CALL.id),{recBy:ME}).catch(()=>{}); R.cap=setTimeout(()=>{ try{ if(mr.state!=='inactive') mr.stop(); }catch(e){} },REC_MAX_MS);
+    mr.start(2000); updateDoc(doc(db,'calls',CALL.id),{recBy:ME}).catch(()=>{}); R.cap=setTimeout(()=>{ try{ if(mr.state!=='inactive') mr.stop(); }catch(e){} },R.vid?15*60*1000:REC_MAX_MS);
   }catch(e){ console.warn('rec start',e); }
 }
 function recFinish(){
-  const R=CALL&&CALL.rec; if(!R) return; CALL.rec=null; clearTimeout(R.cap);
+  const R=CALL&&CALL.rec; if(!R) return; CALL.rec=null; clearTimeout(R.cap); clearInterval(R.iv);
   const fin=async()=>{ try{ R.srcs.forEach(x=>{try{x.disconnect()}catch(e){}}); try{ R.ctx.close(); }catch(e){}
       const blob=new Blob(R.chunks,{type:R.mime}); const dur=Math.round((Date.now()-R.t0)/1000); if(dur<3) return; if(blob.size<2000){ toast('تسجيل المكالمة طلع فاضي (الجهاز ما سجلش صوت)',6000); return; }
       const buf=new Uint8Array(await blob.arrayBuffer()), n=Math.ceil(buf.length/REC_PART), fid='rec'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       for(let i=0;i<n;i++){ const part=buf.subarray(i*REC_PART,(i+1)*REC_PART); let b=''; for(let j=0;j<part.length;j+=0x8000) b+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000));
         await setDoc(doc(collection(db,'chats',R.chat,'files'),fid+'_'+i),{by:ME,fid,i,d:btoa(b),ts:Date.now()}); }
-      const ts=Date.now(), t='🎙️ تسجيل المكالمة · '+Math.floor(dur/60)+' د '+(dur%60)+' ث';
-      await addDoc(collection(db,'chats',R.chat,'msgs'),{k:'rec',t,by:ME,ts,name:'call-'+dayKey(ts)+'.'+(R.mime.includes('mp4')?'m4a':'webm'),size:blob.size,mime:R.mime.split(';')[0],fid,n,dur});
+      const ts=Date.now(), t=(R.vid?'🎥 تسجيل مكالمة الفيديو · ':'🎙️ تسجيل المكالمة · ')+Math.floor(dur/60)+' د '+(dur%60)+' ث';
+      await addDoc(collection(db,'chats',R.chat,'msgs'),{k:'rec',t,by:ME,ts,name:'call-'+dayKey(ts)+'.'+(R.mime.includes('mp4')?(R.vid?'mp4':'m4a'):'webm'),size:blob.size,mime:R.mime.split(';')[0],fid,n,dur,vid:!!R.vid});
       await updateDoc(doc(db,'chats',R.chat),{last:{t,k:'rec',by:ME,ts},ts});
     }catch(e){ console.warn('rec save',e); toast('تسجيل المكالمة ماتحفظش: '+(e.message||e),6000); } };
   try{ if(R.mr.state!=='inactive'){ R.mr.onstop=fin; R.mr.stop(); } else fin(); }catch(e){ fin(); }
