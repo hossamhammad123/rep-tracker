@@ -124,6 +124,11 @@ const fbApp = initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",au
 const auth = getAuth(fbApp);
 /* Google sign-in by full-page redirect straight back to this page (id_token in the URL fragment).
    Needed on phones: Safari blocks the Firebase popup/redirect helper because it lives on another site. */
+/* a notification opened while the app was closed: its target comes in ?n= (set by sw.js) */
+let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
+  history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
+const APP_ICON=(document.querySelector('link[rel="apple-touch-icon"]')||{}).href||'icon.svg';
 const GCID='67180231094-t8sne6qhi799b6ap5vrgh1fhalhukjgf.apps.googleusercontent.com';
 let gErr='', gWait=false;
 const gBack=(()=>{ const h=location.hash||''; if(!/(^#|&)(id_token|error)=/.test(h)) return null; const q=new URLSearchParams(h.slice(1)); try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } return q; })();
@@ -485,7 +490,7 @@ async function saveDraft(){
       const now=Date.now();
       Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))]});
       const ref=await addDoc(collection(db,'orders'),data); if(draft.type==='invoice') promoCount([],data.lines);
-      if(!can('admin','sales')) pushTo(pushOffice(),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order'});
+      if(!can('admin','sales')) pushTo(pushOffice(),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order',i:ref.id});
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
       toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); draft=null; go('orders'); openOrder(ref.id);
     }
@@ -578,7 +583,7 @@ async function advance(o,to,short){
       await updateDoc(doc(db,'orders',o.id),upd);
     }
     log('مرحلة: '+ST[upd.status],'inv '+o.no); toast('✅ '+ST[upd.status]);
-    pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order'});
+    pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order',i:o.id});
   }catch(e){err(e)}
 }
 async function addPay(o){
@@ -939,7 +944,7 @@ function colRemind(){
   const late=L.filter(x=>x.late>0), tot=L.reduce((s,x)=>s+x.a,0);
   const body=`عندك ${L.length} تحصيل مستحق بإجمالي ${money(tot)}`+(late.length?`، منهم ${late.length} متأخر. لو الدفعة اتأخرت أكتر من يوم بعد ميعادها، العمولة عليها مش هتتحسب.`:'.');
   toast('📅 '+body,9000); try{ chatBeep(); }catch(e){}
-  if('Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification('📅 تذكير بالتحصيل',{body,tag:'col_'+today(),icon:'icon.svg'}); n.onclick=()=>{window.focus(); go('me'); n.close();}; }catch(e){} }
+  if('Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification('📅 تذكير بالتحصيل',{body,tag:'col_'+today(),icon:APP_ICON}); n.onclick=()=>{window.focus(); go('me'); n.close();}; }catch(e){} }
 }
 const payOf=e=>({...(S.users.get(e)||{}),...(S.pay.get(e)||{})});
 const dayRateOf=e=>{ const u=payOf(e); return +u.dayRate||Math.round((+u.salary||0)/26*100)/100; };
@@ -988,7 +993,7 @@ function loanForm(u){
   ['ln_a','ln_n'].forEach(i=>$('#'+i).oninput=info);
   $('#ln_save').onclick=async()=>{ const a=+$('#ln_a').value||0; if(a<=0) return toast('اكتب مبلغ السلفة'); const why=$('#ln_w').value.trim(); if(!adm&&!why) return toast('اكتب السبب');
     const d={u:adm?$('#ln_u').value:ME,a,src:$('#ln_s').value,n:Math.max(1,Math.min(24,+$('#ln_n').value||1)),from:$('#ln_f').value||m,why,by:ME,ts:Date.now(),st:adm?'approved':'pending',...(adm?{decidedBy:ME,decidedAt:Date.now()}:{})};
-    try{ await addDoc(collection(db,'loans'),d); log(adm?'صرف سلفة':'طلب سلفة',uname(d.u),money(a)+' · '+d.n+' شهر'); if(adm) pushTo([d.u],{t:'💸 اتصرفتلك سلفة',b:money(a),g:'req',u:'me',k:'req'}); else pushTo(pushAdmins(),{t:'💸 طلب سلفة من '+uname(ME),b:money(a),g:'req',u:'team',k:'req'}); closeM(); toast(adm?'اتصرفت السلفة وهتتخصم من الدخل':'الطلب اتبعت للمدير'); }catch(e){err(e)} };
+    try{ await addDoc(collection(db,'loans'),d); log(adm?'صرف سلفة':'طلب سلفة',uname(d.u),money(a)+' · '+d.n+' شهر'); if(adm) pushTo([d.u],{t:'💸 اتصرفتلك سلفة',b:money(a),g:'req',u:'me',k:'req'}); else pushTo(pushAdmins(),{t:'💸 طلب سلفة من '+uname(ME),b:money(a),g:'req',u:'team',k:'req',s:'pay'}); closeM(); toast(adm?'اتصرفت السلفة وهتتخصم من الدخل':'الطلب اتبعت للمدير'); }catch(e){err(e)} };
 }
 function loanTable(list,admin){
   return list.length?`<table><tr>${admin?'<th>الموظف</th>':''}<th>المبلغ</th><th>من</th><th>التقسيط</th><th>السبب</th><th>الحالة</th>${admin?'<th></th>':''}</tr>${list.map(l=>`<tr>${admin?`<td>${esc(uname(l.u))}</td>`:''}<td class="num">${money(l.a)}</td><td>${l.src==='comm'?'العمولة':'المرتب'}</td><td>${l.n>1?`${l.n} شهور من ${esc(l.from)}`:esc(l.from)}</td><td class="muted">${esc(l.why||'')}</td><td>${LNS[l.st]||''}</td>${admin?`<td style="white-space:nowrap">${l.st==='pending'?`<button class="t s" data-lna="${l.id}|approved">صرف</button> <button class="r s" data-lna="${l.id}|rejected">رفض</button>`:l.st==='approved'?`<button class="l s" data-lna="${l.id}|cancelled">إلغاء</button>`:''}</td>`:''}</tr>`).join('')}</table>`:'<p class="muted">مفيش سلف.</p>';
@@ -1299,7 +1304,7 @@ function leaveForm(){
   const sync=()=>{const t=$('#lv_t').value; $('#lv_tw').style.display=t==='day'?'':'none'; $('#lv_hw').style.display=t==='perm'?'':'none';}; $('#lv_t').onchange=sync; sync();
   $('#lv_s').onclick=async()=>{ const t=$('#lv_t').value, f=$('#lv_f').value, to=t==='day'?$('#lv_to').value:f;
     if(!f||to<f) return toast('راجع التواريخ'); if(t==='perm'&&(!$('#lv_hf').value||!$('#lv_ht').value)) return toast('اكتب الساعات');
-    try{ await addDoc(collection(db,'leaves'),{by:ME,type:t,from:f,to,hFrom:$('#lv_hf').value||'',hTo:$('#lv_ht').value||'',reason:$('#lv_r').value.trim(),status:'pending',ts:Date.now()}); log('طلب إجازة',f,LV[t]); pushTo(pushAdmins(),{t:'🏖️ طلب إجازة من '+uname(ME),b:LV[t]+' · '+f,g:'req',u:'team',k:'req'}); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} };
+    try{ await addDoc(collection(db,'leaves'),{by:ME,type:t,from:f,to,hFrom:$('#lv_hf').value||'',hTo:$('#lv_ht').value||'',reason:$('#lv_r').value.trim(),status:'pending',ts:Date.now()}); log('طلب إجازة',f,LV[t]); pushTo(pushAdmins(),{t:'🏖️ طلب إجازة من '+uname(ME),b:LV[t]+' · '+f,g:'req',u:'team',k:'req',s:'lv'}); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} };
 }
 
 /* ----- team (admin): attendance, month, leaves ----- */
@@ -1399,7 +1404,7 @@ function taskForm(id,selfNew){
   $('#tk_s').onclick=async()=>{ const title=$('#tk_t').value.trim(); if(!title) return toast('اكتب عنوان المهمة'); if(!sel.size) return toast('اختار مين متكلف بيها');
     const rm=$('#tk_rm').value; if(rm&&rm!=='c'&&!$('#tk_due').value) return toast('حدد آخر ميعاد عشان التذكير يتحسب منه'); if(rm==='c'&&!$('#tk_rmc').value) return toast('حدد ميعاد التذكير');
     const d={title,details:$('#tk_d').value.trim(),to:own?[ME]:[...sel],due:$('#tk_due').value||'',rem:rm,remAt:rm==='c'?$('#tk_rmc').value:'',prio:$('#tk_p').value,recur:$('#tk_r').value,link:link||null,upd:Date.now()};
-    try{ if(id) await updateDoc(doc(db,'tasks',id),d); else { const r=await addDoc(collection(db,'tasks'),{...d,status:'new',notes:[],doneCount:0,by:ME,ts:Date.now(),...(own?{self:true}:{})}); log(own?'مهمة شخصية':'مهمة جديدة',title,d.to.map(uname).join('، ')); if(!own) pushTo(d.to,{t:'✅ مهمة جديدة من '+uname(ME),b:title,g:'task',u:'tasks',k:'task'}); }
+    try{ if(id) await updateDoc(doc(db,'tasks',id),d); else { const r=await addDoc(collection(db,'tasks'),{...d,status:'new',notes:[],doneCount:0,by:ME,ts:Date.now(),...(own?{self:true}:{})}); log(own?'مهمة شخصية':'مهمة جديدة',title,d.to.map(uname).join('، ')); if(!own) pushTo(d.to,{t:'✅ مهمة جديدة من '+uname(ME),b:title,g:'task',u:'tasks',k:'task',i:r.id}); }
       closeM(); toast('اتحفظت'); }catch(e){err(e)} };
   if($('#tk_del')) $('#tk_del').onclick=async()=>{ if($('#tk_del').dataset.c!=='1'){$('#tk_del').dataset.c='1';$('#tk_del').textContent='متأكد؟ دوس تاني';return;} try{ await deleteDoc(doc(db,'tasks',id)); log('حذف مهمة',t.title); closeM(); }catch(e){err(e)} };
 }
@@ -1410,7 +1415,7 @@ function taskRemind(){
   for(const t of S.tasks.values()){ if(t.status==='done'||!(t.to||[]).includes(ME)) continue;
     const r=remTs(t); const k='tkRem_'+t.id+'_'+r; if(r&&r<=now&&now-r<3*864e5&&!localStorage.getItem(k)){ localStorage.setItem(k,'1');
       const body=t.title+(t.due?' · الميعاد '+dueTxt(t):''); toast('⏰ تذكير: '+body,10000); try{ chatBeep(); }catch(e){}
-      if('Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification('⏰ تذكير بمهمة',{body,tag:'tk_'+t.id,icon:'icon.svg',requireInteraction:true}); n.onclick=()=>{window.focus(); openTask(t.id); n.close();}; }catch(e){} } }
+      if('Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification('⏰ تذكير بمهمة',{body,tag:'tk_'+t.id,icon:APP_ICON,requireInteraction:true}); n.onclick=()=>{window.focus(); openTask(t.id); n.close();}; }catch(e){} } }
     if(taskOver(t)){ const k2='tkOver_'+t.id+'_'+today(); if(!localStorage.getItem(k2)){ localStorage.setItem(k2,'1'); toast('⏰ مهمة متأخرة: '+t.title,8000); } } }
 }
 function nextDue(due,rec){ const d=due?new Date(due):new Date(); const now=Date.now(); do{ if(rec==='daily')d.setDate(d.getDate()+1); else if(rec==='weekly')d.setDate(d.getDate()+7); else d.setMonth(d.getMonth()+1); }while(d.getTime()<now);
@@ -1542,7 +1547,7 @@ function treasuryView(e){
    <p class="muted">معاه = العهدة + التحصيلات الكاش − المصروفات (غير المرفوضة) − اللي سلّمه. كل مصروف محتاج موافقة المدير.</p>`);
   window._mRefresh=()=>treasuryView(e);
   document.querySelectorAll('[data-ph]').forEach(a=>a.onclick=()=>{ const x=S.rcash.get(a.dataset.ph); const w=window.open(''); if(w) w.document.write(`<img src="${x.photo}" style="max-width:100%">`); });
-  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة مصروف':'رفض مصروف',uname(e),money(S.rcash.get(id)?.a)); pushTo([e],{t:st==='approved'?'✅ اتوافق على المصروف':'❌ المصروف اترفض',b:money(S.rcash.get(id)?.a),g:'req',u:'me',k:'req'}); }catch(x){err(x)} });
+  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة مصروف':'رفض مصروف',uname(e),money(S.rcash.get(id)?.a)); pushTo([e],{t:st==='approved'?'✅ اتوافق على المصروف':'❌ المصروف اترفض',b:money(S.rcash.get(id)?.a),g:'req',u:'me',k:'req',s:'cash'}); }catch(x){err(x)} });
   const amtForm=(title,type,def)=>{ openM(`<div class="row"><b class="grow">${title}</b><button class="l s" id="af_b">رجوع</button></div>
      ${type==='exp'?`<label>النوع</label><select id="af_c">${EXPC.map(c=>`<option>${c}</option>`).join('')}</select>`:''}
      <label>المبلغ</label><input type="number" id="af_a" value="${def||''}" min="0"><label>ملاحظة</label><input id="af_n">
@@ -1552,7 +1557,7 @@ function treasuryView(e){
     $('#af_b').onclick=()=>treasuryView(e);
     $('#af_s').onclick=async()=>{ const a=+$('#af_a').value||0; if(a<=0) return toast('اكتب المبلغ');
       const d={u:e,type,a,note:$('#af_n').value.trim(),ts:Date.now(),by:ME,...(type==='exp'?{cat:$('#af_c').value,st:'pending',...(photo?{photo}:{})}:{})};
-      try{ await addDoc(collection(db,'rcash'),d); log(type==='exp'?'مصروف':type==='adv'?'عهدة':'استلام نقدية',uname(e),money(a)); if(type==='exp'&&!isA()) pushTo(pushAdmins(),{t:'🧾 مصروف من '+uname(e)+' مستني موافقتك',b:money(a)+(d.note?' · '+d.note:''),g:'req',u:'team',k:'req'}); toast(type==='exp'?'اتسجل ومستني موافقة المدير':'اتسجل'); treasuryView(e); }catch(x){err(x)} }; };
+      try{ await addDoc(collection(db,'rcash'),d); log(type==='exp'?'مصروف':type==='adv'?'عهدة':'استلام نقدية',uname(e),money(a)); if(type==='exp'&&!isA()) pushTo(pushAdmins(),{t:'🧾 مصروف من '+uname(e)+' مستني موافقتك',b:money(a)+(d.note?' · '+d.note:''),g:'req',u:'team',k:'req',s:'cash'}); toast(type==='exp'?'اتسجل ومستني موافقة المدير':'اتسجل'); treasuryView(e); }catch(x){err(x)} }; };
   if($('#tr_exp')) $('#tr_exp').onclick=()=>amtForm('➕ مصروف جديد','exp');
   if($('#tr_col')) $('#tr_col').onclick=()=>collectForm(e,()=>treasuryView(e));
   if($('#tr_adv')) $('#tr_adv').onclick=()=>amtForm('➕ عهدة للمندوب','adv');
@@ -1711,18 +1716,31 @@ function chatBadge(){
   if(a) a.textContent='💬 المحادثات'+(n?` (${n})`:'');
   document.title=(n?`(${n}) `:'')+'EGY FILTER | نظام المبيعات';
 }
-function chatBeep(){
-  try{ chatAudioCtx=chatAudioCtx||new (window.AudioContext||window.webkitAudioContext)(); const ctx=chatAudioCtx; if(ctx.state==='suspended') ctx.resume();
-    [[880,0],[1320,0.13]].forEach(([f,t])=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(ctx.destination);
-      const t0=ctx.currentTime+t; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.25,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.2); o.start(t0); o.stop(t0+0.22); });
+/* notification sound, chosen per device in the 🔔 panel (kept in localStorage) */
+const SNDS={def:'الافتراضية (نغمتين)',bell:'جرس',tri:'تلات نغمات',chime:'رنّة هادية',pop:'نقرة خفيفة',alert:'تنبيه قوي',file:'ملف صوت من عندي',off:'بدون صوت'};
+const SND_NOTES={def:[['sine',880,0,.2],['sine',1320,.13,.2]],bell:[['triangle',1046,0,.9],['triangle',1568,0,.9],['sine',2093,0,.5]],tri:[['sine',523,0,.18],['sine',659,.16,.18],['sine',784,.32,.3]],
+  chime:[['sine',784,0,.5],['sine',587,.28,.7]],pop:[['sine',420,0,.09]],alert:[['square',990,0,.14],['square',990,.22,.14],['square',990,.44,.14]]};
+const sndGet=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
+const sndKind=()=>{ const k=sndGet('sndKind')||'def'; return SNDS[k]?k:'def'; };
+const sndVol=()=>{ const v=parseFloat(sndGet('sndVol')); return v>0&&v<=1?v:0.6; };
+let sndEl=null;
+function sndPlay(kind){
+  kind=kind||sndKind(); if(kind==='off') return;
+  try{
+    if(kind==='file'){ const f=sndGet('sndFile'); if(f){ if(sndEl){ try{ sndEl.pause(); }catch(e){} } sndEl=new Audio(f); sndEl.volume=sndVol(); const p=sndEl.play(); if(p&&p.catch) p.catch(()=>{}); return; } kind='def'; }
+    chatAudioCtx=chatAudioCtx||new (window.AudioContext||window.webkitAudioContext)(); const ctx=chatAudioCtx; if(ctx.state==='suspended') ctx.resume();
+    const v=sndVol();
+    (SND_NOTES[kind]||SND_NOTES.def).forEach(([w,f,t,len])=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=w; o.frequency.value=f; o.connect(g); g.connect(ctx.destination);
+      const t0=ctx.currentTime+t, pk=(w==='square'?0.18:0.42)*v; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(Math.max(pk,0.001),t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+len); o.start(t0); o.stop(t0+len+0.02); });
   }catch(e){}
 }
+function chatBeep(){ sndPlay(); }
 function chatNotify(c){
   const viewing = route==='chat' && chatOpen===c.id && !document.hidden;
   if(viewing){ markRead(c.id); return; }
   chatBeep();
   if(document.hidden && !PUSH_ON && 'Notification' in window && Notification.permission==='granted'){
-    try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:'icon.svg',renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
+    try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
   }
   sidePop(c);
 }
@@ -1855,7 +1873,7 @@ async function sendMsg(m){
     const prev=m.k==='txt'?m.t.slice(0,80):'';
     if((c.members||[]).includes(ME)) await updateDoc(doc(db,'chats',id),{last:{t:prev,k:m.k,by:ME,ts},ts});
     S.reads[id]=ts;
-    pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat'});
+    pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat',i:id});
   }catch(e){ err(e); }
 }
 async function toggleRec(){
@@ -2001,7 +2019,7 @@ async function startCall(chatId,video){
   try{
     const r=await addDoc(collection(db,'calls'),{chat:chatId,by:ME,members,act:members,joined:[ME],declined:[],video:!!video,ts,st:'ringing'});
     setupCall(r.id,{chat:chatId,by:ME,members,act:members,joined:[ME],video:!!video,ts,st:'ringing'},local);
-    pushTo(members,{t:(video?'📹':'📞')+' مكالمة من '+uname(ME),b:'افتح التطبيق عشان ترد',g:'call',u:'chat',k:'call',f:1,ttl:60});
+    pushTo(members,{t:(video?'📹':'📞')+' مكالمة من '+uname(ME),b:'افتح التطبيق عشان ترد',g:'call',u:'chat',k:'call',f:1,ttl:60,i:chatId});
     CALL.timeout=setTimeout(()=>{ if(CALL&&CALL.id===r.id&&!(CALL.doc.joined||[]).some(e=>e!==ME)) endCall('missed'); },45000);
   }catch(e){ local.getTracks().forEach(t=>t.stop()); err(e); }
 }
@@ -2808,7 +2826,7 @@ async function pushTo(emails,n){
   try{
     const c=pushCfg(); if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off'};
     const to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self));
-    const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',f:n.f?1:0,ts:Date.now()}));
+    const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?1:0,ts:Date.now()}));
     const list=[], meta=[];
     for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
       for(const [id,s] of Object.entries(subs)){ if(!s||!s.e||Date.now()-(s.ts||0)>60*864e5) continue;
@@ -2839,8 +2857,9 @@ function drawPushBar(){
 }
 function pushToastState(r){ toast(r==='on'?'✅ الإشعارات اتفعلت على الجهاز ده':r==='denied'?'المتصفح رافض الإشعارات. اسمح بيها من إعدادات الموقع (علامة القفل جنب اللينك)':r==='nokey'?'الإشعارات لسه بتتجهز. جرب تاني بعد دقيقة':r==='no'?'المتصفح ده مش بيدعم الإشعارات':r==='default'?'لازم توافق على الإشعارات من المتصفح':String(r).startsWith('err')?'مقدرتش أفعّل الإشعارات: '+String(r).slice(4):'',6000); }
 async function pushInstall(){ if(!pushDefer) return; try{ pushDefer.prompt(); await pushDefer.userChoice; }catch(e){} pushDefer=null; drawPushBar(); }
-function pushPanel(){
+function pushPanel(force){
   if($('#pp_relay')&&document.activeElement===$('#pp_relay')) return;
+  if(force!==true&&['pp_snd','pp_vol'].includes(document.activeElement?.id)) return;
   const st=pushState(), c=pushCfg(), mine=Object.entries((S.push.get(ME)||{}).subs||{}).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
   const ST_={on:'✅ شغالة على الجهاز ده',wait:'⏳ بتتجهز...',ask:'محتاجة تفعيل',denied:'❌ المتصفح رافض الإشعارات (اسمح بيها من علامة القفل جنب اللينك)',ios:'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',no:'المتصفح ده مش بيدعم الإشعارات'};
   const cnt=e=>Object.keys((S.push.get(e)||{}).subs||{}).length;
@@ -2849,6 +2868,12 @@ function pushPanel(){
    <div class="row">${st==='ask'||st==='wait'?'<button class="o" id="pp_on">🔔 فعّل الإشعارات</button>':''}${st==='on'?'<button class="t" id="pp_test">🔔 ابعتلي إشعار تجريبي</button>':''}${pushDefer&&!isStandalone()?'<button class="l" id="pp_in">📲 ثبّت التطبيق</button>':''}</div>
    <p class="muted">بيوصلك إشعار عند: رسالة جديدة، مكالمة، مهمة جديدة، تغيير مرحلة فاتورتك، والرد على طلباتك. فعّلها على كل جهاز بتستخدمه.</p>
    <p class="muted">📱 أندرويد: افتح اللينك من Chrome ودوس «ثبّت». آيفون (iOS 16.4 أو أحدث): من Safari دوس المشاركة ثم «إضافة إلى الشاشة الرئيسية» وافتح من الأيقونة وفعّل الإشعارات.</p>
+   <hr><b>🔊 صوت الإشعار على الجهاز ده</b>
+   <div class="row" style="margin-top:6px"><select id="pp_snd" class="grow">${Object.entries(SNDS).map(([k,v])=>`<option value="${k}" ${sndKind()===k?'selected':''}>${v}</option>`).join('')}</select>
+     <select id="pp_vol" style="width:auto"><option value="0.3" ${sndVol()<=0.3?'selected':''}>واطي</option><option value="0.6" ${sndVol()>0.3&&sndVol()<1?'selected':''}>متوسط</option><option value="1" ${sndVol()>=1?'selected':''}>عالي</option></select>
+     <button class="l s" id="pp_play">▶️ جرّب</button></div>
+   ${sndKind()==='file'?`<div class="row" style="margin-top:6px"><input type="file" id="pp_sf" accept="audio/*" class="grow"><span class="muted">${sndGet('sndFile')?'✅ فيه ملف محفوظ':'لسه مفيش ملف'}</span></div><p class="muted">ملف قصير (لحد 400 ك.ب، ثواني قليلة). بيتحفظ على الجهاز ده بس.</p>`:''}
+   <p class="muted">الصوت ده بيشتغل والتطبيق مفتوح. والتطبيق مقفول الإشعار بييجي بصوت إشعارات الموبايل نفسه، وتغييره من إعدادات الموبايل.</p>
    <b>أجهزتي المسجلة (${mine.length})</b>
    ${mine.length?`<table>${mine.map(([id,s])=>`<tr><td>${esc(s.d||'جهاز')}${id===window._pushId?' <span class="pill">الجهاز ده</span>':''}</td><td class="muted">${fmtD(s.ts)}</td><td><button class="l s" data-pdel="${id}">شيل</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش أجهزة لسه.</p>'}
    ${isA()?`<hr><b>إعدادات المدير</b><label>رابط وسيط الإرسال</label><div class="row"><input id="pp_relay" class="grow" dir="ltr" value="${esc(c.relay||'')}" placeholder="https://script.google.com/macros/s/.../exec"><button class="o s" id="pp_save">حفظ</button></div>
@@ -2857,19 +2882,39 @@ function pushPanel(){
   window._mRefresh=pushPanel;
   if($('#pp_on')) $('#pp_on').onclick=async()=>{ const r=await pushSub(true); pushToastState(r); pushPanel(); };
   if($('#pp_in')) $('#pp_in').onclick=pushInstall;
+  const sset=(k,v)=>{ try{ localStorage.setItem(k,v); return true; }catch(e){ toast('مقدرتش أحفظ على الجهاز ده',4000); return false; } };
+  if($('#pp_snd')) $('#pp_snd').onchange=()=>{ sset('sndKind',$('#pp_snd').value); pushPanel(true); if($('#pp_snd').value!=='file'||sndGet('sndFile')) sndPlay(); };
+  if($('#pp_vol')) $('#pp_vol').onchange=()=>{ sset('sndVol',$('#pp_vol').value); sndPlay(); };
+  if($('#pp_play')) $('#pp_play').onclick=()=>{ if(sndKind()==='file'&&!sndGet('sndFile')) return toast('اختار ملف الصوت الأول'); if(sndKind()==='off') return toast('الصوت مقفول'); sndPlay(); };
+  if($('#pp_sf')) $('#pp_sf').onchange=()=>{ const f=$('#pp_sf').files[0]; if(!f) return; if(f.size>400*1024) return toast('الملف كبير. اختار ملف أصغر من 400 ك.ب',5000);
+    const r=new FileReader(); r.onload=()=>{ if(sset('sndFile',String(r.result))){ toast('اتحفظ'); pushPanel(true); sndPlay(); } }; r.readAsDataURL(f); };
   if($('#pp_test')) $('#pp_test').onclick=async()=>{ $('#pp_test').disabled=true; const r=await pushTo([ME],{t:'🔔 إشعار تجريبي',b:'الإشعارات شغالة على الجهاز ده',g:'test',u:'home',k:'test',f:1,self:1});
     const ok=(r.st||[]).filter(x=>x>=200&&x<300).length; toast(r.err==='off'?'الوسيط لسه متسجلش عند المدير':r.err?'فشل الإرسال: '+r.err:ok?`اتبعت لـ ${ok} جهاز. المفروض يظهرلك دلوقتي`:'مفيش جهاز استلم ('+(r.st||[]).join(',')+')',7000); if($('#pp_test')) $('#pp_test').disabled=false; };
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'push',ME),{['subs.'+b.dataset.pdel]:deleteField()}); if(b.dataset.pdel===window._pushId){ PUSH_ON=false; try{ const s=await pushReg.pushManager.getSubscription(); if(s) await s.unsubscribe(); }catch(e){} } }catch(e){err(e)} });
   if($('#pp_save')) $('#pp_save').onclick=async()=>{ const v=$('#pp_relay').value.trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)&&!/^https:\/\/[\w.-]+\//.test(v)) return toast('الرابط مش مظبوط'); try{ await setDoc(doc(db,'settings','push'),{relay:v},{merge:true}); toast('اتحفظ'); }catch(e){err(e)} };
 }
+/* open exactly what a notification is about: the chat, the invoice, the task, or the requests page */
+function pushOpen(d){
+  if(!d||!P) return; const k=d.k, i=d.i||(k==='chat'?d.g:'')||'';
+  const when=(map,fn,n=0)=>{ if(map.has(i)) return fn(); if(n<40) setTimeout(()=>when(map,fn,n+1),400); };
+  if(k==='chat'||k==='call'){ if(i&&S.chats.has(i)) return openChat(i); go('chat'); if(i) when(S.chats,()=>openChat(i),1); return; }
+  if(k==='order'){ go('orders'); if(i) setTimeout(()=>when(S.orders,()=>openOrder(i)),250); return; }
+  if(k==='task'){ go('tasks'); if(i) setTimeout(()=>when(S.tasks,()=>openTask(i)),250); return; }
+  if(k==='req'){ if(d.u==='team'&&isA()){ if(['lv','pay','cash'].includes(d.s)) teamTab=d.s; return go('team'); }
+    go('me'); if(d.s==='cash') setTimeout(()=>treasuryView(ME),300); return; }
+  go(d.u||'home');
+}
 function pushInit(){
+  if(pushPend){ const d=pushPend; pushPend=null; setTimeout(()=>pushOpen(d),300); }
   unsubs.push(onSnapshot(collection(db,'push'),s=>{ s.docChanges().forEach(c=>c.type==='removed'?S.push.delete(c.doc.id):S.push.set(c.doc.id,c.doc.data())); drawPushBar(); if($('#pp_relay')||$('#pp_test')||$('#pp_on')) { if(window._mRefresh===pushPanel&&document.activeElement?.id!=='pp_relay') pushPanel(); } },()=>{}));
   window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); pushDefer=e; drawPushBar(); });
   if(pushOK()){
     navigator.serviceWorker.register(PUSH_SW).then(r=>{pushReg=r}).catch(()=>{});
     navigator.serviceWorker.addEventListener('message',e=>{ const d=e.data||{};
-      if(d.go){ if(d.chat&&S.chats.has(d.chat)) chatOpen=d.chat; go(d.go); }
-      if(d.push&&d.push.k!=='chat'&&d.push.k!=='call'){ toast(d.push.t+(d.push.b?' · '+d.push.b:''),7000); chatBeep(); } });
+      if(d.open) pushOpen(d.open);
+      else if(d.go){ if(d.chat&&S.chats.has(d.chat)) chatOpen=d.chat; go(d.go); }
+      if(d.push&&d.push.k!=='chat'&&d.push.k!=='call'){ const tx=d.push.t+(d.push.b?' · '+d.push.b:''); toast(tx,7000); chatBeep();
+        const t=$('#toast'); t.style.cursor='pointer'; t.onclick=()=>{ if(t.textContent===tx){ t.style.display='none'; pushOpen(d.push); } }; } });
   }
   const tick=async()=>{ try{ if(isA()&&!pushCfg().pub) await pushKeys(); }catch(e){} try{ if(!PUSH_ON&&pushOK()&&Notification.permission==='granted'&&pushCfg().pub) await pushSub(false); }catch(e){} drawPushBar(); };
   setTimeout(tick,5000); setInterval(()=>{ if(!PUSH_ON) tick(); },60000);
