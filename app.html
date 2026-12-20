@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="46">
+<meta name="build" content="47">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=46; let updSeen=0, updLast=0;
+const BUILD=47; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -322,7 +322,7 @@ function barHTML(o){
   if(o.type==='estimate') return o.declined?`<span class="pill" style="background:#FDE;color:#a00">العميل رفض</span>`:`<span class="pill">⏳ عرض سعر · مستني موافقة العميل</span>`;
   const st=stepsOf(o), idx=st.indexOf(o.status);
   if(o.status==='cancelled') return `<div class="bar">${st.map(()=>'<i class="x"></i>').join('')}<span class="bl">ملغية</span></div>`;
-  return `<div class="bar">${st.map((k,i)=>`<i class="${i<idx?'d':i===idx?'c':''}"></i>`).join('')}<span class="bl">${ST[o.status]||''}${idx>=0?` · ${idx+1}/${st.length}`:''}</span></div>`;
+  return `<div class="bar">${st.map((k,i)=>`<i class="${i<idx||o.status==='collected'?'d':i===idx?'c':''}"></i>`).join('')}<span class="bl">${ST[o.status]||''}${idx>=0?` · ${idx+1}/${st.length}`:''}</span></div>`;
 }
 function stepsHTML(o){
   const st=stepsOf(o), idx=st.indexOf(o.status);
