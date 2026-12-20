@@ -466,8 +466,7 @@ function openOrder(id){
       ${o.status==='out'?`<label>اسم المستلم</label><input id="pv_name" placeholder="مين استلم؟"><label>صورة إثبات التسليم (اختياري)</label><input id="pv_ph" type="file" accept="image/*" capture="environment">`:''}
       <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}" ${(a.to==='arrived'||a.to==='ready')&&short.length?'disabled style="opacity:.45"':''}>${a.label}</button>`).join('')}</div>
       ${acts.some(a=>a.to==='arrived'||a.to==='ready')&&short.length?`<div class="muted" style="margin-top:4px">🔒 ${o.status==='supply'?'"وصلت المخزن"':'"جاهزة"'} مقفولة لحد ما التوريد يتستلم في المخزن (الكمية لسه مش كفاية). بعد الاستلام من 🚚 التوريد أو فاتورة مشتريات، الفاتورة بتتحول لوصلت لوحدها.</div>`:''}</div>`:''}
-    ${live&&rem>0.009&&can('admin','sales','delivery','rep')?`<div class="card"><b>تسجيل دفعة</b><div class="row"><input id="pa" type="number" class="grow" value="${Math.round(rem*100)/100}"><select id="pm" style="width:auto">${Object.entries(PAYM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="t" id="pbtn">💵 سجّل</button></div>
-      <div id="chqf" style="display:none" class="row"><input id="cq_no" class="grow" placeholder="رقم الشيك"><input id="cq_bank" class="grow" placeholder="البنك"><input id="cq_due" type="date" class="grow"></div></div>`:''}
+    ${live&&rem>0.009&&can('admin','sales','delivery','rep')?`<div class="card"><div class="row"><b class="grow">التحصيل</b>${isDelivered(o)||o.status==='out'?'<button class="t" id="pcol">💵 تسجيل تحصيل</button>':''}</div><div class="muted">${isDelivered(o)||o.status==='out'?'التحصيل بيتسجل من شاشة التحصيل بس، عشان يتقيد على خزنة اللي استلم الفلوس.':'التحصيل بيبدأ بعد ما الفاتورة تخرج للتوصيل.'}</div></div>`:''}
     ${(o.pays||[]).length?`<div class="muted"><b>الدفعات:</b><br>${o.pays.map(payLabel).join('<br>')}</div>`:''}
     ${(o.returns||[]).length?`<div class="muted"><b>المرتجعات:</b><br>${o.returns.map(r=>`${money(r.total)} · ${r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join('، ')} · ${fmtD(r.ts)} · ${esc(uname(r.by))}`).join('<br>')}</div>`:''}
     ${live&&(o.pay==='credit'||inst.length)?`<div class="card" style="margin-top:8px"><b>مواعيد التحصيل (الأقساط)</b>
@@ -484,7 +483,7 @@ function openOrder(id){
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(o,acts[+b.dataset.a].to,short));
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
     if($('#pm')) $('#pm').onchange=e=>$('#chqf').style.display=e.target.value==='cheque'?'flex':'none';
-    if($('#pbtn')) $('#pbtn').onclick=()=>addPay(o);
+    if($('#pcol')) $('#pcol').onclick=()=>collectForm(ME,()=>openOrder(o.id),o.customerId);
     if($('#in_make')) $('#in_make').onclick=()=>makeInst(o);
     if($('#retb')) $('#retb').onclick=()=>returnForm(o);
     $('#pdf').onclick=()=>makePDF(o,'save');
@@ -825,14 +824,14 @@ function vColl(){
   dues.sort((a,b)=>a.d.localeCompare(b.d)); soon.sort((a,b)=>a.d.localeCompare(b.d)); chq.sort((a,b)=>a.p.chq.due.localeCompare(b.p.chq.due));
   const row=x=>`<tr data-o="${x.o.id}" style="cursor:pointer"><td>${esc(x.d)}</td><td>#${x.o.no} ${esc(x.o.customerName)}</td><td class="num">${money(x.left)}</td><td>${esc(uname(x.o.rep))}</td></tr>`;
   const debts=can('admin','sales')?[...S.custs.values()].map(c=>({c,b:custBalance(c.id)})).filter(x=>x.b>0.009).sort((a,b)=>b.b-a.b).slice(0,30):[];
-  $('#main').innerHTML=`
+  $('#main').innerHTML=`<div class="card row"><b class="grow">تسجيل أي تحصيل من عميل</b><button class="t" id="vcCol">💵 تسجيل تحصيل</button></div>
   <div class="card"><b>🔴 أقساط مستحقة النهارده أو متأخرة (${dues.length})</b>${dues.length?`<table><tr><th>الميعاد</th><th>الفاتورة</th><th>المتبقي</th><th>المندوب</th></tr>${dues.map(row).join('')}</table>`:'<p class="muted">مفيش.</p>'}</div>
   <div class="card"><b>🟡 مستحقة خلال 7 أيام (${soon.length})</b>${soon.length?`<table><tr><th>الميعاد</th><th>الفاتورة</th><th>المبلغ</th><th>المندوب</th></tr>${soon.map(row).join('')}</table>`:'<p class="muted">مفيش.</p>'}</div>
   <div class="card"><b>🧾 شيكات تحت التحصيل (${chq.length})</b>${chq.length?`<table><tr><th>الاستحقاق</th><th>الفاتورة</th><th>الشيك</th><th>المبلغ</th><th></th></tr>${chq.map((x,i)=>`<tr><td style="color:${x.p.chq.due<=t?'var(--r)':'inherit'}">${esc(x.p.chq.due)}</td><td data-o="${x.o.id}" style="cursor:pointer">#${x.o.no} ${esc(x.o.customerName)}</td><td>${esc(x.p.chq.no)} ${esc(x.p.chq.bank)}</td><td class="num">${money(x.p.a)}</td><td>${isA()?`<button class="t s" data-cq="${i}" data-st="cleared">اتصرف</button> <button class="r s" data-cq="${i}" data-st="bounced">ارتد</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش.</p>'}</div>
   <div class="card"><b>💼 الخزاين: الفلوس اللي مع الناس</b><p class="muted">العهدة + التحصيلات الكاش − المصروفات − اللي اتسلم. دوس على الاسم تفتح الخزينة.</p>${(()=>{const rows=[...S.users.values()].map(u=>({u,T:treasury(u.id)})).filter(x=>x.T.col||x.T.en.length).filter(x=>isA()||x.u.id===ME);
     return rows.length?`<table><tr><th>مع مين</th><th>معاه</th><th>مصروفات مستنية</th></tr>${rows.map(x=>`<tr data-tr="${esc(x.u.id)}" style="cursor:pointer"><td>${esc(x.u.name)}</td><td class="num"><b>${money(x.T.bal)}</b></td><td>${x.T.pend||''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش فلوس مع حد.</p>';})()}</div>
   ${debts.length?`<div class="card"><b>أكبر مديونيات العملاء</b><table><tr><th>العميل</th><th>المنطقة</th><th>الرصيد</th></tr>${debts.map(x=>`<tr data-cu="${x.c.id}" style="cursor:pointer"><td>${esc(x.c.name)}</td><td>${esc(x.c.area||'')}</td><td class="num">${money(x.b)}</td></tr>`).join('')}</table></div>`:''}`;
-  bindOrderCards(); document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); document.querySelectorAll('[data-tr]').forEach(r=>r.onclick=()=>treasuryView(r.dataset.tr));
+  $('#vcCol').onclick=()=>collectForm(ME,()=>{closeM();}); bindOrderCards(); document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); document.querySelectorAll('[data-tr]').forEach(r=>r.onclick=()=>treasuryView(r.dataset.tr));
   document.querySelectorAll('[data-cq]').forEach(b=>b.onclick=async()=>{ const x=chq[+b.dataset.cq]; const pays=x.o.pays.map((p,k)=>k===x.k?{...p,chq:{...p.chq,st:b.dataset.st,stAt:Date.now()}}:p); const tmp={...x.o,pays};
     try{ await updateDoc(doc(db,'orders',x.o.id),{pays,paid:paidOf(tmp)}); log('شيك '+(b.dataset.st==='cleared'?'اتصرف':'ارتد'),'inv '+x.o.no,money(x.p.a)); toast(b.dataset.st==='cleared'?'اتصرف':'اترسم كمرتد والمبلغ رجع على العميل'); }catch(e){err(e)} });
   document.querySelectorAll('[data-rcv]').forEach(b=>b.onclick=async e=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟ دوس تاني';return;} const v=cust[b.dataset.rcv]; const byO={};
@@ -1388,11 +1387,11 @@ function treasuryView(e){
 }
 
 /* ----- rep collection: customer -> open invoices (oldest first) ----- */
-function collectForm(e,back){
+function collectForm(e,back,pre){
   const open=o=>liveInv(o)&&dueOf(o)>0.009&&(isDelivered(o)||o.status==='out');
   const custs={}; for(const o of S.orders.values()) if(open(o)){ const c=custs[o.customerId]=custs[o.customerId]||{id:o.customerId,name:o.customerName,phone:o.phone,area:o.area,due:0,n:0}; c.due+=dueOf(o); c.n++; }
   const list=Object.values(custs).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  let cid=null;
+  let cid=pre||null;
   const draw=()=>{
     const q=($('#cl_q')?.value||'').trim().toLowerCase();
     const inv=cid?[...S.orders.values()].filter(o=>o.customerId===cid&&open(o)).sort((a,b)=>(a.stages?.delivered?.ts||a.createdAt)-(b.stages?.delivered?.ts||b.createdAt)):[];
@@ -1408,7 +1407,7 @@ function collectForm(e,back){
       <label>ملاحظة</label><input id="cl_n">
       <p class="muted">المبلغ بيتوزع على الفواتير من الأقدم للأحدث. الكاش بيدخل خزينة المندوب، والتحويل والمحفظة والشيك بيتسجلوا على الفواتير بس.</p>
       <div class="row"><button class="o" id="cl_s">💾 حفظ التحصيل</button></div>`}`);
-    $('#cl_b').onclick=()=>{ if(cid){ cid=null; draw(); } else back(); };
+    $('#cl_b').onclick=()=>{ if(cid&&!pre){ cid=null; draw(); } else back(); };
     if($('#cl_q')){ $('#cl_q').oninput=()=>{ const v=$('#cl_q').value; draw(); const i=$('#cl_q'); i.focus(); i.setSelectionRange(v.length,v.length); }; }
     document.querySelectorAll('[data-cc]').forEach(r=>r.onclick=()=>{ cid=r.dataset.cc; draw(); });
     if(!cid) return;
