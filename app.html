@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="39">
+<meta name="build" content="40">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=39; let updSeen=0, updLast=0;
+const BUILD=40; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1326,6 +1326,7 @@ function vMe(){
      :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?locA(a.co.loc):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}</div>
        ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>`}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
+  ${tgtBox(ME,t.slice(0,7),'تارجتي')}
   <div class="kpis">
    <div class="kpi"><span>مبيعاتي الشهر ده</span><b class="num">${money(sales)}</b><span>${n} فاتورة</span></div>
    <div class="kpi"><span>اتحصّل الشهر ده</span><b class="num">${money(coll)}</b></div>
@@ -1750,6 +1751,7 @@ function userForm(id){
    <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
+   <div class="row"><div class="grow"><label>🎯 تارجت المبيعات الشهري (ج.م)</label><input id="u_ts" type="number" min="0" value="${u.tSales||''}"></div><div class="grow"><label>🎯 تارجت التحصيل الشهري (ج.م)</label><input id="u_tc" type="number" min="0" value="${u.tColl||''}"></div></div>
    <div class="row"><div class="grow"><label>ميعاد حضوره (لو مختلف عن العام)</label><input type="time" id="u_start" value="${esc(u.start||'')}"></div><div class="grow"><label>المرتب الشهري</label><input type="number" id="u_sal" min="0" value="${payOf(id||'').salary||''}"></div><div class="grow"><label>أجر اليوم (للخصم)</label><input type="number" id="u_rate" min="0" value="${payOf(id||'').dayRate||''}"></div></div>
    <label>حساب التتبع (المندوب في خريطة التتبع)</label><select id="u_trk"><option value="">—</option></select>
    <label>رصيد الإجازات في السنة (أيام)</label><input id="u_leave" type="number" min="0" value="${u.leaveDays??''}" placeholder="مثال: 21">
@@ -1760,7 +1762,7 @@ function userForm(id){
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
@@ -2599,6 +2601,12 @@ function promoStrip(){ const l=promoAll().filter(p=>promoOn(p)&&promoFor(p,draft
 function bindPromoStrip(){ document.querySelectorAll('[data-pst]').forEach(c=>c.onclick=()=>{ const p=(S.cfg.promos?.m||{})[c.dataset.pst]; if(!p) return;
   if(p.scope==='item'){ addLine(p.key); toast('اتضاف بسعر العرض'); } else { catF.cat=p.scope==='cat'?p.key:''; catF.brand=p.scope==='brand'?p.key:''; catF.q=''; catalog(); } }); }
 
+/* ---------- monthly targets ---------- */
+function tgtBar(l,got,tg){ const p=tg>0?Math.min(100,Math.round(got/tg*100)):0, raw=tg>0?Math.round(got/tg*100):0, col=raw>=100?'#1E9E78':raw>=60?'#E67E22':'#C0392B';
+  return `<div style="margin:8px 0"><div class="row"><b class="grow">${l}</b><span class="num"><b style="color:${col}">${money(got)}</b> من ${money(tg)}</span><b style="color:${col}">${raw}%</b></div><div style="height:14px;background:#E8EDF2;border-radius:8px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${p}%;background:${col};transition:width .8s"></div></div>${tg>0&&raw<100?`<div class="muted" style="font-size:12px">فاضل ${money(tg-got)}</div>`:raw>=100?'<div style="color:#1E9E78;font-size:12px;font-weight:700">🎉 اتحقق التارجت</div>':''}</div>`; }
+function tgtBox(e,month,title){ const u=S.users.get(e)||{}, ts=+u.tSales||0, tc=+u.tColl||0; if(!ts&&!tc) return '';
+  const r=commRow(e,month); return `<div class="card"><b>🎯 ${title||'التارجت'} (${month})</b>${ts?tgtBar('المبيعات',r.sales-r.ret,ts):''}${tc?tgtBar('التحصيل',r.I.coll,tc):''}</div>`; }
+function tgtAll(reps,month){ const us=reps.filter(u=>(+u.tSales||0)||(+u.tColl||0)); if(!us.length) return '<div class="card muted">لسه مفيش تارجت متحدد. حدده من الفريق > تعديل المستخدم.</div>'; return us.map(u=>`<div class="card"><b>${esc(u.name)}</b>${+u.tSales?tgtBar('المبيعات',(r=>r.sales-r.ret)(commRow(u.id,month)),+u.tSales):''}${+u.tColl?tgtBar('التحصيل',commRow(u.id,month).I.coll,+u.tColl):''}</div>`).join(''); }
 /* ---------- commissions page ---------- */
 let commMonth='';
 function commRow(e,month){ const I=incomeOf(e,month); let sales=0,ret=0,n=0; const cu=new Set(), inv=[];
@@ -3431,7 +3439,7 @@ function perfCalc(repId,from,to,pts){ const t=today(), rows=[];
     else if(r.date===t){R.pending++;r.k='p';}
     else {R.missed++;R.planned++;r.k='m';} }
   R.adh=R.planned?Math.round(R.visited/R.planned*100):0; R.lost=R.missed+R.closed; return R; }
-function perfHead(rep0,reps){ return `<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"></div></div><div id="plPerf" class="card muted">بنحسب الأداء...</div>`; }
+function perfHead(rep0,reps){ return `<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"></div></div>${rep0?'':`<div id="plTgt"><b style="display:block;margin:6px 4px">🎯 التارجت الشهري لكل المناديب</b>${tgtAll(reps,plMonth)}</div>`}<div id="plPerf" class="card muted">بنحسب الأداء...</div>`; }
 async function perfFill(){
   const box=document.getElementById('plPerf'); if(!box) return; const rep0=P.role==='rep', mm=plMonth, from=mm+'-01', to=mm+'-31';
   const repId=rep0?ME:plRep; const pts=await perfPts(repId,from,to); const R=perfCalc(repId,from,to,pts);
