@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="24">
+<meta name="build" content="25">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -157,7 +157,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=24; let updSeen=0, updLast=0;
+const BUILD=25; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1772,11 +1772,11 @@ function chatBadge(){
   document.title=(n?`(${n}) `:'')+'EGY FILTER | نظام المبيعات';
 }
 /* notification sound, chosen per device in the 🔔 panel (kept in localStorage) */
-const SNDS={def:'الافتراضية (نغمتين)',bell:'جرس',tri:'تلات نغمات',chime:'رنّة هادية',pop:'نقرة خفيفة',alert:'تنبيه قوي',file:'ملف صوت من عندي',off:'بدون صوت'};
-const SND_NOTES={def:[['sine',880,0,.2],['sine',1320,.13,.2]],bell:[['triangle',1046,0,.9],['triangle',1568,0,.9],['sine',2093,0,.5]],tri:[['sine',523,0,.18],['sine',659,.16,.18],['sine',784,.32,.3]],
+const SNDS={msg:'رسالة (شبه واتساب)',def:'نغمتين',bell:'جرس',tri:'تلات نغمات',chime:'رنّة هادية',pop:'نقرة خفيفة',alert:'تنبيه قوي',file:'ملف صوت من عندي',off:'بدون صوت'};
+const SND_NOTES={cin:[['sine',988,0,.08],['sine',1319,.07,.12]],cout:[['sine',1568,0,.05],['sine',2093,.04,.07]],msg:[['sine',1318,0,.11],['sine',1760,.09,.16],['sine',2637,.09,.06]],def:[['sine',880,0,.2],['sine',1320,.13,.2]],bell:[['triangle',1046,0,.9],['triangle',1568,0,.9],['sine',2093,0,.5]],tri:[['sine',523,0,.18],['sine',659,.16,.18],['sine',784,.32,.3]],
   chime:[['sine',784,0,.5],['sine',587,.28,.7]],pop:[['sine',420,0,.09]],alert:[['square',990,0,.14],['square',990,.22,.14],['square',990,.44,.14]]};
 const sndGet=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
-const sndKind=()=>{ const k=sndGet('sndKind')||'def'; return SNDS[k]?k:'def'; };
+const sndKind=()=>{ const k=sndGet('sndKind')||'msg'; return SNDS[k]?k:'msg'; };
 const sndVol=()=>{ const v=parseFloat(sndGet('sndVol')); return v>0&&v<=1?v:0.6; };
 let sndEl=null;
 function sndPlay(kind){
@@ -1798,9 +1798,10 @@ async function sndFilePlay(f){
   }catch(e){ try{ if(sndEl){ sndEl.pause(); } sndEl=new Audio(f); sndEl.volume=sndVol(); const p=sndEl.play(); if(p&&p.catch) p.catch(()=>{}); }catch(x){} }
 }
 function chatBeep(){ sndPlay(); }
+function chatSnd(k){ if(sndKind()==='off') return; sndPlay(k); }
 function chatNotify(c){
   const viewing = route==='chat' && chatOpen===c.id && !document.hidden;
-  if(viewing){ markRead(c.id); return; }
+  if(viewing){ chatSnd('cin'); markRead(c.id); return; }
   chatBeep();
   if(document.hidden && !PUSH_ON && 'Notification' in window && notifPerm()==='granted'){
     try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
@@ -1963,7 +1964,7 @@ async function sendMsg(m,cid){
     await addDoc(collection(db,'chats',id,'msgs'),msg);
     const prev=m.k==='txt'?m.t.slice(0,80):m.k==='file'?('📎 '+m.name).slice(0,80):'';
     if((c.members||[]).includes(ME)) await updateDoc(doc(db,'chats',id),{last:{t:prev,k:m.k,by:ME,ts},ts});
-    S.reads[id]=ts;
+    S.reads[id]=ts; chatSnd('cout');
     pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':m.k==='file'?'📎 '+m.name:'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat',i:id});
   }catch(e){ err(e); }
 }
