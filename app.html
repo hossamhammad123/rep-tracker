@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="38">
+<meta name="build" content="39">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=38; let updSeen=0, updLast=0;
+const BUILD=39; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2881,13 +2881,19 @@ function aiPeriod(n){ const t=today();
   if(/الشهر اللي فات|الشهر الماضي|الشهر اللى فات/.test(n)){ const e=addDays(t.slice(0,8)+'01',-1); return [e.slice(0,8)+'01',e,'الشهر اللي فات']; }
   if(/السنه|السنة دي/.test(n)) return [t.slice(0,4)+'-01-01',t,'السنة دي'];
   return [t.slice(0,8)+'01',t,'الشهر ده']; }
-let vcConv=null; window.vcConv=null;
+const VC_LIM=900, VC_MAX=300; let vcConv=null, vcT0=0, vcTmr=null; window.vcConv=null;
+const vcMon=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}).slice(0,7);
+const vcUsed=()=>{ const v=S.cfg.voice; return v&&v.month===vcMon()?(+v.secs||0):0; };
+function vcUseHtml(){ const u=vcUsed(), p=Math.min(100,Math.round(u/VC_LIM*100)), col=u>=VC_LIM?'#C0392B':p>=80?'#E67E22':'#1E9E78', m=u/60;
+  return `<div style="margin-top:8px"><div class="row"><span class="muted grow">استهلاك المكالمات الحية الشهر ده (الباقة المجانية 15 دقيقة)</span><b style="color:${col}">${m.toFixed(1)} / 15 د</b></div><div style="height:8px;background:#E8EDF2;border-radius:6px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${p}%;background:${col}"></div></div>${u>=VC_LIM?'<div style="color:#C0392B;font-weight:700;margin-top:4px">⛔ وصلنا لحد الباقة المجانية. المكالمات الحية موقوفة لحد الشهر الجديد أو الترقية.</div>':p>=80?'<div style="color:#E67E22;margin-top:4px">⚠️ قربنا من الحد. باقي '+(((VC_LIM-u)/60).toFixed(1))+' دقيقة.</div>':''}<div class="muted" style="font-size:12px;margin-top:2px">الحساب تقريبي من جوه التطبيق، وكل مكالمة بتتقفل لوحدها بعد 5 دقايق.</div></div>`; }
+function vcUseDraw(){ const e=document.getElementById('vcUse'); if(e) e.innerHTML=vcUseHtml(); }
+async function vcSave(){ if(!vcT0) return; const el=Math.max(0,Math.min(VC_MAX+30,Math.round((Date.now()-vcT0)/1000))); vcT0=0; clearTimeout(vcTmr); const m=vcMon(), base=vcUsed(), secs=base+el; try{ await setDoc(doc(db,'settings','voice'),{month:m,secs,ts:Date.now(),by:ME}); S.cfg.voice={month:m,secs}; }catch(e){} vcUseDraw(); }
 const vcTxt=h=>{ const d=document.createElement('div'); d.innerHTML=String(h||'').replace(/<\/(tr|p|div|b|li)>/g,'. ').replace(/<br\s*\/?>/g,'. ').replace(/<\/(td|th)>/g,'، '); return (d.textContent||'').replace(/\s+/g,' ').trim().slice(0,3500); };
 function vcSt(t){ const e=document.getElementById('vcSt'); if(e) e.textContent=t||''; }
 async function vcToggle(){
   const b=document.getElementById('vcBtn');
-  if(vcConv){ try{ await vcConv.endSession(); }catch(e){} vcConv=null; window.vcConv=null; if(b) b.textContent='🎙️ كلّم نسمة (مكالمة حية)'; vcSt(''); return; }
-  if(!isA()) return; b.disabled=true; vcSt('بتوصّل...');
+  if(vcConv){ try{ await vcConv.endSession(); }catch(e){} vcConv=null; window.vcConv=null; vcSave(); if(b) b.textContent='🎙️ كلّم نسمة (مكالمة حية)'; vcSt(''); return; }
+  if(!isA()) return; if(vcUsed()>=VC_LIM){ vcSt('⛔ وصلنا لحد الباقة المجانية'); vcUseDraw(); return; } b.disabled=true; vcSt('بتوصّل...');
   try{
     try{ speechSynthesis.cancel(); }catch(e){}
     await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));
@@ -2896,8 +2902,8 @@ async function vcToggle(){
       clientTools:{
         ask_data:async p=>{ try{ vcSt('بدوّر في البيانات...'); const a=aiAsk(String(p.question||'')); return vcTxt(a)||'مفيش بيانات للسؤال ده'; }catch(e){ return 'حصلت مشكلة في قراءة البيانات'; } },
         business_snapshot:async()=>{ try{ vcSt('بجمّع الملخص...'); const out=[]; for(const q of ['مبيعات النهارده','مبيعات الشهر ده','الدفعات المتأخرة','الشيكات المعلقة','الفواتير الواقفة']) out.push(q+': '+vcTxt(aiAsk(q))); const F=aiFind().filter(x=>x.sec==='rev').slice(0,6).map(x=>x.txt); if(F.length) out.push('تنبيهات: '+F.join(' | ')); return out.join('\n'); }catch(e){ return 'حصلت مشكلة في قراءة البيانات'; } } },
-      onConnect:()=>{ vcSt('🟢 متصل، اتكلم'); const x=document.getElementById('vcBtn'); if(x){ x.disabled=false; x.textContent='⏹ إنهاء المكالمة'; } },
-      onDisconnect:()=>{ vcConv=null; window.vcConv=null; const x=document.getElementById('vcBtn'); if(x){ x.disabled=false; x.textContent='🎙️ كلّم نسمة (مكالمة حية)'; } vcSt('المكالمة خلصت'); },
+      onConnect:()=>{ vcT0=Date.now(); clearTimeout(vcTmr); vcTmr=setTimeout(()=>{ if(vcConv) vcToggle(); },VC_MAX*1000); vcSt('🟢 متصل، اتكلم'); const x=document.getElementById('vcBtn'); if(x){ x.disabled=false; x.textContent='⏹ إنهاء المكالمة'; } },
+      onDisconnect:()=>{ vcConv=null; window.vcConv=null; vcSave(); const x=document.getElementById('vcBtn'); if(x){ x.disabled=false; x.textContent='🎙️ كلّم نسمة (مكالمة حية)'; } vcSt('المكالمة خلصت'); },
       onModeChange:m=>vcSt(m.mode==='speaking'?'🔊 نسمة بتتكلم':'🎙️ سامعك'),
       onMessage:m=>{ try{ if(m?.message&&aiTab==='ask'){ aiLog.unshift({q:(m.source==='user'?'🎙️ ':'🤖 ')+m.message,a:''}); aiLog=aiLog.slice(0,12); } }catch(e){} },
       onError:e=>{ toast('مشكلة في المكالمة الصوتية',4000); } });
@@ -2956,7 +2962,7 @@ function vAI(){
    ${aiTab==='sug'?(sug.map(card).join('')||'<div class="card center">مفيش اقتراحات دلوقتي.</div>'):''}
    ${aiTab==='fu'?`<div class="card"><b>📞 عملاء محتاجين تكلمهم النهارده</b><p class="muted">متحسبة من تاريخ كل عميل: معاده المعتاد في الشراء، الأصناف اللي بطّل ياخدها، والدفعات المتأخرة. الرسالة مقترحة وتقدر تعدلها في واتساب قبل الإرسال.</p></div>
      ${FU.slice(0,60).map((f,k)=>`<div class="card"><div class="row"><b class="grow">${esc(f.c.name)} <span class="muted">${esc(f.c.phone||'')} · ${esc(f.c.area||'')}</span></b><button class="l s" data-ac="${esc(f.c.id)}">ملف العميل</button>${phoneOk(f.c.phone)?`<button class="t s" data-fuw="${k}">💬 واتساب</button>`:''}</div>${f.why.map(w=>`<div>• ${esc(w)}</div>`).join('')}</div>`).join('')||'<div class="card center">مفيش عملاء محتاجين متابعة دلوقتي. المتابعة بتبدأ تظهر لما يبقى للعملاء فواتير سابقة.</div>'}`:''}
-   ${aiTab==='ask'?`<div class="card"><div class="row"><input id="aiQ" class="grow" placeholder="اسأل بالعربي: مبيعات نادر الشهر ده؟"><button class="l" id="aiMic" title="اتكلم">🎤</button><button class="o" id="aiGo">اسأل</button></div><label style="margin:4px 0 0"><input type="checkbox" id="aiSay" style="width:auto" ${localStorage.aiSay==="0"?"":"checked"}> 🔊 اقرأ الرد بصوت</label>${isA()?`<div class="row" style="margin-top:8px"><button class="o" id="vcBtn">🎙️ كلّم نسمة (مكالمة حية)</button><span class="muted grow" id="vcSt"></span></div>`:''}
+   ${aiTab==='ask'?`<div class="card"><div class="row"><input id="aiQ" class="grow" placeholder="اسأل بالعربي: مبيعات نادر الشهر ده؟"><button class="l" id="aiMic" title="اتكلم">🎤</button><button class="o" id="aiGo">اسأل</button></div><label style="margin:4px 0 0"><input type="checkbox" id="aiSay" style="width:auto" ${localStorage.aiSay==="0"?"":"checked"}> 🔊 اقرأ الرد بصوت</label>${isA()?`<div class="row" style="margin-top:8px"><button class="o" id="vcBtn">🎙️ كلّم نسمة (مكالمة حية)</button><span class="muted grow" id="vcSt"></span></div><div id="vcUse">${vcUseHtml()}</div>`:''}
      <div class="chips" style="margin-top:6px">${EX.map(x=>`<span class="chip" data-aex="${esc(x)}">${esc(x)}</span>`).join('')}</div><p class="muted">تقدر تكتب اسم بياع أو عميل، وفترة (النهارده، امبارح، الأسبوع، الشهر ده، الشهر اللي فات، السنة دي).</p></div>
      <div id="aiAns">${aiLog.map(x=>`<div class="card"><div class="muted">❓ ${esc(x.q)}</div>${x.a}</div>`).join('')}</div>`:''}`;
   document.querySelectorAll('[data-ait]').forEach(c=>c.onclick=()=>{aiTab=c.dataset.ait;vAI()});
