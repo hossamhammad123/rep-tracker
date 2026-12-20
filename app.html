@@ -246,8 +246,8 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['plist','🏷️ قائمة أسعار'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['plist','🏷️ قائمة أسعار'],['custs','👥 العملاء'],['map','🗺️ الخريطة'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
   <nav id="nav"></nav><main id="main"></main>`;
@@ -261,7 +261,7 @@ function render(){
   if(!P||!$('#main'))return;
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   $('#nav').innerHTML=visTabs().map(([k,l])=>`<a href="#${k}" class="${k===route?'on':''}">${l}</a>`).join('');
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -984,7 +984,7 @@ function vCal(){
   const first=new Date(y,m-1,1), lead=(first.getDay()+1)%7, days=new Date(y,m,0).getDate();
   const cells=[...Array(lead)].map(()=>'<div></div>').concat([...Array(days)].map((_,i)=>{ const d=`${calM}-${String(i+1).padStart(2,'0')}`, l=byD[d]||[], v=sum(l);
     const bg=d===calDay?'#14213D':l.length?(d<t?'#FDE2E2':d===t?'#FFF1B8':'#E3F4EE'):'#fff', fg=d===calDay?'#fff':'inherit';
-    return `<div data-cd="${d}" style="cursor:pointer;min-height:58px;border:1px solid ${d===t?'#C9A227':'#e3e3e3'};border-radius:8px;padding:3px;background:${bg};color:${fg}"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:13px">${short(v)}</b><div style="font-size:10px">${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
+    return `<div data-cd="${d}" style="cursor:pointer;min-height:58px;border:1px solid ${d===t?'#C9A227':'#e3e3e3'};border-radius:8px;padding:3px;background:${bg};color:${fg}"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:12px">${num(v)}</b><div style="font-size:9px">ج.م · ${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
   const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
   const list=calDay?(byD[calDay]||[]):mon;
   const row=e=>`<tr data-o="${e.o.id}" style="cursor:pointer"><td style="color:${e.d<t?'var(--r)':'inherit'}">${esc(e.d)}</td><td>#${e.o.no} ${esc(e.o.customerName)}<br><span class="muted">${esc(e.o.phone||'')} · ${esc(e.o.area||'')}</span></td><td>${e.k==='chq'?`🧾 شيك ${esc(e.p.chq.no||'')}`:'قسط آجل'}</td><td class="num"><b>${money(e.a)}</b></td><td>${esc(uname(e.o.rep))}</td></tr>`;
@@ -993,7 +993,7 @@ function vCal(){
    ${can('admin','sales')?`<div class="row"><label>المندوب</label><select id="crep" style="width:auto"><option value="">الكل</option>${reps.map(u=>`<option value="${esc(u.id)}" ${calRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:''}
    <div class="row" style="margin:6px 0;gap:8px;flex-wrap:wrap"><span class="pill">متوقع الشهر ده: <b>${money(sum(mon))}</b> (${mon.length})</span><span class="pill" style="background:#FDE2E2;color:#a00">متأخر لحد النهارده: <b>${money(sum(late))}</b> (${late.length})</span><span class="pill">الأسبوع الجاي: <b>${money(sum(all.filter(e=>e.d>=t&&e.d<=addDays(t,7))))}</b></span></div>
    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
-   <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي · 🧾 فيه شيك. الأرقام بالألف (ك).</div></div>
+   <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي · 🧾 فيه شيك. كل المبالغ بالجنيه المصري (ج.م).</div></div>
   <div class="card"><div class="row"><b class="grow">${calDay?`مواعيد يوم ${calDay}`:'كل مواعيد الشهر'} · ${money(sum(list))}</b>${calDay?'<button class="l s" id="call">كل الشهر</button>':''}</div>
    ${list.length?`<table><tr><th>الميعاد</th><th>العميل / الفاتورة</th><th>النوع</th><th>المبلغ</th><th>المندوب</th></tr>${list.map(row).join('')}</table>`:'<p class="muted">مفيش تحصيل متوقع.</p>'}</div>
   ${(()=>{const lo=late.filter(e=>!e.d.startsWith(calM)); return lo.length&&!calDay?`<div class="card"><b>🔴 متأخرات من شهور تانية (${lo.length}) · ${money(sum(lo))}</b><table><tr><th>الميعاد</th><th>العميل / الفاتورة</th><th>النوع</th><th>المبلغ</th><th>المندوب</th></tr>${lo.map(row).join('')}</table></div>`:'';})()}`;
@@ -2213,6 +2213,73 @@ function vPList(){
   $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
 }
 
+/* ---------- customers map + rep route map ---------- */
+let MAPS={rep:'',date:'',g:true,y:true,r:true,area:'',q:'',obj:null};
+function loadLeaflet(){ return new Promise(res=>{ if(window.L) return res(true);
+  const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+  const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
+const MCOL={g:'#1aa35b',y:'#e6a700',r:'#d33'};
+function mapAreaRep(){ const m=new Map(); PL.areas.forEach(a=>{ if(a.rep) m.set(plNorm(a.area),a.rep); }); return m; }
+function planOf(rep,date){ return S.plans.get(rep+'_'+date); }
+async function addToRoute(cid,rep,date){
+  const c=S.custs.get(cid); if(!c||!rep) return toast('اختار مندوب الأول');
+  const id=rep+'_'+date, p=S.plans.get(id), list=[...(p?.list||[])];
+  if(list.some(x=>x.cid===cid)) return toast('العميل ده موجود في خط السير');
+  list.push({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:custClass(c,today()).k});
+  try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:!!p?.sent}); log('إضافة عميل لخط سير',uname(rep),c.name); toast('اتضاف لخط سير '+date); }catch(e){err(e)}
+}
+async function vMap(){
+  plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
+  if(!adm) MAPS.rep=ME; else if(!MAPS.rep&&P.role!=='rep') MAPS.rep=MAPS.rep||'';
+  MAPS.date=MAPS.date||t;
+  const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
+  const areas=[...new Set([...S.custs.values()].map(c=>(c.area||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
+   <div class="row" style="margin-top:6px">${adm?`<select id="mp_rep" style="width:auto"><option value="">كل المناديب</option>${reps.map(u=>`<option value="${esc(u.id)}" ${MAPS.rep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}
+    <select id="mp_area" style="width:auto"><option value="">كل المناطق</option>${areas.map(a=>`<option ${MAPS.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
+    <input id="mp_q" placeholder="بحث باسم العميل" value="${esc(MAPS.q)}" style="width:150px"><input type="date" id="mp_date" value="${MAPS.date}" style="width:auto"></div>
+   <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> بيشتري (آخر ${G} يوم)</label>
+    <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
+    <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
+   <div id="mp_box" style="height:56vh;min-height:320px;border-radius:14px;background:#e8eef2;margin-bottom:8px"></div><div id="mp_route"></div>`;
+  const bind=(id,k,ck)=>{ const e=$('#'+id); if(e) e.onchange=ev=>{MAPS[k]=ck?ev.target.checked:ev.target.value; vMap();}; };
+  bind('mp_rep','rep'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
+  const rep=MAPS.rep||'';
+  const mine=c=>!rep||c.rep===rep||AR.get(plNorm(c.area||''))===rep;
+  const q=plNorm(MAPS.q);
+  const pts=[]; let noLoc=0;
+  for(const c of S.custs.values()){ if(!mine(c)||(MAPS.area&&(c.area||'').trim()!==MAPS.area)||(q&&!plNorm(c.name).includes(q))) continue;
+    const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
+    const l=lb[c.id], k=!l?'r':(dayDiff(l,t)<=G?'g':'y'); if(!MAPS[k]) continue; pts.push({c,ll,k,l}); }
+  $('#mp_cnt').textContent=`${pts.length} عميل على الخريطة${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
+  // route of the day
+  const rr=rep||(P.role==='rep'?ME:''), plan=rr?planOf(rr,MAPS.date):null;
+  let route=[], noRoute=[];
+  if(plan) for(const x of plan.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); ll?route.push({...x,...ll}):noRoute.push(x); }
+  const ok=await loadLeaflet(); const box=$('#mp_box'); if(!box) return;
+  if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل. جرّب تاني.</div>'; }
+  else{
+    if(MAPS.obj){ try{MAPS.obj.remove()}catch(e){} }
+    const map=MAPS.obj=L.map(box,{preferCanvas:true}).setView([30.05,31.25],8);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    const all=[];
+    for(const p of pts){ const m=L.circleMarker([p.ll.lat,p.ll.lng],{radius:6,color:'#fff',weight:1,fillColor:MCOL[p.k],fillOpacity:.9}).addTo(map);
+      m.bindPopup(()=>{ const c=p.c, bal=custBalance(c.id); return `<div style="direction:rtl;min-width:190px"><b>${esc(c.name)}</b><br>${esc(c.phone||'')} · ${esc(c.area||'')}<br>آخر فاتورة: ${p.l||'عمره ما اشترى'}<br>الرصيد: <b>${money(bal)}</b>
+        <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap"><button class="l s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${p.ll.lat},${p.ll.lng}">🧭</a><button class="o s" data-mr="${c.id}">➕ لخط السير</button></div></div>`; });
+      all.push([p.ll.lat,p.ll.lng]); }
+    let ord=route; if(route.length>1){ ord=routeOrder(route); }
+    if(ord.length){ L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
+      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:#14213D;color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}</div>`); all.push([x.lat,x.lng]); }); }
+    box.onclick=null; map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
+    if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15});
+    if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ if(MAPS.obj!==map) return; L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:2,fillColor:'#2a6ef5',fillOpacity:1}).addTo(map).bindPopup('موقعي الحالي'); },()=>{},{enableHighAccuracy:true,timeout:8000});
+    MAPS.ord=ord;
+  }
+  const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
+  $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''})</span>`:''}
+    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
+    ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
+}
 /* ---------- tracking ---------- */
 const parseLL=s=>{ s=String(s||''); let m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d{2,})\s*,\s*(-?\d{1,3}\.\d{2,})/);
   if(!m) return null; const lat=+m[1], lng=+m[2]; return (Math.abs(lat)<=90&&Math.abs(lng)<=180)?{lat,lng}:null; };
@@ -2324,7 +2391,7 @@ const delDayG=g=>(g.din?'لحد ':'')+WDN[wday(g.del)]+' '+shortD(g.del);
 function delLinesG(gs){const m=new Map();gs.forEach(g=>{const k=delDayG(g);m.has(k)?m.get(k).add(g.a.gov||''):m.set(k,new Set([g.a.gov||'']))});return m.size===1?[[...m.keys()][0]]:[...m].map(([k,v])=>[...v].join(' و')+': '+k)}
 const chipNamesG=g=>`<div class="pl-names">${g.act.length?`<b class="pl-ok">المتعاملين:</b> ${esc(g.act.join('، '))}${g.oth.length?'<br><b>الباقي:</b> ':''}`:''}${esc(g.oth.join('، '))}${g.ph?esc(' + '+g.ph+' عميل متوقع'):''}</div>`;
 const dayBoxG=gs=>gs.length?`<div class="pl-box">${gs.map(g=>`<div class="pl-chip" data-nm><b>${esc(g.a.area)}</b> · ${g.n} عميل${actTxtG(g)?` · <span class="pl-ok">${actTxtG(g)}</span>`:''}${chipNamesG(g)}</div>`).join('')}<div class="pl-dlv">${(l=>l.length>1?'التوصيل:<br>'+l.map(esc).join('<br>'):'التوصيل: '+esc(l[0]))(delLinesG(gs))}</div></div>`:'';
-function plCss(){ if(document.getElementById('plcss')) return; document.head.insertAdjacentHTML('beforeend',`<style id="plcss">.pl-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.pl-day{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}.pl-day.off{background:#f3f3f6;border-style:dashed}.pl-day.pv{border:2px solid #7a3fb0;background:#f3eafa}.pl-day.half{border-color:#b8923c;background:#fbf4e2}.pl-day.low{border-color:#d97706}.pl-day.empty{border-color:var(--r)}.pl-day h4{margin:0 0 4px;display:flex;justify-content:space-between;font-size:14px}.pl-day h4 small{color:var(--mut,#667);font-weight:400}.pl-box{background:#f8f3e6;border-inline-start:4px solid #b8923c;border-radius:6px;margin:6px 0;padding:2px 0}.pl-chip{padding:5px 8px;font-size:13px;cursor:pointer}.pl-chip+.pl-chip{border-top:1px solid var(--line)}.pl-names{display:none;font-size:12px;margin-top:3px}.pl-chip.open .pl-names{display:block}.pl-dlv{border-top:1px solid var(--line);padding:4px 8px;font-size:12px;color:#667}.pl-ok{color:#067647;font-weight:700}.pl-bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.pl-bar i{display:block;height:100%;background:#b8923c}.pl-tag{display:inline-block;background:var(--r);color:#fff;font-size:11px;border-radius:5px;padding:1px 6px}.pl-tag.or{background:#d97706}.pl-tag.hf{background:#b8923c}.pl-tag.pv{background:#7a3fb0}.pl-dz{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:38px;min-height:32px;margin:1px;cursor:pointer;font:inherit;font-size:12px}.pl-dz.on{background:var(--n);color:#fff;border-color:var(--n)}.pl-dz:disabled{opacity:.4;text-decoration:line-through}.pl-wl{display:inline-block;min-width:54px;font-size:12px;color:#667}.pl-wl.on{background:#b8923c;color:#101c3d;border-radius:5px;font-weight:700;text-align:center}.pl-rg{border-inline-start:3px solid var(--line);padding-inline-start:8px;margin:6px 0}.plx table td,.plx table th{vertical-align:middle}.plx input,.plx select{min-height:36px}.pl-det summary{cursor:pointer;padding:6px 0}.pl-r{color:var(--r)}</style>`); }
+function plCss(){ if(document.getElementById('plcss')) return; document.head.insertAdjacentHTML('beforeend',`<style id="plcss">.pl-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.pl-day{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}.pl-day.off{background:#f3f3f6;border-style:dashed}.pl-day.pv{border:2px solid #7a3fb0;background:#f3eafa}.pl-day.half{border-color:#b8923c;background:#fbf4e2}.pl-day.low{border-color:#d97706}.pl-day.empty{border-color:var(--r)}.pl-day h4{margin:0 0 4px;display:flex;justify-content:space-between;font-size:14px}.pl-day h4 small{color:var(--mut,#667);font-weight:400}.pl-box{background:#f8f3e6;border-inline-start:4px solid #b8923c;border-radius:6px;margin:6px 0;padding:2px 0}.pl-chip{padding:5px 8px;font-size:13px;cursor:pointer}.pl-chip+.pl-chip{border-top:1px solid var(--line)}.pl-names{display:none;font-size:12px;margin-top:3px}.pl-chip.open .pl-names{display:block}.pl-dlv{border-top:1px solid var(--line);padding:4px 8px;font-size:12px;color:#667}.pl-ok{color:#067647;font-weight:700}.pl-bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.pl-bar i{display:block;height:100%;background:#b8923c}.pl-tag{display:inline-block;background:var(--r);color:#fff;font-size:11px;border-radius:5px;padding:1px 6px}.pl-tag.or{background:#d97706}.pl-tag.hf{background:#b8923c}.pl-tag.pv{background:#7a3fb0}.pl-dz{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:52px;min-height:34px;margin:1px;cursor:pointer;font:inherit;font-size:12px}.pl-dz.on{background:var(--n);color:#fff;border-color:var(--n)}.pl-dz:disabled{opacity:.4;text-decoration:line-through}.pl-wl{display:inline-block;min-width:54px;font-size:12px;color:#667}.pl-wl.on{background:#b8923c;color:#101c3d;border-radius:5px;font-weight:700;text-align:center}.pl-rg{border-inline-start:3px solid var(--line);padding-inline-start:8px;margin:6px 0}.plx table td,.plx table th{vertical-align:middle}.plx input,.plx select{min-height:36px}.pl-det summary{cursor:pointer;padding:6px 0}.pl-r{color:var(--r)}</style>`); }
 function plParts(P){
   const o={}, pct=P.capT?Math.round(P.total/P.capT*100):0;
   o.stats=[[P.W,'يوم شغل'],[P.total||0,'زيارة في الشهر'],[P.cap,'زيارة في اليوم'],[pct+'%','من قدرة المندوب']].map(s=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:22px">${esc(s[0])}</b><div class="muted">${esc(s[1])}</div></div>`).join('');
@@ -2358,14 +2425,16 @@ const plArea=(id,patch)=>setDoc(doc(db,'settings','areas'),{m:{[id]:patch}},{mer
 const visOptsP=v=>[['','حسب النوع'],['1','مرة'],['2','مرتين'],['3','3 مرات'],['4','4 مرات'],['5','5 مرات'],['6','6 مرات'],['7','7 مرات'],['8','8 مرات'],['odd','مرة كل شهرين (يناير، مارس…)'],['even','مرة كل شهرين (فبراير، أبريل…)']].map(([k,t])=>`<option value="${k}"${k===String(v??'')?' selected':''}>${t}</option>`).join('');
 const visValP=v=>v===''?null:(v==='odd'||v==='even')?v:Number(v);
 const plAreaOff=a=>{ const r=a.rep&&plRepU(a.rep); return r?plRepOff(r):[]; };
-const plDayBtns=(on,off,attr)=>WDS.map((n,i)=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-d="${i}" title="${WDN[i]}"${off.includes(i)&&!on.includes(i)?' disabled':''}>${n}</button>`).join('');
-const plWkBtns=(on,attr)=>GW.map(i=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-w="${i}" title="الأسبوع ${WKT[i-1]}">${i}</button>`).join('');
+const DORD=[6,0,1,2,3,4,5];
+const plDayBtns=(on,off,attr)=>DORD.map(i=>[WDS[i],i]).map(([n,i])=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-d="${i}" title="${WDN[i]}"${off.includes(i)&&!on.includes(i)?' disabled':''}>${n}</button>`).join('');
+const plWkBtns=(on,attr)=>GW.map(i=>`<button type="button" class="pl-dz${on.includes(i)?' on':''}" ${attr||''} data-w="${i}" title="الأسبوع ${WKT[i-1]}">${i} <small>(${['1-7','8-14','15-21','22-آخره'][i-1]})</small></button>`).join('');
 function plToGrid(a){const g=gridOf(a);if(g)return g;const wk=a.wk||[],dy=a.days||[],off=plAreaOff(a),d=dy.length?dy.slice().sort():[0,1,2,3,4,5,6].filter(i=>!off.includes(i));return Object.fromEntries(GW.map(w=>[w,(wk.length||dy.length)&&(!wk.length||wk.includes(w))?d.slice():[]]))}
 const plWkList=l=>l.length===4?[]:l.slice().sort();
 function plFromGrid(a){const g=gridOf(a),w=weeksOfA(a);return{wd:null,days:w.length?g[w[0]]:[],wk:plWkList(w)}}
 const plSetDays=(a,days)=>gridOf(a)?{wd:null,days,wk:plWkList(weeksOfA(a))}:{days};
 function plSetWeeks(a,wk){const g=gridOf(a);if(!g)return{wk};if(!wk.length)return{wd:null,days:daysOfA(a),wk:[]};return{wd:Object.fromEntries(GW.map(w=>[w,!wk.includes(w)?[]:g[w].length?g[w]:daysOfA(a)]))}}
-const plSched=a=>{const g=gridOf(a),off=plAreaOff(a);return g?`${GW.map(w=>`<div><span class="pl-wl${g[w].length?' on':''}">أسبوع ${w}</span>${plDayBtns(g[w],off,'data-g="'+w+'"')}</div>`).join('')}<button type="button" class="l s" data-mode="same">نفس الأيام كل أسبوع</button>`:`${plDayBtns(a.days||[],off)}<div><span class="pl-wl">الأسبوع</span>${plWkBtns(a.wk||[])} <button type="button" class="l s" data-mode="grid">يوم مختلف لكل أسبوع</button></div>`};
+const plSum=a=>{const g=gridOf(a);if(g)return GW.filter(w=>g[w].length).map(w=>`أسبوع ${w}: ${g[w].map(d=>WDN[d]).join('، ')}`).join(' | ')||'كل الأيام';const d=a.days||[],w=a.wk||[];return (d.length?'كل '+d.map(i=>WDN[i]).join(' و'):'أي يوم')+' · '+(w.length?'في أسبوع '+w.join(' و'):'كل أسابيع الشهر');};
+const plSched=a=>{const g=gridOf(a),off=plAreaOff(a);return `<div style="font-size:12px;font-weight:700;color:#14213D;margin-bottom:3px">📌 ${esc(plSum(a))}</div>`+(g?`${GW.map(w=>`<div><span class="pl-wl${g[w].length?' on':''}">أسبوع ${w}</span>${plDayBtns(g[w],off,'data-g="'+w+'"')}</div>`).join('')}<button type="button" class="l s" data-mode="same">نفس الأيام كل أسبوع</button>`:`<div style="font-size:12px" class="muted">أيام الزيارة (دوس لتحديد):</div>${plDayBtns(a.days||[],off)}<div><span class="pl-wl">الأسبوع</span>${plWkBtns(a.wk||[])} <button type="button" class="l s" data-mode="grid">يوم مختلف لكل أسبوع</button></div>`)};
 function plMatch(a){ const g=PLsel.gov,p=PLsel.rep,d=PLsel.day,w=+PLsel.wk,q=plNorm(PLsel.q);
   return(!g||(a.gov||'')===g)&&(!p||(p==='-'?!plRepU(a.rep):a.rep===p))&&(!d||(d==='none'?!daysOfA(a).length:d==='some'?!!daysOfA(a).length:daysOfA(a).includes(+d)&&(!w||slotOk(a,w,+d))))&&(!w||[0,1,2,3,4,5,6].some(i=>slotOk(a,w,i)))&&(!q||plNorm(a.area+' '+(a.kw||'')).includes(q))&&(!PLsel.act||(PL.cus[a.id]||[]).some(c=>c.cls==='نشط')); }
 const plSorted=()=>PL.areas.slice().sort((a,b)=>(a.gov||'').localeCompare(b.gov||'','ar')||(Number(a.order)||0)-(Number(b.order)||0));
@@ -2541,7 +2610,7 @@ async function planDay(id){
 }
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const trk=trkOf(ME);
-  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${p.list.length})`:''}</b>${trk?`<a class="t s" href="index.html?k=${encodeURIComponent(trk)}" target="_blank" style="text-decoration:none">🗺️ افتح خط السير</a>`:''}</div>
+  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${p.list.length})`:''}</b><button class="t s" onclick="go('map')">🗺️ خط سيري على الخريطة</button>${trk?`<a class="t s" href="index.html?k=${encodeURIComponent(trk)}" target="_blank" style="text-decoration:none">🗺️ افتح خط السير</a>`:''}</div>
    ${p&&p.list.length?`<table>${p.list.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.area)}</span></td><td>${x.phone?`<a class="chip" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
 }
 
