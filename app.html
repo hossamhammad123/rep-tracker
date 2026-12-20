@@ -56,6 +56,11 @@ th{color:var(--g);font-weight:600;font-size:13px}
 .warn{background:#FFF4E5;border:1px solid #F5C58A;color:#8A4B00;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
 .ok{background:#E6F6F3;border:1px solid #9ED9CF;color:#126B60;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
 .num{font-variant-numeric:tabular-nums}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.ccard{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;font-size:13px;background:#fff}
+.ccard img,.ccard .noimg{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--bg)}
+.ccard .noimg{display:flex;align-items:center;justify-content:center;font-size:34px}
+a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .qty0{color:var(--r);font-weight:700}
 @media print{header,nav,.noprint{display:none!important}main{padding:0}}
 /* invoice A5 */
@@ -96,7 +101,7 @@ const FLOW = {
 const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة', cheque:'شيك'};
 
 let U=null, ME='', P=null; // auth user, my email, my profile
-const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map()};
+const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map()};
 const unsubs=[];
 let route='home', ordFilter='open', draft=null;
 
@@ -156,6 +161,10 @@ function startData(){
   const mapL=(col,key)=>s=>{s.docChanges().forEach(c=>c.type==='removed'?S[key].delete(c.doc.id):S[key].set(c.doc.id,{id:c.doc.id,...c.doc.data()}));refresh(key)};
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'suppliers'),mapL('suppliers','sups'),err));
   if(isA()) unsubs.push(onSnapshot(collection(db,'purchases'),mapL('purchases','purch'),err));
+  const day0=(()=>{const d=new Date(today().slice(0,8)+'01T12:00:00'); d.setMonth(d.getMonth()-1); return d.toLocaleDateString('en-CA');})();
+  unsubs.push(onSnapshot(isA()?query(collection(db,'attendance'),where('date','>=',day0)):query(collection(db,'attendance'),where('by','==',ME)),mapL('attendance','att'),err));
+  unsubs.push(onSnapshot(isA()?query(collection(db,'leaves'),orderBy('ts','desc'),limit(400)):query(collection(db,'leaves'),where('by','==',ME)),mapL('leaves','leaves'),err));
+  unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
@@ -190,8 +199,8 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TABS=[['home','🏠 الرئيسية'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['reports','📊 التقارير'],['settings','⚙️ الإعدادات']];
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch'].includes(k)? isA() : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='reports'? can('admin','sales','rep') : true); }
+const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['reports','📊 التقارير'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
   <nav id="nav"></nav><main id="main"></main>`;
@@ -203,9 +212,9 @@ function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
 window.go=go;
 function render(){
   if(!P||!$('#main'))return;
-  if(!visTabs().some(t=>t[0]===route)) route='home';
+  if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   $('#nav').innerHTML=visTabs().map(([k,l])=>`<a href="#${k}" class="${k===route?'on':''}">${l}</a>`).join('');
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,supply:vSupply,purch:vPurch,reports:vReports,settings:vSettings})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings})[route]();
 }
 
 /* ---------------- HOME ---------------- */
@@ -231,6 +240,8 @@ function vHome(){
   </div>
   <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
+  ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending').length} طلب إجازة مستني موافقتك</div>`:''}
+  ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
   <div class="card"><b>آخر الطلبيات</b><div id="last"></div></div>`;
   document.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.f;go('orders')});
@@ -271,11 +282,12 @@ function vNew(){
     ${draft.id?'<button class="l s" id="dcancel">إلغاء التعديل</button>':''}</div>
    <label>العميل</label>
    ${c?`<div class="row"><b class="grow">${esc(c.name)} <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}</span></b><button class="l s" id="chc">تغيير</button></div>
-       <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>`
+       <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>
+       ${(()=>{const u=usualItems(c.id,12); return u.length?`<label>⭐ بيشتري عادةً (دوس للإضافة)</label><div class="chips">${u.map(x=>`<span class="chip" data-ui="${x.id}">${esc(x.name)} <span class="muted">×${x.n}</span></span>`).join('')}</div>`:'';})()}`
      :`<div class="row"><input id="cq" class="grow" placeholder="اكتب اسم العميل أو تليفونه"><button class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div>`}
    ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${ROLES[u.role]})</option>`).join('')}</select>`:''}
   </div>
-  <div class="card"><label>إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
+  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button><button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
    <div id="lines" style="margin-top:8px"></div></div>
   <div class="card"><div class="row"><div class="grow"><label>طريقة الدفع</label><select id="dpay"><option value="cash">كاش</option><option value="credit">آجل</option></select></div>
    <div class="grow"><label>خصم على الفاتورة (جنيه)</label><input id="ddisc" type="number" min="0" value="${+draft.discount||0}"></div></div>
@@ -295,6 +307,9 @@ function vNew(){
     $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)} · قطاعي ${money(i.priceR)} · <span class="${(+i.qty||0)<=0?'qty0':''}">رصيد ${+i.qty||0}</span></span></div>`).join('');
     document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{addLine(d.dataset.i);$('#iq').value='';$('#ires').innerHTML='';$('#iq').focus();}); };
   $('#dsave').onclick=saveDraft;
+  $('#catBtn').onclick=catalog;
+  $('#scanBtn').onclick=()=>scanBarcode(code=>{ const i=[...S.items.values()].find(x=>x.barcode&&String(x.barcode)===String(code)); if(i){addLine(i.id);toast('اتضاف: '+i.name);} else toast('مفيش صنف بالباركود ده: '+code,3500); });
+  document.querySelectorAll('[data-ui]').forEach(c=>c.onclick=()=>{addLine(c.dataset.ui);toast('اتضاف');});
   drawLines();
 }
 function tierPrice(i){ const c=S.custs.get(draft?.customerId); return +(c?.tier==='r'?i.priceR:i.priceW)||0; }
@@ -899,6 +914,238 @@ async function showAudit(){
   }catch(e){err(e)}
 }
 
+/* ---------------- TEAM: my page, attendance, leaves, tasks, catalog ---------------- */
+const LV={day:'يوم كامل',half:'نص يوم',perm:'إذن (ساعات)'};
+const LVS={pending:'مستني الموافقة ⏳',approved:'اتوافق ✅',rejected:'اترفض ❌',cancelled:'اتلغى'};
+const TS={new:'جديدة',doing:'شغال عليها',done:'خلصت',back:'اتراجعت'};
+const TSC={new:'#EEF',doing:'#FFF4E5',done:'#E6F6F3',back:'#FDE'};
+const PR={h:'عالية 🔴',m:'متوسطة 🟡',l:'عادية ⚪'};
+const RC={none:'مرة واحدة',daily:'كل يوم',weekly:'كل أسبوع',monthly:'كل شهر'};
+const hrs=ms=>ms>0?(ms/36e5).toFixed(1):'0';
+const tm=ts=>ts?new Date(ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'}):'—';
+const locA=l=>l?`<a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" title="دقة ${l.acc||'?'} متر">📍</a>`:'<span title="اتسجل من غير موقع">⚠️</span>';
+function attMs(a){ if(!a?.ci) return 0; const end=a.co?.ts||(a.date===today()?Date.now():a.ci.ts); return Math.max(0,end-a.ci.ts); }
+function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return res(null);
+  navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); }); }
+async function checkIn(){ const b=$('#ciBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
+  try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع');
+    toast(loc?'✅ اتسجل حضورك':'اتسجل حضورك من غير موقع. شغّل الـ GPS المرة الجاية',3500); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🟢 تسجيل حضور';} } }
+async function checkOut(){ const b=$('#coBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
+  try{ await updateDoc(doc(db,'attendance',ME+'_'+d),{co:{ts:Date.now(),loc}}); log('انصراف',d,loc?'':'من غير موقع'); toast('👋 اتسجل انصرافك'); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
+const lvDays=l=>l.type==='half'?0.5:l.type==='perm'?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
+const lvCovers=(l,d)=>l.status==='approved'&&d>=l.from&&d<=(l.to||l.from);
+function leaveTaken(e,year){ return [...S.leaves.values()].filter(l=>l.by===e&&l.status==='approved'&&String(l.from).startsWith(year)).reduce((a,l)=>a+lvDays(l),0); }
+function usualItems(cid,n=10){ const m={}; for(const o of S.orders.values()) if(o.customerId===cid&&o.status!=='cancelled') for(const l of o.lines||[]){ const x=m[l.itemId]=m[l.itemId]||{id:l.itemId,name:l.name,q:0,n:0,last:0}; x.q+=+l.qty||0; x.n++; x.last=Math.max(x.last,o.createdAt||0);} return Object.values(m).filter(x=>S.items.has(x.id)).sort((a,b)=>b.n-a.n||b.q-a.q).slice(0,n); }
+const taskOver=t=>t.status!=='done'&&t.due&&new Date(t.due).getTime()<Date.now();
+const dueTxt=t=>t.due?new Date(t.due).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}):'من غير ميعاد';
+
+/* ----- my page ----- */
+function vMe(){
+  const t=today(), m1=t.slice(0,8)+'01', inM=ts=>dayKey(ts)>=m1;
+  const mine=[...S.orders.values()].filter(o=>o.type==='invoice'&&(o.rep||o.createdBy)===ME);
+  let sales=0,n=0,coll=0,open=0,due=0;
+  for(const o of mine){ if(o.status!=='cancelled'&&inM(o.createdAt)){sales+=+o.total||0;n++;} if(o.status!=='cancelled'){ if(!['collected','delivered'].includes(o.status))open++; due+=Math.max(0,dueOf(o)); }
+    for(const p of o.pays||[]) if(inM(p.ts)&&p.chq?.st!=='bounced') coll+=+p.a||0; }
+  const rate=+(P.comm??2);
+  const a=S.att.get(ME+'_'+t);
+  const onLeave=[...S.leaves.values()].find(l=>l.by===ME&&lvCovers(l,t));
+  const myAtt=[...S.att.values()].filter(x=>x.by===ME&&x.date>=m1), mMs=myAtt.reduce((s,x)=>s+attMs(x),0);
+  const taken=leaveTaken(ME,t.slice(0,4)), bal=+P.leaveDays?(+P.leaveDays-taken):null;
+  const tasks=[...S.tasks.values()].filter(x=>(x.to||[]).includes(ME)&&x.status!=='done').sort((x,y)=>String(x.due||'9').localeCompare(String(y.due||'9')));
+  const last={}; for(const o of mine) if(o.status!=='cancelled'){ const l=last[o.customerId]; if(!l||o.createdAt>l.ts) last[o.customerId]={ts:o.createdAt,name:o.customerName}; }
+  const lapsed=Object.entries(last).filter(([,v])=>Date.now()-v.ts>30*864e5).sort((x,y)=>x[1].ts-y[1].ts).slice(0,20);
+  const mates=[...S.users.values()].filter(u=>u.id!==ME&&u.active!==false).sort((x,y)=>x.name.localeCompare(y.name));
+  const myLv=[...S.leaves.values()].filter(l=>l.by===ME).sort((x,y)=>y.ts-x.ts).slice(0,5);
+  $('#main').innerHTML=`
+  <div class="card"><div class="row"><b class="grow">🕒 الحضور النهارده</b><span class="muted">${new Date().toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'})}</span></div>
+   ${onLeave?`<div class="ok">انت في إجازة النهارده (${LV[onLeave.type]}).</div>`:''}
+   ${!a?`<button class="t" id="ciBtn" style="width:100%;padding:14px;font-size:17px;margin-top:6px">🟢 تسجيل حضور</button><p class="muted">بيتسجل الوقت ومكانك. لازم تسمح للتطبيق بالموقع.</p>`
+     :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?locA(a.co.loc):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b> ساعة</span></div>
+       ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>`}`}
+   <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)} ساعة</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
+  <div class="kpis">
+   <div class="kpi"><span>مبيعاتي الشهر ده</span><b class="num">${money(sales)}</b><span>${n} فاتورة</span></div>
+   <div class="kpi"><span>اتحصّل الشهر ده</span><b class="num">${money(coll)}</b></div>
+   <div class="kpi"><span>عمولتي (${rate}% على المحصّل)</span><b class="num">${money(coll*rate/100)}</b></div>
+   <div class="kpi"><span>فلوس لسه عند عملائي</span><b class="num">${money(due)}</b></div>
+   <div class="kpi"><span>طلبياتي المفتوحة</span><b>${open}</b></div>
+   <div class="kpi"><span>رصيد إجازاتي</span><b>${bal==null?'—':bal}</b><span>${taken?`أخدت ${taken} يوم السنة دي`:''}</span></div>
+  </div>
+  <div class="card"><div class="row"><b class="grow">✅ مهامي (${tasks.length})</b><button class="l s" onclick="go('tasks')">كل المهام</button></div>
+   ${tasks.length?tasks.slice(0,8).map(taskRow).join(''):'<p class="muted">مفيش مهام مفتوحة.</p>'}</div>
+  <div class="card"><b>😴 عملاء بطّلوا يشتروا منك (أكتر من 30 يوم)</b>
+   ${lapsed.length?`<table><tr><th>العميل</th><th>آخر فاتورة</th><th>بيشتري عادةً</th><th></th></tr>${lapsed.map(([cid,v])=>`<tr><td>${esc(v.name)}</td><td>${Math.floor((Date.now()-v.ts)/864e5)} يوم</td><td class="muted">${usualItems(cid,3).map(x=>esc(x.name)).join('، ')}</td><td><button class="o s" data-lo="${esc(cid)}">طلب جديد</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش. كل عملائك اشتروا في آخر 30 يوم 👍</p>'}</div>
+  ${myLv.length?`<div class="card"><b>طلبات إجازاتي</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:''}</td><td>${LVS[l.status]}</td><td>${l.status==='pending'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
+  <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[u.role]||''}</span></td><td style="white-space:nowrap">${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">📞 اتصال</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:'<span class="muted">ملوش رقم</span>'}</td></tr>`}).join('')}</table>
+   <p class="muted">المكالمات من جوه التطبيق (نت) جاية في الخطوة الجاية.</p></div>`;
+  if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=checkOut;
+  $('#myAtt').onclick=()=>attLog(ME); $('#lvNew').onclick=leaveForm;
+  document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{draft=newDraft(); draft.customerId=b.dataset.lo; go('new');});
+  document.querySelectorAll('[data-lc]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'leaves',b.dataset.lc),{status:'cancelled'}); toast('اتلغى'); }catch(e){err(e)} });
+  bindTaskRows();
+}
+function attLog(e,month){
+  month=month||today().slice(0,7);
+  const rows=[...S.att.values()].filter(x=>x.by===e&&x.date.startsWith(month)).sort((x,y)=>x.date.localeCompare(y.date));
+  const tot=rows.reduce((s,x)=>s+attMs(x),0);
+  const lv=[...S.leaves.values()].filter(l=>l.by===e&&l.status==='approved'&&(String(l.from).startsWith(month)||String(l.to||'').startsWith(month)));
+  openM(`<div class="row"><b class="grow">سجل حضور ${esc(uname(e))}</b><input type="month" id="alm" value="${month}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️</button><button class="l s" onclick="closeM()">✕</button></div>
+   <div class="kpis" style="margin-top:8px"><div class="kpi"><span>أيام حضور</span><b>${rows.length}</b></div><div class="kpi"><span>إجمالي الساعات</span><b class="num">${hrs(tot)}</b></div><div class="kpi"><span>متوسط اليوم</span><b class="num">${hrs(rows.length?tot/rows.length:0)}</b></div><div class="kpi"><span>إجازات متوافق عليها</span><b>${lv.reduce((s,l)=>s+lvDays(l),0)}</b></div></div>
+   <table><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(x=>`<tr><td>${new Date(x.date+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'numeric'})}</td><td>${tm(x.ci?.ts)} ${locA(x.ci?.loc)}</td><td>${x.co?tm(x.co.ts)+' '+locA(x.co.loc):'<span class="muted">لسه</span>'}</td><td class="num">${hrs(attMs(x))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش حضور في الشهر ده.</td></tr>'}</table>
+   ${isA()?'<p class="muted">المدير بيشوف الشهر ده واللي قبله بس هنا (عشان التحميل يبقى سريع).</p>':''}`);
+  $('#alm').onchange=ev=>attLog(e,ev.target.value);
+}
+function leaveForm(){
+  openM(`<div class="row"><b class="grow">🏖️ طلب إجازة أو إذن</b><button class="l s" onclick="closeM()">✕</button></div>
+   <label>النوع</label><select id="lv_t">${Object.entries(LV).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+   <div class="row"><div class="grow"><label>من يوم</label><input type="date" id="lv_f" value="${today()}"></div><div class="grow" id="lv_tw"><label>لحد يوم</label><input type="date" id="lv_to" value="${today()}"></div></div>
+   <div class="row" id="lv_hw" style="display:none"><div class="grow"><label>من الساعة</label><input type="time" id="lv_hf"></div><div class="grow"><label>لحد الساعة</label><input type="time" id="lv_ht"></div></div>
+   <label>السبب</label><textarea id="lv_r" rows="2"></textarea>
+   <div class="row" style="margin-top:10px"><button class="o" id="lv_s">إرسال للمدير</button></div>`);
+  const sync=()=>{const t=$('#lv_t').value; $('#lv_tw').style.display=t==='day'?'':'none'; $('#lv_hw').style.display=t==='perm'?'':'none';}; $('#lv_t').onchange=sync; sync();
+  $('#lv_s').onclick=async()=>{ const t=$('#lv_t').value, f=$('#lv_f').value, to=t==='day'?$('#lv_to').value:f;
+    if(!f||to<f) return toast('راجع التواريخ'); if(t==='perm'&&(!$('#lv_hf').value||!$('#lv_ht').value)) return toast('اكتب الساعات');
+    try{ await addDoc(collection(db,'leaves'),{by:ME,type:t,from:f,to,hFrom:$('#lv_hf').value||'',hTo:$('#lv_ht').value||'',reason:$('#lv_r').value.trim(),status:'pending',ts:Date.now()}); log('طلب إجازة',f,LV[t]); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} };
+}
+
+/* ----- team (admin): attendance, month, leaves ----- */
+let teamTab='att', teamDay=null, teamMonth=null;
+function vTeam(){
+  teamDay=teamDay||today(); teamMonth=teamMonth||today().slice(0,7);
+  const us=[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+  const pend=[...S.leaves.values()].filter(l=>l.status==='pending');
+  let body='';
+  if(teamTab==='att'){
+    body=`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
+     <table><tr><th>الاسم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${us.map(u=>{const a=S.att.get(u.id+'_'+teamDay); const lv=[...S.leaves.values()].find(l=>l.by===u.id&&lvCovers(l,teamDay));
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[u.role]||''}</span></td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
+     <p class="muted">دوس على أي اسم يفتح سجله الشهري. 📍 بيفتح المكان على الخريطة، و⚠️ يعني اتسجل من غير موقع.</p></div>`;
+  } else if(teamTab==='month'){
+    body=`<div class="card"><div class="row"><b class="grow">ملخص الشهر</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
+     <table><tr><th>الاسم</th><th>أيام حضور</th><th>ساعات</th><th>متوسط اليوم</th><th>إجازات</th><th>رصيد الإجازات</th></tr>${us.map(u=>{const r=[...S.att.values()].filter(x=>x.by===u.id&&x.date.startsWith(teamMonth)); const ms=r.reduce((s,x)=>s+attMs(x),0);
+       const lv=[...S.leaves.values()].filter(l=>l.by===u.id&&l.status==='approved'&&String(l.from).startsWith(teamMonth)).reduce((s,l)=>s+lvDays(l),0); const bal=+u.leaveDays?(+u.leaveDays-leaveTaken(u.id,teamMonth.slice(0,4))):'—';
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td>${r.length}</td><td class="num">${hrs(ms)}</td><td class="num">${hrs(r.length?ms/r.length:0)}</td><td>${lv}</td><td>${bal}</td></tr>`}).join('')}</table>
+     <p class="muted">الساعات دي هتتحسب عليها المرتبات لما تقولي سعر الساعة والأوفر تايم والإجازات المدفوعة.</p></div>`;
+  } else {
+    const all=[...S.leaves.values()].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.ts-a.ts);
+    body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}</td>
+      <td style="white-space:nowrap">${l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
+  }
+  $('#main').innerHTML=`<div class="chips"><span class="chip ${teamTab==='att'?'on':''}" data-tt="att">🕒 الحضور اليومي</span><span class="chip ${teamTab==='month'?'on':''}" data-tt="month">📅 ملخص الشهر</span><span class="chip ${teamTab==='lv'?'on':''}" data-tt="lv">🏖️ الإجازات${pend.length?` (${pend.length} مستني)`:''}</span></div>${body}`;
+  document.querySelectorAll('[data-tt]').forEach(c=>c.onclick=()=>{teamTab=c.dataset.tt;vTeam()});
+  if($('#tdd')) $('#tdd').onchange=e=>{teamDay=e.target.value;vTeam()}; if($('#tmm')) $('#tmm').onchange=e=>{teamMonth=e.target.value;vTeam()};
+  document.querySelectorAll('[data-ul]').forEach(r=>r.onclick=()=>attLog(r.dataset.ul,teamTab==='month'?teamMonth:teamDay.slice(0,7)));
+  document.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.la.split('|'); b.disabled=true;
+    try{ await updateDoc(doc(db,'leaves',id),{status:st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة إجازة':'رفض إجازة',uname(S.leaves.get(id)?.by)); toast(st==='approved'?'اتوافق':'اترفض'); }catch(e){err(e)} });
+}
+
+/* ----- tasks ----- */
+let taskF='open';
+function taskRow(t){ const over=taskOver(t); return `<div class="card" data-tk="${t.id}" style="cursor:pointer;margin:6px 0;background:${TSC[t.status]||'#fff'}">
+  <div class="row"><b class="grow">${esc(t.title)}</b><span class="pill">${TS[t.status]}</span>${t.recur&&t.recur!=='none'?`<span class="pill">🔁 ${RC[t.recur]}</span>`:''}</div>
+  <div class="row muted"><span>${PR[t.prio]||''}</span><span style="${over?'color:var(--r);font-weight:700':''}">${over?'⏰ متأخرة · ':''}${dueTxt(t)}</span><span>👤 ${(t.to||[]).map(e=>esc(uname(e))).join('، ')}</span>${t.link?`<span>🔗 ${esc(t.link.label)}</span>`:''}${(t.notes||[]).length?`<span>💬 ${t.notes.length}</span>`:''}</div></div>`; }
+function bindTaskRows(){ document.querySelectorAll('[data-tk]').forEach(c=>c.onclick=()=>openTask(c.dataset.tk)); }
+function vTasks(){
+  const fl=[['open','المفتوحة'],['mine','المتكلف بيها أنا'],['over','المتأخرة'],['done','اللي خلصت'],['all','الكل']];
+  let l=[...S.tasks.values()];
+  l=l.filter(t=> taskF==='open'?t.status!=='done' : taskF==='mine'?(t.to||[]).includes(ME)&&t.status!=='done' : taskF==='over'?taskOver(t) : taskF==='done'?t.status==='done' : true);
+  l.sort((a,b)=>(a.status==='done')-(b.status==='done')||String(a.due||'9').localeCompare(String(b.due||'9')));
+  const done=[...S.tasks.values()].filter(t=>t.status==='done').length, tot=S.tasks.size;
+  $('#main').innerHTML=`<div class="row"><b class="grow">✅ المهام</b>${isA()?'<button class="o" id="tkNew">+ مهمة جديدة</button>':''}</div>
+   <div class="chips">${fl.map(([k,v])=>`<span class="chip ${taskF===k?'on':''}" data-tf="${k}">${v}</span>`).join('')}</div>
+   ${isA()&&tot?`<p class="muted">خلص ${done} من ${tot} مهمة. المتأخرة دلوقتي: ${[...S.tasks.values()].filter(taskOver).length}</p>`:''}
+   ${l.map(taskRow).join('')||'<p class="muted">مفيش مهام هنا.</p>'}`;
+  document.querySelectorAll('[data-tf]').forEach(c=>c.onclick=()=>{taskF=c.dataset.tf;vTasks()});
+  if($('#tkNew')) $('#tkNew').onclick=()=>taskForm(null); bindTaskRows();
+}
+function linkSearch(q){ q=q.trim().toLowerCase(); if(!q) return []; const r=[];
+  for(const c of searchCusts(q,5)) r.push({type:'cust',id:c.id,label:'عميل: '+c.name});
+  for(const o of S.orders.values()) if(String(o.no)===q.replace('#','')) r.push({type:'order',id:o.id,label:(o.type==='estimate'?'عرض سعر #':'فاتورة #')+o.no+' '+o.customerName});
+  for(const i of searchItems(q,5)) r.push({type:'item',id:i.id,label:'صنف: '+i.name});
+  return r.slice(0,12); }
+function taskForm(id){
+  const t=id?S.tasks.get(id):{title:'',details:'',to:[],due:'',prio:'m',recur:'none',link:null};
+  let link=t.link||null; const sel=new Set(t.to||[]);
+  const us=[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+  openM(`<div class="row"><b class="grow">${id?'تعديل مهمة':'مهمة جديدة'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <label>العنوان</label><input id="tk_t" value="${esc(t.title)}" placeholder="مثال: زيارة عميل وتحصيل باقي الفاتورة">
+   <label>التفاصيل</label><textarea id="tk_d" rows="3">${esc(t.details||'')}</textarea>
+   <label>متكلف بيها مين؟</label><div class="chips"><span class="chip" id="tk_reps">كل المناديب</span><span class="chip" id="tk_all">الكل</span><span class="chip" id="tk_none">مسح</span></div>
+   <div class="chips" id="tk_us">${us.map(u=>`<span class="chip ${sel.has(u.id)?'on':''}" data-tu="${esc(u.id)}">${esc(u.name)}</span>`).join('')}</div>
+   <div class="row"><div class="grow"><label>آخر ميعاد</label><input type="datetime-local" id="tk_due" value="${esc(t.due||'')}"></div>
+    <div class="grow"><label>الأولوية</label><select id="tk_p">${Object.entries(PR).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="grow"><label>بتتكرر؟</label><select id="tk_r">${Object.entries(RC).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div></div>
+   <label>مرتبطة بـ (عميل، رقم فاتورة، صنف) — اختياري</label><div id="tk_lk"></div>
+   <div class="row" style="margin-top:10px"><button class="o" id="tk_s">💾 حفظ</button>${id?'<button class="r s" id="tk_del">حذف</button>':''}</div>`);
+  $('#tk_p').value=t.prio||'m'; $('#tk_r').value=t.recur||'none';
+  const drawU=()=>document.querySelectorAll('[data-tu]').forEach(c=>c.classList.toggle('on',sel.has(c.dataset.tu)));
+  document.querySelectorAll('[data-tu]').forEach(c=>c.onclick=()=>{ sel.has(c.dataset.tu)?sel.delete(c.dataset.tu):sel.add(c.dataset.tu); drawU(); });
+  $('#tk_reps').onclick=()=>{us.filter(u=>u.role==='rep').forEach(u=>sel.add(u.id));drawU()}; $('#tk_all').onclick=()=>{us.forEach(u=>sel.add(u.id));drawU()}; $('#tk_none').onclick=()=>{sel.clear();drawU()};
+  const drawL=()=>{ $('#tk_lk').innerHTML=link?`<div class="row"><span class="pill grow">🔗 ${esc(link.label)}</span><button class="l s" id="tk_lx">شيل</button></div>`:`<input id="tk_lq" placeholder="اكتب اسم عميل أو رقم فاتورة أو صنف"><div class="res" id="tk_lr"></div>`;
+    if(link) $('#tk_lx').onclick=()=>{link=null;drawL()};
+    else $('#tk_lq').oninput=()=>{ const r=linkSearch($('#tk_lq').value); $('#tk_lr').innerHTML=r.map((x,i)=>`<div data-li="${i}">${esc(x.label)}</div>`).join(''); document.querySelectorAll('[data-li]').forEach(d=>d.onclick=()=>{link=r[+d.dataset.li];drawL()}); }; };
+  drawL();
+  $('#tk_s').onclick=async()=>{ const title=$('#tk_t').value.trim(); if(!title) return toast('اكتب عنوان المهمة'); if(!sel.size) return toast('اختار مين متكلف بيها');
+    const d={title,details:$('#tk_d').value.trim(),to:[...sel],due:$('#tk_due').value||'',prio:$('#tk_p').value,recur:$('#tk_r').value,link:link||null,upd:Date.now()};
+    try{ if(id) await updateDoc(doc(db,'tasks',id),d); else { const r=await addDoc(collection(db,'tasks'),{...d,status:'new',notes:[],doneCount:0,by:ME,ts:Date.now()}); log('مهمة جديدة',title,d.to.map(uname).join('، ')); }
+      closeM(); toast('اتحفظت'); }catch(e){err(e)} };
+  if($('#tk_del')) $('#tk_del').onclick=async()=>{ if($('#tk_del').dataset.c!=='1'){$('#tk_del').dataset.c='1';$('#tk_del').textContent='متأكد؟ دوس تاني';return;} try{ await deleteDoc(doc(db,'tasks',id)); log('حذف مهمة',t.title); closeM(); }catch(e){err(e)} };
+}
+function nextDue(due,rec){ const d=due?new Date(due):new Date(); const now=Date.now(); do{ if(rec==='daily')d.setDate(d.getDate()+1); else if(rec==='weekly')d.setDate(d.getDate()+7); else d.setMonth(d.getMonth()+1); }while(d.getTime()<now);
+  const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+function openTask(id){
+  const t=S.tasks.get(id); if(!t) return closeM();
+  const mineT=(t.to||[]).includes(ME)||isA();
+  const lk=t.link;
+  openM(`<div class="row"><b class="grow">${esc(t.title)}</b>${isA()?'<button class="l s" id="tk_e">✏️ تعديل</button>':''}<button class="l s" onclick="closeM()">✕</button></div>
+   <div class="row muted"><span class="pill" style="background:${TSC[t.status]}">${TS[t.status]}</span><span>${PR[t.prio]||''}</span><span style="${taskOver(t)?'color:var(--r);font-weight:700':''}">${taskOver(t)?'⏰ متأخرة · ':''}${dueTxt(t)}</span>${t.recur&&t.recur!=='none'?`<span>🔁 ${RC[t.recur]} · خلصت ${t.doneCount||0} مرة</span>`:''}</div>
+   <p style="white-space:pre-wrap">${esc(t.details||'')}</p>
+   <div class="muted">👤 ${(t.to||[]).map(e=>esc(uname(e))).join('، ')} · كلّفها ${esc(uname(t.by))} ${fmtD(t.ts)}</div>
+   ${lk?`<div style="margin-top:6px"><button class="l s" id="tk_go">🔗 ${esc(lk.label)}</button></div>`:''}
+   ${mineT?`<div class="row" style="margin-top:10px">${t.status!=='doing'&&t.status!=='done'?'<button class="o s" data-ts="doing">▶️ شغال عليها</button>':''}${t.status!=='done'?'<button class="t s" data-ts="done">✅ خلصت</button>':''}${isA()&&t.status==='done'?'<button class="r s" data-ts="back">↩️ رجّعها (اتراجعت)</button>':''}</div>`:''}
+   <div class="card" style="margin-top:10px"><b>💬 الملاحظات والإثبات</b>
+    ${(t.notes||[]).map(n=>`<div style="border-bottom:1px solid var(--line);padding:6px 0"><b>${esc(uname(n.by))}</b> <span class="muted">${fmtD(n.ts)}</span><div style="white-space:pre-wrap">${esc(n.t||'')}</div>${n.photo?`<img src="${n.photo}" style="max-width:220px;border-radius:8px;margin-top:4px">`:''}</div>`).join('')||'<p class="muted">مفيش ملاحظات.</p>'}
+    ${mineT?`<textarea id="tk_n" rows="2" placeholder="اكتب ملاحظة" style="margin-top:6px"></textarea><div class="row" style="margin-top:6px"><label class="chip" style="margin:0">📷 صورة<input type="file" id="tk_ph" accept="image/*" capture="environment" style="display:none"></label><span id="tk_phn" class="muted grow"></span><button class="s" id="tk_ns">إضافة</button></div>`:''}</div>`);
+  window._mRefresh=()=>openTask(id);
+  if($('#tk_e')) $('#tk_e').onclick=()=>taskForm(id);
+  if($('#tk_go')) $('#tk_go').onclick=()=>{ closeM(); if(lk.type==='cust') custView(lk.id); else if(lk.type==='order') openOrder(lk.id); else if(lk.type==='item') itemForm(lk.id); };
+  let photo='';
+  if($('#tk_ph')) $('#tk_ph').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; photo=await resizeImg(f,900,.6); $('#tk_phn').textContent='✓ الصورة جاهزة'; };
+  const note=(txt,ph)=>({by:ME,ts:Date.now(),t:txt,...(ph?{photo:ph}:{})});
+  if($('#tk_ns')) $('#tk_ns').onclick=async()=>{ const txt=$('#tk_n').value.trim(); if(!txt&&!photo) return toast('اكتب ملاحظة أو صوّر');
+    try{ await updateDoc(doc(db,'tasks',id),{notes:[...(t.notes||[]),note(txt,photo)],upd:Date.now()}); toast('اتضافت'); }catch(e){err(e)} };
+  document.querySelectorAll('[data-ts]').forEach(b=>b.onclick=async()=>{ const st=b.dataset.ts; const txt=$('#tk_n')?.value.trim()||'';
+    const notes=[...(t.notes||[])]; if(txt||photo) notes.push(note(txt,photo)); notes.push(note(`${st==='done'?'✅ خلصت':st==='doing'?'▶️ بدأ يشتغل عليها':'↩️ اترجعت'}`));
+    let d={status:st,notes,upd:Date.now()};
+    if(st==='done'){ d.doneAt=Date.now(); d.doneCount=(t.doneCount||0)+1; if(t.recur&&t.recur!=='none'){ d.status='new'; d.due=nextDue(t.due,t.recur); notes[notes.length-1].t+=` (المرة الجاية: ${dueTxt({due:d.due})})`; } }
+    try{ await updateDoc(doc(db,'tasks',id),d); log('مهمة: '+TS[st],t.title); toast('اتحدّثت'); }catch(e){err(e)} });
+}
+
+/* ----- catalog for ordering ----- */
+let catF={cat:'',brand:'',q:''};
+function catalog(){
+  const items=[...S.items.values()].filter(i=>i.active!==false);
+  const cats=[...new Set(items.map(i=>i.cat).filter(Boolean))].sort();
+  const brands=[...new Set(items.filter(i=>!catF.cat||i.cat===catF.cat).map(i=>i.brand).filter(Boolean))].sort();
+  openM(`<div class="row"><b class="grow">📚 الكتالوج</b><button class="o s" onclick="closeM()">✓ خلصت</button></div>
+   <input id="catq" placeholder="بحث: اسم، كود، OEM، موديل عربية" value="${esc(catF.q)}" style="margin-top:6px">
+   <div class="chips"><span class="chip ${!catF.cat?'on':''}" data-cc="">كل الأنواع</span>${cats.map(c=>`<span class="chip ${catF.cat===c?'on':''}" data-cc="${esc(c)}">${esc(c)}</span>`).join('')}</div>
+   ${brands.length>1?`<div class="chips"><span class="chip ${!catF.brand?'on':''}" data-cb="">كل الماركات</span>${brands.map(c=>`<span class="chip ${catF.brand===c?'on':''}" data-cb="${esc(c)}">${esc(c)}</span>`).join('')}</div>`:''}
+   <div id="catl" class="cgrid"></div>`);
+  const draw=()=>{ let l=items.filter(i=>(!catF.cat||i.cat===catF.cat)&&(!catF.brand||i.brand===catF.brand));
+    if(catF.q.trim()){ const tk=catF.q.trim().toLowerCase().split(/\s+/); l=l.filter(i=>{const t=itemText(i); return tk.every(k=>t.includes(k));}); }
+    l.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    $('#catl').innerHTML=l.slice(0,150).map(i=>{ const inD=draft?.lines.find(x=>x.itemId===i.id); const q=+i.qty||0;
+      return `<div class="ccard">${i.thumb?`<img src="${i.thumb}" alt="">`:'<div class="noimg">📦</div>'}<b>${esc(i.name)}</b><span class="muted">${esc(i.code||'')}</span>
+       <span><b class="num">${money(tierPrice(i))}</b> ج · <span class="${q<=0?'qty0':''}">${q<=0?'خلصان (هيتورّد)':'متاح '+q}</span></span>
+       <button class="${inD?'t':'o'} s" data-ca="${i.id}">${inD?`✓ ${inD.qty} في الطلب · زوّد`:'+ ضيف للطلب'}</button></div>`; }).join('')||'<p class="muted">مفيش أصناف بالفلتر ده.</p>';
+    document.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{ addLine(b.dataset.ca); draw(); }); };
+  $('#catq').oninput=e=>{catF.q=e.target.value;draw()};
+  document.querySelectorAll('[data-cc]').forEach(c=>c.onclick=()=>{catF.cat=c.dataset.cc;catF.brand='';catalog()});
+  document.querySelectorAll('[data-cb]').forEach(c=>c.onclick=()=>{catF.brand=c.dataset.cb;catalog()});
+  draw();
+}
+
 /* ---------------- SETTINGS ---------------- */
 function vSettings(){
   const us=[...S.users.values()].sort((a,b)=>a.role.localeCompare(b.role));
@@ -917,13 +1164,14 @@ function userForm(id){
    <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
+   <label>رصيد الإجازات في السنة (أيام)</label><input id="u_leave" type="number" min="0" value="${u.leaveDays??''}" placeholder="مثال: 21">
    <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label>
    <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
   $('#u_role').value=u.role;
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,leaveDays:+$('#u_leave').value||0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 </script>
 </body>
