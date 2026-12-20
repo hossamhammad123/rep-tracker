@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="50">
+<meta name="build" content="51">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=50; let updSeen=0, updLast=0;
+const BUILD=51; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -330,11 +330,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',track:'📍 التتبع',dash:'📊 الداشبورد',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','track']],['التقارير',['dash','reports','ai']],['الإدارة',['team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','track']],['التقارير',['dash','reports','ai']],['الإدارة',['team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -367,7 +367,7 @@ function render(){
   if(!P||!$('#main'))return;
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -1279,6 +1279,37 @@ function vReports(){
   $('#rf').onchange=e=>{rFrom=e.target.value;vReports()}; $('#rt').onchange=e=>{rTo=e.target.value;vReports()};
   document.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{[rFrom,rTo]=b.dataset.rq.split('|');vReports()});
 }
+
+/* ---------- profit report (admin): by day / rep / brand / category / total ---------- */
+let pfFrom='', pfTo='', pfView='day';
+function vProfit(){
+  const t=today(), m1=t.slice(0,8)+'01', y=dayKey(Date.now()-864e5), w=dayKey(Date.now()-6*864e5);
+  const lm=new Date(m1+'T12:00:00'); lm.setMonth(lm.getMonth()-1); const lmS=lm.toLocaleDateString('en-CA'), lmE=dayKey(new Date(m1+'T12:00:00').getTime()-864e5);
+  if(!pfFrom){ pfFrom=m1; pfTo=t; }
+  const inR=ts=>{const k=dayKey(ts);return k>=pfFrom&&k<=pfTo;};
+  const mk=()=>({s:0,c:0,q:0,n:new Set()}); const tot=mk(), g={day:{},rep:{},brand:{},cat:{}}; let miss=0;
+  const add=(key,v,ctx)=>{ const o=g[key][v]=g[key][v]||mk(); o.s+=ctx.s; o.c+=ctx.c; o.q+=ctx.q; if(ctx.n) o.n.add(ctx.n); };
+  const put=(ts,rep,itemId,sale,qty,inv)=>{ const it=S.items.get(itemId)||{}, c=(+S.costs.get(itemId)?.cost||0)*qty; if(!+S.costs.get(itemId)?.cost) miss++;
+    const ctx={s:sale,c,q:qty,n:inv}; tot.s+=sale; tot.c+=c; tot.q+=qty; if(inv) tot.n.add(inv);
+    add('day',dayKey(ts),ctx); add('rep',rep||'-',ctx); add('brand',it.brand||'من غير ماركة',ctx); add('cat',it.cat||'من غير نوع',ctx); };
+  for(const o of S.orders.values()){ if(!liveInv(o)) continue; const ratio=invRatio(o);
+    if(inR(o.createdAt)) for(const l of o.lines||[]) put(o.createdAt,sellerOf(o),l.itemId,lineNet(l)*ratio,+l.qty||0,o.id);
+    for(const r of o.returns||[]) if(inR(r.ts)) for(const l of r.lines||[]) put(r.ts,sellerOf(o),l.itemId,-(+l.price||0)*(+l.qty||0),-(+l.qty||0),null); }
+  const rows=(key,lab)=>{ const ent=Object.entries(g[key]).sort((a,b)=>key==='day'?b[0].localeCompare(a[0]):(b[1].s-b[1].c)-(a[1].s-a[1].c));
+    return `<table><tr><th>${lab}</th><th>فواتير</th><th>المبيعات</th><th>التكلفة</th><th>الربح</th><th>الهامش</th></tr>${ent.map(([k,v])=>{ const p=v.s-v.c; return `<tr><td>${key==='rep'?esc(uname(k)):esc(k)}</td><td>${v.n.size||''}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num" style="color:${p<0?'var(--r)':'inherit'}"><b>${money(p)}</b></td><td>${v.s>0?(p/v.s*100).toFixed(1)+'%':'—'}</td></tr>`; }).join('')||'<tr><td colspan="6" class="muted">مفيش بيانات في الفترة دي.</td></tr>'}</table>`; };
+  const V={day:['اليوم','التاريخ'],rep:['المندوب','المندوب'],brand:['الماركة','الماركة'],cat:['نوع الصنف','النوع']};
+  const profit=tot.s-tot.c, q=(f,tt)=>`<button class="l s" data-pq="${f}|${tt}">`;
+  $('#main').innerHTML=`<div class="card"><div class="row"><div class="grow"><label>من</label><input type="date" id="pf_f" value="${pfFrom}"></div><div class="grow"><label>إلى</label><input type="date" id="pf_t" value="${pfTo}"></div></div>
+   <div class="row" style="margin-top:6px">${q(t,t)}النهارده</button>${q(y,y)}امبارح</button>${q(w,t)}آخر 7 أيام</button>${q(m1,t)}الشهر ده</button>${q(lmS,lmE)}الشهر اللي فات</button><span class="grow"></span><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div></div>
+  <div class="kpis"><div class="kpi"><span>إجمالي المبيعات</span><b class="num">${money(tot.s)}</b><span>${tot.n.size} فاتورة</span></div><div class="kpi"><span>إجمالي التكلفة</span><b class="num">${money(tot.c)}</b></div>
+   <div class="kpi"><span>إجمالي الربح</span><b class="num" style="color:${profit<0?'var(--r)':'var(--t)'}">${money(profit)}</b><span>${tot.s>0?'هامش '+(profit/tot.s*100).toFixed(1)+'%':''}</span></div></div>
+  ${miss?`<div class="card" style="background:#FFF4E5">⚠️ ${miss} بند من غير تكلفة متسجلة، فالربح فيهم متحسوب بتكلفة صفر (أعلى من الحقيقي). سجّل التكلفة في الأصناف.</div>`:''}
+  <div class="card"><div class="row" style="gap:6px;flex-wrap:wrap">${Object.keys(V).map(k=>`<button class="${pfView===k?'t':'l'} s" data-pv="${k}">${V[k][0]}</button>`).join('')}</div>
+   <div style="margin-top:8px">${rows(pfView,V[pfView][1])}</div>
+   <p class="muted" style="font-size:12px">الربح = سعر البيع بعد الخصم − تكلفة الصنف الحالية (متوسط التكلفة)، وبيتخصم منه المرتجعات في يوم المرتجع.</p></div>`;
+  $('#pf_f').onchange=e=>{pfFrom=e.target.value;vProfit()}; $('#pf_t').onchange=e=>{pfTo=e.target.value;vProfit()};
+  document.querySelectorAll('[data-pq]').forEach(b=>b.onclick=()=>{[pfFrom,pfTo]=b.dataset.pq.split('|');vProfit()});
+  document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{pfView=b.dataset.pv;vProfit()}); }
 async function showAudit(){
   try{ const s=await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(150)));
     const rows=[]; s.forEach(d=>rows.push(d.data()));
