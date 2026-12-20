@@ -233,8 +233,9 @@ function searchItems(q,max=25){q=q.trim().toLowerCase(); if(!q)return []; const 
   for(const i of S.items.values()){ if(i.active===false)continue; const t=i._t||(i._t=itemText(i)); if(tk.every(k=>t.includes(k))){r.push(i); if(r.length>=max)break;} } return r;}
 function searchCusts(q,max=15){q=q.trim().toLowerCase(); const r=[]; for(const c of S.custs.values()){ const t=(c.name+' '+(c.phone||'')+' '+(c.area||'')).toLowerCase(); if(!q||t.includes(q)){r.push(c); if(r.length>=max)break;} } return r;}
 function stepsOf(o){ const s=['new','confirmed']; if(o.stages?.notready||o.status==='notready')s.push('notready','supply','arrived'); s.push('ready','sorted','out','delivered','collected'); return s; }
+const ordLbl=o=>o.type==='estimate'?'عرض سعر Q'+o.no:'فاتورة #'+o.no;
 function barHTML(o){
-  if(o.type==='estimate') return `<span class="pill">عرض سعر</span>`;
+  if(o.type==='estimate') return o.declined?`<span class="pill" style="background:#FDE;color:#a00">العميل رفض</span>`:`<span class="pill">⏳ عرض سعر · مستني موافقة العميل</span>`;
   const st=stepsOf(o), idx=st.indexOf(o.status);
   if(o.status==='cancelled') return `<div class="bar">${st.map(()=>'<i class="x"></i>').join('')}</div><span class="pill" style="background:#FDE;color:#a00">ملغية</span>`;
   return `<div class="bar">${st.map((k,i)=>`<i class="${i<idx?'d':i===idx?'c':''}"></i>`).join('')}</div>`;
@@ -245,8 +246,8 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['plist','🏷️ قائمة أسعار'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
   <nav id="nav"></nav><main id="main"></main>`;
@@ -260,7 +261,7 @@ function render(){
   if(!P||!$('#main'))return;
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   $('#nav').innerHTML=visTabs().map(([k,l])=>`<a href="#${k}" class="${k===route?'on':''}">${l}</a>`).join('');
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -301,7 +302,7 @@ function vHome(){
 function orderCards(list){
   if(!list.length) return '<p class="muted">مفيش طلبيات.</p>';
   return list.map(o=>{const rem=dueOf(o);return `<div class="card" data-o="${o.id}" style="cursor:pointer">
-   <div class="row"><b>${o.type==='estimate'?'عرض سعر':'فاتورة'} #${o.no}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
+   <div class="row"><b>${ordLbl(o)}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
    <b class="num">${retOf(o)?`<s class="muted" style="font-weight:400">${money(o.total)}</s> ${money((+o.total||0)-retOf(o))}`:money(o.total)}</b></div>
    ${barHTML(o)}
    <div class="row muted"><span>${o.type==='invoice'?ST[o.status]:''}</span><span>${fmtD(o.createdAt)}</span>${o.rep?`<span>المندوب: ${esc(uname(o.rep))}</span>`:''}
@@ -447,7 +448,7 @@ async function saveDraft(){
       Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))]});
       const ref=await addDoc(collection(db,'orders'),data);
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
-      toast(`اتسجلت ${draft.type==='estimate'?'عرض سعر':'فاتورة'} رقم ${no}`); draft=null; go('orders'); openOrder(ref.id);
+      toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); draft=null; go('orders'); openOrder(ref.id);
     }
   }catch(e){ btn.disabled=false; err(e); }
 }
@@ -468,7 +469,7 @@ function openOrder(id){
     const editable=o.type==='estimate'||(['new','confirmed','notready','supply','arrived'].includes(o.status)&&!o.stockOut);
     const live=o.type==='invoice'&&o.status!=='cancelled';
     const inst=instDue(o);
-    openM(`<div class="row"><b class="grow" style="font-size:18px">${o.type==='estimate'?'عرض سعر':'فاتورة'} #${o.no}</b><button class="l s" onclick="closeM()">✕</button></div>
+    openM(`<div class="row"><b class="grow" style="font-size:18px">${ordLbl(o)}</b><button class="l s" onclick="closeM()">✕</button></div>
     <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${o.pay==='credit'?'آجل':'كاش'}</div>
     <div style="margin:6px 0"><b>${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
     ${o.type==='invoice'?stepsHTML(o):''}
@@ -496,7 +497,7 @@ function openOrder(id){
         <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button>`:''}</div>`:''}
     <div class="row" style="margin-top:10px">
       <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
-      ${o.type==='estimate'&&can('admin','sales','rep')?'<button class="t" id="conv">🔁 حوّلها فاتورة</button>':''}
+      ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
       ${editable&&can('admin','sales','rep')?'<button class="l" id="edit">✏️ تعديل</button>':''}
       ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
       ${o.status!=='cancelled'&&can('admin','sales')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
@@ -511,7 +512,9 @@ function openOrder(id){
     if($('#share')) $('#share').onclick=()=>makePDF(o,'share');
     $('#wa').onclick=()=>openWA(o);
     $('#ochat').onclick=()=>openOrderChat(o);
-    if($('#conv')) $('#conv').onclick=()=>convertEst(o);
+    if($('#conv')) $('#conv').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد إن العميل وافق؟ دوس تاني';return;} convertEst(o); };
+    if($('#decl')) $('#decl').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد؟ دوس تاني';return;} declineEst(o).then(()=>openOrder(o.id)); };
+    if($('#reopen')) $('#reopen').onclick=()=>updateDoc(doc(db,'orders',o.id),{declined:false}).then(()=>openOrder(o.id)).catch(err);
     if($('#edit')) $('#edit').onclick=()=>{draft={id:o.id,no:o.no,type:o.type,customerId:o.customerId,lines:JSON.parse(JSON.stringify(o.lines||[])),note:o.note||'',pay:o.pay||'cash',rep:o.rep||'',discType:o.discType||'amt',discVal:o.discVal??(o.discount||0),inst:JSON.parse(JSON.stringify(o.inst||[]))};closeM();go('new');};
     if($('#cancel')) $('#cancel').onclick=e=>{ if(e.target.dataset.sure){cancelOrder(o)} else {e.target.dataset.sure=1;e.target.textContent='متأكد؟ دوس تاني';} };
   };
@@ -575,10 +578,13 @@ function returnForm(o){
       log('مرتجع'+(o.status==='out'?' عند التوصيل':''),'inv '+o.no,money(total)); toast(`اتسجل المرتجع: الكمية رجعت المخزن وصافي الفاتورة بقى ${money((+o.total||0)-retOf(o)-total)}`,4000); openOrder(o.id); }catch(e){err(e)} };
 }
 async function convertEst(o){
-  try{ const no=await nextNo('inv'); const now=Date.now();
-    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now});
-    log('تحويل عرض سعر لفاتورة','inv '+no,'عرض '+o.no); toast('اتحولت لفاتورة رقم '+no); }catch(e){err(e)}
+  try{ const c=S.custs.get(o.customerId); let hold=false;
+    if(c&&+c.creditLimit>0){ const und=[...S.orders.values()].filter(x=>x.customerId===c.id&&liveInv(x)&&!isDelivered(x)).reduce((a,x)=>a+(+x.total||0),0); if(custBalance(c.id)+und+(+o.total||0)>+c.creditLimit) hold=true; }
+    const no=await nextNo('inv'); const now=Date.now();
+    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now,approvedBy:ME,approvedAt:now,declined:false,creditHold:hold&&!isA()});
+    log('اعتماد عرض سعر من العميل وتحويله لفاتورة','inv '+no,'عرض Q'+o.no); toast('اتعتمد وخد فاتورة رقم '+no); closeM(); openOrder(o.id); }catch(e){err(e)}
 }
+async function declineEst(o){ try{ await updateDoc(doc(db,'orders',o.id),{declined:true,declinedBy:ME,declinedAt:Date.now()}); log('رفض عميل لعرض سعر','est '+o.no,o.customerName); toast('اتسجل إن العميل رفض'); }catch(e){err(e)} }
 async function cancelOrder(o){
   try{ const b=writeBatch(db);
     if(o.stockOut) for(const l of o.lines||[]) if(S.items.has(l.itemId)) b.update(doc(db,'items',l.itemId),{qty:increment(l.qty)});
@@ -588,7 +594,7 @@ async function cancelOrder(o){
 /* ---------------- WhatsApp + PDF ---------------- */
 function waText(o){
   const rem=dueOf(o), kind=o.type==='estimate'?'عرض السعر':'فاتورة';
-  const head={estimate:`أهلاً ${o.customerName}، ده عرض السعر رقم ${o.no} من ${CO.name} بإجمالي ${money(o.total)}.`,
+  const head={estimate:`أهلاً ${o.customerName}، ده عرض السعر رقم Q${o.no} من ${CO.name} بإجمالي ${money(o.total)}.`,
     new:`أهلاً ${o.customerName}، طلبك اتسجل عندنا في ${CO.name}. ${kind} رقم ${o.no} بإجمالي ${money(o.total)}.`,
     confirmed:`أهلاً ${o.customerName}، طلبك رقم ${o.no} اتأكد وبيتجهز.`,
     notready:`أهلاً ${o.customerName}، طلبك رقم ${o.no} بيتجهز وفيه أصناف بنوفرها وهنبلغك أول ما تجهز.`,
@@ -605,7 +611,7 @@ function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العمي�
 function invHTML(o){
   const paid=paidOf(o), rem=dueOf(o), ret=retOf(o);
   return `<div class="inv"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
-   <div style="text-align:left"><b style="font-size:15px">${o.type==='estimate'?'عرض سعر':'فاتورة'} #${o.no}</b><br>${fmtD(o.createdAt)}<br>${o.pay==='credit'?'آجل':'كاش'}</div></div>
+   <div style="text-align:left"><b style="font-size:15px">${ordLbl(o)}</b><br>${fmtD(o.createdAt)}<br>${o.pay==='credit'?'آجل':'كاش'}</div></div>
    <div><b>العميل:</b> ${esc(o.customerName)} &nbsp; <b>تليفون:</b> ${esc(o.phone)} &nbsp; <b>المنطقة:</b> ${esc(o.area)}${o.rep?` &nbsp; <b>المندوب:</b> ${esc(uname(o.rep))}`:''}</div>
    <table style="margin-top:6px"><tr><th>#</th><th>الصنف</th><th>الكود</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
    ${(o.lines||[]).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}</td><td>${esc(l.code||'')}</td><td>${l.qty}</td><td>${money(l.price)}${+l.disc?` <small>(-${l.disc}%)</small>`:''}</td><td>${money(lineNet(l))}</td></tr>`).join('')}
@@ -617,7 +623,7 @@ function invHTML(o){
 }
 async function makePDF(o,mode){
   const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=invHTML(o); document.body.appendChild(w);
-  const name=`${o.type==='estimate'?'عرض-سعر':'فاتورة'}-${o.no}.pdf`;
+  const name=`${o.type==='estimate'?'عرض-سعر-Q':'فاتورة-'}${o.no}.pdf`;
   const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
   try{
     if(mode==='share'){ const blob=await html2pdf().set(opt).from(w.firstChild).outputPdf('blob'); const f=new File([blob],name,{type:'application/pdf'});
@@ -2148,6 +2154,63 @@ function vDash(){
   $('#df').onchange=e=>{F.from=e.target.value;vDash();}; $('#dt').onchange=e=>{F.to=e.target.value;vDash();};
   [['d_rep','rep'],['d_cat','cat'],['d_brand','brand'],['d_cust','cust'],['d_pay','pay']].forEach(([i,k])=>$('#'+i).onchange=e=>{F[k]=e.target.value;vDash();});
   document.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>{[F.from,F.to]=b.dataset.dq.split('|');vDash();});
+}
+
+/* ---------- price lists (filter coded items -> PDF) ---------- */
+let PLF={cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false,price:'w',title:'قائمة أسعار',showCars:true,showOem:false,showQty:false,showImg:false};
+const itemCarsTxt=i=>(i.cars||[]).filter(c=>c.make||c.model).map(c=>[c.make,c.model,(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:''].filter(Boolean).join(' ')).join('، ');
+function plItems(){
+  const q=PLF.q.trim().toLowerCase(), tk=q?q.split(/\s+/):[], code=PLF.code.trim().toLowerCase();
+  return [...S.items.values()].filter(i=>i.active!==false&&(!PLF.cat||i.cat===PLF.cat)&&(!PLF.brand||i.brand===PLF.brand)
+    &&(!PLF.make||(i.cars||[]).some(c=>c.make===PLF.make&&(!PLF.model||c.model===PLF.model)))
+    &&(!PLF.stock||(+i.qty||0)>0)&&(!code||String(i.code||'').toLowerCase().includes(code)||(i.oems||[]).some(o=>String(o).toLowerCase().includes(code)))
+    &&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k))))
+    .sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','ar')||(a.brand||'').localeCompare(b.brand||'','ar')||a.name.localeCompare(b.name,'ar'));
+}
+function plistHTML(l){
+  const showW=PLF.price!=='r', showR=PLF.price!=='w';
+  return `<div class="inv" style="width:190mm;padding:6mm;font-family:Cairo,Tahoma,sans-serif" dir="rtl"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
+   <div style="text-align:left"><b style="font-size:16px">${esc(PLF.title||'قائمة أسعار')}</b><br>${new Date().toLocaleDateString('ar-EG')}<br>${l.length} صنف</div></div>
+   <table style="margin-top:6px;width:100%;border-collapse:collapse"><tr><th>#</th>${PLF.showImg?'<th>صورة</th>':''}<th>الصنف</th><th>الكود</th>${PLF.showOem?'<th>OEM</th>':''}${PLF.showCars?'<th>السيارات</th>':''}${PLF.showQty?'<th>متاح</th>':''}${showW?'<th>جملة</th>':''}${showR?'<th>قطاعي</th>':''}</tr>
+   ${l.map((i,k)=>`<tr style="break-inside:avoid"><td>${k+1}</td>${PLF.showImg?`<td>${i.thumb?`<img src="${i.thumb}" style="width:34px;height:34px;object-fit:cover">`:''}</td>`:''}<td>${esc(i.name)}</td><td>${esc(i.code||'')}</td>${PLF.showOem?`<td style="font-size:10px">${esc((i.oems||[]).join('، '))}</td>`:''}${PLF.showCars?`<td style="font-size:10px">${esc(itemCarsTxt(i))}</td>`:''}${PLF.showQty?`<td>${avOf(i)>0?'متاح':'غير متاح'}</td>`:''}${showW?`<td><b>${money(i.priceW)}</b></td>`:''}${showR?`<td><b>${money(i.priceR)}</b></td>`:''}</tr>`).join('')}</table>
+   <div class="ft">الأسعار قابلة للتغيير · شكراً لتعاملكم معنا · واتساب ${CO.phone} · https://${CO.site}</div></div>`;
+}
+async function plistPDF(l,mode){
+  if(!l.length) return toast('مفيش أصناف في القائمة');
+  const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=plistHTML(l); document.body.appendChild(w);
+  const name=`${(PLF.title||'قائمة-أسعار').replace(/\s+/g,'-')}-${today()}.pdf`;
+  const opt={margin:6,filename:name,image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:'tr'}};
+  try{
+    if(mode==='share'){ const blob=await html2pdf().set(opt).from(w.firstChild).outputPdf('blob'); const f=new File([blob],name,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:PLF.title}); else html2pdf().set(opt).from(w.firstChild).save(); }
+    else await html2pdf().set(opt).from(w.firstChild).save();
+  }catch(e){ if(e.name!=='AbortError') err(e); } finally{ w.remove(); }
+}
+function vPList(){
+  const all=[...S.items.values()].filter(i=>i.active!==false);
+  const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), brands=[...new Set(all.map(i=>i.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const makes=[...new Set(all.flatMap(i=>(i.cars||[]).map(c=>c.make)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const models=PLF.make?[...new Set(all.flatMap(i=>(i.cars||[]).filter(c=>c.make===PLF.make).map(c=>c.model)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')):[];
+  const sel=(id,l,v,all0)=>`<select id="${id}" style="width:auto"><option value="">${all0}</option>${l.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  const l=plItems();
+  $('#main').innerHTML=`<div class="card"><b>🏷️ توليد قائمة أسعار</b><div class="muted">اختار الفلتر وبعدين نزّل القائمة PDF أو ابعتها.</div>
+   <div class="row" style="margin-top:8px">${sel('pf_cat',cats,PLF.cat,'كل أنواع الأصناف')}${sel('pf_br',brands,PLF.brand,'كل الماركات / الصانعين')}${sel('pf_mk',makes,PLF.make,'كل ماركات العربيات')}${PLF.make?sel('pf_md',models,PLF.model,'كل الموديلات'):''}</div>
+   <div class="row" style="margin-top:6px"><input id="pf_q" class="grow" placeholder="بحث بالاسم" value="${esc(PLF.q)}"><input id="pf_code" placeholder="كود الصانع / OEM" value="${esc(PLF.code)}" style="width:170px"></div>
+   <div class="row" style="margin-top:6px"><label style="margin:0">الأسعار</label><select id="pf_pr" style="width:auto"><option value="w" ${PLF.price==='w'?'selected':''}>جملة</option><option value="r" ${PLF.price==='r'?'selected':''}>قطاعي</option><option value="b" ${PLF.price==='b'?'selected':''}>جملة وقطاعي</option></select>
+    <label style="margin:0"><input type="checkbox" id="pf_st" ${PLF.stock?'checked':''} style="width:auto"> المتوفر بس</label>
+    <label style="margin:0"><input type="checkbox" id="pf_cars" ${PLF.showCars?'checked':''} style="width:auto"> السيارات</label>
+    <label style="margin:0"><input type="checkbox" id="pf_oem" ${PLF.showOem?'checked':''} style="width:auto"> OEM</label>
+    <label style="margin:0"><input type="checkbox" id="pf_av" ${PLF.showQty?'checked':''} style="width:auto"> متاح/غير متاح</label>
+    <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label></div>
+   <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><button class="l s" id="pf_clr">شيل الفلتر</button></div>
+   <div class="row" style="margin-top:8px"><span class="grow"><b id="pf_n">${l.length}</b> صنف</span><button class="o" id="pf_pdf">📄 PDF</button>${navigator.share?'<button class="l" id="pf_sh">📤 مشاركة</button>':''}</div></div>
+   <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>قطاعي</th><th>متاح</th></tr>${l.slice(0,200).map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.code||'')}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش أصناف بالفلتر ده</td></tr>'}</table>${l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 صنف، والـ PDF فيه كل ${l.length}.</p>`:''}</div>`;
+  const bind=(id,k,ev='onchange',f=e=>e.target.value)=>{ $('#'+id)[ev]=e=>{PLF[k]=f(e); if(k==='make')PLF.model=''; vPList();}; };
+  bind('pf_cat','cat'); bind('pf_br','brand'); bind('pf_mk','make'); if($('#pf_md')) bind('pf_md','model'); bind('pf_pr','price'); bind('pf_st','stock','onchange',e=>e.target.checked);
+  ['cars:showCars','oem:showOem','av:showQty','img:showImg'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};});
+  $('#pf_q').onchange=e=>{PLF.q=e.target.value;vPList();}; $('#pf_code').onchange=e=>{PLF.code=e.target.value;vPList();}; $('#pf_title').oninput=e=>{PLF.title=e.target.value;};
+  $('#pf_clr').onclick=()=>{PLF={...PLF,cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false};vPList();};
+  $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
 }
 
 /* ---------- tracking ---------- */
