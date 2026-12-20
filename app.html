@@ -237,8 +237,8 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['reports','📊 التقارير'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='reports'? can('admin','sales','rep') : true); }
+const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['custs','👥 العملاء'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['reports','📊 التقارير'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
   <nav id="nav"></nav><main id="main"></main>`;
@@ -252,7 +252,7 @@ function render(){
   if(!P||!$('#main'))return;
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   $('#nav').innerHTML=visTabs().map(([k,l])=>`<a href="#${k}" class="${k===route?'on':''}">${l}</a>`).join('');
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({home:vHome,new:vNew,orders:vOrders,items:vItems,custs:vCusts,coll:vColl,cal:vCal,supply:vSupply,purch:vPurch,reports:vReports,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -331,11 +331,13 @@ function vNew(){
    <div id="lines" style="margin-top:8px"></div></div>
   <div class="card"><div class="row"><div class="grow"><label>طريقة الدفع</label><select id="dpay"><option value="cash">كاش</option><option value="credit">آجل</option></select></div>
    <div class="grow"><label>خصم إجمالي على الفاتورة</label><div class="row" style="flex-wrap:nowrap"><input id="ddisc" type="number" min="0" value="${+draft.discVal||0}"><select id="ddt" style="width:90px"><option value="amt">جنيه</option><option value="pct">%</option></select></div><div id="ddinfo" class="muted"></div></div></div>
+   <div id="dinst"></div>
    <label>ملاحظات</label><textarea id="dnote" rows="2">${esc(draft.note)}</textarea>
    <div class="row" style="margin-top:10px"><b class="grow">الإجمالي: <span id="dtot" class="num"></span></b><button class="o" id="dsave">💾 حفظ</button></div><div id="dwarn"></div></div>`;
   if($('#dtype')){$('#dtype').value=draft.type;$('#dtype').onchange=e=>draft.type=e.target.value;}
   if($('#dcancel')) $('#dcancel').onclick=()=>{draft=null;go('orders')};
-  $('#dpay').value=draft.pay; $('#dpay').onchange=e=>draft.pay=e.target.value;
+  $('#dpay').value=draft.pay; $('#dpay').onchange=e=>{draft.pay=e.target.value;drawInst()};
+  if($('#dtype')) $('#dtype').addEventListener('change',()=>drawInst());
   $('#ddt').value=draft.discType||'amt'; $('#ddt').onchange=e=>{draft.discType=e.target.value;drawLines()}; $('#ddisc').oninput=e=>{draft.discVal=+e.target.value||0;drawLines()};
   $('#dnote').oninput=e=>draft.note=e.target.value;
   if($('#drep')) $('#drep').onchange=e=>draft.rep=e.target.value;
@@ -371,8 +373,28 @@ function drawLines(){
   document.querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{draft.lines[e.dataset.d].disc=Math.min(100,Math.max(0,+e.value||0));drawLines()});
   const g=draftGross(), tot=draftTotal(), pct=g?((g-tot)/g*100):0, ld=lineDisc();
   if($('#ddisc')){ $('#ddisc').disabled=ld; $('#ddt').disabled=ld; $('#ddinfo').textContent=ld?`فيه خصم على بنود، فالخصم الإجمالي اتقفل. نسبة الخصم على الفاتورة كلها: ${pct.toFixed(1)}% (${money(g-tot)} جنيه)`:(g-tot>0.009?`= ${money(g-tot)} جنيه (${pct.toFixed(1)}%)`:''); }
-  $('#dtot').textContent=money(tot);
+  $('#dtot').textContent=money(tot); drawInst();
   $('#dwarn').innerHTML=w.map(x=>`<div class="warn">${esc(x)}</div>`).join('')+(w.some(x=>x.includes('المتاح'))?'<div class="muted">عادي تحفظ: الطلبية هتتعلّم "غير جاهزة" ويتطلب الناقص من المورد.</div>':'');
+}
+/* credit schedule in the order form: last row = total - the others */
+const addDays=(d,n)=>{const x=new Date((d||today())+'T12:00:00'); x.setDate(x.getDate()+n); return x.toLocaleDateString('en-CA');};
+function instRows(){ const tot=draftTotal(), r=(draft.inst||[]).map(x=>({d:x.d,a:Math.round((+x.a||0)*100)/100})); if(r.length){ const others=r.slice(0,-1).reduce((s,x)=>s+x.a,0); r[r.length-1].a=Math.round((tot-others)*100)/100; } return r; }
+function drawInst(){
+  const box=$('#dinst'); if(!box) return;
+  if(draft.pay!=='credit'||draft.type!=='invoice'){ box.innerHTML=''; return; }
+  if(!(draft.inst||[]).length) draft.inst=[{d:addDays(today(),30),a:0}];
+  const r=instRows(), bad=r.length&&r[r.length-1].a<0;
+  box.innerHTML=`<div class="card" style="background:#FFFBEA;margin-top:8px"><b>📅 مواعيد تحصيل الأجل</b>
+   <table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th></th></tr>${r.map((x,k)=>`<tr><td>${k+1}</td><td><input type="date" value="${x.d||''}" data-id="${k}"></td><td>${k===r.length-1?`<b class="num" style="color:${bad?'var(--r)':'inherit'}">${money(x.a)}</b><br><span class="muted">الباقي</span>`:`<input type="number" min="0" step="0.5" value="${x.a}" data-ia="${k}">`}</td><td>${r.length>1?`<button class="l s" data-ix="${k}">✕</button>`:''}</td></tr>`).join('')}</table>
+   ${bad?'<div class="warn">مجموع الدفعات أكبر من إجمالي الفاتورة.</div>':''}
+   <div class="row" style="margin-top:6px"><button class="l s" id="iadd">+ ميعاد</button>
+    <span class="muted">أو قسّم على</span><input id="isn" type="number" min="1" value="${r.length}" style="width:60px"><span class="muted">دفعات كل</span><input id="isg" type="number" min="1" value="30" style="width:60px"><span class="muted">يوم</span><button class="l s" id="isplit">وزّع</button></div></div>`;
+  box.querySelectorAll('[data-id]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.id].d=e.value;});
+  box.querySelectorAll('[data-ia]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.ia].a=Math.max(0,+e.value||0);drawInst();});
+  box.querySelectorAll('[data-ix]').forEach(e=>e.onclick=()=>{draft.inst.splice(+e.dataset.ix,1);drawInst();});
+  $('#iadd').onclick=()=>{ const r=instRows(); const last=r[r.length-1]; if(last) draft.inst[r.length-1].a=Math.max(0,Math.round(last.a/2*100)/100); draft.inst.push({d:addDays(last?.d,30),a:0}); drawInst(); };
+  $('#isplit').onclick=()=>{ const n=Math.max(1,+$('#isn').value||1), g=Math.max(1,+$('#isg').value||30), tot=draftTotal(), base=Math.floor(tot/n*100)/100, d0=draft.inst[0]?.d||addDays(today(),g);
+    draft.inst=[...Array(n)].map((_,k)=>({d:addDays(d0,k*g),a:base})); drawInst(); };
 }
 async function nextNo(kind){ return runTransaction(db, async tx=>{ const r=doc(db,'counters',kind); const s=await tx.get(r); const n=(s.exists()?s.data().n:0)+1; tx.set(r,{n}); return n; }); }
 async function saveDraft(){
@@ -385,6 +407,10 @@ async function saveDraft(){
     const total=draftTotal();
     const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{})})),
       discount:Math.round((draftGross()-total)*100)/100,discType:lineDisc()?'lines':draft.discType,discVal:lineDisc()?0:(+draft.discVal||0),discPct:draftGross()?Math.round((draftGross()-total)/draftGross()*1000)/10:0,total,pay:draft.pay,note:draft.note||'',rep:draft.rep||''};
+    if(draft.type==='invoice'&&draft.pay==='credit'){ const r=instRows();
+      if(!r.length||r.some(x=>!x.d)) return btn.disabled=false, toast('حدد تواريخ مواعيد الأجل');
+      if(r[r.length-1].a<0) return btn.disabled=false, toast('مجموع الدفعات أكبر من إجمالي الفاتورة');
+      data.inst=r.filter(x=>x.a>0.009).sort((a,b)=>a.d.localeCompare(b.d)); }
     // credit check (invoices only)
     let hold=false;
     if(draft.type==='invoice'&&+c.creditLimit>0){ const und=[...S.orders.values()].filter(o=>o.customerId===c.id&&liveInv(o)&&!isDelivered(o)&&o.id!==draft.id).reduce((a,o)=>a+(+o.total||0),0); if(custBalance(c.id)+und+total>+c.creditLimit) hold=true; }
@@ -466,7 +492,7 @@ function openOrder(id){
     $('#wa').onclick=()=>openWA(o);
     $('#ochat').onclick=()=>openOrderChat(o);
     if($('#conv')) $('#conv').onclick=()=>convertEst(o);
-    if($('#edit')) $('#edit').onclick=()=>{draft={id:o.id,no:o.no,type:o.type,customerId:o.customerId,lines:JSON.parse(JSON.stringify(o.lines||[])),note:o.note||'',pay:o.pay||'cash',rep:o.rep||'',discType:o.discType||'amt',discVal:o.discVal??(o.discount||0)};closeM();go('new');};
+    if($('#edit')) $('#edit').onclick=()=>{draft={id:o.id,no:o.no,type:o.type,customerId:o.customerId,lines:JSON.parse(JSON.stringify(o.lines||[])),note:o.note||'',pay:o.pay||'cash',rep:o.rep||'',discType:o.discType||'amt',discVal:o.discVal??(o.discount||0),inst:JSON.parse(JSON.stringify(o.inst||[]))};closeM();go('new');};
     if($('#cancel')) $('#cancel').onclick=e=>{ if(e.target.dataset.sure){cancelOrder(o)} else {e.target.dataset.sure=1;e.target.textContent='متأكد؟ دوس تاني';} };
   };
   window._mRefresh=draw; draw();
@@ -813,6 +839,43 @@ function vColl(){
     for(const {o,k} of v.list) (byO[o.id]=byO[o.id]||{o,ks:[]}).ks.push(k);
     try{ const bt=writeBatch(db); const now=Date.now(); for(const {o,ks} of Object.values(byO)) bt.update(doc(db,'orders',o.id),{pays:o.pays.map((p,k)=>ks.includes(k)?{...p,rcv:{ts:now,by:ME}}:p)}); await bt.commit();
       log('استلام نقدية من '+uname(b.dataset.rcv),'',money(v.sum)); toast('اتسجل استلام '+money(v.sum)); }catch(x){err(x)} });
+}
+
+/* ---------------- CALENDAR (كاليندر التحصيل المتوقع) ---------------- */
+let calM=today().slice(0,7), calDay='', calRep='';
+function calEntries(){ const out=[];
+  for(const o of S.orders.values()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
+    if(P.role==='rep'&&o.rep!==ME&&o.createdBy!==ME)continue; if(calRep&&o.rep!==calRep)continue;
+    for(const x of instDue(o)) if(x.left>0.009) out.push({d:x.d,a:x.left,o,k:'inst'});
+    for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending'&&p.chq.due) out.push({d:p.chq.due,a:+p.a||0,o,k:'chq',p});
+  } return out.sort((a,b)=>a.d.localeCompare(b.d)); }
+function vCal(){
+  const t=today(), all=calEntries(), [y,m]=calM.split('-').map(Number);
+  const mon=all.filter(e=>e.d.startsWith(calM)), late=all.filter(e=>e.d<t), byD={};
+  for(const e of mon) (byD[e.d]=byD[e.d]||[]).push(e);
+  const sum=l=>l.reduce((a,e)=>a+e.a,0), short=v=>v>=1e6?(v/1e6).toFixed(1)+'م':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'ك':Math.round(v);
+  const first=new Date(y,m-1,1), lead=(first.getDay()+1)%7, days=new Date(y,m,0).getDate();
+  const cells=[...Array(lead)].map(()=>'<div></div>').concat([...Array(days)].map((_,i)=>{ const d=`${calM}-${String(i+1).padStart(2,'0')}`, l=byD[d]||[], v=sum(l);
+    const bg=d===calDay?'#14213D':l.length?(d<t?'#FDE2E2':d===t?'#FFF1B8':'#E3F4EE'):'#fff', fg=d===calDay?'#fff':'inherit';
+    return `<div data-cd="${d}" style="cursor:pointer;min-height:58px;border:1px solid ${d===t?'#C9A227':'#e3e3e3'};border-radius:8px;padding:3px;background:${bg};color:${fg}"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:13px">${short(v)}</b><div style="font-size:10px">${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
+  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
+  const list=calDay?(byD[calDay]||[]):mon;
+  const row=e=>`<tr data-o="${e.o.id}" style="cursor:pointer"><td style="color:${e.d<t?'var(--r)':'inherit'}">${esc(e.d)}</td><td>#${e.o.no} ${esc(e.o.customerName)}<br><span class="muted">${esc(e.o.phone||'')} · ${esc(e.o.area||'')}</span></td><td>${e.k==='chq'?`🧾 شيك ${esc(e.p.chq.no||'')}`:'قسط آجل'}</td><td class="num"><b>${money(e.a)}</b></td><td>${esc(uname(e.o.rep))}</td></tr>`;
+  const mName=first.toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+  $('#main').innerHTML=`<div class="card"><div class="row"><button class="l s" id="cprev">▶</button><b class="grow" style="text-align:center;font-size:17px">📅 ${mName}</b><button class="l s" id="cnext">◀</button><button class="l s" id="ctoday">النهارده</button></div>
+   ${can('admin','sales')?`<div class="row"><label>المندوب</label><select id="crep" style="width:auto"><option value="">الكل</option>${reps.map(u=>`<option value="${esc(u.id)}" ${calRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:''}
+   <div class="row" style="margin:6px 0;gap:8px;flex-wrap:wrap"><span class="pill">متوقع الشهر ده: <b>${money(sum(mon))}</b> (${mon.length})</span><span class="pill" style="background:#FDE2E2;color:#a00">متأخر لحد النهارده: <b>${money(sum(late))}</b> (${late.length})</span><span class="pill">الأسبوع الجاي: <b>${money(sum(all.filter(e=>e.d>=t&&e.d<=addDays(t,7))))}</b></span></div>
+   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
+   <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي · 🧾 فيه شيك. الأرقام بالألف (ك).</div></div>
+  <div class="card"><div class="row"><b class="grow">${calDay?`مواعيد يوم ${calDay}`:'كل مواعيد الشهر'} · ${money(sum(list))}</b>${calDay?'<button class="l s" id="call">كل الشهر</button>':''}</div>
+   ${list.length?`<table><tr><th>الميعاد</th><th>العميل / الفاتورة</th><th>النوع</th><th>المبلغ</th><th>المندوب</th></tr>${list.map(row).join('')}</table>`:'<p class="muted">مفيش تحصيل متوقع.</p>'}</div>
+  ${(()=>{const lo=late.filter(e=>!e.d.startsWith(calM)); return lo.length&&!calDay?`<div class="card"><b>🔴 متأخرات من شهور تانية (${lo.length}) · ${money(sum(lo))}</b><table><tr><th>الميعاد</th><th>العميل / الفاتورة</th><th>النوع</th><th>المبلغ</th><th>المندوب</th></tr>${lo.map(row).join('')}</table></div>`:'';})()}`;
+  const mv=n=>{const d=new Date(y,m-1+n,1); calM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; calDay=''; vCal();};
+  $('#cprev').onclick=()=>mv(-1); $('#cnext').onclick=()=>mv(1); $('#ctoday').onclick=()=>{calM=t.slice(0,7);calDay=t;vCal();};
+  if($('#crep')) $('#crep').onchange=e=>{calRep=e.target.value;vCal();};
+  if($('#call')) $('#call').onclick=()=>{calDay='';vCal();};
+  document.querySelectorAll('[data-cd]').forEach(c=>c.onclick=()=>{calDay=calDay===c.dataset.cd?'':c.dataset.cd;vCal();});
+  bindOrderCards();
 }
 
 /* ---------------- SUPPLY (التوريد) ---------------- */
