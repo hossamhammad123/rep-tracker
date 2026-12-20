@@ -9,7 +9,10 @@ self.addEventListener('push',e=>{
     const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     const vis=all.filter(c=>c.url.indexOf('app.html')>=0&&c.visibilityState==='visible');
     const ios=/iPhone|iPad|iPod/.test((self.navigator&&self.navigator.userAgent)||'');
-    if(vis.length&&!ios&&!d.f){ vis.forEach(c=>c.postMessage({push:d})); return; }
+    /* the open page plays its own sound / shows its own line */
+    vis.forEach(c=>c.postMessage({push:d}));
+    /* always a system notification too, except for a chat message while the chat page itself is open and focused */
+    if(!ios&&!d.f&&d.k==='chat'&&vis.some(c=>c.focused&&/#chat$/.test(c.url))) return;
     const o={body:d.b||'',icon:ICON,dir:'rtl',lang:'ar',data:d,requireInteraction:d.k==='call',vibrate:[200,100,200]};
     if(d.g){ o.tag=d.g; o.renotify=true; }
     await self.registration.showNotification(d.t||'EGY FILTER',o);
@@ -18,10 +21,12 @@ self.addEventListener('push',e=>{
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const d=e.notification.data||{};
-  /* what to open: k kind, i id, u tab, s section, g group */
-  const tgt={k:d.k||'',i:d.i||'',u:d.u||'',s:d.s||'',g:d.g||''};
+  /* what to open: k kind, i id, u tab, s section, g group; n marks this click so the page opens it once */
+  const tgt={k:d.k||'',i:d.i||'',u:d.u||'',s:d.s||'',g:d.g||'',n:Date.now()};
   const enc=o=>{ const b=new TextEncoder().encode(JSON.stringify(o)); let s=''; b.forEach(x=>s+=String.fromCharCode(x)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
   e.waitUntil((async()=>{
+    /* left for the page to pick up when it comes to the front (iPhone often delivers neither the message nor the URL) */
+    try{ const c=await caches.open('egy-push'); await c.put('pending-open',new Response(JSON.stringify(tgt),{headers:{'Content-Type':'application/json'}})); }catch(x){}
     const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     const c=all.find(x=>x.url.indexOf('app.html')>=0);
     if(c){ try{ await c.focus(); }catch(x){} c.postMessage({open:tgt,go:d.u||'home',chat:d.k==='chat'?d.g:''}); return; }
