@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="27">
+<meta name="build" content="28">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=27; let updSeen=0, updLast=0;
+const BUILD=28; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -564,12 +564,12 @@ function locOpen(){ const g=$('#locGate'); if(g) g.remove(); }
 function locCheck(force){
   if(!P||P.role!=='rep') return locOpen(); if(LG.busy) return; if(!navigator.geolocation){ return locGate('المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.',false); }
   LG.busy=true; if(!LG.ok||force) locGate('بنتأكد من اللوكيشن...',false);
-  navigator.geolocation.getCurrentPosition(pos=>{ LG.busy=false; LG.ok=true; LG.err=0; LG.t=Date.now(); LG.pos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0),ts:Date.now()}; if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } locOpen(); },
-    e=>{ LG.busy=false; LG.ok=false; LG.err=e.code||0; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  navigator.geolocation.getCurrentPosition(pos=>{ LG.busy=false; LG.ok=true; LG.fails=0; LG.err=0; LG.t=Date.now(); LG.pos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0),ts:Date.now()}; if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } locOpen(); },
+    e=>{ LG.busy=false; LG.fails=(LG.fails||0)+1; if(e.code!==1&&LG.fails<3){ LG.ok=true; locOpen(); setTimeout(()=>locCheck(true),6000); return; } LG.ok=false; LG.err=e.code||0; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
       if(!LG.off){ LG.off=true; log('اللوكيشن مقفول عند المندوب','',e.code===1?'الإذن مرفوض':e.code===2?'الـ GPS مقفول':'مفيش إشارة'); }
       const how=e.code===1?(ios?'من إعدادات الآيفون: الخصوصية ← خدمات الموقع ← Safari (أو التطبيق) ← «أثناء استخدام التطبيق».':'دوس على القفل 🔒 جنب اللينك ← الأذونات ← الموقع ← سماح، وبعدين شغّل الـ GPS من الموبايل.'):e.code===2?'شغّل الـ GPS (خدمات الموقع) من إعدادات الموبايل.':'مش قادر أحدد مكانك. اطلع مكان مفتوح أو شغّل الـ GPS وجرّب تاني.';
       locGate((e.code===1?'إذن الموقع مرفوض للتطبيق.':e.code===2?'الـ GPS مقفول.':'مفيش إشارة موقع.')+'<br>'+how,true); },
-    {enableHighAccuracy:false,timeout:12000,maximumAge:force?0:25000});
+    {enableHighAccuracy:false,timeout:20000,maximumAge:force?60000:120000});
 }
 function locGuard(){ if(!P||P.role!=='rep'||window._lgOn) return; window._lgOn=true; locCheck(true);
   setInterval(()=>locCheck(false),20000);
