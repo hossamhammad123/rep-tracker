@@ -141,7 +141,7 @@ const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة'
 let U=null, ME='', P=null; // auth user, my email, my profile
 const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), reads:{}, cfg:{}};
 const unsubs=[];
-let route='home', ordFilter='open', draft=null;
+let route='home', ordFilter='open', draft=null, ordGrp='status', ordRep='', ordArea='';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -311,11 +311,24 @@ function bindOrderCards(){document.querySelectorAll('[data-o]').forEach(c=>c.onc
 function vOrders(){
   const fl=[['open','المفتوحة'],['est','عروض الأسعار'],...Object.entries(ST),['all','الكل']];
   $('#main').innerHTML=`<div class="row"><input id="oq" class="grow" placeholder="بحث برقم الفاتورة أو اسم العميل أو التليفون"></div>
-  <div class="chips">${fl.map(([k,l])=>`<span class="chip ${ordFilter===k?'on':''}" data-k="${k}">${l}</span>`).join('')}</div><div id="ol"></div>`;
+  <div class="chips">${fl.map(([k,l])=>`<span class="chip ${ordFilter===k?'on':''}" data-k="${k}">${l}</span>`).join('')}</div>
+  <div class="row" style="margin-bottom:6px"><div class="grow"><label>رص حسب</label><select id="ogrp"><option value="status">الحالة</option><option value="rep">البائع</option><option value="area">المنطقة</option><option value="">من غير تجميع</option></select></div>
+   <div class="grow"><label>البائع</label><select id="orep"><option value="">الكل</option>${[...new Set([...S.orders.values()].map(o=>o.rep||o.createdBy).filter(Boolean))].map(e=>[e,uname(e)]).sort((a,b)=>a[1].localeCompare(b[1],'ar')).map(([e,n])=>`<option value="${esc(e)}" ${ordRep===e?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+   <div class="grow"><label>المنطقة</label><select id="oarea"><option value="">الكل</option>${[...new Set([...S.orders.values()].map(o=>o.area||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')).map(a=>`<option ${ordArea===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div></div><div id="ol"></div>`;
   const draw=()=>{const q=$('#oq').value.trim().toLowerCase();
     let l=[...S.orders.values()].filter(o=> ordFilter==='all'?true: ordFilter==='est'?o.type==='estimate': ordFilter==='open'? (o.type==='invoice'&&!['collected','cancelled'].includes(o.status)) : (o.type==='invoice'&&o.status===ordFilter));
     if(q) l=l.filter(o=>(String(o.no)+' '+o.customerName+' '+(o.phone||'')).toLowerCase().includes(q));
-    l.sort((a,b)=>b.createdAt-a.createdAt); $('#ol').innerHTML=orderCards(l.slice(0,200)); bindOrderCards();};
+    if(ordRep) l=l.filter(o=>(o.rep||o.createdBy)===ordRep); if(ordArea) l=l.filter(o=>(o.area||'')===ordArea);
+    l.sort((a,b)=>b.createdAt-a.createdAt); l=l.slice(0,300);
+    if(!ordGrp){ $('#ol').innerHTML=orderCards(l); bindOrderCards(); return; }
+    const SO=['new','confirmed','notready','supply','arrived','ready','sorted','out','delivered','collected','cancelled','estimate'];
+    const key=o=>ordGrp==='status'?(o.type==='estimate'?'estimate':o.status):ordGrp==='rep'?(o.rep||o.createdBy||''):(o.area||'');
+    const lab=k=>ordGrp==='status'?(k==='estimate'?'عروض الأسعار':ST[k]||k):ordGrp==='rep'?(uname(k)||'من غير بائع'):(k||'من غير منطقة');
+    const g=new Map(); for(const o of l){ const k=key(o); if(!g.has(k)) g.set(k,[]); g.get(k).push(o); }
+    const keys=[...g.keys()].sort((a,b)=>ordGrp==='status'?SO.indexOf(a)-SO.indexOf(b):g.get(b)[0].createdAt-g.get(a)[0].createdAt);
+    $('#ol').innerHTML=keys.map(k=>{const L=g.get(k), tot=L.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0); return `<div class="row" style="margin:12px 0 4px;border-bottom:2px solid var(--o);padding-bottom:3px"><b class="grow">${esc(lab(k))}</b><span class="pill">${L.length}</span><span class="muted num">${money(tot)}</span></div>${orderCards(L)}`;}).join('')||'<p class="muted">مفيش طلبيات.</p>';
+    bindOrderCards();};
+  $('#ogrp').value=ordGrp; $('#ogrp').onchange=e=>{ordGrp=e.target.value;draw();}; $('#orep').onchange=e=>{ordRep=e.target.value;draw();}; $('#oarea').onchange=e=>{ordArea=e.target.value;draw();};
   $('#oq').oninput=draw; document.querySelectorAll('[data-k]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.k;vOrders()}); draw();
 }
 
