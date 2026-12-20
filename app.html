@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="31">
+<meta name="build" content="33">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=31; let updSeen=0, updLast=0;
+const BUILD=33; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2167,19 +2167,19 @@ async function declineCall(c){
 const REC_MAX_MS=40*60*1000, REC_PART=660000;
 function recAdd(stream){ const R=CALL&&CALL.rec; if(!R||!stream||R.srcs.has(stream.id)) return; if(!stream.getAudioTracks().length) return;
   try{ R.srcs.set(stream.id,R.ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()))); R.srcs.get(stream.id).connect(R.dest); }catch(e){} }
-function recStart(){
-  if(!CALL||CALL.rec||!CALL.doc.rec||CALL.doc.by!==ME||!window.MediaRecorder) return;
+function recStart(force){
+  if(!CALL||CALL.rec||!CALL.doc.rec||(CALL.doc.by!==ME&&!force)||!window.MediaRecorder) return;
   try{ const ctx=new (window.AudioContext||window.webkitAudioContext)(), dest=ctx.createMediaStreamDestination(); if(ctx.state==='suspended') ctx.resume();
     const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
     const mr=new MediaRecorder(dest.stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{}); const R={ctx,dest,mr,chunks:[],srcs:new Map(),t0:Date.now(),mime:mr.mimeType||mime||'audio/webm',chat:CALL.doc.chat,callId:CALL.id};
     mr.ondataavailable=e=>{ if(e.data&&e.data.size) R.chunks.push(e.data); }; CALL.rec=R; recAdd(CALL.local); for(const st of CALL.streams.values()) recAdd(st);
-    mr.start(2000); R.cap=setTimeout(()=>{ try{ if(mr.state!=='inactive') mr.stop(); }catch(e){} },REC_MAX_MS);
+    mr.start(2000); updateDoc(doc(db,'calls',CALL.id),{recBy:ME}).catch(()=>{}); R.cap=setTimeout(()=>{ try{ if(mr.state!=='inactive') mr.stop(); }catch(e){} },REC_MAX_MS);
   }catch(e){ console.warn('rec start',e); }
 }
 function recFinish(){
   const R=CALL&&CALL.rec; if(!R) return; CALL.rec=null; clearTimeout(R.cap);
   const fin=async()=>{ try{ R.srcs.forEach(x=>{try{x.disconnect()}catch(e){}}); try{ R.ctx.close(); }catch(e){}
-      const blob=new Blob(R.chunks,{type:R.mime}); const dur=Math.round((Date.now()-R.t0)/1000); if(blob.size<2000||dur<3) return;
+      const blob=new Blob(R.chunks,{type:R.mime}); const dur=Math.round((Date.now()-R.t0)/1000); if(dur<3) return; if(blob.size<2000){ toast('تسجيل المكالمة طلع فاضي (الجهاز ما سجلش صوت)',6000); return; }
       const buf=new Uint8Array(await blob.arrayBuffer()), n=Math.ceil(buf.length/REC_PART), fid='rec'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       for(let i=0;i<n;i++){ const part=buf.subarray(i*REC_PART,(i+1)*REC_PART); let b=''; for(let j=0;j<part.length;j+=0x8000) b+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000));
         await setDoc(doc(collection(db,'chats',R.chat,'files'),fid+'_'+i),{by:ME,fid,i,d:btoa(b),ts:Date.now()}); }
@@ -2224,7 +2224,8 @@ function onCallDoc(c){
   if((c.joined||[]).some(e=>e!==ME)&&CALL.timeout){ clearTimeout(CALL.timeout); CALL.timeout=null; }
   drawCall();
 }
-function callTick(){ const el=$('#cTime'); if(!el||!CALL) return; if(!CALL.t0){ el.textContent=(CALL.doc.joined||[]).length>1?'بيوصل...':'بيرن...'; return; } const s=Math.floor((Date.now()-CALL.t0)/1000); el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+function callTick(){ if(CALL&&CALL.t0&&Date.now()-CALL.t0>7000&&CALL.doc.rec&&!CALL.doc.recBy&&!CALL.rec&&CALL.doc.by!==ME&&!CALL.recTry){ CALL.recTry=1; recStart(true); }
+  const el=$('#cTime'); if(!el||!CALL) return; if(!CALL.t0){ el.textContent=(CALL.doc.joined||[]).length>1?'بيوصل...':'بيرن...'; return; } const s=Math.floor((Date.now()-CALL.t0)/1000); el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
 function drawCall(){
   if(!CALL) return;
   const peers=(CALL.doc.joined||[]).filter(e=>e!==ME); const waiting=(CALL.doc.members||[]).filter(e=>e!==ME&&!peers.includes(e)&&!(CALL.doc.declined||[]).includes(e));
@@ -2412,6 +2413,25 @@ async function addToRoute(cid,rep,date){
   list.push({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:custClass(c,today()).k});
   try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:!!p?.sent}); log('إضافة عميل لخط سير',uname(rep),c.name); toast('اتضاف لخط سير '+date); }catch(e){err(e)}
 }
+
+function mpCss(){ if(document.getElementById('mpcss')) return; document.head.insertAdjacentHTML('beforeend','<style id="mpcss">.mpin .pinw{position:relative;width:30px;height:40px}.mpin .pl{position:absolute;top:42px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #cfc7b0;border-radius:8px;padding:1px 6px;font:700 11px system-ui,sans-serif;white-space:nowrap;display:none;color:#14213D;box-shadow:0 1px 3px #0003}#mp_box.zl .pl{display:block}.mpin{background:none;border:0}</style>'); }
+const mpPin=(col,lab)=>L.divIcon({className:'mpin',html:`<div class="pinw"><svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 2 24 2 14.5C2 7 7.8 1.5 15 1.5S28 7 28 14.5C28 24 15 39 15 39Z" fill="${col}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>${lab?`<span class="pl">${lab}</span>`:''}</div>`,iconSize:[30,40],iconAnchor:[15,39]});
+function custStats(){ const m={}, t=today(); for(const o of S.orders.values()){ if(!o.customerId||!liveInv(o)) continue; const x=m[o.customerId]=m[o.customerId]||{n:0,tot:0,d90:0,last:'',list:[]}; const tot=+o.total||0, d=dayKey(o.createdAt||0); x.n++; x.tot+=tot; if(dayDiff(d,t)<=90) x.d90+=tot; if(d>x.last) x.last=d; x.list.push(o); } return m; }
+function mpSide(c,ll,k,l,rr,AR){
+  const box=$('#mp_side'); if(!box) return; const st=custStats()[c.id], bal=custBalance(c.id), lab={g:'بيشتري',y:'وقف عن الشراء',r:'عمره ما اشترى'}[k];
+  const last=st?st.list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,6):[];
+  box.innerHTML=`<div class="row"><b class="grow" style="font-size:16px">${esc(c.name)}</b><span class="chip on" style="background:${MCOL[k]};border-color:${MCOL[k]}">${lab}</span></div>
+   <p class="muted" style="margin:2px 0 8px">${esc(c.phone||'')} · ${esc(c.area||'')}</p>
+   <div class="row"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${st?st.n:0}</b><div class="muted">فاتورة</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.tot:0)}</b><div class="muted">إجمالي السحب</div></div></div>
+   <div class="row" style="margin-top:6px"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.d90:0)}</b><div class="muted">آخر 90 يوم</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num" style="color:${bal>0.009?'var(--r)':'inherit'}">${money(bal)}</b><div class="muted">الرصيد عليه</div></div></div>
+   <p class="muted" style="margin:8px 0 4px">آخر فاتورة: ${l||'عمره ما اشترى'}${st&&st.n?` · متوسط الفاتورة ${money(st.tot/st.n)}`:''}</p>
+   ${last.length?`<table>${last.map(o=>`<tr data-so="${o.id}" style="cursor:pointer"><td>#${o.no}</td><td>${fmtD(o.createdAt)}</td><td class="num">${money(o.total)}</td></tr>`).join('')}</table>`:''}
+   <div class="row" style="margin-top:8px"><button class="o s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬 واتساب</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}">🧭 وصّلني</a><button class="l s" data-mr="${c.id}">➕ لخط السير</button></div>`;
+  box.querySelector('[data-mo]').onclick=()=>custView(c.id);
+  box.querySelectorAll('[data-so]').forEach(r=>r.onclick=()=>openOrder(r.dataset.so));
+  box.querySelector('[data-mr]').onclick=()=>{ const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); };
+  if(window.innerWidth<760) box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 async function vMap(){
   plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
   if(!adm) MAPS.rep=ME; else if(!MAPS.rep&&P.role!=='rep') MAPS.rep=MAPS.rep||'';
@@ -2425,7 +2445,7 @@ async function vMap(){
    <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> بيشتري (آخر ${G} يوم)</label>
     <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
     <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
-   <div id="mp_box" style="height:56vh;min-height:320px;border-radius:14px;background:#e8eef2;margin-bottom:8px"></div><div id="mp_route"></div>`;
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div id="mp_box" style="flex:1 1 420px;height:62vh;min-height:340px;border-radius:14px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div><div id="mp_side" class="card" style="flex:0 0 330px;max-width:100%;max-height:62vh;min-height:120px;overflow:auto;margin:0"><p class="muted center">دوس على أي pin في الخريطة تشوف بيانات العميل هنا.</p></div></div><div id="mp_route"></div>`;
   const bind=(id,k,ck)=>{ const e=$('#'+id); if(e) e.onchange=ev=>{MAPS[k]=ck?ev.target.checked:ev.target.value; vMap();}; };
   bind('mp_rep','rep'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
   const rep=MAPS.rep||'';
@@ -2447,15 +2467,17 @@ async function vMap(){
     const map=MAPS.obj=L.map(box,{preferCanvas:true}).setView([30.05,31.25],8);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     const all=[];
-    for(const p of pts){ const m=L.circleMarker([p.ll.lat,p.ll.lng],{radius:6,color:'#fff',weight:1,fillColor:MCOL[p.k],fillOpacity:.9}).addTo(map);
-      m.bindPopup(()=>{ const c=p.c, bal=custBalance(c.id); return `<div style="direction:rtl;min-width:190px"><b>${esc(c.name)}</b><br>${esc(c.phone||'')} · ${esc(c.area||'')}<br>آخر فاتورة: ${p.l||'عمره ما اشترى'}<br>الرصيد: <b>${money(bal)}</b>
-        <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap"><button class="l s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${p.ll.lat},${p.ll.lng}">🧭</a><button class="o s" data-mr="${c.id}">➕ لخط السير</button></div></div>`; });
-      all.push([p.ll.lat,p.ll.lng]); }
+    mpCss(); const CS=custStats(); const cmp=v=>v>=1e6?(v/1e6).toFixed(1)+'م':v>=1000?Math.round(v/1000)+'ك':String(Math.round(v));
+    for(const p of pts){ const st=CS[p.c.id], lab=st?esc((p.c.name||'').split(' ').slice(0,2).join(' '))+' · '+cmp(st.tot):esc((p.c.name||'').split(' ').slice(0,2).join(' '));
+      const m=L.marker([p.ll.lat,p.ll.lng],{icon:mpPin(MCOL[p.k],lab)}).addTo(map);
+      m.bindTooltip(`<b>${esc(p.c.name)}</b><br>${st?`${st.n} فاتورة · ${money(st.tot)}`:'مفيش فواتير'}`,{direction:'top',offset:[0,-36]});
+      m.on('click',()=>mpSide(p.c,p.ll,p.k,p.l,rr,AR)); all.push([p.ll.lat,p.ll.lng]); }
+    const zl=()=>box.classList.toggle('zl',map.getZoom()>=12); map.on('zoomend',zl);
     let ord=route; if(route.length>1){ ord=routeOrder(route); }
     if(ord.length){ L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
       ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:#14213D;color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}</div>`); all.push([x.lat,x.lng]); }); }
-    box.onclick=null; map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
-    if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15});
+    box.onclick=null; if(false) map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
+    if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15}); zl();
     if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ if(MAPS.obj!==map) return; L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:2,fillColor:'#2a6ef5',fillOpacity:1}).addTo(map).bindPopup('موقعي الحالي'); },()=>{},{enableHighAccuracy:true,timeout:8000});
     MAPS.ord=ord;
   }
