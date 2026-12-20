@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="47">
+<meta name="build" content="48">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,7 +167,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=47; let updSeen=0, updLast=0;
+const BUILD=48; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1336,6 +1336,7 @@ function vMe(){
        ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>`}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
   ${tgtBox(ME,t.slice(0,7),'تارجتي')}
+  ${coachCard(ME)}
   <div class="kpis">
    <div class="kpi"><span>مبيعاتي الشهر ده</span><b class="num">${money(sales)}</b><span>${n} فاتورة</span></div>
    <div class="kpi"><span>اتحصّل الشهر ده</span><b class="num">${money(coll)}</b></div>
@@ -1363,6 +1364,7 @@ function vMe(){
   $('#myLoan').onclick=()=>loanForm(ME);
   $('#myAtt').onclick=()=>attLog(ME); $('#lvNew').onclick=leaveForm; $('#myTr').onclick=()=>treasuryView(ME); $('#myCol').onclick=()=>collectForm(ME,()=>{closeM();}); $('#myExp').onclick=()=>{ treasuryView(ME); $('#tr_exp').click(); };
   document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{draft=newDraft(); draft.customerId=b.dataset.lo; go('new');});
+  coachBind();
   document.querySelectorAll('[data-lc]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'leaves',b.dataset.lc),{status:'cancelled'}); toast('اتلغى'); }catch(e){err(e)} });
   bindTaskRows();
   document.querySelectorAll('[data-mdm]').forEach(b=>b.onclick=()=>openDM(b.dataset.mdm));
@@ -2943,6 +2945,36 @@ async function mergeCusts(ids){ const keep=S.custs.get(ids[0]), others=ids.slice
   for(const o of os) b.update(doc(db,'orders',o.id),{customerId:keep.id,customerName:keep.name});
   b.update(doc(db,'customers',keep.id),d); for(const c of others) b.delete(doc(db,'customers',c.id)); await b.commit();
   log('دمج عملاء (المساعد)',keep.name,others.map(c=>c.name).join('، ')+` · ${os.length} فاتورة`); toast(`اتدمجوا في "${keep.name}" واتنقلت ${os.length} فاتورة`,4000); }
+
+/* ---------- target coach (rule-based, no external AI) ---------- */
+let COACH_MSG={};
+function coachCard(e){
+  const t=today(), month=t.slice(0,7), u=S.users.get(e)||{}, ts=+u.tSales||0, tc=+u.tColl||0;
+  const r=commRow(e,month), gotS=r.sales-r.ret, gotC=r.I.coll, y=+t.slice(0,4), mo=+t.slice(5,7), dim=new Date(y,mo,0).getDate(), left=Math.max(1,dim-(+t.slice(8,10))+1);
+  const mine=[...S.orders.values()].filter(o=>liveInv(o)&&sellerOf(o)===e&&o.createdAt>=Date.now()-90*864e5);
+  const avg=mine.length?mine.reduce((a,o)=>a+(+o.total||0),0)/mine.length:0;
+  COACH_MSG={}; const fu=followUps(e), parts=[];
+  const needS=ts>gotS?ts-gotS:0, needC=tc>gotC?tc-gotC:0;
+  let head='';
+  if(ts||tc){ head=`<div class="row" style="gap:10px;flex-wrap:wrap">${ts?(needS>0?`<span class="pill" style="background:#FFF4E5">محتاج ${money(needS)} مبيعات · ${money(needS/left)} في اليوم (فاضل ${left} يوم)${avg>0?` · حوالي ${Math.ceil(needS/avg)} فاتورة بمتوسط ${money(avg)}`:''}</span>`:'<span class="pill" style="background:#E6F6F3">✅ تارجت المبيعات اتحقق</span>'):''}${tc?(needC>0?`<span class="pill" style="background:#FFF4E5">محتاج تحصّل ${money(needC)} · ${money(needC/left)} في اليوم</span>`:'<span class="pill" style="background:#E6F6F3">✅ تارجت التحصيل اتحقق</span>'):''}</div>`; }
+  else head='<p class="muted">لسه مفيش تارجت متحدد ليك. اطلب من المدير يحدده، وده اقتراحات تزود شغلك.</p>';
+  const btns=(c,msg)=>{ const ph=normPhone(c.phone); if(msg) COACH_MSG[c.id]=msg; return `${ph?`<button class="l s" data-cwa="${esc(c.id)}">💬</button><a class="l s" style="text-decoration:none" href="tel:${esc(c.phone)}">📞</a>`:''}<button class="l s" data-cof="${esc(c.id)}">📁</button><button class="o s" data-lo="${esc(c.id)}">طلب</button>`; };
+  const late=fu.filter(f=>f.late>0.009).sort((a,b)=>b.late-a.late).slice(0,4);
+  if(late.length) parts.push(`<div style="margin-top:10px"><b>💵 حصّل الأول (بيقرّبك من تارجت التحصيل)</b>${late.map(f=>`<div class="row" style="gap:6px;margin:4px 0"><span class="grow">${esc(f.c.name)} <span class="muted">عليه <b>${money(f.late)}</b> متأخرة</span></span>${btns(f.c,fuMsg(f))}</div>`).join('')}<div class="muted" style="font-size:12px">لو حصّلت الأربعة: ${money(late.reduce((a,f)=>a+f.late,0))}</div></div>`);
+  const lap=fu.filter(f=>f.lapsed&&!(f.late>0.009)).slice(0,5);
+  if(lap.length) parts.push(`<div style="margin-top:10px"><b>📞 كلّم أو زور (عملاء حان وقت طلبهم)</b>${lap.map(f=>{ const ui=usualItems(f.c.id,2).map(x=>esc(x.name)).join('، '); return `<div class="row" style="gap:6px;margin:4px 0"><span class="grow">${esc(f.c.name)} <span class="muted">${f.cyc?`بيشتري كل ${f.cyc} يوم، آخر شراء من ${f.since} يوم`:`آخر شراء من ${f.since} يوم`}${ui?` · عادةً: ${ui}`:''}</span></span>${btns(f.c,fuMsg(f))}</div>`; }).join('')}${avg>0?`<div class="muted" style="font-size:12px">لو رجعوا بمتوسط طلبك: حوالي ${money(avg*lap.length)}</div>`:''}</div>`);
+  const dr=fu.filter(f=>f.drop.length).slice(0,4);
+  if(dr.length) parts.push(`<div style="margin-top:10px"><b>🧩 اعرض عليهم أصناف بطّلوا ياخدوها</b>${dr.map(f=>`<div class="row" style="gap:6px;margin:4px 0"><span class="grow">${esc(f.c.name)} <span class="muted">بطّل ياخد: ${f.drop.map(esc).join('، ')}</span></span>${btns(f.c,fuMsg({...f,late:0,lapsed:false}))}</div>`).join('')}</div>`);
+  const est=[...S.orders.values()].filter(o=>o.type==='estimate'&&!o.declined&&sellerOf(o)===e&&Date.now()-o.createdAt>2*864e5).sort((a,b)=>a.createdAt-b.createdAt).slice(0,4);
+  if(est.length) parts.push(`<div style="margin-top:10px"><b>⏳ عروض أسعار مستنية رد</b>${est.map(o=>{ const c=S.custs.get(o.customerId)||{id:o.customerId,name:o.customerName,phone:o.phone}; return `<div class="row" style="gap:6px;margin:4px 0"><span class="grow">Q${o.no} · ${esc(o.customerName||'')} <span class="muted">${money(o.total)} · من ${Math.floor((Date.now()-o.createdAt)/864e5)} يوم</span></span>${btns(c,`أهلاً ${c.name||''} 👋\nمعاك ${P.name} من ${CO.name}.\nبخصوص عرض السعر Q${o.no} بقيمة ${money(o.total)}، تحب نأكده ونجهزه؟`)}</div>`; }).join('')}</div>`);
+  const has=new Set([...S.orders.values()].filter(liveInv).map(o=>o.customerId));
+  const pro=[...S.custs.values()].filter(c=>c.rep===e&&!has.has(c.id)).slice(0,5);
+  if(pro.length) parts.push(`<div style="margin-top:10px"><b>🎯 عملاء محتملين (عندك ومشتروش لسه)</b>${pro.map(c=>`<div class="row" style="gap:6px;margin:4px 0"><span class="grow">${esc(c.name)} <span class="muted">${esc(c.area||'')}</span></span>${btns(c,`أهلاً ${c.name} 👋\nمعاك ${P.name} من ${CO.name}، موزعين فلاتر موثوقة من مصدر مضمون لكل أنواع العربيات. تحب أبعتلك قائمة الأسعار؟`)}</div>`).join('')}</div>`);
+  if(!parts.length) parts.push('<p class="muted">مفيش اقتراحات دلوقتي. كل عملاءك ماشيين على معادهم 👏</p>');
+  return `<div class="card"><b>🧠 مساعد التارجت</b>${head}${parts.join('')}</div>`; }
+function coachBind(){
+  document.querySelectorAll('[data-cwa]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.cwa); if(!c) return; window.open(`https://wa.me/${normPhone(c.phone)}?text=${encodeURIComponent(COACH_MSG[c.id]||'')}`,'_blank'); });
+  document.querySelectorAll('[data-cof]').forEach(b=>b.onclick=()=>custView(b.dataset.cof)); }
 function followUps(e){ const by={}; for(const o of S.orders.values()) if(liveInv(o)&&o.customerId) (by[o.customerId]=by[o.customerId]||[]).push(o);
   const t=today(), out=[];
   for(const [cid,os] of Object.entries(by)){ const c=S.custs.get(cid); if(!c) continue; if(e&&!(c.rep===e||os.some(o=>sellerOf(o)===e))) continue;
