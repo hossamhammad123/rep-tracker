@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="36">
+<meta name="build" content="37">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=36; let updSeen=0, updLast=0;
+const BUILD=37; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2881,6 +2881,8 @@ function aiPeriod(n){ const t=today();
   if(/الشهر اللي فات|الشهر الماضي|الشهر اللى فات/.test(n)){ const e=addDays(t.slice(0,8)+'01',-1); return [e.slice(0,8)+'01',e,'الشهر اللي فات']; }
   if(/السنه|السنة دي/.test(n)) return [t.slice(0,4)+'-01-01',t,'السنة دي'];
   return [t.slice(0,8)+'01',t,'الشهر ده']; }
+function aiSpeak(html){ try{ if(!window.speechSynthesis) return; const d=document.createElement('div'); d.innerHTML=String(html).replace(/<\/(tr|p|div|b)>/g,'. ').replace(/<\/(td|th)>/g,'، '); let t=(d.textContent||'').replace(/\s+/g,' ').trim(); if(!t) return; if(t.length>420) t=t.slice(0,420)+'... وفيه تفاصيل أكتر في الشاشة';
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='ar-EG'; const v=speechSynthesis.getVoices().find(x=>/^ar/i.test(x.lang)); if(v) u.voice=v; u.rate=1; speechSynthesis.speak(u); }catch(e){} }
 function aiAsk(q){ const n=arNorm(q); if(!n) return ''; const [f,t,lbl]=aiPeriod(n), inP=ts=>{const d=dayKey(ts||0);return d>=f&&d<=t;};
   const usr=sellersList().find(u=>{ const w=arNorm(u.name).split(' ')[0]; return w.length>=3&&n.includes(w); });
   const cust=[...S.custs.values()].filter(c=>{ const x=arNorm(c.name); return x.length>=4&&n.includes(x); }).sort((a,b)=>b.name.length-a.name.length)[0];
@@ -2931,7 +2933,7 @@ function vAI(){
    ${aiTab==='sug'?(sug.map(card).join('')||'<div class="card center">مفيش اقتراحات دلوقتي.</div>'):''}
    ${aiTab==='fu'?`<div class="card"><b>📞 عملاء محتاجين تكلمهم النهارده</b><p class="muted">متحسبة من تاريخ كل عميل: معاده المعتاد في الشراء، الأصناف اللي بطّل ياخدها، والدفعات المتأخرة. الرسالة مقترحة وتقدر تعدلها في واتساب قبل الإرسال.</p></div>
      ${FU.slice(0,60).map((f,k)=>`<div class="card"><div class="row"><b class="grow">${esc(f.c.name)} <span class="muted">${esc(f.c.phone||'')} · ${esc(f.c.area||'')}</span></b><button class="l s" data-ac="${esc(f.c.id)}">ملف العميل</button>${phoneOk(f.c.phone)?`<button class="t s" data-fuw="${k}">💬 واتساب</button>`:''}</div>${f.why.map(w=>`<div>• ${esc(w)}</div>`).join('')}</div>`).join('')||'<div class="card center">مفيش عملاء محتاجين متابعة دلوقتي. المتابعة بتبدأ تظهر لما يبقى للعملاء فواتير سابقة.</div>'}`:''}
-   ${aiTab==='ask'?`<div class="card"><div class="row"><input id="aiQ" class="grow" placeholder="اسأل بالعربي: مبيعات نادر الشهر ده؟"><button class="o" id="aiGo">اسأل</button></div>
+   ${aiTab==='ask'?`<div class="card"><div class="row"><input id="aiQ" class="grow" placeholder="اسأل بالعربي: مبيعات نادر الشهر ده؟"><button class="l" id="aiMic" title="اتكلم">🎤</button><button class="o" id="aiGo">اسأل</button></div><label style="margin:4px 0 0"><input type="checkbox" id="aiSay" style="width:auto" ${localStorage.aiSay==="0"?"":"checked"}> 🔊 اقرأ الرد بصوت</label>
      <div class="chips" style="margin-top:6px">${EX.map(x=>`<span class="chip" data-aex="${esc(x)}">${esc(x)}</span>`).join('')}</div><p class="muted">تقدر تكتب اسم بياع أو عميل، وفترة (النهارده، امبارح، الأسبوع، الشهر ده، الشهر اللي فات، السنة دي).</p></div>
      <div id="aiAns">${aiLog.map(x=>`<div class="card"><div class="muted">❓ ${esc(x.q)}</div>${x.a}</div>`).join('')}</div>`:''}`;
   document.querySelectorAll('[data-ait]').forEach(c=>c.onclick=()=>{aiTab=c.dataset.ait;vAI()});
@@ -2942,7 +2944,12 @@ function vAI(){
     try{ if(a.merge) await mergeCusts(a.merge); if(a.po){ const i=S.items.get(a.po.id); await poCreate(i?.supplier||'بدون مورد',[a.po],[]); toast('اتضاف لأمر شراء المورد: '+(i?.supplier||'بدون مورد')); } }catch(e){ b.disabled=false; err(e); } });
   document.querySelectorAll('[data-fuw]').forEach(b=>b.onclick=()=>{ const f=FU[+b.dataset.fuw]; window.open(`https://wa.me/${normPhone(f.c.phone)}?text=${encodeURIComponent(fuMsg(f))}`,'_blank'); });
   const bindAc=()=>document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>custView(b.dataset.ac)); bindAc();
-  if($('#aiGo')){ const ask=q=>{ q=String(q||'').trim(); if(!q) return; aiLog.unshift({q,a:aiAsk(q)}); aiLog=aiLog.slice(0,12); vAI(); };
+  if($('#aiGo')){ const ask=q=>{ q=String(q||'').trim(); if(!q) return; const a=aiAsk(q); aiLog.unshift({q,a}); aiLog=aiLog.slice(0,12); vAI(); if(localStorage.aiSay!=='0') aiSpeak(a); };
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mic=$('#aiMic');
+    $('#aiSay').onchange=e=>{ localStorage.aiSay=e.target.checked?'1':'0'; if(!e.target.checked) try{speechSynthesis.cancel()}catch(x){} };
+    if(!SR){ mic.style.display='none'; } else mic.onclick=()=>{ try{ speechSynthesis.cancel(); }catch(x){} const r=new SR(); r.lang='ar-EG'; r.interimResults=false; r.maxAlternatives=1; mic.textContent='🔴'; mic.disabled=true;
+      r.onresult=ev=>{ const t=ev.results[0][0].transcript; $('#aiQ').value=t; ask(t); }; r.onerror=ev=>{ toast(ev.error==='not-allowed'?'اسمح للمتصفح باستخدام المايك':'مسمعتش حاجة، جرب تاني',4000); };
+      r.onend=()=>{ const m=$('#aiMic'); if(m){ m.textContent='🎤'; m.disabled=false; } }; try{ r.start(); }catch(x){ mic.textContent='🎤'; mic.disabled=false; } };
     $('#aiGo').onclick=()=>ask($('#aiQ').value); $('#aiQ').onkeydown=e=>{ if(e.key==='Enter') ask($('#aiQ').value); };
     document.querySelectorAll('[data-aex]').forEach(c=>c.onclick=()=>ask(c.dataset.aex)); }
 }
