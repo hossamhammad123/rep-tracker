@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EGY FILTER">
+<link rel="manifest" href="manifest-app.json">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <title>EGY FILTER | نظام المبيعات</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -139,7 +143,7 @@ const isDelivered=o=>['delivered','collected'].includes(o.status)||!!o.stages?.d
 const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة', cheque:'شيك'};
 
 let U=null, ME='', P=null; // auth user, my email, my profile
-const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), reads:{}, cfg:{}, pos:new Map(), cnt:{}};
+const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), reads:{}, cfg:{}, pos:new Map(), cnt:{}, push:new Map()};
 const unsubs=[];
 let route='home', ordFilter='open', draft=null, ordGrp='status', ordRep='', ordArea='';
 
@@ -212,7 +216,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
   unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>S.cnt[d.id]=+d.data().n||0);refresh('cnt')},()=>{}));
-  setTimeout(promoNotify,8000);
+  setTimeout(promoNotify,8000); pushInit();
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
 }
@@ -252,9 +256,9 @@ function stepsHTML(o){
 const TABS=[['home','🏠 الرئيسية'],['me','🙋 صفحتي'],['chat','💬 المحادثات'],['new','➕ طلب جديد'],['orders','🧾 الطلبيات'],['items','📦 الأصناف'],['plist','🏷️ قائمة أسعار'],['custs','👥 العملاء'],['map','🗺️ الخريطة'],['coll','💰 التحصيل'],['cal','📅 كاليندر التحصيل'],['comm','💵 العمولات'],['promos','🔥 العروض'],['stmt','📑 كشوف الحساب'],['supply','🚚 التوريد'],['purch','🏭 المشتريات'],['dash','📊 الداشبورد'],['reports','📈 التقارير'],['ai','🤖 المساعد'],['plan','🗓️ خطة الزيارات'],['track','🗺️ التتبع'],['tasks','✅ المهام'],['team','🕒 الفريق'],['settings','⚙️ الإعدادات']];
 function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
-  $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="so">خروج</button></header>
-  <nav id="nav"></nav><main id="main"></main>`;
-  $('#so').onclick=()=>signOut(auth);
+  $('#app').innerHTML=`<header><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
+  <nav id="nav"></nav><div id="pushBar"></div><main id="main"></main>`;
+  $('#so').onclick=()=>signOut(auth); $('#pb').onclick=pushPanel; drawPushBar();
   window.onhashchange=()=>{route=(location.hash.slice(1)||'home'); render();};
   route=(location.hash.slice(1)||'home'); render();
 }
@@ -453,6 +457,7 @@ async function saveDraft(){
       const now=Date.now();
       Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))]});
       const ref=await addDoc(collection(db,'orders'),data); if(draft.type==='invoice') promoCount([],data.lines);
+      if(!can('admin','sales')) pushTo(pushOffice(),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order'});
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
       toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); draft=null; go('orders'); openOrder(ref.id);
     }
@@ -545,6 +550,7 @@ async function advance(o,to,short){
       await updateDoc(doc(db,'orders',o.id),upd);
     }
     log('مرحلة: '+ST[upd.status],'inv '+o.no); toast('✅ '+ST[upd.status]);
+    pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order'});
   }catch(e){err(e)}
 }
 async function addPay(o){
@@ -954,13 +960,13 @@ function loanForm(u){
   ['ln_a','ln_n'].forEach(i=>$('#'+i).oninput=info);
   $('#ln_save').onclick=async()=>{ const a=+$('#ln_a').value||0; if(a<=0) return toast('اكتب مبلغ السلفة'); const why=$('#ln_w').value.trim(); if(!adm&&!why) return toast('اكتب السبب');
     const d={u:adm?$('#ln_u').value:ME,a,src:$('#ln_s').value,n:Math.max(1,Math.min(24,+$('#ln_n').value||1)),from:$('#ln_f').value||m,why,by:ME,ts:Date.now(),st:adm?'approved':'pending',...(adm?{decidedBy:ME,decidedAt:Date.now()}:{})};
-    try{ await addDoc(collection(db,'loans'),d); log(adm?'صرف سلفة':'طلب سلفة',uname(d.u),money(a)+' · '+d.n+' شهر'); closeM(); toast(adm?'اتصرفت السلفة وهتتخصم من الدخل':'الطلب اتبعت للمدير'); }catch(e){err(e)} };
+    try{ await addDoc(collection(db,'loans'),d); log(adm?'صرف سلفة':'طلب سلفة',uname(d.u),money(a)+' · '+d.n+' شهر'); if(adm) pushTo([d.u],{t:'💸 اتصرفتلك سلفة',b:money(a),g:'req',u:'me',k:'req'}); else pushTo(pushAdmins(),{t:'💸 طلب سلفة من '+uname(ME),b:money(a),g:'req',u:'team',k:'req'}); closeM(); toast(adm?'اتصرفت السلفة وهتتخصم من الدخل':'الطلب اتبعت للمدير'); }catch(e){err(e)} };
 }
 function loanTable(list,admin){
   return list.length?`<table><tr>${admin?'<th>الموظف</th>':''}<th>المبلغ</th><th>من</th><th>التقسيط</th><th>السبب</th><th>الحالة</th>${admin?'<th></th>':''}</tr>${list.map(l=>`<tr>${admin?`<td>${esc(uname(l.u))}</td>`:''}<td class="num">${money(l.a)}</td><td>${l.src==='comm'?'العمولة':'المرتب'}</td><td>${l.n>1?`${l.n} شهور من ${esc(l.from)}`:esc(l.from)}</td><td class="muted">${esc(l.why||'')}</td><td>${LNS[l.st]||''}</td>${admin?`<td style="white-space:nowrap">${l.st==='pending'?`<button class="t s" data-lna="${l.id}|approved">صرف</button> <button class="r s" data-lna="${l.id}|rejected">رفض</button>`:l.st==='approved'?`<button class="l s" data-lna="${l.id}|cancelled">إلغاء</button>`:''}</td>`:''}</tr>`).join('')}</table>`:'<p class="muted">مفيش سلف.</p>';
 }
 function bindLoanBtns(){ document.querySelectorAll('[data-lna]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.lna.split('|'); if(st==='cancelled'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;}
-  try{ await updateDoc(doc(db,'loans',id),{st,decidedBy:ME,decidedAt:Date.now()}); const l=S.loans.get(id); log('سلفة: '+LNS[st],uname(l?.u),money(l?.a)); toast(LNS[st]); }catch(e){err(e)} }); }
+  try{ await updateDoc(doc(db,'loans',id),{st,decidedBy:ME,decidedAt:Date.now()}); const l=S.loans.get(id); log('سلفة: '+LNS[st],uname(l?.u),money(l?.a)); pushTo([l?.u],{t:'💸 طلب السلفة: '+LNS[st],b:money(l?.a),g:'req',u:'me',k:'req'}); toast(LNS[st]); }catch(e){err(e)} }); }
 function dedForm(u,month){
   const us=[...S.users.values()].filter(x=>x.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
   openM(`<div class="row"><b class="grow">➖ توقيع خصم على موظف</b><button class="l s" onclick="closeM()">✕</button></div>
@@ -1233,7 +1239,7 @@ function vMe(){
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
   if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=checkOut;
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
-  if($('#notOn')) $('#notOn').onclick=async()=>{ try{ await Notification.requestPermission(); }catch(e){} vMe(); };
+  if($('#notOn')) $('#notOn').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} vMe(); };
   $('#myLoan').onclick=()=>loanForm(ME);
   $('#myAtt').onclick=()=>attLog(ME); $('#lvNew').onclick=leaveForm; $('#myTr').onclick=()=>treasuryView(ME); $('#myCol').onclick=()=>collectForm(ME,()=>{closeM();}); $('#myExp').onclick=()=>{ treasuryView(ME); $('#tr_exp').click(); };
   document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{draft=newDraft(); draft.customerId=b.dataset.lo; go('new');});
@@ -1265,7 +1271,7 @@ function leaveForm(){
   const sync=()=>{const t=$('#lv_t').value; $('#lv_tw').style.display=t==='day'?'':'none'; $('#lv_hw').style.display=t==='perm'?'':'none';}; $('#lv_t').onchange=sync; sync();
   $('#lv_s').onclick=async()=>{ const t=$('#lv_t').value, f=$('#lv_f').value, to=t==='day'?$('#lv_to').value:f;
     if(!f||to<f) return toast('راجع التواريخ'); if(t==='perm'&&(!$('#lv_hf').value||!$('#lv_ht').value)) return toast('اكتب الساعات');
-    try{ await addDoc(collection(db,'leaves'),{by:ME,type:t,from:f,to,hFrom:$('#lv_hf').value||'',hTo:$('#lv_ht').value||'',reason:$('#lv_r').value.trim(),status:'pending',ts:Date.now()}); log('طلب إجازة',f,LV[t]); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} };
+    try{ await addDoc(collection(db,'leaves'),{by:ME,type:t,from:f,to,hFrom:$('#lv_hf').value||'',hTo:$('#lv_ht').value||'',reason:$('#lv_r').value.trim(),status:'pending',ts:Date.now()}); log('طلب إجازة',f,LV[t]); pushTo(pushAdmins(),{t:'🏖️ طلب إجازة من '+uname(ME),b:LV[t]+' · '+f,g:'req',u:'team',k:'req'}); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} };
 }
 
 /* ----- team (admin): attendance, month, leaves ----- */
@@ -1309,7 +1315,7 @@ function vTeam(){
   if($('#tdd')) $('#tdd').onchange=e=>{teamDay=e.target.value;vTeam()}; if($('#tmm')) $('#tmm').onchange=e=>{teamMonth=e.target.value;vTeam()};
   document.querySelectorAll('[data-ul]').forEach(r=>r.onclick=()=>attLog(r.dataset.ul,teamTab==='month'?teamMonth:teamDay.slice(0,7)));
   document.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.la.split('|'); b.disabled=true;
-    try{ await updateDoc(doc(db,'leaves',id),{status:st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة إجازة':'رفض إجازة',uname(S.leaves.get(id)?.by)); toast(st==='approved'?'اتوافق':'اترفض'); }catch(e){err(e)} });
+    try{ await updateDoc(doc(db,'leaves',id),{status:st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة إجازة':'رفض إجازة',uname(S.leaves.get(id)?.by)); pushTo([S.leaves.get(id)?.by],{t:st==='approved'?'✅ اتوافق على إجازتك':'❌ طلب الإجازة اترفض',b:'',g:'req',u:'me',k:'req'}); toast(st==='approved'?'اتوافق':'اترفض'); }catch(e){err(e)} });
 }
 
 /* ----- tasks ----- */
@@ -1330,7 +1336,7 @@ function vTasks(){
    ${isA()&&tot?`<p class="muted">خلص ${done} من ${tot} مهمة. المتأخرة دلوقتي: ${[...S.tasks.values()].filter(taskOver).length}</p>`:''}
    ${l.map(taskRow).join('')||'<p class="muted">مفيش مهام هنا.</p>'}`;
   document.querySelectorAll('[data-tf]').forEach(c=>c.onclick=()=>{taskF=c.dataset.tf;vTasks()});
-  if($('#tkNew')) $('#tkNew').onclick=()=>taskForm(null); $('#tkSelf').onclick=()=>taskForm(null,true); bindTaskRows(); if($('#tkNot')) $('#tkNot').onclick=async()=>{ try{ await Notification.requestPermission(); }catch(e){} vTasks(); };
+  if($('#tkNew')) $('#tkNew').onclick=()=>taskForm(null); $('#tkSelf').onclick=()=>taskForm(null,true); bindTaskRows(); if($('#tkNot')) $('#tkNot').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} vTasks(); };
 }
 function linkSearch(q){ q=q.trim().toLowerCase(); if(!q) return []; const r=[];
   for(const c of searchCusts(q,5)) r.push({type:'cust',id:c.id,label:'عميل: '+c.name});
@@ -1365,7 +1371,7 @@ function taskForm(id,selfNew){
   $('#tk_s').onclick=async()=>{ const title=$('#tk_t').value.trim(); if(!title) return toast('اكتب عنوان المهمة'); if(!sel.size) return toast('اختار مين متكلف بيها');
     const rm=$('#tk_rm').value; if(rm&&rm!=='c'&&!$('#tk_due').value) return toast('حدد آخر ميعاد عشان التذكير يتحسب منه'); if(rm==='c'&&!$('#tk_rmc').value) return toast('حدد ميعاد التذكير');
     const d={title,details:$('#tk_d').value.trim(),to:own?[ME]:[...sel],due:$('#tk_due').value||'',rem:rm,remAt:rm==='c'?$('#tk_rmc').value:'',prio:$('#tk_p').value,recur:$('#tk_r').value,link:link||null,upd:Date.now()};
-    try{ if(id) await updateDoc(doc(db,'tasks',id),d); else { const r=await addDoc(collection(db,'tasks'),{...d,status:'new',notes:[],doneCount:0,by:ME,ts:Date.now(),...(own?{self:true}:{})}); log(own?'مهمة شخصية':'مهمة جديدة',title,d.to.map(uname).join('، ')); }
+    try{ if(id) await updateDoc(doc(db,'tasks',id),d); else { const r=await addDoc(collection(db,'tasks'),{...d,status:'new',notes:[],doneCount:0,by:ME,ts:Date.now(),...(own?{self:true}:{})}); log(own?'مهمة شخصية':'مهمة جديدة',title,d.to.map(uname).join('، ')); if(!own) pushTo(d.to,{t:'✅ مهمة جديدة من '+uname(ME),b:title,g:'task',u:'tasks',k:'task'}); }
       closeM(); toast('اتحفظت'); }catch(e){err(e)} };
   if($('#tk_del')) $('#tk_del').onclick=async()=>{ if($('#tk_del').dataset.c!=='1'){$('#tk_del').dataset.c='1';$('#tk_del').textContent='متأكد؟ دوس تاني';return;} try{ await deleteDoc(doc(db,'tasks',id)); log('حذف مهمة',t.title); closeM(); }catch(e){err(e)} };
 }
@@ -1508,7 +1514,7 @@ function treasuryView(e){
    <p class="muted">معاه = العهدة + التحصيلات الكاش − المصروفات (غير المرفوضة) − اللي سلّمه. كل مصروف محتاج موافقة المدير.</p>`);
   window._mRefresh=()=>treasuryView(e);
   document.querySelectorAll('[data-ph]').forEach(a=>a.onclick=()=>{ const x=S.rcash.get(a.dataset.ph); const w=window.open(''); if(w) w.document.write(`<img src="${x.photo}" style="max-width:100%">`); });
-  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة مصروف':'رفض مصروف',uname(e),money(S.rcash.get(id)?.a)); }catch(x){err(x)} });
+  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة مصروف':'رفض مصروف',uname(e),money(S.rcash.get(id)?.a)); pushTo([e],{t:st==='approved'?'✅ اتوافق على المصروف':'❌ المصروف اترفض',b:money(S.rcash.get(id)?.a),g:'req',u:'me',k:'req'}); }catch(x){err(x)} });
   const amtForm=(title,type,def)=>{ openM(`<div class="row"><b class="grow">${title}</b><button class="l s" id="af_b">رجوع</button></div>
      ${type==='exp'?`<label>النوع</label><select id="af_c">${EXPC.map(c=>`<option>${c}</option>`).join('')}</select>`:''}
      <label>المبلغ</label><input type="number" id="af_a" value="${def||''}" min="0"><label>ملاحظة</label><input id="af_n">
@@ -1518,7 +1524,7 @@ function treasuryView(e){
     $('#af_b').onclick=()=>treasuryView(e);
     $('#af_s').onclick=async()=>{ const a=+$('#af_a').value||0; if(a<=0) return toast('اكتب المبلغ');
       const d={u:e,type,a,note:$('#af_n').value.trim(),ts:Date.now(),by:ME,...(type==='exp'?{cat:$('#af_c').value,st:'pending',...(photo?{photo}:{})}:{})};
-      try{ await addDoc(collection(db,'rcash'),d); log(type==='exp'?'مصروف':type==='adv'?'عهدة':'استلام نقدية',uname(e),money(a)); toast(type==='exp'?'اتسجل ومستني موافقة المدير':'اتسجل'); treasuryView(e); }catch(x){err(x)} }; };
+      try{ await addDoc(collection(db,'rcash'),d); log(type==='exp'?'مصروف':type==='adv'?'عهدة':'استلام نقدية',uname(e),money(a)); if(type==='exp'&&!isA()) pushTo(pushAdmins(),{t:'🧾 مصروف من '+uname(e)+' مستني موافقتك',b:money(a)+(d.note?' · '+d.note:''),g:'req',u:'team',k:'req'}); toast(type==='exp'?'اتسجل ومستني موافقة المدير':'اتسجل'); treasuryView(e); }catch(x){err(x)} }; };
   if($('#tr_exp')) $('#tr_exp').onclick=()=>amtForm('➕ مصروف جديد','exp');
   if($('#tr_col')) $('#tr_col').onclick=()=>collectForm(e,()=>treasuryView(e));
   if($('#tr_adv')) $('#tr_adv').onclick=()=>amtForm('➕ عهدة للمندوب','adv');
@@ -1687,7 +1693,7 @@ function chatNotify(c){
   const viewing = route==='chat' && chatOpen===c.id && !document.hidden;
   if(viewing){ markRead(c.id); return; }
   chatBeep();
-  if(document.hidden && 'Notification' in window && Notification.permission==='granted'){
+  if(document.hidden && !PUSH_ON && 'Notification' in window && Notification.permission==='granted'){
     try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:'icon.svg',renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
   }
   sidePop(c);
@@ -1770,7 +1776,7 @@ function vChat(){
   $('#chQ').oninput=()=>{ $('#chList').innerHTML=chatListHTML(); bindChatList(); };
   $('#chNew').onclick=newDMForm; $('#chGrp').onclick=()=>groupForm(null);
   document.querySelectorAll('[data-cm]').forEach(e=>e.onclick=()=>{chatMode=e.dataset.cm; vChat();});
-  if($('#chNot')) $('#chNot').onclick=async()=>{ try{ await Notification.requestPermission(); }catch(e){} chatBeep(); vChat(); };
+  if($('#chNot')) $('#chNot').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} chatBeep(); vChat(); };
   if(chatOpen){
     const c=S.chats.get(chatOpen); if(!c){ chatOpen=null; return vChat(); }
     $('#chHead').innerHTML=chatHeadHTML(c); bindChatHead(c);
@@ -1821,6 +1827,7 @@ async function sendMsg(m){
     const prev=m.k==='txt'?m.t.slice(0,80):'';
     if((c.members||[]).includes(ME)) await updateDoc(doc(db,'chats',id),{last:{t:prev,k:m.k,by:ME,ts},ts});
     S.reads[id]=ts;
+    pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat'});
   }catch(e){ err(e); }
 }
 async function toggleRec(){
@@ -1934,7 +1941,7 @@ function ringTone(on){
 }
 function ringIn(c){
   RING={id:c.id,c}; ringTone(true);
-  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification(`${c.video?'📹':'📞'} مكالمة من ${uname(c.by)}`,{body:'افتح التطبيق عشان ترد',tag:'call-'+c.id,requireInteraction:true}); n.onclick=()=>{window.focus();n.close();}; }catch(e){} }
+  if(document.hidden&&!PUSH_ON&&'Notification' in window&&Notification.permission==='granted'){ try{ const n=new Notification(`${c.video?'📹':'📞'} مكالمة من ${uname(c.by)}`,{body:'افتح التطبيق عشان ترد',tag:'call-'+c.id,requireInteraction:true}); n.onclick=()=>{window.focus();n.close();}; }catch(e){} }
   callBox(`<div class="callring"><div class="chav" style="width:84px;height:84px;font-size:36px;margin:auto">${esc((uname(c.by)||'?').charAt(0))}</div>
     <h2 style="margin:10px 0 2px">${esc(uname(c.by))}</h2><div class="muted" style="color:#ccd">${c.video?'📹 مكالمة فيديو':'📞 مكالمة صوتية'}${(c.members||[]).length>2?' · جروب':''}</div>
     <div class="row" style="justify-content:center;margin-top:24px;gap:18px">
@@ -1966,6 +1973,7 @@ async function startCall(chatId,video){
   try{
     const r=await addDoc(collection(db,'calls'),{chat:chatId,by:ME,members,act:members,joined:[ME],declined:[],video:!!video,ts,st:'ringing'});
     setupCall(r.id,{chat:chatId,by:ME,members,act:members,joined:[ME],video:!!video,ts,st:'ringing'},local);
+    pushTo(members,{t:(video?'📹':'📞')+' مكالمة من '+uname(ME),b:'افتح التطبيق عشان ترد',g:'call',u:'chat',k:'call',f:1,ttl:60});
     CALL.timeout=setTimeout(()=>{ if(CALL&&CALL.id===r.id&&!(CALL.doc.joined||[]).some(e=>e!==ME)) endCall('missed'); },45000);
   }catch(e){ local.getTracks().forEach(t=>t.stop()); err(e); }
 }
@@ -2693,6 +2701,150 @@ function vAI(){
   if($('#aiGo')){ const ask=q=>{ q=String(q||'').trim(); if(!q) return; aiLog.unshift({q,a:aiAsk(q)}); aiLog=aiLog.slice(0,12); vAI(); };
     $('#aiGo').onclick=()=>ask($('#aiQ').value); $('#aiQ').onkeydown=e=>{ if(e.key==='Enter') ask($('#aiQ').value); };
     document.querySelectorAll('[data-aex]').forEach(c=>c.onclick=()=>ask(c.dataset.aex)); }
+}
+
+/* ---------- v21: web push (notifications while the app is closed) + install ---------- */
+const PUSH_SW='sw.js';
+let PUSH_ON=false, pushReg=null, pushDefer=null, pushBusy=false; const pushJwt={};
+const pushCfg=()=>S.cfg.push||{};
+const pushOK=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&!!(window.crypto&&crypto.subtle);
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const pTe=new TextEncoder();
+const pB64=buf=>{ const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return btoa(s); };
+const pB64u=buf=>pB64(buf).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const pUb64=s=>{ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); };
+const pCat=(...a)=>{ const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0)); let p=0; for(const x of a){ o.set(x,p); p+=x.length; } return o; };
+async function pHkdf(salt,ikm,info,len){ const k=await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},k,len*8)); }
+/* RFC 8291 (aes128gcm) payload encryption for one subscription {p: p256dh, a: auth} */
+async function pushEncrypt(sub,plain){
+  const ua=pUb64(sub.p), auth=pUb64(sub.a);
+  const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const as=new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey));
+  const uaKey=await crypto.subtle.importKey('raw',ua,{name:'ECDH',namedCurve:'P-256'},false,[]);
+  const ecdh=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:uaKey},kp.privateKey,256));
+  const ikm=await pHkdf(auth,ecdh,pCat(pTe.encode('WebPush: info\0'),ua,as),32);
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const cek=await pHkdf(salt,ikm,pTe.encode('Content-Encoding: aes128gcm\0'),16);
+  const nonce=await pHkdf(salt,ikm,pTe.encode('Content-Encoding: nonce\0'),12);
+  const key=await crypto.subtle.importKey('raw',cek,'AES-GCM',false,['encrypt']);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},key,pCat(plain,new Uint8Array([2]))));
+  return pCat(salt,new Uint8Array([0,0,16,0]),new Uint8Array([as.length]),as,ct);
+}
+/* VAPID (RFC 8292) authorization header, cached per push service */
+async function vapidAuth(endpoint){
+  const c=pushCfg(), aud=new URL(endpoint).origin, now=Math.floor(Date.now()/1000);
+  let j=pushJwt[aud];
+  if(!j||j.exp<now+900||j.pub!==c.pub){
+    const key=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:c.jwk.x,y:c.jwk.y,d:c.jwk.d,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+    const exp=now+12*3600, head=pB64u(pTe.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))), body=pB64u(pTe.encode(JSON.stringify({aud,exp,sub:'https://egyfilter.com'})));
+    const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,pTe.encode(head+'.'+body));
+    j=pushJwt[aud]={exp,pub:c.pub,t:head+'.'+body+'.'+pB64u(sig)};
+  }
+  return 'vapid t='+j.t+', k='+c.pub;
+}
+/* the sending keys are made once, by the first admin who opens the app (checked on the server so they are never replaced) */
+async function pushKeys(){
+  if(!isA()||!pushOK()) return;
+  const ref=doc(db,'settings','push');
+  const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const pub=pB64u(await crypto.subtle.exportKey('raw',kp.publicKey)), jwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  await runTransaction(db,async tx=>{ const s=await tx.get(ref); if(s.exists()&&s.data().pub) return; tx.set(ref,{pub,jwk:{x:jwk.x,y:jwk.y,d:jwk.d},ts:Date.now(),by:ME},{merge:true}); });
+}
+function devLabel(){ const u=navigator.userAgent; const os=/iPhone/.test(u)?'آيفون':/iPad/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'آيباد':/Android/.test(u)?'أندرويد':/Mac/.test(u)?'ماك':/Windows/.test(u)?'ويندوز':'جهاز';
+  const br=/Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung':/Firefox\//.test(u)?'Firefox':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':''; return os+(br?' · '+br:'')+(isStandalone()?' (متثبت)':''); }
+async function pushSubId(ep){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',pTe.encode(ep))); let s=''; for(let i=0;i<8;i++) s+=h[i].toString(16).padStart(2,'0'); return 's'+s; }
+/* subscribe this device (ask=true only from a button press) and save it under push/{me} */
+async function pushSub(ask){
+  if(!('Notification' in window)) return 'no';
+  if(Notification.permission==='default'){ if(!ask) return 'default'; try{ await Notification.requestPermission(); }catch(e){} }
+  if(Notification.permission!=='granted') return Notification.permission;
+  if(!pushOK()) return 'no';
+  const c=pushCfg(); if(!c.pub) return 'nokey';
+  if(pushBusy) return 'busy'; pushBusy=true;
+  try{
+    const reg=pushReg||(pushReg=await navigator.serviceWorker.register(PUSH_SW)); await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(sub){ const k=sub.options&&sub.options.applicationServerKey; if(k&&pB64u(k)!==c.pub){ try{ await sub.unsubscribe(); }catch(e){} sub=null; } }
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pUb64(c.pub)});
+    const j=sub.toJSON(), id=await pushSubId(j.endpoint), old=((S.push.get(ME)||{}).subs||{})[id];
+    PUSH_ON=true; window._pushId=id;
+    if(!old||old.e!==j.endpoint||old.p!==j.keys.p256dh||Date.now()-(old.ts||0)>3*864e5)
+      await setDoc(doc(db,'push',ME),{subs:{[id]:{e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,d:devLabel(),ts:Date.now()}},upd:Date.now()},{merge:true});
+    return 'on';
+  }catch(e){ console.warn('push sub',e); return 'err:'+(e.message||e); }
+  finally{ pushBusy=false; drawPushBar(); }
+}
+/* send a notification to people's devices: n={t title,b body,g tag,u tab to open,k kind,f force show,ttl,self} */
+async function pushTo(emails,n){
+  try{
+    const c=pushCfg(); if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off'};
+    const to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self));
+    const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',f:n.f?1:0,ts:Date.now()}));
+    const list=[], meta=[];
+    for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
+      for(const [id,s] of Object.entries(subs)){ if(!s||!s.e||Date.now()-(s.ts||0)>60*864e5) continue;
+        try{ list.push({e:s.e,a:await vapidAuth(s.e),b:pB64(await pushEncrypt(s,pl)),ttl:n.ttl||86400,u:'high'}); meta.push([e,id]); }catch(x){ console.warn('push enc',x); } } }
+    if(!list.length) return {sent:0,st:[]};
+    const r=await fetch(c.relay,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({list})});
+    const j=await r.json().catch(()=>({}));
+    (j.st||[]).forEach((st,i)=>{ if((st===404||st===410)&&meta[i]&&(meta[i][0]===ME||isA())) updateDoc(doc(db,'push',meta[i][0]),{['subs.'+meta[i][1]]:deleteField()}).catch(()=>{}); });
+    return {sent:list.length,st:j.st||[],err:j.err};
+  }catch(e){ console.warn('push',e); return {err:String(e.message||e)}; }
+}
+const pushAdmins=()=>[...S.users.values()].filter(u=>u.active!==false&&u.role==='admin').map(u=>u.id);
+const pushOffice=()=>[...S.users.values()].filter(u=>u.active!==false&&(u.role==='admin'||u.role==='sales')).map(u=>u.id);
+function pushState(){ if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(Notification.permission==='denied') return 'denied'; if(Notification.permission==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
+function drawPushBar(){
+  const el=$('#pushBar'); if(!el) return;
+  const st=pushState(), snooze=+(localStorage.getItem('pushSnooze')||0)>Date.now(); let h='';
+  if(!snooze){
+    if(st==='ask') h=`<span class="grow">🔔 فعّل الإشعارات على الجهاز ده عشان توصلك الرسايل والمهام حتى والتطبيق مقفول.</span><button class="o s" id="pbOn">فعّل</button>`;
+    else if(st==='ios') h=`<span class="grow">📲 على الآيفون: دوس زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الأيقونة عشان تفعّل الإشعارات.</span>`;
+    else if(pushDefer&&!isStandalone()) h=`<span class="grow">📲 ثبّت التطبيق على الجهاز عشان يفتح زي أي تطبيق.</span><button class="o s" id="pbIn">ثبّت</button>`;
+  }
+  el.innerHTML=h?`<div class="row" style="background:#FFF6E5;border-bottom:1px solid var(--line);padding:8px 12px;font-size:13px">${h}<button class="l s" id="pbX">✕</button></div>`:'';
+  if($('#pbOn')) $('#pbOn').onclick=async()=>{ const r=await pushSub(true); pushToastState(r); };
+  if($('#pbIn')) $('#pbIn').onclick=pushInstall;
+  if($('#pbX')) $('#pbX').onclick=()=>{ localStorage.setItem('pushSnooze',String(Date.now()+3*864e5)); drawPushBar(); };
+  const b=$('#pb'); if(b) b.textContent=st==='on'?'🔔':'🔕';
+}
+function pushToastState(r){ toast(r==='on'?'✅ الإشعارات اتفعلت على الجهاز ده':r==='denied'?'المتصفح رافض الإشعارات. اسمح بيها من إعدادات الموقع (علامة القفل جنب اللينك)':r==='nokey'?'الإشعارات لسه بتتجهز. جرب تاني بعد دقيقة':r==='no'?'المتصفح ده مش بيدعم الإشعارات':r==='default'?'لازم توافق على الإشعارات من المتصفح':String(r).startsWith('err')?'مقدرتش أفعّل الإشعارات: '+String(r).slice(4):'',6000); }
+async function pushInstall(){ if(!pushDefer) return; try{ pushDefer.prompt(); await pushDefer.userChoice; }catch(e){} pushDefer=null; drawPushBar(); }
+function pushPanel(){
+  if($('#pp_relay')&&document.activeElement===$('#pp_relay')) return;
+  const st=pushState(), c=pushCfg(), mine=Object.entries((S.push.get(ME)||{}).subs||{}).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
+  const ST_={on:'✅ شغالة على الجهاز ده',wait:'⏳ بتتجهز...',ask:'محتاجة تفعيل',denied:'❌ المتصفح رافض الإشعارات (اسمح بيها من علامة القفل جنب اللينك)',ios:'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',no:'المتصفح ده مش بيدعم الإشعارات'};
+  const cnt=e=>Object.keys((S.push.get(e)||{}).subs||{}).length;
+  openM(`<div class="row"><b class="grow">🔔 الإشعارات والتطبيق مقفول</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p>الحالة: <b>${ST_[st]||st}</b></p>
+   <div class="row">${st==='ask'||st==='wait'?'<button class="o" id="pp_on">🔔 فعّل الإشعارات</button>':''}${st==='on'?'<button class="t" id="pp_test">🔔 ابعتلي إشعار تجريبي</button>':''}${pushDefer&&!isStandalone()?'<button class="l" id="pp_in">📲 ثبّت التطبيق</button>':''}</div>
+   <p class="muted">بيوصلك إشعار عند: رسالة جديدة، مكالمة، مهمة جديدة، تغيير مرحلة فاتورتك، والرد على طلباتك. فعّلها على كل جهاز بتستخدمه.</p>
+   <p class="muted">📱 أندرويد: افتح اللينك من Chrome ودوس «ثبّت». آيفون (iOS 16.4 أو أحدث): من Safari دوس المشاركة ثم «إضافة إلى الشاشة الرئيسية» وافتح من الأيقونة وفعّل الإشعارات.</p>
+   <b>أجهزتي المسجلة (${mine.length})</b>
+   ${mine.length?`<table>${mine.map(([id,s])=>`<tr><td>${esc(s.d||'جهاز')}${id===window._pushId?' <span class="pill">الجهاز ده</span>':''}</td><td class="muted">${fmtD(s.ts)}</td><td><button class="l s" data-pdel="${id}">شيل</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش أجهزة لسه.</p>'}
+   ${isA()?`<hr><b>إعدادات المدير</b><label>رابط وسيط الإرسال</label><div class="row"><input id="pp_relay" class="grow" dir="ltr" value="${esc(c.relay||'')}" placeholder="https://script.google.com/macros/s/.../exec"><button class="o s" id="pp_save">حفظ</button></div>
+     <p class="muted">${c.pub?'مفاتيح الإرسال جاهزة ✅':'مفاتيح الإرسال لسه متعملتش'} · ${c.relay?'الوسيط متسجل ✅':'الوسيط لسه متسجلش'}</p>
+     <table><tr><th>الموظف</th><th>أجهزة عليها إشعارات</th></tr>${[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<tr><td>${esc(u.name)}</td><td>${cnt(u.id)||'<span class="muted">لسه مفعّلش</span>'}</td></tr>`).join('')}</table>`:''}`);
+  window._mRefresh=pushPanel;
+  if($('#pp_on')) $('#pp_on').onclick=async()=>{ const r=await pushSub(true); pushToastState(r); pushPanel(); };
+  if($('#pp_in')) $('#pp_in').onclick=pushInstall;
+  if($('#pp_test')) $('#pp_test').onclick=async()=>{ $('#pp_test').disabled=true; const r=await pushTo([ME],{t:'🔔 إشعار تجريبي',b:'الإشعارات شغالة على الجهاز ده',g:'test',u:'home',k:'test',f:1,self:1});
+    const ok=(r.st||[]).filter(x=>x>=200&&x<300).length; toast(r.err==='off'?'الوسيط لسه متسجلش عند المدير':r.err?'فشل الإرسال: '+r.err:ok?`اتبعت لـ ${ok} جهاز. المفروض يظهرلك دلوقتي`:'مفيش جهاز استلم ('+(r.st||[]).join(',')+')',7000); if($('#pp_test')) $('#pp_test').disabled=false; };
+  document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'push',ME),{['subs.'+b.dataset.pdel]:deleteField()}); if(b.dataset.pdel===window._pushId){ PUSH_ON=false; try{ const s=await pushReg.pushManager.getSubscription(); if(s) await s.unsubscribe(); }catch(e){} } }catch(e){err(e)} });
+  if($('#pp_save')) $('#pp_save').onclick=async()=>{ const v=$('#pp_relay').value.trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)&&!/^https:\/\/[\w.-]+\//.test(v)) return toast('الرابط مش مظبوط'); try{ await setDoc(doc(db,'settings','push'),{relay:v},{merge:true}); toast('اتحفظ'); }catch(e){err(e)} };
+}
+function pushInit(){
+  unsubs.push(onSnapshot(collection(db,'push'),s=>{ s.docChanges().forEach(c=>c.type==='removed'?S.push.delete(c.doc.id):S.push.set(c.doc.id,c.doc.data())); drawPushBar(); if($('#pp_relay')||$('#pp_test')||$('#pp_on')) { if(window._mRefresh===pushPanel&&document.activeElement?.id!=='pp_relay') pushPanel(); } },()=>{}));
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); pushDefer=e; drawPushBar(); });
+  if(pushOK()){
+    navigator.serviceWorker.register(PUSH_SW).then(r=>{pushReg=r}).catch(()=>{});
+    navigator.serviceWorker.addEventListener('message',e=>{ const d=e.data||{};
+      if(d.go){ if(d.chat&&S.chats.has(d.chat)) chatOpen=d.chat; go(d.go); }
+      if(d.push&&d.push.k!=='chat'&&d.push.k!=='call'){ toast(d.push.t+(d.push.b?' · '+d.push.b:''),7000); chatBeep(); } });
+  }
+  const tick=async()=>{ try{ if(isA()&&!pushCfg().pub) await pushKeys(); }catch(e){} try{ if(!PUSH_ON&&pushOK()&&Notification.permission==='granted'&&pushCfg().pub) await pushSub(false); }catch(e){} drawPushBar(); };
+  setTimeout(tick,5000); setInterval(()=>{ if(!PUSH_ON) tick(); },60000);
 }
 
 /* ---------- tracking ---------- */
