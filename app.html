@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="30">
+<meta name="build" content="31">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=30; let updSeen=0, updLast=0;
+const BUILD=31; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3313,18 +3313,68 @@ async function plPin(rep,day){
   if(!list.length) return toast('اليوم ده مفيهوش عملاء متسجلين (متوقعين بس)',4000);
   try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:false}); log('تثبيت يوم في خطة الزيارات',uname(rep),date); planDay(id); }catch(e){err(e)}
 }
+
+/* ---------- v31: approve month plan + rep performance report ---------- */
+function apprCard(rep,mm,rep0){
+  if(rep0||!isA()||!rep) return '';
+  const mine=[...S.plans.values()].filter(p=>p.rep===rep&&String(p.date).startsWith(mm));
+  const sent=mine.filter(p=>p.sent).length, appr=mine.filter(p=>p.appr).length;
+  return `<div class="card"><div class="row"><b class="grow">✅ اعتماد الخطة</b><button class="o" id="pl_appr">اعتمد خطة ${esc(uname(rep))} لشهر ${esc(mm)} وابعتها لخط السير</button></div>
+   <p class="muted">بيثبّت كل الأيام الجاية من الخطة ويبعتها لخط سير المندوب، كل يوم في تاريخه. الأيام اللي فاتت مش بتتبعت. ${sent?`دلوقتي مبعوت ${sent} يوم${appr?` (معتمد منهم ${appr})`:''} من الشهر ده.`:'لسه مفيش أيام مبعوتة من الشهر ده.'}</p></div>`;
+}
+async function approveMonth(rep,mm){
+  if(!isA()) return; if(!trkOf(rep)) return toast('المندوب ده مش مربوط بحساب تتبع. اربطه من الإعدادات ← المستخدمين.',5000);
+  const [y,m]=mm.split('-').map(Number), Pn=buildPlan(rep,y,m-1), t=today();
+  const days=[...new Set(Pn.rows.map(r=>r.day))].sort((a,b)=>a-b); let ok=0,pts=0,noLL=0,empty=0,old=0;
+  toast('بنعتمد الخطة وبنبعتها...',4000);
+  for(const d of days){ const date=isoN(d); if(date<t){old++;continue;} const id=rep+'_'+date, ex=S.plans.get(id); if(ex?.sent){continue;}
+    const g=Pn.rows.filter(r=>r.day===d);
+    const list=g.flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||'',cls:({'نشط':'act','غير نشط':'inact'})[c.cls]||'new'})));
+    if(!list.length){empty++;continue;}
+    try{ const p={id,rep,date,list,by:ME,ts:Date.now(),sent:false,appr:{by:ME,ts:Date.now()}}; await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:p.ts,sent:false,appr:p.appr});
+      const r=await sendPlan(p,true); if(r?.err) return toast('وقفت عند '+date+'، جرب تاني.',5000); pts+=r.n; noLL+=r.noLL; ok++; }catch(e){ return err(e); } }
+  log('اعتماد خطة شهر',uname(rep),mm+' · '+ok+' يوم · '+pts+' زيارة');
+  toast(`اتعتمدت. اتبعت ${ok} يوم (${pts} زيارة).${noLL?` ${noLL} عميل من غير لوكيشن ما اتبعتوش.`:''}${empty?` ${empty} يوم من غير عملاء متسجلين.`:''}`,9000); vPlan();
+}
+async function perfPts(repId,from,to){ const trk=trkOf(repId), pts={}; if(trk){ try{ const s=await getDocs(query(collection(db,'reps',trk,'points'),where('date','>=',from),where('date','<=',to))); s.docs.forEach(d=>{const x=d.data(); if(x.cid) pts[x.date+'|'+x.cid]=x;}); }catch(e){} } return pts; }
+function perfCalc(repId,from,to,pts){ const t=today(), rows=[];
+  for(const p of S.plans.values()){ if(p.rep!==repId||!p.sent||p.date<from||p.date>to||p.date>t) continue; for(const x of p.list||[]){ const q=pts[p.date+'|'+x.cid]; rows.push({date:p.date,cid:x.cid,name:x.name,area:x.area||'',phone:x.phone||'',cls:x.cls,s:q?q.status:'none'}); } }
+  const R={rows,planned:0,visited:0,sold:0,closed:0,missed:0,pending:0};
+  for(const r of rows){ if(['arrived','sold','nosale'].includes(r.s)){R.visited++;R.planned++;r.k='v';if(r.s==='sold')R.sold++;}
+    else if(r.s==='closed'){R.closed++;R.planned++;r.k='c';}
+    else if(r.date===t){R.pending++;r.k='p';}
+    else {R.missed++;R.planned++;r.k='m';} }
+  R.adh=R.planned?Math.round(R.visited/R.planned*100):0; R.lost=R.missed+R.closed; return R; }
+function perfHead(rep0,reps){ return `<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"></div></div><div id="plPerf" class="card muted">بنحسب الأداء...</div>`; }
+async function perfFill(){
+  const box=document.getElementById('plPerf'); if(!box) return; const rep0=P.role==='rep', mm=plMonth, from=mm+'-01', to=mm+'-31';
+  const repId=rep0?ME:plRep; const pts=await perfPts(repId,from,to); const R=perfCalc(repId,from,to,pts);
+  const kp=(v,l,c)=>`<div class="card" style="flex:1;min-width:96px;text-align:center"><b class="num" style="font-size:22px;color:${c||'inherit'}">${v}</b><div class="muted">${l}</div></div>`;
+  const by={}; R.rows.forEach(r=>{const d=by[r.date]=by[r.date]||{n:0,v:0,s:0,l:0,p:0}; d.n++; if(r.k==='v')d.v++; if(r.s==='sold')d.s++; if(r.k==='m'||r.k==='c')d.l++; if(r.k==='p')d.p++;});
+  const lost=R.rows.filter(r=>r.k==='m'||r.k==='c').sort((a,b)=>b.date.localeCompare(a.date));
+  let all='';
+  if(!rep0&&isA()){ const reps=planRepUsers(); const out=[]; for(const u of reps){ const rr=perfCalc(u.id,from,to,await perfPts(u.id,from,to)); if(rr.rows.length) out.push([u,rr]); }
+    all=out.length?`<div class="card"><b>مقارنة المناديب</b><table class="plx"><tr><th>المندوب</th><th>مخطط</th><th>اتزار</th><th>باع</th><th>اتفوّت</th><th>مقفول</th><th>الالتزام</th></tr>${out.map(([u,r])=>`<tr><td>${esc(u.name)}</td><td>${r.planned}</td><td>${r.visited}</td><td>${r.sold}</td><td>${r.missed}</td><td>${r.closed}</td><td><b>${r.adh}%</b></td></tr>`).join('')}</table></div>`:''; }
+  const cl={act:'نشط',inact:'مش نشط',new:'متوقع'};
+  const el=document.getElementById('plPerf'); if(!el) return; el.className='';
+  el.innerHTML=`<div class="row">${kp(R.planned,'زيارات مخططة (لحد النهارده)')}${kp(R.visited,'اتزارت','var(--t)')}${kp(R.sold,'باع فيها')}${kp(R.missed,'ما اتزارتش (اتفوّتت)',R.missed?'var(--r)':'')}${kp(R.closed,'لقاه مقفول')}${kp(R.adh+'%','الالتزام بالجدول',R.adh>=80?'var(--t)':R.adh>=50?'#b8923c':'var(--r)')}</div>
+   ${R.pending?`<p class="muted">فيه ${R.pending} زيارة لسه النهارده ولسه مش محسوبة.</p>`:''}
+   ${R.rows.length?'':'<p class="muted">مفيش زيارات اتبعتت لخط السير في الشهر ده لسه. اعتمد الخطة الأول من تاب الخطة.</p>'}
+   <div class="card"><b>كل يوم</b><table class="plx"><tr><th>اليوم</th><th>مخطط</th><th>اتزار</th><th>باع</th><th>فاتته</th></tr>${Object.keys(by).sort().map(d=>{const x=by[d];return `<tr><td>${esc(d)}</td><td>${x.n}</td><td>${x.v}</td><td>${x.s}</td><td>${x.p?'لسه':x.l?`<span class="pl-r">${x.l}</span>`:'0'}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">—</td></tr>'}</table></div>
+   <div class="card"><b>العملاء اللي الفرصة فاتت معاهم (${lost.length})</b><table class="plx"><tr><th>اليوم</th><th>العميل</th><th>المنطقة</th><th>التصنيف</th><th>السبب</th></tr>${lost.slice(0,200).map(r=>`<tr><td>${esc(r.date)}</td><td><b>${esc(r.name)}</b><br><span class="muted">${esc(r.phone)}</span></td><td>${esc(r.area)}</td><td>${cl[r.cls]||''}</td><td>${r.k==='c'?'لقاه مقفول':r.s==='postponed'?'اتأجلت':'ما اتزارش'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش 👌</td></tr>'}</table></div>${all}`;
+}
 function vPlan(){
   plCss(); plPrep(); plMonth=plMonth||today().slice(0,7);
   const reps=planRepUsers(), adm=can('admin','sales'), rep0=P.role==='rep';
   if(rep0) plRep=ME; else if(!plRep||!S.users.get(plRep)) plRep=(reps[0]||{}).id||'';
   if(!isA()&&['areas','reps','set'].includes(plTab)) plTab='plan';
   if(rep0&&plTab==='all') plTab='plan';
-  const tabs=[['plan','🗓️ الخطة']]; if(adm&&!rep0) tabs.push(['all','📋 الخطة الكلية']); if(isA()) tabs.push(['areas','📍 المناطق'],['reps','👤 المناديب'],['set','⚙️ الإعدادات']);
+  const tabs=[['plan','🗓️ الخطة']]; if(adm||rep0) tabs.push(['perf','📊 الأداء']); if(adm&&!rep0) tabs.push(['all','📋 الخطة الكلية']); if(isA()) tabs.push(['areas','📍 المناطق'],['reps','👤 المناديب'],['set','⚙️ الإعدادات']);
   let body='';
-  if(plTab==='areas') body=plAreasHtml(); else if(plTab==='reps') body=plRepsHtml(); else if(plTab==='set') body=plSetHtml(); else if(plTab==='all') body=plAllHtml();
+  if(plTab==='areas') body=plAreasHtml(); else if(plTab==='reps') body=plRepsHtml(); else if(plTab==='set') body=plSetHtml(); else if(plTab==='all') body=plAllHtml(); else if(plTab==='perf') body=perfHead(rep0,reps);
   else{
     const [y,m]=plMonth.split('-').map(Number), Pn=plLast=buildPlan(plRep,y,m-1), o=plParts(Pn), rep=plRepU(plRep);
-    body=`<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span><button class="l s" id="pl_prn">🖨️ طباعة</button></div></div>
+    body=apprCard(plRep,plMonth,rep0)+`<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span><button class="l s" id="pl_prn">🖨️ طباعة</button></div></div>
      <div class="row">${o.stats}</div>${o.warn?`<div class="card">${o.warn}</div>`:''}<div class="card">${o.free}</div>
      <div class="card"><b>أيام الشهر</b><p>${o.low}</p><p class="muted">دوس على المنطقة تشوف أسماء العملاء.</p><div class="pl-days">${o.days}</div></div>
      <div class="card"><b>العملاء المتعاملين في كل منطقة</b>${plActHtml(Pn,rep)}</div>
@@ -3341,6 +3391,8 @@ function plWire(){
   document.querySelectorAll('.pl-det[data-a]').forEach(d=>d.ontoggle=()=>{d.open?plOpenA.add(d.dataset.a):plOpenA.delete(d.dataset.a)});
   document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>plPin(plRep,+b.dataset.pin));
   q('#pl_prn',b=>b.onclick=()=>{ const rep=plRepU(plRep); if(!rep||!plLast) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة'); w.document.write(plPrintHtml(plLast,rep,plMonth)); w.document.close(); });
+  q('#pl_appr',b=>b.onclick=()=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني للاعتماد'; return; } b.disabled=true; approveMonth(plRep,plMonth); });
+  if(plTab==='perf') perfFill();
   if(plTab==='areas') plWireAreas(); if(plTab==='reps') plWireReps(); if(plTab==='set') plWireSet();
 }
 function plWireAreas(){
@@ -3387,16 +3439,16 @@ function plWireSet(){
 }
 
 function routeOrder(pts){ if(pts.length<3) return pts; const out=[pts[0]], rest=pts.slice(1); while(rest.length){ const l=out[out.length-1]; let bi=0,bd=1e18; rest.forEach((p,i)=>{const d=(p.lat-l.lat)**2+(p.lng-l.lng)**2; if(d<bd){bd=d;bi=i;}}); out.push(rest.splice(bi,1)[0]); } return out; }
-async function sendPlan(p){
-  const trk=trkOf(p.rep); if(!trk) return toast('المندوب ده مش مربوط بحساب تتبع. اربطه من الإعدادات ← المستخدمين.',5000);
+async function sendPlan(p,q){
+  const trk=trkOf(p.rep); if(!trk) return q?{n:0,noLL:0,err:1}:toast('المندوب ده مش مربوط بحساب تتبع. اربطه من الإعدادات ← المستخدمين.',5000);
   const withLL=[], noLL=[]; for(const x of p.list||[]){ const c=S.custs.get(x.cid)||{}; const ll=parseLL(c.loc); ll?withLL.push({...x,...ll,addr:c.addr||c.area||''}):noLL.push(x.name); }
-  if(!withLL.length) return toast('مفيش ولا عميل في اليوم ده عنده لوكيشن فيه إحداثيات.',5000);
+  if(!withLL.length) return q?{n:0,noLL:noLL.length}:toast('مفيش ولا عميل في اليوم ده عنده لوكيشن فيه إحداثيات.',5000);
   try{ const ex=await getDocs(query(collection(db,'reps',trk,'points'),where('date','==',p.date))); let seq=ex.docs.reduce((m,d)=>Math.max(m,d.data().seq||0),0);
     const have=new Set(ex.docs.map(d=>d.data().cid).filter(Boolean)); const b=writeBatch(db); const ids=[];
     for(const x of routeOrder(withLL)){ if(have.has(x.cid)) continue; const r=doc(collection(db,'reps',trk,'points')); ids.push(r.id);
       b.set(r,{name:x.name,addr:x.addr,phone:x.phone||'',note:'خطة الزيارات',date:p.date,lat:x.lat,lng:x.lng,seq:++seq,status:'pending',statusTs:0,repNote:'',created:Date.now(),cid:x.cid}); }
     b.update(doc(db,'plans',p.id),{sent:true,sentAt:Date.now(),sentBy:ME}); await b.commit(); log('إرسال خطة لخط السير',uname(p.rep),p.date+' · '+ids.length);
-    toast(`اتبعت ${ids.length} زيارة لخط سير المندوب${noLL.length?`. ${noLL.length} عميل من غير لوكيشن: ${noLL.slice(0,4).join('، ')}`:''}`,7000); }catch(e){err(e)}
+    if(q) return {n:ids.length,noLL:noLL.length}; toast(`اتبعت ${ids.length} زيارة لخط سير المندوب${noLL.length?`. ${noLL.length} عميل من غير لوكيشن: ${noLL.slice(0,4).join('، ')}`:''}`,7000); }catch(e){err(e); if(q) return {n:0,noLL:0,err:1}}
 }
 const PST={pending:'⏳ لسه',arrived:'📍 وصل',sold:'✅ باع',nosale:'❌ مباعش',closed:'🔒 مقفول',postponed:'↪️ اتأجل'};
 async function planDay(id){
