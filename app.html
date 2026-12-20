@@ -111,7 +111,7 @@ const isA=()=>P?.role==='admin';
 const can=(...r)=>r.includes(P?.role);
 const uname=e=>S.users.get(e)?.name||e?.split('@')[0]||'';
 function openM(h){$('#mbox').innerHTML=h;$('#modal').style.display='block';$('#modal').scrollTop=0}
-function closeM(){$('#modal').style.display='none';$('#mbox').innerHTML=''}
+function closeM(){$('#modal').style.display='none';$('#mbox').innerHTML='';window._mRefresh=null;if(P&&$('#main'))render();}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
 window.closeM=closeM;
 
