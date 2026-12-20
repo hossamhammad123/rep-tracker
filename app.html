@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="25">
+<meta name="build" content="26">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -74,8 +74,9 @@ th{color:var(--g);font-weight:600;font-size:13px}
 .res{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 .res div{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .res div:hover{background:var(--bg)}
-.bar{display:flex;gap:2px;margin:8px 0 4px}
-.bar i{flex:1;height:7px;border-radius:4px;background:#E4E0D5}
+.bar{display:flex;gap:2px;margin:8px 0 4px;position:relative}
+.bar i{flex:1;height:20px;border-radius:5px;background:#E4E0D5}
+.bar .bl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,33,61,.78);color:#fff;font-size:12px;font-weight:800;line-height:16px;padding:0 9px;border-radius:9px;pointer-events:none;white-space:nowrap}
 .bar i.d{background:var(--t)}.bar i.c{background:var(--o)}.bar i.x{background:var(--r)}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
 .steps span{font-size:12px;padding:3px 8px;border-radius:10px;background:#EEE;color:var(--g)}
@@ -157,7 +158,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=25; let updSeen=0, updLast=0;
+const BUILD=26; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -283,7 +284,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
   unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>S.cnt[d.id]=+d.data().n||0);refresh('cnt')},()=>{}));
-  setTimeout(promoNotify,8000); pushInit();
+  setTimeout(promoNotify,8000); pushInit(); locGuard();
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
 }
@@ -311,8 +312,8 @@ const ordLbl=o=>o.type==='estimate'?'عرض سعر Q'+o.no:'فاتورة #'+o.no
 function barHTML(o){
   if(o.type==='estimate') return o.declined?`<span class="pill" style="background:#FDE;color:#a00">العميل رفض</span>`:`<span class="pill">⏳ عرض سعر · مستني موافقة العميل</span>`;
   const st=stepsOf(o), idx=st.indexOf(o.status);
-  if(o.status==='cancelled') return `<div class="bar">${st.map(()=>'<i class="x"></i>').join('')}</div><span class="pill" style="background:#FDE;color:#a00">ملغية</span>`;
-  return `<div class="bar">${st.map((k,i)=>`<i class="${i<idx?'d':i===idx?'c':''}"></i>`).join('')}</div>`;
+  if(o.status==='cancelled') return `<div class="bar">${st.map(()=>'<i class="x"></i>').join('')}<span class="bl">ملغية</span></div>`;
+  return `<div class="bar">${st.map((k,i)=>`<i class="${i<idx?'d':i===idx?'c':''}"></i>`).join('')}<span class="bl">${ST[o.status]||''}${idx>=0?` · ${idx+1}/${st.length}`:''}</span></div>`;
 }
 function stepsHTML(o){
   const st=stepsOf(o), idx=st.indexOf(o.status);
@@ -430,13 +431,13 @@ function vOrders(){
 }
 
 /* ---------------- NEW / EDIT ORDER ---------------- */
-function newDraft(){ return {id:null,type:'invoice',customerId:'',lines:[],note:'',pay:'cash',rep:P.role==='rep'?ME:'',discType:'amt',discVal:0}; }
+function newDraft(){ return {id:null,type:P.role==='rep'?'estimate':'invoice',customerId:'',lines:[],note:'',pay:'cash',rep:P.role==='rep'?ME:'',discType:'amt',discVal:0}; }
 function vNew(){
   if(!draft) draft=newDraft();
   const c=S.custs.get(draft.customerId);
   const reps=[...S.users.values()].filter(u=>u.active!==false&&['rep','sales','admin'].includes(u.role));
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">${draft.id?`تعديل ${draft.type==='estimate'?'عرض سعر':'فاتورة'} #${draft.no}`:'طلب جديد'}</b>
-    ${draft.id?'':`<select id="dtype" style="width:auto"><option value="invoice">فاتورة</option><option value="estimate">عرض سعر</option></select>`}
+    ${draft.id?'':P.role==='rep'?`<span class="pill">عرض سعر</span>`:`<select id="dtype" style="width:auto"><option value="invoice">فاتورة</option><option value="estimate">عرض سعر</option></select>`}
     ${draft.id?'<button class="l s" id="dcancel">إلغاء التعديل</button>':''}</div>
    <label>العميل</label>
    ${c?`<div class="row"><b class="grow">${esc(c.name)} <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}</span></b><button class="l s" id="chc">تغيير</button></div>
@@ -526,6 +527,7 @@ async function saveDraft(){
   const btn=$('#dsave'); btn.disabled=true;
   try{
     const total=draftTotal();
+    if(P.role==='rep'&&!draft.id) draft.type='estimate';
     const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{})})),
       discount:Math.round((draftGross()-total)*100)/100,discType:lineDisc()?'lines':draft.discType,discVal:lineDisc()?0:(+draft.discVal||0),discPct:draftGross()?Math.round((draftGross()-total)/draftGross()*1000)/10:0,total,pay:draft.pay,note:draft.note||'',rep:draft.rep||''};
     if(draft.type==='invoice'&&draft.pay==='credit'){ const r=instRows();
@@ -554,6 +556,25 @@ async function saveDraft(){
 }
 
 /* ---------------- ORDER MODAL ---------------- */
+let LG={ok:false,busy:false,off:false,err:0,t:0};
+function locGate(msg,retry){ let g=$('#locGate'); if(!g){ g=document.createElement('div'); g.id='locGate'; g.style.cssText='position:fixed;inset:0;z-index:120;background:#14213D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px'; document.body.appendChild(g); }
+  g.innerHTML=`<div style="font-size:54px">📍</div><h2 style="margin:0">لازم تشغّل اللوكيشن</h2><div style="max-width:340px;line-height:1.7">${msg}</div>${retry?'<button class="o" id="lgRetry" style="font-size:17px;padding:12px 26px">🔄 شغّلته، كمّل</button>':'<div>⏳</div>'}<div class="muted" style="color:#9fb0d0;font-size:12px;max-width:320px">التطبيق مش هيشتغل لحد ما اللوكيشن يتفتح، وده عشان خط سيرك وزياراتك.</div>`;
+  const b=$('#lgRetry'); if(b) b.onclick=()=>locCheck(true); }
+function locOpen(){ const g=$('#locGate'); if(g) g.remove(); }
+function locCheck(force){
+  if(!P||P.role!=='rep') return locOpen(); if(LG.busy) return; if(!navigator.geolocation){ return locGate('المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.',false); }
+  LG.busy=true; if(!LG.ok||force) locGate('بنتأكد من اللوكيشن...',false);
+  navigator.geolocation.getCurrentPosition(pos=>{ LG.busy=false; LG.ok=true; LG.err=0; LG.t=Date.now(); LG.pos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0),ts:Date.now()}; if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } locOpen(); },
+    e=>{ LG.busy=false; LG.ok=false; LG.err=e.code||0; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+      if(!LG.off){ LG.off=true; log('اللوكيشن مقفول عند المندوب','',e.code===1?'الإذن مرفوض':e.code===2?'الـ GPS مقفول':'مفيش إشارة'); }
+      const how=e.code===1?(ios?'من إعدادات الآيفون: الخصوصية ← خدمات الموقع ← Safari (أو التطبيق) ← «أثناء استخدام التطبيق».':'دوس على القفل 🔒 جنب اللينك ← الأذونات ← الموقع ← سماح، وبعدين شغّل الـ GPS من الموبايل.'):e.code===2?'شغّل الـ GPS (خدمات الموقع) من إعدادات الموبايل.':'مش قادر أحدد مكانك. اطلع مكان مفتوح أو شغّل الـ GPS وجرّب تاني.';
+      locGate((e.code===1?'إذن الموقع مرفوض للتطبيق.':e.code===2?'الـ GPS مقفول.':'مفيش إشارة موقع.')+'<br>'+how,true); },
+    {enableHighAccuracy:false,timeout:12000,maximumAge:force?0:25000});
+}
+function locGuard(){ if(!P||P.role!=='rep'||window._lgOn) return; window._lgOn=true; locCheck(true);
+  setInterval(()=>locCheck(false),20000);
+  const back=()=>{ if(!document.hidden) locCheck(true); }; document.addEventListener('visibilitychange',back); window.addEventListener('focus',back); window.addEventListener('online',back);
+  try{ navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{ r.onchange=()=>locCheck(true); }).catch(()=>{}); }catch(e){} }
 function log(a,ref,d=''){ addDoc(collection(db,'audit'),{a,ref:String(ref||''),d:String(d).slice(0,240),by:ME,ts:Date.now()}).catch(()=>{}); }
 function instDue(o){ // installments with unpaid part, cumulative coverage by payments + returns
   let pool=paidOf(o)+retOf(o); return (o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{const cov=Math.min(+x.a||0,Math.max(0,pool)); pool-=cov; return {...x,left:(+x.a||0)-cov};});
@@ -1812,7 +1833,7 @@ function sidePop(c){
   let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); }
   const old=box.querySelector(`[data-pop="${CSS.escape(c.id)}"]`); if(old) old.remove();
   const l=c.last||{}; const who=uname(l.by); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=c.id;
-  const body=l.t||(l.k==='img'?'📷 صورة':l.k==='voice'?'🎤 رسالة صوتية':l.k==='call'?'📞 مكالمة':'');
+  const body=l.t||(l.k==='img'?'📷 صورة':l.k==='voice'?'🎤 رسالة صوتية':l.k==='rec'?'🎙️ تسجيل مكالمة':l.k==='call'?'📞 مكالمة':'');
   el.innerHTML=`<div class="chav">${esc((who||'?').charAt(0))}</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(who)}</b><button class="popx" title="قفل">✕</button></div>${c.type!=='dm'?`<div class="muted" style="font-size:12px">${esc(chatTitle(c))}</div>`:''}<div class="popmsg">${esc(body)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
   el.onclick=e=>{ if(e.target.classList.contains('popx')){ el.remove(); return; } el.remove(); openChat(c.id); };
   box.prepend(el); while(box.children.length>4) box.lastChild.remove();
@@ -1923,12 +1944,17 @@ function drawMsgs(){
     h+=`<div class="chm ${mine?'me':''}">${!mine&&c?.type!=='dm'?`<div class="chwho">${esc(uname(m.by))}</div>`:''}
       ${m.k==='img'?`<img src="${esc(m.img)}" class="chimg" data-zoom="${esc(m.id)}">`:''}
       ${m.k==='file'?`<a href="#" class="chfile" data-file="${esc(m.id)}"><span class="fi">${fileIcon(m.name)}</span><span class="fn"><b>${esc(m.name||'ملف')}</b><small>${fileSize(m.size)} · دوس للتحميل ⬇️</small></span></a>`:''}
+      ${m.k==='rec'?`<a href="#" class="chfile" data-rec="${esc(m.id)}"><span class="fi">🎙️</span><span class="fn"><b>تسجيل مكالمة</b><small>${m.dur?Math.floor(m.dur/60)+' د '+(m.dur%60)+' ث · ':''}${fileSize(m.size)} · دوس للسماع ▶️</small></span></a>`:''}
       ${m.k==='voice'?`<audio controls preload="none" src="${esc(m.voice)}"></audio>${m.dur?`<span class="muted" style="font-size:11px"> ${m.dur} ث</span>`:''}`:''}
       ${m.t?`<div class="cht">${esc(m.t).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}</div>`:''}
       <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}</div></div>`;
   }
   box.innerHTML=h||'<p class="muted center" style="padding:30px">ابدأ الكلام 👋</p>';
   box.querySelectorAll('[data-zoom]').forEach(i=>i.onclick=()=>openM(`<div class="row"><span class="grow"></span><button class="l s" onclick="closeM()">✕</button></div><img src="${i.src}" style="width:100%;border-radius:10px">`));
+  box.querySelectorAll('[data-rec]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); const m=chatMsgs.find(x=>x.id===a.dataset.rec); if(!m||a.dataset.busy) return; a.dataset.busy='1';
+    try{ toast('⏳ بيتحمل التسجيل...',60000); const parts=[]; for(let i=0;i<(m.n||1);i++){ const sn=await getDoc(doc(collection(db,'chats',chatOpen,'files'),m.fid+'_'+i)); if(!sn.exists()) throw new Error('التسجيل ناقص'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
+      const url=URL.createObjectURL(new Blob(parts,{type:m.mime||'audio/webm'})); const au=document.createElement('audio'); au.controls=true; au.autoplay=true; au.src=url; au.style.cssText='max-width:260px;display:block;margin-top:6px'; a.replaceWith(au); toast('',1); $('#toast').style.display='none';
+    }catch(x){ err(x); a.dataset.busy=''; } });
   box.querySelectorAll('[data-file]').forEach(a=>a.onclick=e=>{ e.preventDefault(); const m=chatMsgs.find(x=>x.id===a.dataset.file); if(m) getFile(m,chatOpen); });
   if(atEnd||!box._init){ box.scrollTop=box.scrollHeight; box._init=1; }
 }
@@ -2082,7 +2108,7 @@ function ringIn(c){
   RING={id:c.id,c}; ringTone(true);
   if(document.hidden&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification(`${c.video?'📹':'📞'} مكالمة من ${uname(c.by)}`,{body:'افتح التطبيق عشان ترد',tag:'call-'+c.id,requireInteraction:true}); n.onclick=()=>{window.focus();n.close();}; }catch(e){} }
   callBox(`<div class="callring"><div class="chav" style="width:84px;height:84px;font-size:36px;margin:auto">${esc((uname(c.by)||'?').charAt(0))}</div>
-    <h2 style="margin:10px 0 2px">${esc(uname(c.by))}</h2><div class="muted" style="color:#ccd">${c.video?'📹 مكالمة فيديو':'📞 مكالمة صوتية'}${(c.members||[]).length>2?' · جروب':''}</div>
+    <h2 style="margin:10px 0 2px">${esc(uname(c.by))}</h2><div class="muted" style="color:#ccd">${c.video?'📹 مكالمة فيديو':'📞 مكالمة صوتية'}${(c.members||[]).length>2?' · جروب':''}</div>${c.rec?'<div style="color:#ff8a8a;margin-top:6px;font-weight:700">🔴 المكالمة دي بتتسجل</div>':''}
     <div class="row" style="justify-content:center;margin-top:24px;gap:18px">
       <button class="r callbig" id="cDecl">✖</button>
       <button class="t callbig" id="cAcc">${c.video?'📹':'📞'}</button>
@@ -2110,9 +2136,9 @@ async function startCall(chatId,video){
   let local; try{ local=await getMedia(video); }catch(e){ return toast('لازم تسمح بالمايك'+(video?' والكاميرا':'')); }
   const ts=Date.now();
   try{
-    const r=await addDoc(collection(db,'calls'),{chat:chatId,by:ME,members,act:members,joined:[ME],declined:[],video:!!video,ts,st:'ringing'});
-    setupCall(r.id,{chat:chatId,by:ME,members,act:members,joined:[ME],video:!!video,ts,st:'ringing'},local);
-    pushTo(members,{t:(video?'📹':'📞')+' مكالمة من '+uname(ME),b:'افتح التطبيق عشان ترد',g:'call',u:'chat',k:'call',f:1,ttl:60,i:chatId});
+    const r=await addDoc(collection(db,'calls'),{chat:chatId,by:ME,members,act:members,joined:[ME],declined:[],video:!!video,ts,st:'ringing',rec:true});
+    setupCall(r.id,{chat:chatId,by:ME,members,act:members,joined:[ME],video:!!video,ts,st:'ringing',rec:true},local);
+    pushTo(members,{t:(video?'📹':'📞')+' مكالمة من '+uname(ME),b:'افتح التطبيق عشان ترد · المكالمة بتتسجل',g:'call',u:'chat',k:'call',f:1,ttl:60,i:chatId});
     CALL.timeout=setTimeout(()=>{ if(CALL&&CALL.id===r.id&&!(CALL.doc.joined||[]).some(e=>e!==ME)) endCall('missed'); },45000);
   }catch(e){ local.getTracks().forEach(t=>t.stop()); err(e); }
 }
@@ -2130,8 +2156,36 @@ async function acceptCall(c,video){
 }
 async function declineCall(c){
   stopRing();
+  try{ const ts=Date.now(), t=`${c.video?'📹':'📞'} مكالمة ${c.video?'فيديو':'صوتية'} مرفوضة · من ${uname(c.by)} · ${uname(ME)} رفض`;
+       if((S.chats.get(c.chat)?.members||[]).includes(ME)){ await addDoc(collection(db,'chats',c.chat,'msgs'),{k:'call',t,by:ME,ts}); await updateDoc(doc(db,'chats',c.chat),{last:{t,k:'call',by:ME,ts},ts}); } }catch(e){}
   try{ if((c.members||[]).length<=2) await updateDoc(doc(db,'calls',c.id),{declined:arrayUnion(ME),st:'ended',act:[],endedAt:Date.now(),why:'declined'});
        else await updateDoc(doc(db,'calls',c.id),{declined:arrayUnion(ME),act:arrayRemove(ME)}); }catch(e){}
+}
+/* ---- call recording: the caller's device records the mix; parts go to chats/{id}/files, a 'rec' message lands in the chat ---- */
+const REC_MAX_MS=40*60*1000, REC_PART=660000;
+function recAdd(stream){ const R=CALL&&CALL.rec; if(!R||!stream||R.srcs.has(stream.id)) return; if(!stream.getAudioTracks().length) return;
+  try{ R.srcs.set(stream.id,R.ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()))); R.srcs.get(stream.id).connect(R.dest); }catch(e){} }
+function recStart(){
+  if(!CALL||CALL.rec||!CALL.doc.rec||CALL.doc.by!==ME||!window.MediaRecorder) return;
+  try{ const ctx=new (window.AudioContext||window.webkitAudioContext)(), dest=ctx.createMediaStreamDestination(); if(ctx.state==='suspended') ctx.resume();
+    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+    const mr=new MediaRecorder(dest.stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{}); const R={ctx,dest,mr,chunks:[],srcs:new Map(),t0:Date.now(),mime:mr.mimeType||mime||'audio/webm',chat:CALL.doc.chat,callId:CALL.id};
+    mr.ondataavailable=e=>{ if(e.data&&e.data.size) R.chunks.push(e.data); }; CALL.rec=R; recAdd(CALL.local); for(const st of CALL.streams.values()) recAdd(st);
+    mr.start(2000); R.cap=setTimeout(()=>{ try{ if(mr.state!=='inactive') mr.stop(); }catch(e){} },REC_MAX_MS);
+  }catch(e){ console.warn('rec start',e); }
+}
+function recFinish(){
+  const R=CALL&&CALL.rec; if(!R) return; CALL.rec=null; clearTimeout(R.cap);
+  const fin=async()=>{ try{ R.srcs.forEach(x=>{try{x.disconnect()}catch(e){}}); try{ R.ctx.close(); }catch(e){}
+      const blob=new Blob(R.chunks,{type:R.mime}); const dur=Math.round((Date.now()-R.t0)/1000); if(blob.size<2000||dur<3) return;
+      const buf=new Uint8Array(await blob.arrayBuffer()), n=Math.ceil(buf.length/REC_PART), fid='rec'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      for(let i=0;i<n;i++){ const part=buf.subarray(i*REC_PART,(i+1)*REC_PART); let b=''; for(let j=0;j<part.length;j+=0x8000) b+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000));
+        await setDoc(doc(collection(db,'chats',R.chat,'files'),fid+'_'+i),{by:ME,fid,i,d:btoa(b),ts:Date.now()}); }
+      const ts=Date.now(), t='🎙️ تسجيل المكالمة · '+Math.floor(dur/60)+' د '+(dur%60)+' ث';
+      await addDoc(collection(db,'chats',R.chat,'msgs'),{k:'rec',t,by:ME,ts,name:'call-'+dayKey(ts)+'.'+(R.mime.includes('mp4')?'m4a':'webm'),size:blob.size,mime:R.mime.split(';')[0],fid,n,dur});
+      await updateDoc(doc(db,'chats',R.chat),{last:{t,k:'rec',by:ME,ts},ts});
+    }catch(e){ console.warn('rec save',e); toast('تسجيل المكالمة ماتحفظش: '+(e.message||e),6000); } };
+  try{ if(R.mr.state!=='inactive'){ R.mr.onstop=fin; R.mr.stop(); } else fin(); }catch(e){ fin(); }
 }
 function setupCall(id,d,local){
   CALL={id,doc:d,local,pcs:new Map(),pend:new Map(),streams:new Map(),seen:new Set(),muted:false,camOff:false,front:true,t0:null,video:!!d.video};
@@ -2148,7 +2202,7 @@ function getPc(p){
   pc=new RTCPeerConnection(ICE); CALL.pcs.set(p,pc);
   CALL.local.getTracks().forEach(t=>pc.addTrack(t,CALL.local));
   pc.onicecandidate=e=>{ if(e.candidate) sendSig(p,{type:'ice',cand:JSON.stringify(e.candidate.toJSON())}); };
-  pc.ontrack=e=>{ CALL.streams.set(p,e.streams[0]||new MediaStream([e.track])); if(!CALL.t0) CALL.t0=Date.now(); drawCall(); };
+  pc.ontrack=e=>{ const st=e.streams[0]||new MediaStream([e.track]); CALL.streams.set(p,st); if(!CALL.t0) CALL.t0=Date.now(); recStart(); recAdd(st); drawCall(); };
   pc.onconnectionstatechange=()=>{ if(['failed','closed'].includes(pc.connectionState)){ if(pc.connectionState==='failed') toast('الاتصال مع '+uname(p)+' اتقطع'); dropPeer(p); } };
   return pc;
 }
@@ -2175,7 +2229,7 @@ function drawCall(){
   const tiles=peers.map(p=>{ const st=CALL.streams.get(p); const hasV=st&&st.getVideoTracks().some(t=>t.readyState==='live');
     return `<div class="ctile">${hasV?`<video autoplay playsinline data-pv="${esc(p)}"></video>`:`<div class="chav" style="width:72px;height:72px;font-size:30px">${esc((uname(p)||'?').charAt(0))}</div><audio autoplay data-pa="${esc(p)}"></audio>`}<span class="cname">${esc(uname(p))}${st?'':' · بيوصل...'}</span></div>`; }).join('');
   const minimized=$('#callUI')?.classList.contains('min');
-  callBox(`<div class="callhead"><b>${CALL.video?'📹':'📞'} ${esc(callPeersLabel(CALL.doc))}</b><span id="cTime" class="num"></span><span class="grow"></span><button class="l s" id="cMin">${minimized?'⬆️ كبّر':'⬇️ صغّر'}</button></div>
+  callBox(`<div class="callhead"><b>${CALL.video?'📹':'📞'} ${esc(callPeersLabel(CALL.doc))}</b><span id="cTime" class="num"></span>${CALL.doc.rec?'<span style="color:#ff6b6b;font-weight:700;font-size:13px">🔴 بتتسجل</span>':''}<span class="grow"></span><button class="l s" id="cMin">${minimized?'⬆️ كبّر':'⬇️ صغّر'}</button></div>
    <div class="cgrid">${tiles||`<div class="ctile"><div class="muted" style="color:#ccd">بيرن على ${esc(waiting.map(uname).join('، ')||'...')}</div></div>`}
    ${CALL.local.getVideoTracks().length?`<video autoplay playsinline muted id="cLocal" class="clocal"></video>`:''}</div>
    ${waiting.length&&peers.length?`<div class="muted" style="color:#ccd;text-align:center">لسه مردّوش: ${esc(waiting.map(uname).join('، '))}</div>`:''}
@@ -2215,13 +2269,14 @@ async function endCall(why,quiet){
   const ch=S.chats.get(d.chat);
   if(ch&&(ch.members||[]).includes(ME)){
     const dur=t0?Math.round((Date.now()-t0)/1000):0;
-    const t=reallyMissed?`${d.video?'📹':'📞'} مكالمة ${d.video?'فيديو':'صوتية'} فايتة`:`${d.video?'📹':'📞'} مكالمة ${d.video?'فيديو':'صوتية'} · ${Math.floor(dur/60)} د ${dur%60} ث`;
+    const kind=`${d.video?'📹':'📞'} مكالمة ${d.video?'فيديو':'صوتية'}`, who=uname(d.by), to=(d.members||[]).filter(e=>e!==d.by).map(uname).join('، ');
+    const t=reallyMissed?`${kind} فايتة · من ${who}${to?' إلى '+to:''}`:`${kind} · من ${who}${to?' إلى '+to:''} · ${Math.floor(dur/60)} د ${dur%60} ث`;
     const ts=Date.now();
     try{ await addDoc(collection(db,'chats',d.chat,'msgs'),{k:'call',t,by:ME,ts}); await updateDoc(doc(db,'chats',d.chat),{last:{t,k:'call',by:ME,ts},ts}); }catch(e){}
   }
 }
 function cleanupCall(){
-  if(!CALL) return;
+  if(!CALL) return; try{ recFinish(); }catch(e){}
   clearInterval(CALL.tick); clearTimeout(CALL.timeout); CALL.unsubSig&&CALL.unsubSig(); CALL.unsubDoc&&CALL.unsubDoc();
   for(const pc of CALL.pcs.values()) try{pc.close()}catch(e){}
   CALL.local.getTracks().forEach(t=>t.stop());
