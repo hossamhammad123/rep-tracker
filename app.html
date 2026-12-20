@@ -92,6 +92,15 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .clocal{position:absolute;width:120px;height:160px;object-fit:cover;left:10px;bottom:10px;border-radius:12px;border:2px solid #fff;transform:scaleX(-1)}
 .cbtns{justify-content:center;gap:14px}.callbig{width:62px;height:62px;border-radius:50%;font-size:24px;padding:0}
 .callring{margin:auto;text-align:center}
+
+.recbar{align-items:center}.recdot{width:12px;height:12px;border-radius:50%;background:var(--r);animation:recb 1s infinite}
+@keyframes recb{50%{opacity:.2}}
+#chPops{position:fixed;left:14px;bottom:14px;z-index:95;display:flex;flex-direction:column;gap:8px;width:340px;max-width:calc(100vw - 28px)}
+.chpop{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-right:5px solid var(--o);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(20,33,61,.22);cursor:pointer;animation:popin .25s ease-out;transition:opacity .4s,transform .4s}
+.chpop.out{opacity:0;transform:translateX(-30px)}
+@keyframes popin{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+.popmsg{font-size:15px;color:var(--n);margin:3px 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.popx{background:none;color:var(--g);padding:0 4px;font-size:14px}
 </style>
 </head>
 <body>
@@ -1422,8 +1431,19 @@ function chatNotify(c){
   if(viewing){ markRead(c.id); return; }
   chatBeep();
   if(document.hidden && 'Notification' in window && Notification.permission==='granted'){
-    try{ const n=new Notification(chatTitle(c),{body:lastPreview(c),tag:c.id,icon:'icon.svg'}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
-  } else if(route!=='chat') toast('💬 '+chatTitle(c)+': '+lastPreview(c),3500);
+    try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:'icon.svg',renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
+  }
+  sidePop(c);
+}
+function sidePop(c){
+  let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); }
+  const old=box.querySelector(`[data-pop="${CSS.escape(c.id)}"]`); if(old) old.remove();
+  const l=c.last||{}; const who=uname(l.by); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=c.id;
+  const body=l.t||(l.k==='img'?'📷 صورة':l.k==='voice'?'🎤 رسالة صوتية':l.k==='call'?'📞 مكالمة':'');
+  el.innerHTML=`<div class="chav">${esc((who||'?').charAt(0))}</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(who)}</b><button class="popx" title="قفل">✕</button></div>${c.type!=='dm'?`<div class="muted" style="font-size:12px">${esc(chatTitle(c))}</div>`:''}<div class="popmsg">${esc(body)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
+  el.onclick=e=>{ if(e.target.classList.contains('popx')){ el.remove(); return; } el.remove(); openChat(c.id); };
+  box.prepend(el); while(box.children.length>4) box.lastChild.remove();
+  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); },9000);
 }
 async function markRead(id){
   const c=S.chats.get(id); if(!c||!(c.members||[]).includes(ME)) return;
@@ -1484,7 +1504,7 @@ function vChat(){
      <div class="chbar" id="chBar">
        <label class="chbtn" title="صورة">📷<input type="file" accept="image/*" id="chImg" style="display:none"></label>
        <textarea id="chTxt" rows="1" placeholder="اكتب رسالة..."></textarea>
-       <button class="l chbtn" id="chMic" title="تسجيل صوت">🎤</button>
+       <button class="l chbtn" id="chMic" title="سجّل رسالة صوتية">🎤</button>
        <button class="o" id="chSend">إرسال</button>
      </div>`:`<div class="center muted" style="padding:60px 10px">اختار محادثة من القايمة، أو ابدأ محادثة جديدة.</div>`}
    </div>
@@ -1547,27 +1567,36 @@ async function sendMsg(m){
   }catch(e){ err(e); }
 }
 async function toggleRec(){
-  const btn=$('#chMic');
-  if(chatRec){ chatRec.stop(); return; }
-  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder) return toast('التسجيل مش مدعوم على المتصفح ده');
-  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }catch(e){ return toast('لازم تسمح بالمايك'); }
+  if(chatRec) return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder) return toast('التسجيل مش مدعوم على المتصفح ده',4000);
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ return toast(/NotFound/.test(e.name)?'مفيش مايك متوصل بالجهاز':/NotReadable/.test(e.name)?'المايك مشغول في برنامج تاني':'لازم تسمح للمتصفح يستخدم المايك (من علامة القفل جنب اللينك، ومن إعدادات الماك: Privacy > Microphone)',6000); }
   const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
-  const rec=new MediaRecorder(stream,mt?{mimeType:mt,audioBitsPerSecond:24000}:{audioBitsPerSecond:24000});
-  const parts=[]; const t0=Date.now(); let cancel=false;
-  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  rec.onstop=async()=>{ stream.getTracks().forEach(t=>t.stop()); clearInterval(rec._iv); chatRec=null; const id=chatOpen;
-    if($('#chMic')){ $('#chMic').textContent='🎤'; $('#chMic').classList.remove('r'); } if($('#chCancel')) $('#chCancel').remove();
-    if(cancel) return; const dur=Math.round((Date.now()-t0)/1000); if(dur<1) return toast('التسجيل قصير');
-    const blob=new Blob(parts,{type:rec.mimeType||mt||'audio/webm'});
+  let rec; try{ rec=new MediaRecorder(stream,mt?{mimeType:mt,audioBitsPerSecond:32000}:undefined); }catch(e){ rec=new MediaRecorder(stream); }
+  const parts=[]; const t0=Date.now(); const id=chatOpen; let mode='send';
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) parts.push(e.data); };
+  rec.onerror=e=>{ toast('حصلت مشكلة في التسجيل: '+(e.error?.name||''),5000); };
+  rec.onstop=async()=>{ stream.getTracks().forEach(t=>t.stop()); clearInterval(rec._iv); chatRec=null; recBar(false);
+    if(mode==='cancel') return; const dur=Math.round((Date.now()-t0)/1000); if(dur<1) return toast('التسجيل قصير، سجّل ثانية على الأقل');
+    const blob=new Blob(parts,{type:(rec.mimeType||mt||'audio/webm').split(';')[0]});
+    if(!blob.size) return toast('التسجيل طلع فاضي، جرّب تاني',4000);
     const data=await new Promise(r=>{const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob);});
-    if(data.length>900000) return toast('التسجيل طويل قوي، خليه أقل من دقيقتين');
-    if(chatOpen===id) await sendMsg({k:'voice',voice:data,dur,t:''});
+    if(data.length>950000) return toast('التسجيل طويل قوي، خليه أقل من دقيقتين',4000);
+    if(chatOpen!==id) return toast('اتلغى التسجيل عشان فتحت محادثة تانية');
+    toast('🎤 بيتبعت...'); await sendMsg({k:'voice',voice:data,dur,t:''});
   };
-  rec.start(); chatRec=rec;
-  btn.classList.add('r'); btn.textContent='⏹ 0';
-  rec._iv=setInterval(()=>{ const s=Math.round((Date.now()-t0)/1000); if($('#chMic')) $('#chMic').textContent='⏹ '+s; if(s>=120) rec.stop(); },500);
-  const cb=document.createElement('button'); cb.className='l s'; cb.id='chCancel'; cb.textContent='إلغاء'; cb.onclick=()=>{cancel=true; rec.stop();};
-  btn.after(cb);
+  try{ rec.start(1000); }catch(e){ stream.getTracks().forEach(t=>t.stop()); return toast('مش قادر أبدأ التسجيل: '+e.message,5000); }
+  chatRec=rec; recBar(true);
+  const fin=m=>{ mode=m; if(rec.state!=='inactive') rec.stop(); };
+  $('#recSend').onclick=()=>fin('send'); $('#recCancel').onclick=()=>fin('cancel');
+  rec._iv=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000); if($('#recT')) $('#recT').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; if(s>=120) fin('send'); },250);
+}
+function recBar(on){
+  const bar=$('#chBar'); if(!bar) return;
+  let rb=$('#recBar');
+  if(on){ bar.style.display='none'; if(!rb){ rb=document.createElement('div'); rb.id='recBar'; rb.className='chbar recbar'; bar.after(rb); }
+    rb.innerHTML=`<button class="l" id="recCancel" title="إلغاء">🗑️</button><span class="recdot"></span><b id="recT" class="num">0:00</b><span class="grow muted">بيسجّل... دوس "إرسال" لما تخلص</span><button class="o" id="recSend">➤ إرسال</button>`; }
+  else { bar.style.display=''; if(rb) rb.remove(); }
 }
 
 function openChat(id){ chatOpen=id; if(route!=='chat') go('chat'); else vChat(); }
