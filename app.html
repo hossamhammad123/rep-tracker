@@ -294,7 +294,7 @@ function orderCards(list){
   if(!list.length) return '<p class="muted">مفيش طلبيات.</p>';
   return list.map(o=>{const rem=dueOf(o);return `<div class="card" data-o="${o.id}" style="cursor:pointer">
    <div class="row"><b>${o.type==='estimate'?'عرض سعر':'فاتورة'} #${o.no}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
-   <b class="num">${money(o.total)}</b></div>
+   <b class="num">${retOf(o)?`<s class="muted" style="font-weight:400">${money(o.total)}</s> ${money((+o.total||0)-retOf(o))}`:money(o.total)}</b></div>
    ${barHTML(o)}
    <div class="row muted"><span>${o.type==='invoice'?ST[o.status]:''}</span><span>${fmtD(o.createdAt)}</span>${o.rep?`<span>المندوب: ${esc(uname(o.rep))}</span>`:''}
    ${o.type==='invoice'&&o.status!=='cancelled'?`<span>${rem>0.009?`المتبقي ${money(rem)}`:'✅ مدفوعة'}</span>`:''}${o.creditHold?'<span class="pill" style="background:#FDE;color:#a00">محتاجة موافقة حد ائتمان</span>':''}</div></div>`}).join('');
@@ -344,7 +344,7 @@ function vNew(){
       document.querySelectorAll('[data-c]').forEach(d=>d.onclick=()=>{draft.customerId=d.dataset.c; repriceAll(); vNew();});};
     $('#cq').oninput=drawC; drawC(); $('#qadd').onclick=()=>custForm(null,id=>{draft.customerId=id;repriceAll();vNew();},$('#cq').value); }
   $('#iq').oninput=()=>{ const r=searchItems($('#iq').value);
-    $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)} · قطاعي ${money(i.priceR)} · <span class="${(+i.qty||0)<=0?'qty0':''}">رصيد ${+i.qty||0}</span></span></div>`).join('');
+    $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)} · قطاعي ${money(i.priceR)} · ${stockHTML(i)}</span></div>`).join('');
     document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{addLine(d.dataset.i);$('#iq').value='';$('#ires').innerHTML='';$('#iq').focus();}); };
   $('#dsave').onclick=saveDraft;
   $('#catBtn').onclick=()=>catalog();
@@ -415,7 +415,8 @@ function openOrder(id){
   const draw=()=>{ const o=S.orders.get(id); if(!o){closeM();return;}
     const paid=paidOf(o), ret=retOf(o), rem=dueOf(o);
     const acts=(o.type==='invoice'&&!o.creditHold)?(FLOW[o.status]||[]).filter(a=>a.roles.includes(P.role)):[];
-    const short=(o.lines||[]).map(l=>({...l,av:+S.items.get(l.itemId)?.qty||0})).filter(l=>!o.stockOut&&l.qty>l.av);
+    const olderRes=id=>{let r=0; for(const x of S.orders.values()) if(openRes(x)&&x.id!==o.id&&(x.createdAt||0)<(o.createdAt||0)) for(const l of x.lines||[]) if(l.itemId===id) r+=+l.qty||0; return r;};
+    const short=(o.lines||[]).map(l=>({...l,av:Math.max(0,(+S.items.get(l.itemId)?.qty||0)-olderRes(l.itemId))})).filter(l=>!o.stockOut&&l.qty>l.av);
     const drivers=[...S.users.values()].filter(u=>u.active!==false&&['delivery','rep','admin','sales','warehouse'].includes(u.role));
     const editable=o.type==='estimate'||(['new','confirmed','notready','supply','arrived'].includes(o.status)&&!o.stockOut);
     const live=o.type==='invoice'&&o.status!=='cancelled';
@@ -430,7 +431,7 @@ function openOrder(id){
     ${(o.lines||[]).map(l=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span></td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${l.disc}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>`).join('')}
     ${o.discount&&o.discType!=='lines'?`<tr><td colspan="3">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td class="num">-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="3" class="muted">نسبة الخصم على الفاتورة: ${o.discPct}% (${money(o.discount)})</td><td></td></tr>`:''}
     <tr><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${money(o.total)}</b></td></tr>
-    ${ret?`<tr><td colspan="3">مرتجع</td><td class="num">-${money(ret)}</td></tr>`:''}
+    ${ret?`<tr><td colspan="3">مرتجع</td><td class="num">-${money(ret)}</td></tr><tr><td colspan="3"><b>صافي الفاتورة بعد المرتجع</b></td><td class="num"><b>${money((+o.total||0)-ret)}</b></td></tr>`:''}
     ${o.type==='invoice'?`<tr><td colspan="3">المدفوع</td><td class="num">${money(paid)}</td></tr><tr><td colspan="3"><b>المتبقي</b></td><td class="num"><b>${money(rem)}</b></td></tr>`:''}</table>
     ${o.note?`<p class="muted">ملاحظات: ${esc(o.note)}</p>`:''}
     ${o.proof?`<div class="ok">اتسلمت لـ ${esc(o.proof.name||'—')} · ${fmtD(o.proof.ts)}${o.proof.photo?`<br><img src="${o.proof.photo}" style="max-width:160px;border-radius:8px;margin-top:4px">`:''}</div>`:''}
@@ -450,7 +451,7 @@ function openOrder(id){
       <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
       ${o.type==='estimate'&&can('admin','sales','rep')?'<button class="t" id="conv">🔁 حوّلها فاتورة</button>':''}
       ${editable&&can('admin','sales','rep')?'<button class="l" id="edit">✏️ تعديل</button>':''}
-      ${live&&o.stockOut&&can('admin','sales')?'<button class="l" id="retb">↩️ مرتجع</button>':''}
+      ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
       ${o.status!=='cancelled'&&can('admin','sales')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
     </div>`);
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(o,acts[+b.dataset.a].to,short));
@@ -511,7 +512,7 @@ async function makeInst(o){
 function returnForm(o){
   const done={}; for(const r of o.returns||[]) for(const l of r.lines) done[l.itemId]=(done[l.itemId]||0)+l.qty;
   const ratio=(+o.total||0)/Math.max(0.01,(o.lines||[]).reduce((a,l)=>a+lineNet(l),0)); const up=l=>l.price*(1-(+l.disc||0)/100)*ratio; // unit net price incl. discounts
-  openM(`<div class="row"><b class="grow">مرتجع من فاتورة #${o.no}</b><button class="l s" id="rbk">رجوع</button></div>
+  openM(`<div class="row"><b class="grow">${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'} من فاتورة #${o.no}</b><button class="l s" id="rbk">رجوع</button></div>
    <table><tr><th>الصنف</th><th>المباع</th><th>رجع قبل كده</th><th>الكمية المرتجعة</th></tr>
    ${(o.lines||[]).map((l,k)=>`<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${done[l.itemId]||0}</td><td><input type="number" min="0" max="${l.qty-(done[l.itemId]||0)}" value="0" data-r="${k}" style="width:80px"></td></tr>`).join('')}</table>
    <label>سبب المرتجع</label><input id="r_note"><div class="row" style="margin-top:8px"><b class="grow">قيمة المرتجع: <span id="r_tot">0</span></b><button class="o" id="r_save">💾 حفظ المرتجع</button></div>`);
@@ -523,7 +524,7 @@ function returnForm(o){
     const total=Math.round(lines.reduce((a,l)=>a+l.qty*l.price,0)*100)/100;
     try{ const b=writeBatch(db); for(const l of lines) if(S.items.has(l.itemId)) b.update(doc(db,'items',l.itemId),{qty:increment(l.qty)});
       b.update(doc(db,'orders',o.id),{returns:[...(o.returns||[]),{ts:Date.now(),by:ME,lines,total,note:$('#r_note').value.trim()}]}); await b.commit();
-      log('مرتجع','inv '+o.no,money(total)); toast('اتسجل المرتجع والمخزن زاد'); openOrder(o.id); }catch(e){err(e)} };
+      log('مرتجع'+(o.status==='out'?' عند التوصيل':''),'inv '+o.no,money(total)); toast(`اتسجل المرتجع: الكمية رجعت المخزن وصافي الفاتورة بقى ${money((+o.total||0)-retOf(o)-total)}`,4000); openOrder(o.id); }catch(e){err(e)} };
 }
 async function convertEst(o){
   try{ const no=await nextNo('inv'); const now=Date.now();
@@ -562,7 +563,7 @@ function invHTML(o){
    ${(o.lines||[]).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}</td><td>${esc(l.code||'')}</td><td>${l.qty}</td><td>${money(l.price)}${+l.disc?` <small>(-${l.disc}%)</small>`:''}</td><td>${money(lineNet(l))}</td></tr>`).join('')}
    ${o.discount&&o.discType!=='lines'?`<tr class="tot"><td colspan="5">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td>-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="5">إجمالي الخصم (${o.discPct}%)</td><td>${money(o.discount)}</td></tr>`:''}
    <tr class="tot"><td colspan="5">الإجمالي</td><td>${money(o.total)}</td></tr>
-   ${ret?`<tr><td colspan="5">مرتجع</td><td>-${money(ret)}</td></tr>`:''}${o.type==='invoice'?`<tr><td colspan="5">المدفوع</td><td>${money(paid)}</td></tr><tr class="tot"><td colspan="5">المتبقي</td><td>${money(rem)}</td></tr>`:''}</table>
+   ${ret?`<tr><td colspan="5">مرتجع (${(o.returns||[]).flatMap(r=>r.lines).map(l=>esc(l.name)+' ×'+l.qty).join('، ')})</td><td>-${money(ret)}</td></tr><tr class="tot"><td colspan="5">صافي الفاتورة</td><td>${money((+o.total||0)-ret)}</td></tr>`:''}${o.type==='invoice'?`<tr><td colspan="5">المدفوع</td><td>${money(paid)}</td></tr><tr class="tot"><td colspan="5">المتبقي</td><td>${money(rem)}</td></tr>`:''}</table>
    ${o.note?`<p>ملاحظات: ${esc(o.note)}</p>`:''}
    <div class="ft">شكراً لتعاملكم معنا · واتساب ${CO.phone} · https://${CO.site}</div></div>`;
 }
@@ -581,6 +582,11 @@ async function makePDF(o,mode){
 const CATS=['فلتر هوا','فلتر زيت','فلتر جاز','فلتر بنزين','فلتر تكييف','تيل فرامل امامي','تيل فرامل خلفي'];
 const UNITS=['قطعة','طقم','كرتونة'];
 const lowOf=i=>(+i.qty||0)<=Math.max(0,+i.reorder||0);
+const openRes=o=>o.type==='invoice'&&!o.stockOut&&o.status!=='cancelled';
+function resOf(id,except){ let r=0; for(const o of S.orders.values()) if(openRes(o)&&o.id!==except) for(const l of o.lines||[]) if(l.itemId===id) r+=+l.qty||0; return r; }
+function resMap(){ const m={}; for(const o of S.orders.values()) if(openRes(o)) for(const l of o.lines||[]) m[l.itemId]=(m[l.itemId]||0)+(+l.qty||0); return m; }
+const avOf=(i,except)=>(+i?.qty||0)-resOf(i?.id,except);
+function stockHTML(i,rm){ const q=+i.qty||0, r=rm?(rm[i.id]||0):resOf(i.id), a=q-r; return `<span class="${a<=0?'qty0':''}">${a<0?'ناقص '+(-a):'متاح '+a}</span>${r?` <span class="muted">· محجوز ${r} · في المخزن ${q}</span>`:''}`; }
 function autoName(d){ const cs=(d.cars||[]).filter(c=>c.make||c.model); const yr=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:'';
   const car=cs.map((c,k)=>[k&&cs[k-1].make===c.make?'':c.make,c.model,yr(c)].filter(Boolean).join(' ')).join(' / '); return [d.cat,d.brand,car].filter(Boolean).join(' ').trim(); }
 let iq='', icat='', ibrand='', ilow=false;
@@ -595,10 +601,10 @@ function vItems(){
    <p class="muted" id="icount"></p><div id="il"></div>`;
   const list=()=>{ const q=iq.trim().toLowerCase(), tk=q?q.split(/\s+/):[];
     return all.filter(i=>(!icat||i.cat===icat)&&(!ibrand||i.brand===ibrand)&&(!ilow||lowOf(i))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
-  const draw=()=>{ const l=list(); $('#icount').textContent=`${l.length} صنف`;
+  const draw=()=>{ const l=list(); const rm=resMap(); $('#icount').textContent=`${l.length} صنف`;
     $('#il').innerHTML=l.length?`<div class="card" style="padding:0;overflow:auto"><table><tr><th>الصنف</th><th>الكود / OEM</th><th>الرصيد</th><th>جملة</th><th>قطاعي</th>${isA()?'<th>التكلفة</th>':''}<th>المكان</th></tr>
      ${l.slice(0,300).map(i=>`<tr data-it="${i.id}" style="cursor:pointer"><td>${i.thumb?`<img src="${i.thumb}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-left:6px">`:''}${esc(i.name)}<br><span class="muted">${esc(i.cat||'')} · ${esc(i.brand||'')}${i.web===false?' · مخفي من الموقع':''}</span></td>
-     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${+i.qty||0} ${esc(i.unit||'')}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}<td>${esc(i.shelf||'')}</td></tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
+     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${+i.qty||0} ${esc(i.unit||'')}${rm[i.id]?`<br><span class="muted" style="font-size:12px">محجوز ${rm[i.id]} · ${(+i.qty||0)-rm[i.id]<0?`<b style="color:var(--r)">ناقص ${rm[i.id]-(+i.qty||0)}</b>`:'متاح '+((+i.qty||0)-rm[i.id])}</span>`:''}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}<td>${esc(i.shelf||'')}</td></tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
      :`<div class="card center">${all.length?'مفيش أصناف بالبحث ده.':'لسه مفيش أصناف. دوس "+ صنف جديد" وابدأ.'}</div>`;
     document.querySelectorAll('[data-it]').forEach(r=>r.onclick=()=>itemForm(r.dataset.it)); };
   $('#iq2').oninput=e=>{iq=e.target.value;draw()}; $('#icat').onchange=e=>{icat=e.target.value;draw()}; $('#ibr').onchange=e=>{ibrand=e.target.value;draw()}; $('#ilow').onchange=e=>{ilow=e.target.checked;draw()};
@@ -1217,7 +1223,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
   const draw=()=>{ let l=items.filter(i=>(!catF.cat||i.cat===catF.cat)&&(!catF.brand||i.brand===catF.brand)&&(!catF.mk||(i.cars||[]).some(c=>c.make===catF.mk&&(!catF.md||c.model===catF.md))));
     if(catF.q.trim()){ const tk=catF.q.trim().toLowerCase().split(/\s+/); l=l.filter(i=>{const t=itemText(i); return tk.every(k=>t.includes(k));}); }
     l.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-    $('#catl').innerHTML=l.slice(0,150).map(i=>{ const n=cCount(i.id); const q=+i.qty||0;
+    $('#catl').innerHTML=l.slice(0,150).map(i=>{ const n=cCount(i.id); const q=o.pl?(+i.qty||0):avOf(i,draft?.id);
       return `<div class="ccard">${i.thumb?`<img src="${i.thumb}" alt="">`:'<div class="noimg">📦</div>'}<b>${esc(i.name)}</b><span class="muted">${esc(i.code||'')}</span>
        <span>${o.pl?o.pl+' ':''}<b class="num">${money(cPrice(i))}</b> ج · <span class="${q<=0?'qty0':''}">${q<=0?(o.pl?'رصيد 0':'خلصان (هيتورّد)'):(o.pl?'رصيد ':'متاح ')+q}</span></span>
        <button class="${n?'t':'o'} s" data-ca="${i.id}">${n?`✓ ${n} · زوّد`:'+ ضيف'}</button></div>`; }).join('')||'<p class="muted">مفيش أصناف بالفلتر ده.</p>';
