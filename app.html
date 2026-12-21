@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="76">
+<meta name="build" content="77">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=76; let updSeen=0, updLast=0;
+const BUILD=77; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4307,8 +4307,11 @@ async function planDay(id){
   };
   window._mRefresh=draw; draw();
 }
+const VISIT_M=100;
+function distM(a,b,c,d){ const R=6371000,t=x=>x*Math.PI/180,dl=t(c-a),dg=t(d-b),h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function getPosV(){ return new Promise((ok,no)=>{ if(!navigator.geolocation) return no({message:'الموبايل مش بيدعم اللوكيشن'}); navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>no({message:e.code===1?'اسمح للتطبيق بالوصول للوكيشن':'مش قادر أحدد لوكيشنك، جرّب تاني'}),{enableHighAccuracy:true,timeout:20000,maximumAge:0}); }); }
 function vHist(c){ const L=[...(c.vlog||[])].reverse(); if(!L.length) return ''; const nm=r=>((VRES.find(x=>x[0]===r)||[])[1]||'');
-  return `<div class="card" style="margin-top:6px"><b>📜 سجل الزيارات والتواصل وأسباب عدم الشراء</b><table>${L.map(v=>`<tr><td class="num">${esc(v.d||'قديم')}</td><td><b>${esc(v.by?uname(v.by):'')}</b></td><td>${esc(nm(v.r))}</td><td>${v.rs?'<span style="color:#C0392B">⛔ '+esc(v.rs)+'</span>':''}${v.n?'<div class="muted">'+esc(v.n)+'</div>':''}</td></tr>`).join('')}</table></div>`; }
+  return `<div class="card" style="margin-top:6px"><b>📜 سجل الزيارات والتواصل وأسباب عدم الشراء</b><table>${L.map(v=>`<tr><td class="num">${esc(v.d||'قديم')}</td><td><b>${esc(v.by?uname(v.by):'')}</b>${v.g&&v.g.d!=null?`<div class="muted">📍 ${v.g.d} م من العميل</div>`:v.g&&v.g.nl?'<div class="muted">📍 العميل من غير لوكيشن</div>':''}</td><td>${esc(nm(v.r))}</td><td>${v.rs?'<span style="color:#C0392B">⛔ '+esc(v.rs)+'</span>':''}${v.n?'<div class="muted">'+esc(v.n)+'</div>':''}</td></tr>`).join('')}</table></div>`; }
 const VRES=[['sold','🛒 اشترى / عمل طلب'],['nosale','🙅 مشتراش'],['closed','🔒 المحل مقفول'],['post','⏳ مؤجّلة'],['seen','👁 زيارة بس']];
 const VREASONS=['السعر','عنده بضاعة','صاحب المحل مش موجود','مش محتاج دلوقتي','عايز يجرب الأول','بيشتري من مورد تاني','مشكلة في الجودة / الضمان','مشكلة في الدفع / الآجل','المحل مقفول','تاني (اكتبه)'];
 function visitRec(cid){
@@ -4338,8 +4341,16 @@ function visitRec(cid){
     if(!ty) return toast('اختار متعامل أو غير متعامل');
     if(!r2) return toast('لازم تكتب أو تختار سبب عدم الشراء');
     const n=$('#vr_note').value.trim(), t=today();
+    let geo=null; const ll=parseLL(c.loc), okb=$('#vr_ok');
+    if(P?.role==='rep'||ll){ okb.disabled=true; okb.textContent='بحدد لوكيشنك...';
+      try{ const g=await getPosV(); geo={la:+g.latitude.toFixed(6),ln:+g.longitude.toFixed(6),ac:Math.round(g.accuracy||0)}; }
+      catch(e){ okb.disabled=false; okb.textContent='حفظ'; if(P?.role==='rep') return toast(e.message||'مش قادر أحدد لوكيشنك',5000); }
+      okb.disabled=false; okb.textContent='حفظ';
+      if(geo&&ll){ geo.d=Math.round(distM(geo.la,geo.ln,ll.lat,ll.lng));
+        if(P?.role==='rep'&&geo.d>VISIT_M) return toast(`إنت بعيد ${geo.d} متر عن العميل. لازم تكون في حدود ${VISIT_M} متر عشان تسجل الزيارة`+(geo.ac>60?` (دقة الـGPS ضعيفة ${geo.ac} م، اطلع مكان مفتوح وجرّب)`:''),7000); }
+      else if(geo&&!ll) geo.nl=1; }
     const old=(!(c.vlog||[]).length&&c.reason)?[{d:c.lastVisit||'',r:'nosale',rs:c.reason,old:1}]:[];
-    const vlog=[...old,...(c.vlog||[]),{d:t,ch:P?.role==='rep'?'v':'cc',r:res,n:n.slice(0,200),rs:r2,by:ME,ts:Date.now()}].slice(-15);
+    const vlog=[...old,...(c.vlog||[]),{d:t,ch:P?.role==='rep'?'v':'cc',r:res,n:n.slice(0,200),rs:r2,by:ME,ts:Date.now(),...(geo?{g:geo}:{})}].slice(-15);
     const u={lastVisit:t,vlog,ctype:ty,reason:r2.startsWith('اشترى')?'':r2}; if(n) u.vnote=n;
     try{ await updateDoc(doc(db,'customers',cid),u); log('زيارة عميل',c.name,((VRES.find(x=>x[0]===res)||[])[1]||'')+' · '+r2+(n?' · '+n:'')); toast('اتسجلت الزيارة ✓'); closeM(); if(typeof render==='function') render(); }catch(e){err(e)}
    };
