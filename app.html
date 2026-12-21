@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="84">
+<meta name="build" content="85">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=84; let updSeen=0, updLast=0;
+const BUILD=85; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3127,7 +3127,7 @@ function locCard(date){
   const pc=Math.round(L.done.length/L.n*100);
   return `<div class="card" style="border:2px solid #E67E22"><div class="row"><b class="grow">📍 عملاء في منطقتك من غير لوكيشن: لازم تسجلهم</b><b class="num">${L.done.length}/${L.n}</b></div>
    <div style="height:10px;background:#e6e1cf;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pc}%;background:#E67E22"></div></div>
-   ${L.pend.length?`<table>${L.pend.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.area||'')} ${esc(c.phone||'')}</span></td><td><button class="o s" onclick="setLoc('${c.id}',this)">📍 سجّل لوكيشنه</button></td></tr>`).join('')}</table><p class="muted" style="margin:4px 0 0">لازم تكون واقف عند العميل وقت التسجيل.</p>`:'<p style="font-weight:700;color:#1E8E5A;margin:4px 0">🎉 سجلت لوكيشن كل عملاء المنطقة!</p>'}</div>`;
+   ${L.pend.length?`<table>${L.pend.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.area||'')} ${esc(c.phone||'')}</span><br><span class="muted">🏪 ${esc(c.kind||'نشاط غير محدد')} · 🔧 ${esc(c.spec||'تخصص غير محدد')}${c.addr?'<br>🏠 '+esc(c.addr):''}</span></td><td><button class="o s" onclick="setLoc('${c.id}',this)">📍 سجّل لوكيشنه</button></td></tr>`).join('')}</table><p class="muted" style="margin:4px 0 0">لازم تكون واقف عند العميل وقت التسجيل.</p>`:'<p style="font-weight:700;color:#1E8E5A;margin:4px 0">🎉 سجلت لوكيشن كل عملاء المنطقة!</p>'}</div>`;
 }
 function repHdr(date){
   const g=repProg(date); if(!g.list.length) return '';
