@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="63">
+<meta name="build" content="64">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=63; let updSeen=0, updLast=0;
+const BUILD=64; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -817,15 +817,21 @@ function vItems(){
 }
 /* barcode scan via camera (BarcodeDetector) */
 async function scanBarcode(cb){
-  if(!('BarcodeDetector' in window)){ const v=prompt('الجهاز ده مش بيدعم قراءة الباركود بالكاميرا. اكتب الرقم أو استخدم قارئ باركود:'); if(v) cb(v.trim()); return; }
+  let ZDET=null;
+  if(!('BarcodeDetector' in window)){
+    try{ if(!window.ZXing){ toast('بحمّل قارئ الباركود...'); await new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'; sc.onload=ok; sc.onerror=no; document.head.appendChild(sc); }); }
+      const Z=window.ZXing, mf=new Z.MultiFormatReader(), hs=new Map(); hs.set(Z.DecodeHintType.TRY_HARDER,true); mf.setHints(hs); const cv=document.createElement('canvas'), cx=cv.getContext('2d',{willReadFrequently:true});
+      ZDET={ detect:async vid=>{ if(!vid.videoWidth) return []; cv.width=vid.videoWidth; cv.height=vid.videoHeight; cx.drawImage(vid,0,0); try{ const r=mf.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))); return [{rawValue:r.getText()}]; }catch(e){ return []; } } };
+    }catch(e){ const v=prompt('مقدرتش أشغّل قارئ الباركود (محتاج نت). اكتب الرقم أو استخدم قارئ باركود:'); if(v) cb(v.trim()); return; }
+  }
   let stream; try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); }catch(e){ return toast('محتاجين إذن الكاميرا'); }
   const prev=$('#mbox').innerHTML, wasOpen=$('#modal').style.display==='block', back=window._mRefresh;
   openM(`<div class="row"><b class="grow">وجّه الكاميرا على الباركود</b><button class="l s" id="scx">✕</button></div><video id="scv" playsinline muted style="width:100%;border-radius:12px;background:#000"></video>`);
   const v=$('#scv'); v.srcObject=stream; await v.play();
-  const det=new BarcodeDetector(); let on=true;
+  const det=ZDET||new BarcodeDetector(); let on=true;
   const stop=(code)=>{ on=false; stream.getTracks().forEach(t=>t.stop()); if(wasOpen){ $('#mbox').innerHTML=prev; window._mRefresh=back; window._restoreItemForm&&window._restoreItemForm(); } else closeM(); if(code) cb(code); };
   $('#scx').onclick=()=>stop(null);
-  const loop=async()=>{ if(!on)return; try{ const r=await det.detect(v); if(r.length){ navigator.vibrate&&navigator.vibrate(80); return stop(r[0].rawValue); } }catch(e){} requestAnimationFrame(loop); }; loop();
+  const loop=async()=>{ if(!on)return; try{ const r=await det.detect(v); if(r.length){ navigator.vibrate&&navigator.vibrate(80); return stop(r[0].rawValue); } }catch(e){} if(ZDET) setTimeout(loop,120); else requestAnimationFrame(loop); }; loop();
 }
 /* photos: resized JPEG data URLs; thumbnail in item, full photos in itemPhotos/{id} (no Storage needed) */
 function resizeImg(file,max,q){ return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ const s=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg',q)); }; img.onerror=rej; img.src=URL.createObjectURL(file); }); }
