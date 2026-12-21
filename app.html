@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="97">
+<meta name="build" content="99">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=97; let updSeen=0, updLast=0;
+const BUILD=99; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1046,6 +1046,15 @@ function custForm(id,after,preName=''){
     try{ let nid=id; if(id) await updateDoc(doc(db,'customers',id),{...d,updatedAt:Date.now()}); else { const r=await addDoc(collection(db,'customers'),{...d,createdAt:Date.now(),createdBy:ME}); nid=r.id; }
       closeM(); toast('اتحفظ'); after&&after(nid); }catch(e){err(e)} };
 }
+function custSched(cid){ const t=today(), out=new Map(), add=(d,r,pin)=>{ const k=d+'|'+r; if(!out.has(k)||pin) out.set(k,{d,r,pin}); };
+  for(const p of S.plans.values()) if(p.date>=t&&(p.list||[]).some(x=>x.cid===cid)) add(p.date,p.rep,true);
+  try{ plPrep(); const [y,m]=t.split('-').map(Number);
+    for(const u of planRepUsers()) for(const mo of [m-1,m]){ const yy=mo>11?y+1:y, mm=mo%12; const rows=buildPlan(u.id,yy,mm).rows||[];
+      rows.forEach(g=>{ if(g.cus.some(c=>c.cid===cid)){ const d=isoN(g.day); if(d>=t) add(d,u.id,false); } }); } }catch(e){}
+  return [...out.values()].sort((a,b)=>a.d<b.d?-1:1); }
+function schedHtml(c){ const L=custSched(c.id); const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const own=c.rep?uname(c.rep):(c.repName||'');
+  return `<div class="card" style="margin-top:6px"><b>📅 الزيارات المجدولة</b>${own?`<div class="muted">المندوب المسؤول: ${esc(own)}</div>`:''}`+(L.length?`<div style="line-height:1.9">${L.slice(0,8).map(x=>{ const dt=fromIso(x.d); return `${esc(x.d)} · ${WD[wday(dt)]||''} · ${esc(uname(x.r))}${x.pin?'':' <span class="muted">(مقترحة)</span>'}`; }).join('<br>')}</div>`:'<div class="muted">مفيش زيارة مجدولة جاية</div>')+`</div>`; }
 function custView(id){
   const draw=()=>{ const c=S.custs.get(id); if(!c){closeM();return;}
     const os=[...S.orders.values()].filter(o=>o.customerId===id).sort((a,b)=>b.createdAt-a.createdAt);
@@ -1054,7 +1063,7 @@ function custView(id){
     openM(`<div class="row"><b class="grow" style="font-size:18px">${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
      ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',c.ctype],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة',c.lastVisit],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
-     <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button></div>${vHist(c)}
+     <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button></div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
      ${tops.length?`<b>أكتر أصناف بياخدها</b><div class="muted">${tops.map(([n,q])=>`${esc(n)} (${q})`).join('، ')}</div>`:''}
@@ -3326,7 +3335,7 @@ async function vMap(){
   MAPS.date=MAPS.date||t; if(!adm&&MAPS.onlyInit===undefined){ MAPS.onlyInit=1; MAPS.only=true; }
   const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
   let sched=null;
-  if(MAPS.dsel){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
+  if(MAPS.dsel||(!adm&&MAPS.only)){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
     for(const r of (MAPS.rep?[MAPS.rep]:planRepUsers().map(u=>u.id))){ const pl=planOf(r,MAPS.date);
       if(pl) (pl.list||[]).forEach(x=>x.cid&&sched.add(x.cid));
       { try{ (buildPlan(r,yy,mm-1).rows||[]).filter(g=>g.day===dd).forEach(g=>g.cus.forEach(c=>c.cid&&sched.add(c.cid))); }catch(e){} } } }
@@ -3364,7 +3373,6 @@ async function vMap(){
     if(MAPS.gov&&(c.gov||'').trim()!==MAPS.gov) continue;
     if(MAPS.kd&&(MAPS.kd==='-'?c.kind:c.kind!==MAPS.kd)) continue; if(MAPS.sp&&(MAPS.sp==='-'?c.spec:c.spec!==MAPS.sp)) continue;
     const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
-    if(MAPS.only&&!sched) continue;
     const l=lb[c.id]; let k; if(adm){ k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; } else { if(c.lastVisit===t) continue; k=ctK(c); } pts.push({c,ll,k,l}); }
   $('#mp_cnt').textContent=`${pts.length} عميل ${sched?'مجدول زيارته يوم '+MAPS.date+(sched.size&&sched.size!==pts.length?' (من '+sched.size+' في الخطة)':''):'على الخريطة'}${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
@@ -3373,7 +3381,7 @@ async function vMap(){
   const [yy2,mm2]=MAPS.date.split('-').map(Number), dd2=fromIso(MAPS.date);
   const planList=r=>{ const out=[],seen=new Set(),pl=planOf(r,MAPS.date); let prev=false;
     (pl&&pl.list||[]).forEach(x=>{ if(x.cid&&seen.has(x.cid)) return; if(x.cid) seen.add(x.cid); out.push(x); });
-    if(adm){ try{ (buildPlan(r,yy2,mm2-1).rows||[]).filter(g=>g.day===dd2).forEach(g=>g.cus.filter(c=>c.cid).forEach(c=>{ if(!seen.has(c.cid)){ seen.add(c.cid); out.push({cid:c.cid,name:c.name,area:g.a.area,phone:c.phone||''}); if(!pl) prev=true; } })); }catch(e){} }
+    { try{ (buildPlan(r,yy2,mm2-1).rows||[]).filter(g=>g.day===dd2).forEach(g=>g.cus.filter(c=>c.cid).forEach(c=>{ if(!seen.has(c.cid)){ seen.add(c.cid); out.push({cid:c.cid,name:c.name,area:g.a.area,phone:c.phone||''}); if(!pl) prev=true; } })); }catch(e){} }
     return {list:out,pl,prev}; };
   const grpReps=rr?[rr]:(adm&&MAPS.dsel?planRepUsers().map(u=>u.id):[]);
   const GR=[]; let route=[], noRoute=[];
