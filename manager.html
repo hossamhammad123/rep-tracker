@@ -323,8 +323,9 @@ async function mbChunk(ch){
     return {segs,legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60}}catch(e){return null}}
 async function osrm(wps){try{const j=await (await fetch('https://router.project-osrm.org/route/v1/driving/'+wps.map(p=>p.lng+','+p.lat).join(';')+'?overview=full&geometries=geojson')).json();const r=j.routes&&j.routes[0];if(!r)return null;
   return {segs:[{c:'unknown',pts:r.geometry.coordinates.map(c=>[c[1],c[0]])}],legs:r.legs.map(l=>l.duration),km:r.distance/1000,min:r.duration/60,noTraffic:1}}catch(e){return null}}
-async function trafficRoute(wps){if(wps.length<2||wps.length>40)return null;if(!MB)return osrm(wps);const out={segs:[],legs:[],km:0,min:0};
-  for(let i=0;i<wps.length-1;i+=2){const r=await mbChunk(wps.slice(i,i+3));if(!r)return osrm(wps);out.segs.push(...r.segs);out.legs.push(...r.legs);out.km+=r.km;out.min+=r.min}return out}
+function straightRt(w){return {segs:[{c:'unknown',pts:w.map(p=>[+p.lat,+p.lng])}],legs:w.slice(1).map(()=>0),km:0,min:0,noTraffic:1}}
+async function trafficRoute(wps){if(wps.length<2)return null;if(wps.length>60)wps=wps.slice(0,60);if(!MB)return (await osrm(wps))||straightRt(wps);const out={segs:[],legs:[],km:0,min:0};
+  for(let i=0;i<wps.length-1;i+=2){const r=await mbChunk(wps.slice(i,i+3));if(!r)return (await osrm(wps))||straightRt(wps);out.segs.push(...r.segs);out.legs.push(...r.legs);out.km+=r.km;out.min+=r.min}return out}
 async function updateRoute(){
   const r=reps.get(sel),list=(pts.get(sel)||[]).filter(p=>p.lat!=null&&p.status==='pending');
   const live=r&&r.lat!=null&&now-(r.ts||0)<600000;
