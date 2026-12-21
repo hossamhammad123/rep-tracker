@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="61">
+<meta name="build" content="62">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=61; let updSeen=0, updLast=0;
+const BUILD=62; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -945,12 +945,37 @@ function printStock(l){
 
 /* ---------------- CUSTOMERS ---------------- */
 let cq='';
+
+function csvParse(t){ const rows=[]; let r=[], f='', q=false; t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){ const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
+    else if(c==='"') q=true; else if(c===','){ r.push(f); f=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; r.push(f); f=''; if(r.some(x=>x.trim())) rows.push(r); r=[]; } else f+=c; }
+  if(f||r.length){ r.push(f); if(r.some(x=>x.trim())) rows.push(r); } return rows; }
+function localPhone(p){ let d=String(p||'').replace(/\D/g,''); if(d.startsWith('0020')) d=d.slice(2); if(d.startsWith('20')&&d.length===12) d='0'+d.slice(2); return d; }
+function custImport(){
+  openM(`<div class="row"><b class="grow">📥 استيراد عملاء من ملف</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">ملف CSV (UTF-8) فيه الأعمدة: <b>name, phone</b> وبعدها اختياري: gov, area, kind, spec, rep, last. العميل اللي رقمه متسجل قبل كده بيتخطى.</p>
+   <input type="file" id="ci_f" accept=".csv,text/csv"><div id="ci_p" class="muted" style="margin:8px 0"></div><button class="o" id="ci_go" disabled>📥 استورد</button>`);
+  let rows=[];
+  $('#ci_f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const R=csvParse(await f.text()); if(R.length<2) return toast('الملف فاضي'); const H=R[0].map(x=>x.trim().toLowerCase()), ix=k=>H.indexOf(k);
+    if(ix('name')<0||ix('phone')<0) return toast('لازم يكون فيه عمودين name و phone في أول سطر',5000);
+    const have=new Set([...S.custs.values()].map(c=>normPhone(c.phone)).filter(Boolean)), seen=new Set(), byName=new Map([...S.users.values()].map(u=>[(u.name||'').trim(),u.id]));
+    rows=[]; let dup=0, bad=0;
+    for(const r of R.slice(1)){ const g=k=>ix(k)>=0?(r[ix(k)]||'').trim():''; const name=g('name'), ph=localPhone(g('phone')), np=normPhone(ph);
+      if(!name){ bad++; continue; } if(np&&(have.has(np)||seen.has(np))){ dup++; continue; } if(np) seen.add(np);
+      const rp=g('rep'); rows.push({name,phone:ph,area:g('area'),gov:g('gov'),kind:g('kind'),spec:g('spec'),repName:rp,rep:byName.get(rp)||'',tier:'w',createdAt:Date.now(),createdBy:ME,imported:true}); }
+    $('#ci_p').innerHTML=`جاهز للاستيراد: <b>${rows.length}</b> عميل جديد · متسجل قبل كده: ${dup} · من غير اسم: ${bad}`; $('#ci_go').disabled=!rows.length; };
+  $('#ci_go').onclick=async()=>{ if(!rows.length) return; $('#ci_go').disabled=true; let n=0;
+    try{ for(let i=0;i<rows.length;i+=400){ const b=writeBatch(db); for(const d of rows.slice(i,i+400)) b.set(doc(collection(db,'customers')),d); await b.commit(); n+=Math.min(400,rows.length-i); $('#ci_p').textContent='اتسجل '+n+' من '+rows.length+'...'; }
+      log('استيراد عملاء','',n+' عميل'); closeM(); toast('✅ اتضاف '+n+' عميل',6000); }catch(e){ err(e); $('#ci_p').textContent='وقف عند '+n+' عميل بسبب خطأ'; $('#ci_go').disabled=false; } };
+}
+
 function vCusts(){
-  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}">${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
   const draw=()=>{ const l=searchCusts(cq,400).sort((a,b)=>a.name.localeCompare(b.name));
     $('#cl').innerHTML=`<p class="muted">${S.custs.size} عميل</p>`+l.map(c=>{const b=custBalance(c.id);return `<div class="card row" data-cu="${c.id}" style="cursor:pointer"><span class="grow"><b>${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}</span></span><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div>`}).join('');
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
-  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); draw();
+  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
 }
 function custForm(id,after,preName=''){
   const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''};
