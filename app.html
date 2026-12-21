@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="112">
+<meta name="build" content="113">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=112; let updSeen=0, updLast=0;
+const BUILD=113; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1201,9 +1201,9 @@ async function pushDaily(){
 /* ---------- countdown for promos ---------- */
 function cdFmt(ms){ if(ms<=0) return 'خلص'; const t=Math.floor(ms/1000), d=Math.floor(t/86400), h=Math.floor(t%86400/3600), m=Math.floor(t%3600/60), sc=t%60, p=n=>String(n).padStart(2,'0'); return (d?d+' يوم ':'')+p(h)+':'+p(m)+':'+p(sc); }
 function cdSpan(p){ if(!p||p.on===false) return ''; const now=Date.now(), st=p.from?new Date(p.from+'T00:00:00').getTime():0, en=p.to?new Date(p.to+'T23:59:59').getTime():0;
-  const mk=(ts,pre)=>`<span class="pill cdw" data-cd="${ts}" data-pre="${pre}" style="font-variant-numeric:tabular-nums">⏳ ${pre}${cdFmt(ts-now)}</span>`;
+  const mk=(ts,pre)=>`<span class="pill cdw" data-cdts="${ts}" data-pre="${pre}" style="font-variant-numeric:tabular-nums">⏳ ${pre}${cdFmt(ts-now)}</span>`;
   if(st>now) return mk(st,'يبدأ بعد '); if(en>now) return mk(en,'ينتهي بعد '); return ''; }
-function cdTick(){ const now=Date.now(); document.querySelectorAll('[data-cd]').forEach(e=>{ const ts=+e.dataset.cd, left=ts-now; e.textContent='⏳ '+e.dataset.pre+cdFmt(left); e.style.background=left<864e5?'#FDE2E1':left<3*864e5?'#FFF3CD':'#E6F6F3'; }); }
+function cdTick(){ const now=Date.now(); document.querySelectorAll('[data-cdts]').forEach(e=>{ const ts=+e.dataset.cdts, left=ts-now; e.textContent='⏳ '+e.dataset.pre+cdFmt(left); e.style.background=left<864e5?'#FDE2E1':left<3*864e5?'#FFF3CD':'#E6F6F3'; }); }
 /* ---------- notifications inbox + manager sender ---------- */
 let ntTab='in', ntSel=new Set();
 function ntUnread(){ return [...(S.nts?.values()||[])].filter(x=>!x.r).length; }
@@ -1341,7 +1341,7 @@ function vCal(){
   const first=new Date(y,m-1,1), lead=(first.getDay()+1)%7, days=new Date(y,m,0).getDate();
   const cells=[...Array(lead)].map(()=>'<div></div>').concat([...Array(days)].map((_,i)=>{ const d=`${calM}-${String(i+1).padStart(2,'0')}`, l=byD[d]||[], v=sum(l);
     const bg=d===calDay?'#14213D':l.length?(d<t?'#FDE2E2':d===t?'#FFF1B8':'#E3F4EE'):'#fff', fg=d===calDay?'#fff':'inherit';
-    return `<div data-cd="${d}" style="cursor:pointer;min-height:58px;border:1px solid ${d===t?'#C9A227':'#e3e3e3'};border-radius:8px;padding:3px;background:${bg};color:${fg}"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:12px">${num(v)}</b><div style="font-size:9px">ج.م · ${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
+    return `<div data-cd="${d}" style="cursor:pointer;min-height:64px;min-width:0;overflow:hidden;border:${d===t?'2px solid #C9A227':'1px solid #e3e3e3'};border-radius:8px;padding:3px 2px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;gap:1px"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:clamp(9px,2.6vw,13px);white-space:nowrap">${short(v)}</b><div style="font-size:9px;white-space:nowrap">${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
   const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
   const list=calDay?(byD[calDay]||[]):mon;
   const row=e=>`<tr data-o="${e.o.id}" style="cursor:pointer"><td style="color:${e.d<t?'var(--r)':'inherit'}">${esc(e.d)}</td><td>#${e.o.no} ${esc(e.o.customerName)}<br><span class="muted">${esc(e.o.phone||'')} · ${esc(e.o.area||'')}</span></td><td>${e.k==='chq'?`🧾 شيك ${esc(e.p.chq.no||'')}`:'قسط آجل'}</td><td class="num"><b>${money(e.a)}</b></td><td>${esc(uname(e.o.rep))}</td></tr>`;
@@ -1349,7 +1349,7 @@ function vCal(){
   $('#main').innerHTML=`<div class="card"><div class="row"><button class="l s" id="cprev">▶</button><b class="grow" style="text-align:center;font-size:17px">📅 ${mName}</b><button class="l s" id="cnext">◀</button><button class="l s" id="ctoday">النهارده</button></div>
    ${can('admin','sales')?`<div class="row"><label>المندوب</label><select id="crep" style="width:auto"><option value="">الكل</option>${reps.map(u=>`<option value="${esc(u.id)}" ${calRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:''}
    <div class="row" style="margin:6px 0;gap:8px;flex-wrap:wrap"><span class="pill">متوقع الشهر ده: <b>${money(sum(mon))}</b> (${mon.length})</span><span class="pill" style="background:#FDE2E2;color:#a00">متأخر لحد النهارده: <b>${money(sum(late))}</b> (${late.length})</span><span class="pill">الأسبوع الجاي: <b>${money(sum(all.filter(e=>e.d>=t&&e.d<=addDays(t,7))))}</b></span></div>
-   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;direction:rtl">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
    <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي · 🧾 فيه شيك. كل المبالغ بالجنيه المصري (ج.م).</div></div>
   <div class="card"><div class="row"><b class="grow">${calDay?`مواعيد يوم ${calDay}`:'كل مواعيد الشهر'} · ${money(sum(list))}</b>${calDay?'<button class="l s" id="call">كل الشهر</button>':''}</div>
    ${list.length?`<table><tr><th>الميعاد</th><th>العميل / الفاتورة</th><th>النوع</th><th>المبلغ</th><th>المندوب</th></tr>${list.map(row).join('')}</table>`:'<p class="muted">مفيش تحصيل متوقع.</p>'}</div>
@@ -1587,12 +1587,12 @@ function cpCal(){ const t=today(); if(!cpMon) cpMon=t.slice(0,7); const [y,m]=cp
   const tot=occ.reduce((a,o)=>a+(+o.sc.a||0),0), first=new Date(y,m-1,1), lead=(first.getDay()+1)%7, short=v=>v>=1e6?(v/1e6).toFixed(1)+'م':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'ك':Math.round(v);
   const cells=[...Array(lead)].map(()=>'<div></div>').concat([...Array(days)].map((_,i)=>{ const d=`${cpMon}-${String(i+1).padStart(2,'0')}`, l=byD[d]||[], v=l.reduce((a,o)=>a+(+o.sc.a||0),0);
     const bg=d===cpDay?'#14213D':l.length?(d<t?'#FDE2E2':d===t?'#FFF1B8':'#E3F4EE'):'#fff', fg=d===cpDay?'#fff':'inherit';
-    return `<div data-cd="${d}" style="cursor:pointer;min-height:58px;border:1px solid ${d===t?'#C9A227':'#e3e3e3'};border-radius:8px;padding:3px;background:${bg};color:${fg}"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:12px">${short(v)}</b><div style="font-size:10px">${l.length} دفعة</div>`:''}</div>`; }));
+    return `<div data-cd="${d}" style="cursor:pointer;min-height:64px;min-width:0;overflow:hidden;border:${d===t?'2px solid #C9A227':'1px solid #e3e3e3'};border-radius:8px;padding:3px 2px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;gap:1px"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:clamp(9px,2.6vw,13px);white-space:nowrap">${short(v)}</b><div style="font-size:9px;white-space:nowrap">${l.length} دفعة</div>`:''}</div>`; }));
   const list=cpDay?(byD[cpDay]||[]):occ.sort((a,b)=>a.d.localeCompare(b.d)), row=o=>`<tr><td style="color:${o.d<t?'var(--r)':'inherit'}">${esc(o.d)}</td><td><b>${esc(o.sc.title)}</b><br><span class="muted">${esc(o.sc.cat||'')}${o.sc.payee?' · '+esc(o.sc.payee):''} · ${FREQ[o.sc.freq]}</span><br><span class="muted" style="font-size:11px">✍️ جدولها ${esc(uname(o.sc.by))}${o.sc.lastPaid?` · آخر دفع ${esc(o.sc.lastPaid.d)} سجّله ${esc(uname(o.sc.lastPaid.by))}`:''}</span></td><td class="num">${money(o.sc.a)}</td><td><button class="t s" data-po="${o.sc.id}|${o.d}">دفع</button> <button class="l s" data-se="${o.sc.id}">✏️</button></td></tr>`;
   const mName=first.toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
   return `<div class="card"><div class="row"><button class="l s" id="cpP">▶</button><b class="grow" style="text-align:center;font-size:17px">📅 ${mName}</b><button class="l s" id="cpN">◀</button><button class="l s" id="cpT">النهارده</button></div>
    <div class="row" style="margin:6px 0;gap:8px;flex-wrap:wrap"><span class="pill">مجدول الشهر ده: <b>${money(tot)}</b> (${occ.length})</span><span class="pill" style="background:#E6F6F3">اتدفع فعلًا الشهر ده: <b>${money(done.reduce((a,x)=>a+x.a,0))}</b></span>${late.length?`<span class="pill" style="background:#FDE2E2;color:#a00">متأخر: <b>${money(late.reduce((a,o)=>a+(+o.sc.a||0),0))}</b> (${late.length})</span>`:''}<span class="grow"></span><button class="o s" id="cpAdd">➕ دفعة مجدولة</button></div>
-   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;direction:rtl">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join('')}${cells.join('')}</div>
    <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي. دوس على اليوم تشوف الدفعات.</div></div>
   <div class="card"><div class="row"><b class="grow">${cpDay?'دفعات يوم '+cpDay:'كل دفعات الشهر'}</b>${cpDay?'<button class="l s" id="cpAll">كل الشهر</button>':''}</div>${list.length?`<table><tr><th>الميعاد</th><th>البند</th><th>المبلغ</th><th></th></tr>${list.map(row).join('')}</table>`:'<p class="muted">مفيش دفعات مجدولة.</p>'}</div>
   ${(()=>{ const lo=late.filter(o=>!o.d.startsWith(cpMon)); return lo.length&&!cpDay?`<div class="card"><b>🔴 متأخرة من شهور تانية (${lo.length})</b><table><tr><th>الميعاد</th><th>البند</th><th>المبلغ</th><th></th></tr>${lo.slice(0,40).map(row).join('')}</table></div>`:''; })()}`; }
