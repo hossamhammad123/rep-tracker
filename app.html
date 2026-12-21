@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="78">
+<meta name="build" content="79">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=78; let updSeen=0, updLast=0;
+const BUILD=79; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3124,7 +3124,8 @@ function mpSide(c,ll,k,l,rr,AR){
    <p class="muted" style="margin:8px 0 4px">آخر فاتورة: ${l||'عمره ما اشترى'}${st&&st.n?` · متوسط الفاتورة ${money(st.tot/st.n)}`:''}</p>
    ${vHist(c)}
    ${last.length?`<table>${last.map(o=>`<tr data-so="${o.id}" style="cursor:pointer"><td>#${o.no}</td><td>${fmtD(o.createdAt)}</td><td class="num">${money(o.total)}</td></tr>`).join('')}</table>`:''}
-   <div class="row" style="margin-top:8px"><button class="o s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬 واتساب</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}">🧭 وصّلني</a><button class="l s" data-mr="${c.id}">➕ لخط السير</button><button class="o s" data-vr="${c.id}">📝 سجّل زيارة</button></div>`;
+   <div class="row" style="margin-top:8px"><button class="o s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬 واتساب</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}">🧭 وصّلني</a><button class="l s" data-mr="${c.id}">➕ لخط السير</button><button class="l s" data-sy="${c.id}">📚 مذاكرة</button><button class="o s" data-vr="${c.id}">📝 سجّل زيارة</button></div>`;
+  box.querySelector('[data-sy]').onclick=()=>studyCust(c.id);
   box.querySelector('[data-vr]').onclick=()=>visitRec(c.id);
   box.querySelector('[data-mo]').onclick=()=>custView(c.id);
   box.querySelectorAll('[data-so]').forEach(r=>r.onclick=()=>openOrder(r.dataset.so));
@@ -3178,11 +3179,11 @@ async function vMap(){
     for(const p of pts){ const st=CS[p.c.id], rsn=(p.c.reason&&(p.c.ctype==='غير متعامل'||!st))?'<br><span style="color:#C0392B">⛔ '+esc(p.c.reason)+'</span>':'', lab0=st?esc((p.c.name||'').split(' ').slice(0,2).join(' '))+' · '+cmp(st.tot):esc((p.c.name||'').split(' ').slice(0,2).join(' '));
       const lab=lab0+rsn; const m=L.marker([p.ll.lat,p.ll.lng],{icon:mpPin(MCOL[p.k],lab)}).addTo(map);
       m.bindTooltip(`<b>${esc(p.c.name)}</b><br>${st?`${st.n} فاتورة · ${money(st.tot)}`:(p.c.reason?'⛔ '+esc(p.c.reason):'مفيش فواتير')}${p.c.kind?'<br>'+esc(p.c.kind)+(p.c.spec?' · '+esc(p.c.spec):''):''}${st&&p.c.reason&&p.c.ctype==='غير متعامل'?'<br>⛔ '+esc(p.c.reason):''}`,{direction:'top',offset:[0,-36]});
-      m.on('click',()=>{ mpSide(p.c,p.ll,p.k,p.l,rr,AR); if(!adm) visitRec(p.c.id); }); all.push([p.ll.lat,p.ll.lng]); }
+      m.on('click',()=>{ mpSide(p.c,p.ll,p.k,p.l,rr,AR); if(!adm) studyCust(p.c.id); }); all.push([p.ll.lat,p.ll.lng]); }
     const zl=()=>box.classList.toggle('zl',map.getZoom()>=12); map.on('zoomend',zl);
     let ord=route; if(route.length>1){ ord=routeOrder(route); }
     if(ord.length){ L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
-      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:#14213D;color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) visitRec(x.cid); }).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); }
+      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:#14213D;color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) studyCust(x.cid); }).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="l s" onclick="studyCust('${x.cid}')">📚 مذاكرة</button> <button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); }
     box.onclick=null; if(false) map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
     if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15}); zl();
     if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ if(MAPS.obj!==map) return; L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:2,fillColor:'#2a6ef5',fillOpacity:1}).addTo(map).bindPopup('موقعي الحالي'); },()=>{},{enableHighAccuracy:true,timeout:8000});
@@ -3191,9 +3192,9 @@ async function vMap(){
   const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
   if(!rr&&adm) $('#mp_route').innerHTML='<div class="card muted">اختار مندوب وتاريخ من فوق عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
   $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
-    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
+    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span>${(()=>{const cc=S.custs.get(x.cid)||{}; return (cc.kind||cc.spec)?`<br><span class="muted">🏪 ${esc(cc.kind||'—')} · 🔧 ${esc(cc.spec||'—')}</span>`:'';})()}</td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="l s" data-st="${x.cid}">📚 مذاكرة</button> <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
     ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
-  document.querySelectorAll('[data-vr2]').forEach(b=>b.onclick=()=>visitRec(b.dataset.vr2));
+  document.querySelectorAll('[data-vr2]').forEach(b=>b.onclick=()=>visitRec(b.dataset.vr2)); document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>studyCust(b.dataset.st));
 }
 /* ================= v20: promos + incentives, commissions, statements ================= */
 const thisMonth=()=>today().slice(0,7);
@@ -4381,6 +4382,40 @@ function visitRec(cid){
   draw.n=''; draw();
 }
 window.visitRec=visitRec;
+function studyCust(cid){
+  const c=S.custs.get(cid); if(!c) return toast('العميل مش موجود');
+  const orders=[...S.orders.values()].filter(o=>o.customerId===cid&&liveInv(o)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const IT={}; for(const o of orders) for(const l of o.lines||[]){ const x=IT[l.itemId]=IT[l.itemId]||{id:l.itemId,name:l.name,qty:0,amt:0,lastP:+l.price||0,lastD:o.createdAt||0,n:0}; x.qty+=+l.qty||0; x.amt+=lineNet(l); x.n++; if((o.createdAt||0)>=x.lastD){ x.lastD=o.createdAt||0; x.lastP=+l.price||0; } }
+  const top=Object.values(IT).sort((a,b)=>b.qty-a.qty).slice(0,8);
+  const mineI=new Set(Object.keys(IT)), mineC=new Set(), mineB=new Set(); for(const id of mineI){ const i=S.items.get(id); if(i){ if(i.cat) mineC.add(i.cat); if(i.brand) mineB.add(i.brand); } }
+  // popular among same-kind customers
+  const kc={}, kb={}; if(c.kind){ for(const o of S.orders.values()){ if(!liveInv(o)||o.customerId===cid) continue; const cc=S.custs.get(o.customerId); if(!cc||cc.kind!==c.kind) continue; for(const l of o.lines||[]){ const i=S.items.get(l.itemId); if(!i) continue; if(i.cat) kc[i.cat]=(kc[i.cat]||0)+(+l.qty||0); if(i.brand) kb[i.brand]=(kb[i.brand]||0)+(+l.qty||0); } } }
+  const topK=o=>new Set(Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]));
+  const popC=topK(kc), popB=topK(kb);
+  const act=promoAll().filter(p=>promoOn(p)&&promoFor(p,ME)&&promoLeft(p)>0);
+  const why=p=>{ const i=p.scope==='item'?S.items.get(p.key):null;
+    if(p.scope==='item'){ if(mineI.has(p.key)) return [3,'بيشتريه منك']; if(i&&(mineC.has(i.cat)||mineB.has(i.brand))) return [2,'من نوع/ماركة بيشتريها']; if(i&&(popC.has(i.cat)||popB.has(i.brand))) return [1,'مطلوب عند '+(c.kind||'نفس النوع')]; return [0,''] }
+    if(p.scope==='cat'){ if(mineC.has(p.key)) return [3,'نوع بيشتريه']; if(popC.has(p.key)) return [1,'مطلوب عند '+(c.kind||'نفس النوع')]; return [0,''] }
+    if(mineB.has(p.key)) return [3,'ماركة بيشتريها']; if(popB.has(p.key)) return [1,'مطلوب عند '+(c.kind||'نفس النوع')]; return [0,''] };
+  const rec=act.map(p=>({p,w:why(p)})).filter(x=>x.w[0]>0).sort((a,b)=>b.w[0]-a.w[0]).slice(0,6);
+  const lastO=orders[0], st=custStats()[cid], bal=custBalance(cid);
+  openM(`<div class="row"><b class="grow" style="font-size:17px">📚 ${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted" style="margin:2px 0">${esc(c.phone||'')}${c.area?' · '+esc(c.area):''}</p>
+   <div class="row" style="margin:4px 0"><span class="chip on" style="background:#14213D">🏪 ${esc(c.kind||'نشاط غير محدد')}</span><span class="chip on" style="background:#14213D">🔧 ${esc(c.spec||'تخصص غير محدد')}</span><span class="chip ${c.ctype==='متعامل'?'on':''}">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ نوع غير محدد'}</span></div>
+   ${c.reason?`<p style="color:#C0392B;margin:4px 0">⛔ آخر سبب عدم شراء: ${esc(c.reason)}</p>`:''}
+   <div class="row"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${st?st.n:0}</b><div class="muted">فاتورة</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.tot:0)}</b><div class="muted">إجمالي</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num" style="color:${bal>0.009?'var(--r)':'inherit'}">${money(bal)}</b><div class="muted">عليه</div></div></div>
+   <p style="margin:8px 0 2px"><b>🧾 آخر فاتورة:</b> ${lastO?`${fmtD(lastO.createdAt)} · <a href="#" data-so="${lastO.id}">#${lastO.no} · ${money(lastO.total)}</a>`:'عمره ما اشترى'}</p>
+   ${orders.length>1?`<div class="muted">${orders.slice(1,5).map(o=>`<a href="#" data-so="${o.id}">#${o.no} (${fmtD(o.createdAt)})</a>`).join(' · ')}</div>`:''}
+   <b style="display:block;margin-top:8px">🛒 أكتر الأصناف اللي بيسحبها</b>
+   ${top.length?`<table><tr><th>الصنف</th><th>الكمية</th><th>آخر سعر بيع</th><th>آخر مرة</th></tr>${top.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.qty}</td><td class="num">${money(x.lastP)}${x.qty?`<div class="muted">متوسط ${money(x.amt/x.qty)}</div>`:''}</td><td>${fmtD(x.lastD)}</td></tr>`).join('')}</table>`:'<p class="muted">لسه ما اشترى حاجة.</p>'}
+   <b style="display:block;margin-top:8px">🔥 عروض ترشحها له</b>
+   ${rec.length?`<table>${rec.map(({p,w})=>`<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><div class="muted">${esc(promoScopeTxt(p))}</div></td><td class="num"><b style="color:var(--o)">${promoOfferTxt(p)}</b>${cdSpan(p)?'<div>'+cdSpan(p)+'</div>':''}</td><td class="muted">${esc(w[1])}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش عروض سارية مناسبة للعميل ده دلوقتي.</p>'}
+   <div class="row" style="margin-top:10px"><button class="o grow" id="st_vr" style="padding:12px">📝 سجّل الزيارة</button><button class="l" id="st_file">📁 الملف</button><button class="l" id="st_ord">➕ طلب</button></div>`);
+  document.querySelectorAll('[data-so]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openOrder(a.dataset.so); });
+  $('#st_vr').onclick=()=>{ closeM(); visitRec(cid); }; $('#st_file').onclick=()=>custView(cid);
+  $('#st_ord').onclick=()=>{ closeM(); draft=newDraft(); draft.customerId=cid; go('new'); };
+}
+window.studyCust=studyCust;
 const MM={obj:null};
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const n=(p?.list||[]).length, dn=(p?.list||[]).filter(x=>(S.custs.get(x.cid)||{}).lastVisit===today()).length;
@@ -4398,7 +4433,7 @@ async function miniMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OSM'}).addTo(map);
   const ord=route.length>1?routeOrder(route):route;
   if(ord.length>1) L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:3,opacity:.8,dashArray:'6 6'}).addTo(map);
-  ord.forEach((x,k)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${x.done?'#1E8E5A':'#14213D'};color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${x.done?'✓':k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>visitRec(x.cid)));
+  ord.forEach((x,k)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${x.done?'#1E8E5A':'#14213D'};color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${x.done?'✓':k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>studyCust(x.cid)));
   map.fitBounds(ord.map(x=>[x.lat,x.lng]),{padding:[24,24],maxZoom:15});
 }
 
