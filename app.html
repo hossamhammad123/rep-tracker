@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="73">
+<meta name="build" content="74">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=73; let updSeen=0, updLast=0;
+const BUILD=74; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1015,6 +1015,7 @@ function custView(id){
     openM(`<div class="row"><b class="grow" style="font-size:18px">${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
      ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',c.ctype],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة',c.lastVisit],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button></div>${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
      ${tops.length?`<b>أكتر أصناف بياخدها</b><div class="muted">${tops.map(([n,q])=>`${esc(n)} (${q})`).join('، ')}</div>`:''}
@@ -3098,8 +3099,10 @@ function mpSide(c,ll,k,l,rr,AR){
    <div class="row"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${st?st.n:0}</b><div class="muted">فاتورة</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.tot:0)}</b><div class="muted">إجمالي السحب</div></div></div>
    <div class="row" style="margin-top:6px"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.d90:0)}</b><div class="muted">آخر 90 يوم</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num" style="color:${bal>0.009?'var(--r)':'inherit'}">${money(bal)}</b><div class="muted">الرصيد عليه</div></div></div>
    <p class="muted" style="margin:8px 0 4px">آخر فاتورة: ${l||'عمره ما اشترى'}${st&&st.n?` · متوسط الفاتورة ${money(st.tot/st.n)}`:''}</p>
+   ${vHist(c)}
    ${last.length?`<table>${last.map(o=>`<tr data-so="${o.id}" style="cursor:pointer"><td>#${o.no}</td><td>${fmtD(o.createdAt)}</td><td class="num">${money(o.total)}</td></tr>`).join('')}</table>`:''}
-   <div class="row" style="margin-top:8px"><button class="o s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬 واتساب</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}">🧭 وصّلني</a><button class="l s" data-mr="${c.id}">➕ لخط السير</button></div>`;
+   <div class="row" style="margin-top:8px"><button class="o s" data-mo="${c.id}">📁 الملف</button>${c.phone?`<a class="l s" style="text-decoration:none" target="_blank" href="https://wa.me/${normPhone(c.phone)}">💬 واتساب</a>`:''}<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${ll.lat},${ll.lng}">🧭 وصّلني</a><button class="l s" data-mr="${c.id}">➕ لخط السير</button><button class="o s" data-vr="${c.id}">📝 سجّل زيارة</button></div>`;
+  box.querySelector('[data-vr]').onclick=()=>visitRec(c.id);
   box.querySelector('[data-mo]').onclick=()=>custView(c.id);
   box.querySelectorAll('[data-so]').forEach(r=>r.onclick=()=>openOrder(r.dataset.so));
   box.querySelector('[data-mr]').onclick=()=>{ const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); };
@@ -3108,7 +3111,7 @@ function mpSide(c,ll,k,l,rr,AR){
 async function vMap(){
   plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
   if(!adm) MAPS.rep=ME; else if(!MAPS.rep&&P.role!=='rep') MAPS.rep=MAPS.rep||'';
-  MAPS.date=MAPS.date||t;
+  MAPS.date=MAPS.date||t; if(!adm&&MAPS.onlyInit===undefined){ MAPS.onlyInit=1; MAPS.only=true; }
   const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
   const areas=areaList(MAPS.gov||'');
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
@@ -3165,8 +3168,9 @@ async function vMap(){
   const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
   if(!rr&&adm) $('#mp_route').innerHTML='<div class="card muted">اختار مندوب وتاريخ من فوق عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
   $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
-    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
+    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
     ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
+  document.querySelectorAll('[data-vr2]').forEach(b=>b.onclick=()=>visitRec(b.dataset.vr2));
 }
 /* ================= v20: promos + incentives, commissions, statements ================= */
 const thisMonth=()=>today().slice(0,7);
@@ -4303,10 +4307,42 @@ async function planDay(id){
   };
   window._mRefresh=draw; draw();
 }
+function vHist(c){ const L=[...(c.vlog||[])].reverse(); if(!L.length) return ''; const nm=r=>((VRES.find(x=>x[0]===r)||[])[1]||'');
+  return `<div class="card" style="margin-top:6px"><b>📜 سجل الزيارات والتواصل وأسباب عدم الشراء</b><table>${L.map(v=>`<tr><td class="num">${esc(v.d||'قديم')}</td><td>${v.ch==='cc'?'☎️ كول سنتر':'🚶 زيارة'}<div class="muted">${esc(v.by?uname(v.by):'')}</div></td><td>${esc(nm(v.r))}</td><td>${v.rs?'<span style="color:#C0392B">⛔ '+esc(v.rs)+'</span>':''}${v.n?'<div class="muted">'+esc(v.n)+'</div>':''}</td></tr>`).join('')}</table></div>`; }
+const VRES=[['sold','🛒 اشترى / عمل طلب'],['nosale','🙅 مشتراش'],['closed','🔒 المحل مقفول'],['post','⏳ مؤجّلة'],['seen','👁 زيارة بس']];
+const VREASONS=['السعر','عنده بضاعة','صاحب المحل مش موجود','مش محتاج دلوقتي','عايز يجرب الأول','بيشتري من مورد تاني','مشكلة في الجودة / الضمان','مشكلة في الدفع / الآجل','المحل مقفول','تاني (اكتبه)'];
+function visitRec(cid){
+  const c=S.custs.get(cid); if(!c) return toast('العميل مش موجود');
+  const known=VREASONS.slice(0,-1).includes(c.reason||''); const lv=(c.vlog||[]).slice(-1)[0];
+  openM(`<div class="row"><b class="grow">📝 تسجيل زيارة / تواصل: ${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
+   ${lv?`<p class="muted">آخر زيارة ${esc(lv.d)} · ${esc((VRES.find(x=>x[0]===lv.r)||[])[1]||'')}${lv.n?' · '+esc(lv.n):''}</p>`:''}
+   ${vHist(c)}
+   <label>قناة التواصل</label><select id="vr_ch"><option value="v" ${P?.role==='rep'?'selected':''}>🚶 زيارة مندوب</option><option value="cc" ${P?.role!=='rep'?'selected':''}>☎️ كول سنتر (اتصال)</option></select>
+   <label>نتيجة التواصل</label><select id="vr_res">${VRES.map(x=>`<option value="${x[0]}" ${x[0]==='seen'?'selected':''}>${x[1]}</option>`).join('')}</select>
+   <label>نوع العميل</label><select id="vr_ty">${['متعامل','غير متعامل','غير محدد'].map(t=>`<option ${((c.ctype||'غير محدد')===t)?'selected':''}>${t}</option>`).join('')}</select>
+   <div id="vr_rw"><label>سبب عدم الشراء</label><select id="vr_rs"><option value="">— من غير سبب —</option>${VREASONS.map(r=>`<option ${(c.reason&&(c.reason===r||(!known&&r.startsWith('تاني'))))?'selected':''}>${esc(r)}</option>`).join('')}</select>
+    <input id="vr_rt" placeholder="اكتب السبب" value="${known?'':esc(c.reason||'')}" style="${known||!c.reason?'display:none':''}"></div>
+   <label>ملاحظات الزيارة</label><textarea id="vr_note" rows="3" placeholder="اتكلمنا في إيه، طلبه إيه، ميعاد الزيارة الجاية..."></textarea>
+   <div class="row" style="margin-top:8px"><button class="o" id="vr_ok">حفظ الزيارة</button><button class="l" onclick="closeM()">إلغاء</button></div>`);
+  const sync=()=>{ const r=$('#vr_res').value; $('#vr_rw').style.display=(r==='sold'||r==='seen')&&!c.reason?'none':''; if(r==='sold') $('#vr_ty').value='متعامل'; else if(r==='nosale'&&$('#vr_ty').value==='غير محدد') $('#vr_ty').value='غير متعامل'; };
+  $('#vr_res').onchange=sync; sync();
+  $('#vr_rs').onchange=()=>{ $('#vr_rt').style.display=$('#vr_rs').value.startsWith('تاني')?'':'none'; };
+  $('#vr_ok').onclick=async()=>{
+    const r=$('#vr_res').value; let rs=$('#vr_rs').value; if(rs.startsWith('تاني')) rs=$('#vr_rt').value.trim();
+    if(r==='nosale'&&!rs) return toast('اختار سبب عدم الشراء');
+    const n=$('#vr_note').value.trim(), t=today(), ty=$('#vr_ty').value;
+    const old=(!(c.vlog||[]).length&&c.reason)?[{d:c.lastVisit||'',r:'nosale',rs:c.reason,old:1}]:[];
+    const vlog=[...old,...(c.vlog||[]),{d:t,ch:$('#vr_ch').value,r,n:n.slice(0,200),rs:rs||'',by:ME,ts:Date.now()}].slice(-15);
+    const u={lastVisit:t,vlog,ctype:ty==='غير محدد'?'':ty}; u.reason=(r==='sold'||ty==='متعامل')&&r==='sold'?'':rs;
+    if(n) u.vnote=n;
+    try{ await updateDoc(doc(db,'customers',cid),u); log('زيارة عميل',c.name,((VRES.find(x=>x[0]===r)||[])[1]||'')+(rs?' · '+rs:'')+(n?' · '+n:'')); toast('اتسجلت الزيارة ✓'); closeM(); if(typeof render==='function') render(); }catch(e){err(e)}
+  };
+}
+window.visitRec=visitRec;
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const trk=trkOf(ME);
   return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${p.list.length})`:''}</b><button class="t s" onclick="go('map')">🗺️ خط سيري على الخريطة</button>${trk?`<a class="t s" href="index.html?k=${encodeURIComponent(trk)}" target="_blank" style="text-decoration:none">🗺️ افتح خط السير</a>`:''}</div>
-   ${p&&p.list.length?`<table>${p.list.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.area)}</span></td><td>${x.phone?`<a class="chip" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
+   ${p&&p.list.length?`<table>${p.list.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.area)}</span></td><td>${x.phone?`<a class="chip" href="tel:${esc(x.phone)}">☎️</a>`:''}${(()=>{const c=S.custs.get(x.cid)||{}; const dn=c.lastVisit===today(); return `<button class="${dn?'l':'o'} s" onclick="visitRec('${x.cid}')">${dn?'✓ اتزارت':'📝 زيارة'}</button>`+(c.reason?`<div class="muted" style="color:#C0392B">⛔ ${esc(c.reason)}</div>`:'');})()}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
 }
 
 </script>
