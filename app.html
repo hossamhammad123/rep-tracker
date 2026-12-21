@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="99">
+<meta name="build" content="100">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=99; let updSeen=0, updLast=0;
+const BUILD=100; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -348,11 +348,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre','emap'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -385,7 +385,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -2470,7 +2470,10 @@ function startChatData(){
   },err));
   { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>25000){ lastBeat=Date.now(); setDoc(doc(db,'chatReads',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
-    document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat(); }
+    document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat();
+    let lastGl=0; const glPing=()=>{ if(document.visibilityState!=='visible'||!navigator.geolocation||Date.now()-lastGl<55000) return; lastGl=Date.now();
+      navigator.geolocation.getCurrentPosition(p=>{ setDoc(doc(db,'chatReads',ME),{gl:{la:+p.coords.latitude.toFixed(6),ln:+p.coords.longitude.toFixed(6),ac:Math.round(p.coords.accuracy||0),ts:Date.now()}},{merge:true}).catch(()=>{}); },()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
+    setInterval(glPing,60000); document.addEventListener('visibilitychange',glPing); setTimeout(glPing,4000); }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
 }
@@ -2859,7 +2862,7 @@ function startCallData(){
     }
     if(RING){ const c=list.find(x=>x.id===RING.id); if(!c||c.st==='ended'||(c.joined||[]).includes(ME)) stopRing(); }
   },()=>{}));
-  if(isA()){ unsubs.push(onSnapshot(query(collection(db,'calls'),where('st','in',['ringing','live'])),s=>{ S.lc={}; s.forEach(d=>S.lc[d.id]={id:d.id,...d.data()}); chatRefreshUI(); },()=>{})); setInterval(()=>{ if(isA()) chatRefreshUI(); },20000); }
+  if(isA()){ S.trkR={}; unsubs.push(onSnapshot(collection(db,'reps'),s=>{ s.forEach(d=>S.trkR[d.id]=d.data()); },()=>{})); unsubs.push(onSnapshot(query(collection(db,'calls'),where('st','in',['ringing','live'])),s=>{ S.lc={}; s.forEach(d=>S.lc[d.id]={id:d.id,...d.data()}); chatRefreshUI(); },()=>{})); setInterval(()=>{ if(isA()) chatRefreshUI(); },20000); }
   window.addEventListener('pagehide',()=>{ if(CALL) leaveCall(true); });
 }
 function callPeersLabel(c){ return (c.members||[]).filter(e=>e!==ME).map(uname).join('، '); }
@@ -3328,6 +3331,36 @@ function mpSide(c,ll,k,l,rr,AR){
   box.querySelectorAll('[data-so]').forEach(r=>r.onclick=()=>openOrder(r.dataset.so));
   box.querySelector('[data-mr]').onclick=()=>{ const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); };
   if(window.innerWidth<760) box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+let EM={t:null,obj:null,mk:{},sel:'',fit:true};
+async function vEmap(){
+  const ago=ts=>{ const m=Math.round((Date.now()-ts)/60000); return m<1?'الآن':m<60?'من '+m+' د':m<1440?'من '+Math.round(m/60)+' س':'من '+Math.round(m/1440)+' يوم'; };
+  const posOf=e=>{ let b=null; const g=(S.rd||{})[e]?.gl; if(g&&g.la) b={la:g.la,ln:g.ln,ts:g.ts,ac:g.ac,src:'التطبيق'};
+    const trk=S.pay.get(e)?.trk, t=trk&&(S.trkR||{})[trk]; if(t&&t.lat&&(!b||(+t.ts||0)>b.ts)) b={la:t.lat,ln:t.lng,ts:+t.ts||0,ac:t.acc,src:'التتبع',spd:t.spd};
+    return b; };
+  const draw=async()=>{
+    const users=[...S.users.values()].filter(u=>u.active!==false);
+    const rows=users.map(u=>({u,p:posOf(u.id),on:(Date.now()-(+((S.rd||{})[u.id]?.pr)||0))<120000})).sort((a,b)=>((b.p?.ts)||0)-((a.p?.ts)||0));
+    const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':Date.now()-p.ts<900000?'#d97706':'#9AA0A6';
+    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span><br><span class="muted">${r.p?ago(r.p.ts)+' · '+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):'مفيش موقع'}</span></div>`).join('');
+    $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
+    const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
+    if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
+    if(!EM.obj||EM.obj._container!==box){ if(EM.obj){ try{EM.obj.remove()}catch(e){} } EM.obj=L.map(box,{preferCanvas:true}).setView([30.05,31.25],8); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(EM.obj); EM.mk={}; EM.fit=true; }
+    const map=EM.obj, pts=[];
+    for(const k of Object.keys(EM.mk)) if(!rows.some(r=>r.u.id===k&&r.p)){ try{map.removeLayer(EM.mk[k])}catch(e){} delete EM.mk[k]; }
+    for(const r of rows){ if(!r.p) continue; const nm=(r.u.name||r.u.id).split(' ').slice(0,2).join(' '), c=col(r.p);
+      const ic=L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);text-align:center"><div style="background:${c};color:#fff;padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006">${esc(nm)}</div><div style="width:0;height:0;border:6px solid transparent;border-top-color:${c};margin:0 auto"></div></div>`,iconSize:[0,0]});
+      const tip=`<b>${esc(r.u.name||r.u.id)}</b><br>${ago(r.p.ts)} · ${r.p.src}${r.p.ac?' · دقة '+r.p.ac+' م':''}`;
+      if(EM.mk[r.u.id]){ EM.mk[r.u.id].setLatLng([r.p.la,r.p.ln]).setIcon(ic).setPopupContent(tip); } else { EM.mk[r.u.id]=L.marker([r.p.la,r.p.ln],{icon:ic}).addTo(map).bindPopup(tip); }
+      pts.push([r.p.la,r.p.ln]); }
+    if(EM.fit&&pts.length){ EM.fit=false; try{ map.fitBounds(pts,{padding:[40,40],maxZoom:14}); }catch(e){} }
+    document.querySelectorAll('[data-em]').forEach(d=>d.onclick=()=>{ const m=EM.mk[d.dataset.em]; if(m){ map.setView(m.getLatLng(),15); m.openPopup(); } else toast('مفيش موقع للموظف ده'); });
+  };
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🛰️ خريطة الموظفين (لايف)</b><span class="muted" id="em_cnt"></span></div>
+    <div class="muted" style="margin:4px 0">الموقع بيتحدث كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#d97706">●</span> أقل من 15 د · <span style="color:#9AA0A6">●</span> أقدم</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div id="em_box" style="flex:3;min-width:280px;height:62vh;border-radius:10px;overflow:hidden"></div><div id="em_list" style="flex:1;min-width:200px;max-height:62vh;overflow:auto"></div></div></div>`;
+  EM.obj=null; EM.fit=true; await draw(); clearInterval(EM.t); EM.t=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t); return; } draw(); },10000);
 }
 async function vMap(){
   plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
