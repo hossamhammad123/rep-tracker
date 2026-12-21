@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="124">
+<meta name="build" content="125">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=124;
+const BUILD=125;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2596,7 +2596,7 @@ function vSettings(){
   const us=[...S.users.values()].sort((a,b)=>a.role.localeCompare(b.role));
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">المستخدمين</b><button class="t s" id="unew">+ مستخدم</button></div>
    <p class="muted">كل واحد بيدخل بحساب جوجل بتاعه. ضيف الإيميل والدور، وابعتله لينك الصفحة دي.</p>
-   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.map(u=>`<tr data-u="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[roleKey(u)]||u.role}</td><td>${u.active===false?'موقوف':'شغال'}</td></tr>`).join('')}</table></div>
+   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.filter(u=>!u.movedTo).map(u=>`<tr data-u="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[roleKey(u)]||u.role}</td><td>${u.movingTo?'⚠️ نقل الإيميل ماخلصش':u.active===false?'موقوف':'شغال'}</td></tr>`).join('')}</table></div>
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
    <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    ${discCard()}
@@ -2610,7 +2610,7 @@ function vSettings(){
 function userForm(id){
   const u=id?S.users.get(id):{name:'',role:'rep',active:true,phone:''};
   openM(`<div class="row"><b class="grow">${id?'تعديل مستخدم':'مستخدم جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
-   <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>
+   <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>${id&&id!==ME?`<button class="l s" id="u_mail" style="margin-top:6px">✉️ ${u.movingTo?'كمّل تغيير الإيميل':'تغيير الإيميل'}</button>`:''}
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
    <div class="row"><div class="grow"><label>🎯 تارجت المبيعات الشهري (ج.م)</label><input id="u_ts" type="number" min="0" value="${u.tSales||''}"></div><div class="grow"><label>🎯 تارجت التحصيل الشهري (ج.م)</label><input id="u_tc" type="number" min="0" value="${u.tColl||''}"></div></div>
@@ -2627,7 +2627,7 @@ function userForm(id){
    <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label>
    <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
-  $('#u_role').value=roleKey(u); if(id){ let ld=0; $('#u_file').ontoggle=()=>{ if($('#u_file').open&&!ld){ ld=1; empDocsDraw(id); } }; }
+  if($('#u_mail')) $('#u_mail').onclick=()=>emailForm(id); $('#u_role').value=roleKey(u); if(id){ let ld=0; $('#u_file').ontoggle=()=>{ if($('#u_file').open&&!ld){ ld=1; empDocsDraw(id); } }; }
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
@@ -2639,7 +2639,7 @@ function userForm(id){
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
 let chatOpen=null, chatMsgs=[], chatMsgUnsub=null, chatMode='mine', chatT0=Date.now(), chatRec=null, chatAudioCtx=null;
-const dmId=(a,b)=>'d_'+[a,b].sort().join('__');
+const dmId=(a,b)=>{ for(const c of S.chats?.values()||[]) if(c.type==='dm'&&(c.members||[]).length===2&&c.members.includes(a)&&c.members.includes(b)) return c.id; return 'd_'+[a,b].sort().join('__'); };
 S.rd={}; S.dlv={}; S.lc={};
 const liveCalls=()=>Object.values(S.lc||{}).filter(c=>c.st==='live'?Date.now()-(c.liveAt||c.ts||0)<3*3600e3:Date.now()-(c.ts||0)<60000);
 const callOfChat=id=>liveCalls().find(c=>c.chat===id);
@@ -2964,6 +2964,40 @@ function supReturn(id){ const s=S.sups.get(id); if(!s) return; const lines=[];
   draw(); }
 /* ---- backup ---- */
 const backupStale=()=>{ const n=S.orders.size+S.items.size+S.custs.size; return n>0&&Date.now()-(S.cfg.backup?.ts||0)>7*864e5; };
+/* ---------- change an employee's email: the email is the key of his records, so everything is moved to the new one.
+   The old account stays, stopped (movedTo), so old chat messages and the log keep his name. Safe to run again if it stops half way ---------- */
+const mvDeep=(v,o,n)=>{ if(v===o) return n; if(Array.isArray(v)){ let ch=false; const r=v.map(x=>{ const y=mvDeep(x,o,n); if(y!==x) ch=true; return y; }); return ch?r:v; }
+  if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){ let ch=false; const r={}; for(const [k,x] of Object.entries(v)){ const y=mvDeep(x,o,n), kk=k===o?n:k; if(y!==x||kk!==k) ch=true; r[kk]=y; } return ch?r:v; } return v; };
+async function mvPlan(o,n){ const ops=[], seen=new Set();
+  const fix=(col,id,d)=>{ const key=col+'/'+id; if(seen.has(key)) return; seen.add(key); const {id:_i,_t,...data}=d; if('id' in d&&d.id!==id) data.id=d.id; const r=mvDeep(data,o,n); if(r===data) return;
+    if(Object.keys(data).includes(o)) return ops.push({t:'set',col,id,d:r}); const pt={}; for(const k in data) if(r[k]!==data[k]) pt[k]=r[k]; ops.push({t:'upd',col,id,d:pt}); };
+  const Q=async(col,f,op='==')=>(await getDocs(query(collection(db,col),where(f,op,o)))).docs;
+  const move=(col,d)=>{ const key=col+'/'+d.id; if(seen.has(key)) return; seen.add(key); const r=mvDeep(d.data(),o,n), id=d.id.replace(o,n); if(id===d.id){ const pt={}, dt=d.data(); for(const k in dt) if(r[k]!==dt[k]) pt[k]=r[k]; ops.push({t:'upd',col,id,d:pt}); } else ops.push({t:'mv',col,id,old:d.id,d:r}); };
+  for(const [c,f] of [['attendance','by'],['trail','by'],['leaves','by'],['plans','rep']]) (await Q(c,f)).forEach(d=>move(c,d));
+  for(const [c,f,op] of [['orders','members','array-contains'],['orders','rep'],['chats','members','array-contains'],['tasks','to','array-contains'],['rcash','u'],['deducts','u'],['loans','u'],['customers','rep'],['leaves','sub']]) (await Q(c,f,op)).forEach(d=>fix(c,d.id,d.data()));
+  for(const [c,k] of [['orders','orders'],['customers','custs'],['purchases','purch'],['suppliers','sups'],['tasks','tasks'],['rcash','rcash'],['deducts','deducts'],['loans','loans'],['pos','pos'],['cexp','cexp'],['csch','csch'],['chats','chats']]) for(const [id,d] of (S[k]||new Map())) fix(c,id,d);
+  for(const [id,d] of S.plans) if(d.rep!==o) fix('plans',id,d); for(const [id,d] of S.leaves) if(d.by!==o) fix('leaves',id,d);
+  for(const [id,d] of Object.entries(S.cfg)) if(d&&typeof d==='object'&&id!=='push') fix('settings',id,d);
+  const docs=(await Q('empDocs','e')).map(d=>({id:d.id,...d.data()})); return {ops,docs}; }
+async function mvRun(o,n,plan,step){ const u=S.users.get(o), {id:_i,movingTo,movedTo,...ud}=u, tot=plan.ops.length+plan.docs.length; let done=0;
+  const b0=writeBatch(db); b0.set(doc(db,'users',n),{...ud,active:ud.wasActive??(ud.active!==false),movedFrom:o,movedTo:''},{merge:true}); b0.set(doc(db,'users',o),{active:false,wasActive:ud.wasActive??(ud.active!==false),movingTo:n},{merge:true}); await b0.commit();
+  const p=await getDoc(doc(db,'pay',o)); if(p.exists()){ const b=writeBatch(db); b.set(doc(db,'pay',n),p.data(),{merge:true}); b.delete(doc(db,'pay',o)); await b.commit(); }
+  for(let i=0;i<plan.ops.length;i+=150){ const b=writeBatch(db), L=plan.ops.slice(i,i+150); for(const x of L){ const r=doc(db,x.col,x.id); if(x.t==='upd') b.update(r,x.d); else { b.set(r,x.d); if(x.t==='mv') b.delete(doc(db,x.col,x.old)); } } await b.commit(); done+=L.length; step(done,tot); }
+  for(const m of plan.docs){ const b=n+'__'+m.slot, a=o+'__'+m.slot; for(let i=0;i<m.n;i++){ const g=await getDoc(doc(db,'empDocs',a+'__'+m.fid+'_'+i)); if(g.exists()) await setDoc(doc(db,'empDocs',b+'__'+m.fid+'_'+i),{...g.data(),of:n}); else if(!(await getDoc(doc(db,'empDocs',b+'__'+m.fid+'_'+i))).exists()) throw new Error('جزء ناقص من ملف '+m.name); }
+    const {id:_x,...md}=m; const bt=writeBatch(db); bt.set(doc(db,'empDocs',b),{...md,e:n}); bt.delete(doc(db,'empDocs',a)); for(let i=0;i<m.n;i++) bt.delete(doc(db,'empDocs',a+'__'+m.fid+'_'+i)); await bt.commit(); step(++done,tot); }
+  const b1=writeBatch(db); b1.set(doc(db,'users',o),{active:false,movingTo:'',movedTo:n,movedAt:Date.now()},{merge:true}); b1.set(doc(db,'users',n),{wasActive:deleteField()},{merge:true}); await b1.commit(); log('تغيير إيميل موظف',u.name,o+' ← '+n); }
+function emailForm(o){ const u=S.users.get(o); if(!u) return; if(o===ME) return toast('مينفعش تغيّر إيميلك وانت داخل بيه. خلّي مدير تاني يغيّره',5000);
+  openM(`<div class="row"><b class="grow">✉️ تغيير إيميل ${esc(u.name)}</b><button class="l s" id="em_x">✕</button></div>
+   <p class="muted">الإيميل الحالي: <b dir="ltr">${esc(o)}</b></p>${u.movingTo?'<div class="warn">النقل ده وقف قبل ما يخلص. كمّله بنفس الإيميل.</div>':''}
+   <label>إيميل جوجل الجديد</label><input id="em_n" dir="ltr" type="email" value="${esc(u.movingTo||'')}" ${u.movingTo?'disabled':''} placeholder="name@gmail.com">
+   <p class="muted">كل بياناته بتتنقل: الحضور والمرتب والطلبيات والعملاء والخطط والمهام والمستندات. بعدها يدخل بالإيميل الجديد بس، والقديم بيقف.</p>
+   <div id="em_s"></div><div class="row" style="margin-top:12px"><button class="o grow" id="em_go">${u.movingTo?'كمّل النقل':'التالي'}</button></div>`);
+  let busy=false; $('#em_x').onclick=()=>busy?toast('استنى النقل يخلص'):closeM();
+  $('#em_go').onclick=async()=>{ const n=$('#em_n').value.trim().toLowerCase(), ex=S.users.get(n), B=$('#em_go'); if(!/^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/.test(n)) return toast('اكتب إيميل صح'); if(n===o) return toast('ده نفس الإيميل الحالي'); if(ex&&ex.movedFrom!==o&&ex.movedTo!==o) return toast('الإيميل ده متسجل لموظف تاني: '+ex.name,5000); if(ex&&!u.movingTo&&ex.movedTo!==o) return toast('الإيميل ده متسجل قبل كده',5000);
+    B.disabled=true; $('#em_s').innerHTML='<p class="muted">⏳ بيحصر بياناته...</p>'; let plan; try{ plan=await mvPlan(o,n); }catch(x){ err(x); B.disabled=false; return; }
+    $('#em_n').disabled=true; $('#em_s').innerHTML=`<div class="warn">هيتنقل <b>${plan.ops.length}</b> سجل و<b>${plan.docs.length}</b> مستند من <span dir="ltr">${esc(o)}</span> إلى <b dir="ltr">${esc(n)}</b>. اتأكد إن الإيميل مكتوب صح، وإن ${esc(u.name)} قافل التطبيق.</div>`; B.disabled=false; B.textContent='✅ أكّد وانقل';
+    B.onclick=async()=>{ B.disabled=true; busy=true; try{ await mvRun(o,n,plan,(d,t)=>{ if($('#em_s')) $('#em_s').innerHTML=`<p class="muted">⏳ بيتنقل ${d} من ${t}. ماتقفلش الصفحة.</p>`; }); busy=false; closeM(); toast('✅ الإيميل اتغيّر. خلّي '+u.name+' يدخل بالإيميل الجديد',7000); }
+      catch(x){ busy=false; console.error(x); if($('#em_s')) $('#em_s').innerHTML=`<div class="warn">النقل وقف: ${esc(x.message||x)}. البيانات محفوظة. افتح الموظف القديم تاني ودوس "كمّل النقل".</div>`; } }; }; }
 /* ---------- employee file: hire date (pay.hired) + contract + 6 documents. Collection empDocs: admin only (rules) ---------- */
 const EDOC=[['contract','📜 عقد العمل'],['d1','🪪 صورة البطاقة'],['d2','👶 شهادة الميلاد'],['d3','🎓 المؤهل الدراسي'],['d4','🎖️ الموقف من التجنيد'],['d5','⚖️ الفيش الجنائي'],['d6','📄 مستند آخر']];
 const servTxt=d=>{ if(!d||d>today()) return ''; const [y,m,dd]=d.split('-').map(Number), [Y,M,D]=today().split('-').map(Number); let n=(Y-y)*12+M-m-(D<dd?1:0); const a=Math.floor(n/12), b=n%12; return n<1?'أقل من شهر':[a?(a===1?'سنة':a===2?'سنتين':a+' سنين'):'',b?(b===1?'شهر':b===2?'شهرين':b+' شهور'):''].filter(Boolean).join(' و'); };
