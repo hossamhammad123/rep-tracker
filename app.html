@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="92">
+<meta name="build" content="93">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=92; let updSeen=0, updLast=0;
+const BUILD=93; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -682,17 +682,31 @@ async function advance(o,to,short){
       upd.driver=drv; upd.members=[...new Set([...(o.members||[]),drv])];
       const b=writeBatch(db);
       if(!o.stockOut){ for(const l of o.lines||[]) if(S.items.has(l.itemId)) b.update(doc(db,'items',l.itemId),{qty:increment(-l.qty)}); upd.stockOut=true; }
-      b.update(doc(db,'orders',o.id),upd); await b.commit();
+      b.update(doc(db,'orders',o.id),upd); await b.commit(); dlvPoint(o,drv);
     }else{
       if(to==='delivered'){
         const f=$('#pv_ph')?.files?.[0]; upd.proof={name:($('#pv_name')?.value||'').trim(),ts:now,by:ME}; if(f) upd.proof.photo=await resizeImg(f,700,.6);
         if(dueOf(o)<=0.009){ upd.status='collected'; upd['stages.collected']={ts:now,by:ME}; }
       }
-      await updateDoc(doc(db,'orders',o.id),upd);
+      await updateDoc(doc(db,'orders',o.id),upd); if(to==='delivered') dlvDone(o);
     }
     log('مرحلة: '+ST[upd.status],'inv '+o.no); toast('✅ '+ST[upd.status]);
     pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order',i:o.id});
   }catch(e){err(e)}
+}
+async function dlvPoint(o,drv){
+  const trk=trkOf(drv); if(!trk) return toast('اللي هيوصّل مش مربوط بحساب تتبع، فالفاتورة مش هتظهر في خط السير ولا الخريطة. اربطه من الإعدادات ← المستخدمين.',6000);
+  const c=S.custs.get(o.customerId)||{}, ll=parseLL(c.loc); if(!ll) return toast('العميل ده ملوش لوكيشن بإحداثيات، فالفاتورة مش هتظهر على خريطة التوصيل. سجّل لوكيشنه من العملاء.',6000);
+  try{ const d=today(), ex=await getDocs(query(collection(db,'reps',trk,'points'),where('date','==',d)));
+    if(ex.docs.some(x=>x.data().oid===o.id)) return;
+    const seq=ex.docs.reduce((m,x)=>Math.max(m,x.data().seq||0),0)+1;
+    await addDoc(collection(db,'reps',trk,'points'),{name:'🛵 توصيل فاتورة #'+o.no+' · '+(o.customerName||''),addr:c.addr||c.area||o.area||'',phone:o.phone||c.phone||'',note:'توصيل فاتورة #'+o.no+(dueOf(o)>0.009?' · المطلوب تحصيله '+money(dueOf(o)):''),date:d,lat:ll.lat,lng:ll.lng,seq,status:'pending',statusTs:0,repNote:'',created:Date.now(),kind:'delivery',oid:o.id});
+    toast('🛵 اتضافت في خط سير '+uname(drv)+' وعلى خريطة التوصيل',4000);
+  }catch(e){ err(e); }
+}
+async function dlvDone(o){
+  const trk=trkOf(o.driver); if(!trk) return;
+  try{ const s=await getDocs(query(collection(db,'reps',trk,'points'),where('oid','==',o.id))); await Promise.all(s.docs.map(x=>updateDoc(x.ref,{status:'arrived',statusTs:Date.now(),repNote:'✅ اتسلمت'}))); }catch(e){}
 }
 async function addPay(o){
   const a=+$('#pa').value; if(!(a>0)) return toast('اكتب المبلغ');
