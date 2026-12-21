@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="64">
+<meta name="build" content="65">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=64; let updSeen=0, updLast=0;
+const BUILD=65; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -950,7 +950,7 @@ function printStock(l){
 }
 
 /* ---------------- CUSTOMERS ---------------- */
-let cq='';
+let cq='', cty='';
 
 function csvParse(t){ const rows=[]; let r=[], f='', q=false; t=t.replace(/^\uFEFF/,'');
   for(let i=0;i<t.length;i++){ const c=t[i];
@@ -962,41 +962,41 @@ function custImport(){
   openM(`<div class="row"><b class="grow">📥 استيراد عملاء من ملف</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted">ملف CSV (UTF-8) فيه الأعمدة: <b>name, phone</b> وبعدها اختياري: gov, area, addr, kind, spec, cars, ctype, rep, last, loc, reason, phone2, notes. العميل اللي رقمه متسجل قبل كده بيتخطى.</p>
    <input type="file" id="ci_f" accept=".csv,text/csv"><div id="ci_p" class="muted" style="margin:8px 0"></div><button class="o" id="ci_go" disabled>📥 استورد</button>`);
-  let rows=[];
+  let rows=[], upd=[];
   $('#ci_f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const R=csvParse(await f.text()); if(R.length<2) return toast('الملف فاضي'); const H=R[0].map(x=>x.trim().toLowerCase()), ix=k=>H.indexOf(k);
     if(ix('name')<0||ix('phone')<0) return toast('لازم يكون فيه عمودين name و phone في أول سطر',5000);
-    const have=new Set([...S.custs.values()].map(c=>normPhone(c.phone)).filter(Boolean)), seen=new Set(), byName=new Map([...S.users.values()].map(u=>[(u.name||'').trim(),u.id]));
-    rows=[]; let dup=0, bad=0;
+    const haveM=new Map([...S.custs.values()].map(c=>[normPhone(c.phone),c]).filter(x=>x[0])), have=new Set(haveM.keys()), seen=new Set(), byName=new Map([...S.users.values()].map(u=>[(u.name||'').trim(),u.id]));
+    rows=[]; upd=[]; let dup=0, bad=0;
     for(const r of R.slice(1)){ const g=k=>ix(k)>=0?(r[ix(k)]||'').trim():''; const name=g('name'), ph=localPhone(g('phone')), np=normPhone(ph);
-      if(!name){ bad++; continue; } if(np&&(have.has(np)||seen.has(np))){ dup++; continue; } if(np) seen.add(np);
+      if(!name){ bad++; continue; } const ex=np&&haveM.get(np); if(np&&(have.has(np)||seen.has(np))){ dup++; if(ex&&!seen.has('u'+np)){ seen.add('u'+np); const lc0=g('loc'), m0=lc0.match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/), P={}; const cand={area:g('area'),gov:g('gov'),kind:g('kind'),spec:g('spec'),repName:g('rep'),addr:g('addr'),cars:g('cars'),ctype:g('ctype'),lastVisit:g('last'),loc:m0&&!/^http/.test(lc0)?'https://www.google.com/maps?q='+m0[1]+','+m0[2]:lc0,reason:g('reason'),phone2:g('phone2'),notes:g('notes')}; for(const k in cand) if(cand[k]&&(!ex[k]||(k==='ctype'&&ex[k]==='غير محدد'))&&cand[k]!==ex[k]&&cand[k]!=='غير محدد') P[k]=cand[k]; if(Object.keys(P).length) upd.push([ex.id,P]); } continue; } if(np) seen.add(np);
       const rp=g('rep'); let lc=g('loc'); const m=lc.match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/); if(m&&!/^http/.test(lc)) lc='https://www.google.com/maps?q='+m[1]+','+m[2];
       const o={name,phone:ph,area:g('area'),gov:g('gov'),kind:g('kind'),spec:g('spec'),repName:rp,rep:byName.get(rp)||'',tier:'w',createdAt:Date.now(),createdBy:ME,imported:true};
       for(const [k,v] of [['addr',g('addr')],['cars',g('cars')],['ctype',g('ctype')],['lastVisit',g('last')],['loc',lc],['reason',g('reason')],['phone2',g('phone2')],['notes',g('notes')]]) if(v) o[k]=v; rows.push(o); }
-    $('#ci_p').innerHTML=`جاهز للاستيراد: <b>${rows.length}</b> عميل جديد · متسجل قبل كده: ${dup} · من غير اسم: ${bad}`; $('#ci_go').disabled=!rows.length; };
-  $('#ci_go').onclick=async()=>{ if(!rows.length) return; $('#ci_go').disabled=true; let n=0;
-    try{ for(let i=0;i<rows.length;i+=400){ const b=writeBatch(db); for(const d of rows.slice(i,i+400)) b.set(doc(collection(db,'customers')),d); await b.commit(); n+=Math.min(400,rows.length-i); $('#ci_p').textContent='اتسجل '+n+' من '+rows.length+'...'; }
-      log('استيراد عملاء','',n+' عميل'); closeM(); toast('✅ اتضاف '+n+' عميل',6000); }catch(e){ err(e); $('#ci_p').textContent='وقف عند '+n+' عميل بسبب خطأ'; $('#ci_go').disabled=false; } };
+    $('#ci_p').innerHTML=`جاهز: <b>${rows.length}</b> عميل جديد · <b>${upd.length}</b> عميل قديم هيتكمل بياناته الناقصة · متسجل قبل كده: ${dup} · من غير اسم: ${bad}`; $('#ci_go').disabled=!(rows.length||upd.length); };
+  $('#ci_go').onclick=async()=>{ if(!rows.length&&!upd.length) return; $('#ci_go').disabled=true; let n=0;
+    try{ for(let i=0;i<upd.length;i+=400){ const b=writeBatch(db); for(const [id,P] of upd.slice(i,i+400)) b.update(doc(db,'customers',id),P); await b.commit(); } for(let i=0;i<rows.length;i+=400){ const b=writeBatch(db); for(const d of rows.slice(i,i+400)) b.set(doc(collection(db,'customers')),d); await b.commit(); n+=Math.min(400,rows.length-i); $('#ci_p').textContent='اتسجل '+n+' من '+rows.length+'...'; }
+      log('استيراد عملاء','',n+' عميل'); closeM(); toast('✅ اتضاف '+n+' عميل'+(upd.length?' واتكمّل '+upd.length:''),6000); }catch(e){ err(e); $('#ci_p').textContent='وقف عند '+n+' عميل بسبب خطأ'; $('#ci_go').disabled=false; } };
 }
 
 function vCusts(){
-  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}">${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
-  const draw=()=>{ const l=searchCusts(cq,400).sort((a,b)=>a.name.localeCompare(b.name));
-    $('#cl').innerHTML=`<p class="muted">${S.custs.size} عميل</p>`+l.map(c=>{const b=custBalance(c.id);return `<div class="card row" data-cu="${c.id}" style="cursor:pointer"><span class="grow"><b>${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}</span></span><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div>`}).join('');
+  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option></select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  const draw=()=>{ const l0=searchCusts(cq,1e9).filter(c=>!cty||(cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty)); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
+    $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p>`+l.map(c=>{const b=custBalance(c.id);return `<div class="card row" data-cu="${c.id}" style="cursor:pointer"><span class="grow"><b>${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.ctype==='متعامل'?' · ✅ متعامل':c.ctype==='غير متعامل'?' · ⛔ غير متعامل':''}</span></span><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div>`}).join('');
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
-  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
+  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
 }
 function custForm(id,after,preName=''){
   const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''};
   openM(`<div class="row"><b class="grow">${id?'تعديل عميل':'عميل جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>الاسم</label><input id="c_name" value="${esc(c.name)}"><label>التليفون (واتساب)</label><input id="c_phone" value="${esc(c.phone)}" inputmode="tel">
    <div class="row"><div class="grow"><label>المنطقة</label><input id="c_area" value="${esc(c.area)}"></div><div class="grow"><label>نوع السعر</label><select id="c_tier"><option value="w">جملة</option><option value="r">قطاعي</option></select></div></div>
-   <label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
+   <label>نوع العميل</label><select id="c_ctype"><option value="">غير محدد</option><option>متعامل</option><option>غير متعامل</option></select><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
-  $('#c_tier').value=c.tier||'w';
+  $('#c_tier').value=c.tier||'w'; $('#c_ctype').value=(c.ctype==='غير محدد'?'':c.ctype)||'';
   $('#csave').onclick=async()=>{ const g=k=>$('#c_'+k)?.value??'';
-    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim()};
+    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:g('ctype'),reason:g('reason').trim()};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custs.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}". دوس حفظ تاني لو متأكد`,4000);}
