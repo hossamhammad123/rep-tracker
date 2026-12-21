@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="80">
+<meta name="build" content="81">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=80; let updSeen=0, updLast=0;
+const BUILD=81; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4348,6 +4348,7 @@ function visitRec(cid){
   const draw=()=>{
    openM(`<div class="row"><b class="grow">📝 ${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted" style="margin:2px 0 6px">${esc(c.phone||'')} · ${esc(c.area||'')} · التسجيل باسم: <b>${esc(uname(ME))}</b></p>
+   ${dueBar(cid)}
    ${vHist(c)}
    <label>نتيجة التواصل</label><div>${VRES.map(x=>`<button type="button" class="chip ${res===x[0]?'on':''}" data-res="${x[0]}" style="margin:3px">${x[1]}</button>`).join('')}</div>
    <label>نوع العميل</label><div>${['متعامل','غير متعامل'].map(t=>`<button type="button" class="chip ${ty===t?'on':''}" data-ty="${t}" style="margin:3px;padding:9px 20px;font-size:15px">${t==='متعامل'?'✅ ':'⛔ '}${t}</button>`).join('')}</div>
@@ -4355,7 +4356,7 @@ function visitRec(cid){
    <input id="vr_rt" placeholder="اكتب السبب" value="${RS.includes(rs)?'':esc(rs)}" style="${rs&&!RS.includes(rs)?'':'display:none'}">
    <label>ملاحظات (اختياري)</label><textarea id="vr_note" rows="2" placeholder="اتكلمنا في إيه، ميعاد الزيارة الجاية..."></textarea>
    <div class="row" style="margin-top:8px"><button class="o" id="vr_ok">حفظ</button><button class="l" onclick="closeM()">إلغاء</button></div>`);
-   const nt=$('#vr_note'); if(nt&&draw.n) nt.value=draw.n;
+   dueBind(cid); const nt=$('#vr_note'); if(nt&&draw.n) nt.value=draw.n;
    const keep=()=>{ draw.n=$('#vr_note')?.value||''; };
    document.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{ keep(); res=b.dataset.res; if(res==='sold'){ ty='متعامل'; rs='اشترى / مفيش مشكلة'; } else if(res==='nosale'&&!ty) ty='غير متعامل'; draw(); });
    document.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{ keep(); ty=b.dataset.ty; draw(); });
@@ -4383,6 +4384,9 @@ function visitRec(cid){
   draw.n=''; draw();
 }
 window.visitRec=visitRec;
+function dueOpen(cid){ let t=0; for(const o of S.orders.values()) if(o.customerId===cid&&liveInv(o)&&dueOf(o)>0.009&&(isDelivered(o)||o.status==='out')) t+=dueOf(o); return t; }
+const dueBar=cid=>{ const d=dueOpen(cid); return d>0.009?`<div class="warn" style="display:flex;align-items:center;gap:8px;margin:8px 0"><span class="grow">💰 العميل عليه مديونية <b class="num">${money(d)}</b></span><button class="o s" data-coll="${cid}">💵 تسجيل تحصيل</button></div>`:''; };
+const dueBind=cid=>document.querySelectorAll('[data-coll]').forEach(b=>b.onclick=()=>{ closeM(); collectForm(ME,()=>{closeM();},cid); });
 function studyCust(cid){
   const c=S.custs.get(cid); if(!c) return toast('العميل مش موجود');
   const orders=[...S.orders.values()].filter(o=>o.customerId===cid&&liveInv(o)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -4405,6 +4409,7 @@ function studyCust(cid){
    <div class="row" style="margin:4px 0"><span class="chip on" style="background:#14213D">🏪 ${esc(c.kind||'نشاط غير محدد')}</span><span class="chip on" style="background:#14213D">🔧 ${esc(c.spec||'تخصص غير محدد')}</span><span class="chip ${c.ctype==='متعامل'?'on':''}">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ نوع غير محدد'}</span></div>
    ${c.reason?`<p style="color:#C0392B;margin:4px 0">⛔ آخر سبب عدم شراء: ${esc(c.reason)}</p>`:''}
    <div class="row"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${st?st.n:0}</b><div class="muted">فاتورة</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.tot:0)}</b><div class="muted">إجمالي</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num" style="color:${bal>0.009?'var(--r)':'inherit'}">${money(bal)}</b><div class="muted">عليه</div></div></div>
+   ${dueBar(cid)}
    <p style="margin:8px 0 2px"><b>🧾 آخر فاتورة:</b> ${lastO?`${fmtD(lastO.createdAt)} · <a href="#" data-so="${lastO.id}">#${lastO.no} · ${money(lastO.total)}</a>`:'عمره ما اشترى'}</p>
    ${orders.length>1?`<div class="muted">${orders.slice(1,5).map(o=>`<a href="#" data-so="${o.id}">#${o.no} (${fmtD(o.createdAt)})</a>`).join(' · ')}</div>`:''}
    <b style="display:block;margin-top:8px">🛒 أكتر الأصناف اللي بيسحبها</b>
@@ -4413,7 +4418,7 @@ function studyCust(cid){
    ${rec.length?`<table>${rec.map(({p,w})=>`<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><div class="muted">${esc(promoScopeTxt(p))}</div></td><td class="num"><b style="color:var(--o)">${promoOfferTxt(p)}</b>${cdSpan(p)?'<div>'+cdSpan(p)+'</div>':''}</td><td class="muted">${esc(w[1])}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش عروض سارية مناسبة للعميل ده دلوقتي.</p>'}
    <div class="row" style="margin-top:10px"><button class="o grow" id="st_vr" style="padding:12px">📝 سجّل الزيارة</button><button class="l" id="st_file">📁 الملف</button><button class="l" id="st_ord">➕ طلب</button></div>`);
   document.querySelectorAll('[data-so]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openOrder(a.dataset.so); });
-  $('#st_vr').onclick=()=>{ closeM(); visitRec(cid); }; $('#st_file').onclick=()=>custView(cid);
+  dueBind(cid); $('#st_vr').onclick=()=>{ closeM(); visitRec(cid); }; $('#st_file').onclick=()=>custView(cid);
   $('#st_ord').onclick=()=>{ closeM(); draft=newDraft(); draft.customerId=cid; go('new'); };
 }
 window.studyCust=studyCust;
