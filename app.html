@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="105">
+<meta name="build" content="106">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=105; let updSeen=0, updLast=0;
+const BUILD=106; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1066,6 +1066,7 @@ function custView(id){
     openM(`<div class="row"><b class="grow" style="font-size:18px">${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
      ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',c.ctype],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة',c.lastVisit],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     <div id="cph" class="card" style="margin-top:6px"><div class="row"><b class="grow">📷 صورة العميل</b><button class="l s" id="cph_add">${c.hasPh?'🔄 غيّر الصورة':'➕ أضف صورة'}</button><input type="file" id="cph_f" accept="image/*" capture="environment" style="display:none"></div><div id="cph_img" class="muted" style="margin-top:6px">${c.hasPh?'⏳ بحمّل الصورة...':'مفيش صورة لسه'}</div></div>
      <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button></div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
@@ -1074,6 +1075,11 @@ function custView(id){
       ${c.loc?`<a href="${esc(c.loc)}" target="_blank"><button class="l">📍 اللوكيشن</button></a>`:''}<button class="t" id="cneworder">➕ طلب جديد</button><button class="o" id="cstmt">📄 كشف حساب</button></div>
      ${orderCards(os.slice(0,30))}`);
     $('#cedit').onclick=()=>custForm(id,()=>custView(id));
+    { const showPh=async()=>{ const box=$('#cph_img'); if(!box||!c.hasPh) return; try{ const sn=await getDoc(doc(db,'custPhotos',id)); const d=sn.exists()?sn.data().d:''; if(!$('#cph_img')) return; $('#cph_img').innerHTML=d?`<img src="${d}" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin:auto" id="cph_im"><div class="muted" style="margin-top:4px;text-align:center">${sn.data().by?esc(uname(sn.data().by))+' · ':''}${sn.data().ts?esc(new Date(sn.data().ts).toLocaleDateString('en-CA')):''}${isA()?' · <a href="#" id="cph_rm">شيل الصورة</a>':''}</div>`:'مفيش صورة'; const im=$('#cph_im'); if(im) im.onclick=()=>{ const w=window.open(); if(w){ w.document.write('<img src="'+d+'" style="max-width:100%">'); } }; const rm=$('#cph_rm'); if(rm) rm.onclick=async e=>{ e.preventDefault(); if(!rm.dataset.s){ rm.dataset.s=1; rm.textContent='متأكد؟ اضغط تاني'; return; } try{ const b=writeBatch(db); b.delete(doc(db,'custPhotos',id)); b.update(doc(db,'customers',id),{hasPh:deleteField()}); await b.commit(); toast('اتشالت الصورة'); }catch(x){err(x)} }; }catch(e){ if($('#cph_img')) $('#cph_img').textContent='مقدرتش أحمّل الصورة'; } };
+      showPh();
+      $('#cph_add').onclick=()=>$('#cph_f').click();
+      $('#cph_f').onchange=async ev=>{ const f=ev.target.files[0]; if(!f) return; const bt=$('#cph_add'); bt.disabled=true; bt.textContent='بحفظ...';
+        try{ const d=await resizeImg(f,900,.75); const b=writeBatch(db); b.set(doc(db,'custPhotos',id),{d,by:ME,ts:Date.now()}); b.update(doc(db,'customers',id),{hasPh:1}); await b.commit(); log('صورة عميل',c.name); toast('اتحفظت الصورة ✓'); }catch(x){ err(x); bt.disabled=false; bt.textContent='➕ أضف صورة'; } }; }
     $('#cneworder').onclick=()=>{draft=newDraft();draft.customerId=id;closeM();go('new')};
     $('#cstmt').onclick=()=>can('admin','sales')?openStmt('c',id):statement(id);
     bindOrderCards();
@@ -2769,7 +2775,7 @@ function supReturn(id){ const s=S.sups.get(id); if(!s) return; const lines=[];
 const backupStale=()=>{ const n=S.orders.size+S.items.size+S.custs.size; return n>0&&Date.now()-(S.cfg.backup?.ts||0)>7*864e5; };
 async function backupNow(full){
   const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch'];
-  if(full) cols.push('itemPhotos','chats','chatReads');
+  if(full) cols.push('itemPhotos','custPhotos','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
   for(const c of cols){ try{ const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
       if(c==='chats'&&full){ for(const d of sn.docs){ const m=await getDocs(collection(db,'chats',d.id,'msgs')); out['chats_msgs_'+d.id]=m.docs.map(x=>({id:x.id,...x.data()})); } } }catch(e){ cnt[c]='خطأ '+(e.code||e.message); } }
