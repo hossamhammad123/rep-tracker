@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="91">
+<meta name="build" content="92">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=91; let updSeen=0, updLast=0;
+const BUILD=92; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4313,12 +4313,32 @@ function plAreasHtml(){
     <input id="pf_q" placeholder="بحث باسم المنطقة" value="${esc(PLsel.q)}" style="width:150px"><label class="muted"><input type="checkbox" id="pf_act" ${PLsel.act?'checked':''} style="width:auto"> فيها متعاملين بس</label><button class="l s" id="pf_clr">شيل الفلتر</button></div>
     <p class="muted">${fOn?`ظاهر ${shown.length} من ${PL.areas.length} منطقة`:`كل المناطق: ${PL.areas.length}`}</p>
     <div class="row"><span>المندوب</span><select id="pk_rep" style="width:auto">${repOpts('')}</select><button class="o s" id="pk_repgo"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
+    <div class="row"><span>💡 اقتراح</span><button class="o s" id="pk_sug"${fOn&&shown.length?'':' disabled'}>اقترح أيام الزيارة للمناطق الظاهرة</button><span class="muted">من أيام شراء العملاء وزياراتهم السابقة</span></div>
     <div class="row"><span>الأيام</span><span>${plDayBtns(PLK.days,[],'data-kd')}</span><button class="o s" id="pk_days"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
     <div class="row"><span>الأسابيع</span><span>${plWkBtns(PLK.wks,'data-kw')}</span><button class="o s" id="pk_wks"${fOn&&shown.length?'':' disabled'}>طبّق</button><button class="l s" id="pk_alt"${fOn&&shown.length>1?'':' disabled'}>قسّمهم أسبوع وأسبوع</button></div>
     <div class="row"><span>زيارات في الشهر</span><select id="pk_v" style="width:auto"><option value="-">اختار</option>${visOptsP('-')}</select><button class="o s" id="pk_vgo"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
     <p class="muted">الأسبوع 1 من 1 لـ 7، و2 من 8 لـ 14، و3 من 15 لـ 21، و4 من 22 لآخر الشهر. "قسّمهم" بيوزّع مناطق كل يوم مجموعتين: أسبوع 1 و3، وأسبوع 2 و4.</p></div>
    <div class="card" style="overflow-x:auto"><table class="plx"><tr><th>المحافظة</th><th>المنطقة</th><th>ترتيب</th><th>المندوب</th><th>أيام الزيارة وأسابيعها</th><th>زيارات/شهر</th><th>عملاء</th><th>متوقع</th><th>كلمات تعريف</th><th></th></tr>${shown.slice(0,150).map(a=>`<tr data-id="${esc(a.id)}"><td><input data-f="gov" value="${esc(a.gov||'')}" style="width:100px"></td><td><input data-f="area" value="${esc(a.area||'')}" style="width:130px"></td><td><input data-f="order" type="number" value="${esc(a.order??'')}" style="width:56px"></td><td><select data-f="rep">${repOpts(a.rep)}</select></td><td>${plSched(a)}</td><td><select data-f="v">${visOptsP(a.v)}</select></td><td>${(PL.cus[a.id]||[]).length}</td><td><input data-f="expected" type="number" min="0" value="${esc(a.expected||'')}" style="width:56px"></td><td><input data-f="kw" value="${esc(a.kw||'')}" style="width:100px" placeholder="كلمات"></td><td><button class="l s" data-del>🗑️</button></td></tr>`).join('')}</table>${shown.length>150?`<p class="muted">ظاهر أول 150 منطقة. استخدم الفلتر.</p>`:''}</div>
    <div class="card"><b>إضافة منطقة</b><div class="row"><input id="pn_gov" placeholder="المحافظة" list="pn_gl" style="width:140px"><datalist id="pn_gl">${govs.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><input id="pn_area" placeholder="المنطقة" style="width:160px"><button class="o s" id="pn_add">إضافة</button></div></div>`;
+}
+function plSuggest(a){
+  const cs=PL.cus[a.id]||[], ids=new Set(cs.map(c=>c.cid)), cnt=[0,0,0,0,0,0,0], since=Date.now()-180*864e5; let nO=0,nV=0;
+  for(const o of S.orders.values()) if(liveInv(o)&&ids.has(o.customerId)&&(o.createdAt||0)>=since){ cnt[new Date(o.createdAt).getDay()]++; nO++; }
+  for(const c of cs){ const cu=S.custs.get(c.cid); for(const v of (cu&&cu.vlog)||[]){ if(!v.d) continue; const d=new Date(v.d+'T12:00:00'); if(!isNaN(d)&&d.getTime()>=since){ cnt[d.getDay()]++; nV++; } } }
+  const off=new Set([...plCfg().off,...plRepOff(plRepU(a.rep))]), ok=[0,1,2,3,4,5,6].filter(i=>!off.has(i)), tot=ok.reduce((t,i)=>t+cnt[i],0);
+  const n=Math.max(cs.length,+a.expected||0), cap=Math.max(1,(plRepU(a.rep)||{}).cap||8), k=Math.max(1,Math.min(4,Math.ceil(n/cap)||1));
+  if(!tot) return {a,n,k,days:[],cnt,nO,nV,why:'مفيش فواتير ولا زيارات مسجلة للعملاء دول، فمفيش اقتراح'};
+  const pick=ok.slice().sort((x,y)=>cnt[y]-cnt[x]||x-y).filter(i=>cnt[i]>0).slice(0,k).sort((x,y)=>x-y);
+  return {a,n,k,days:pick,cnt,nO,nV,why:`${n} عميل ÷ ${cap} زيارة في اليوم = ${k} ${k===1?'يوم':'أيام'}. الأيام دي أكتر أيام فيها شراء وزيارات (${nO} فاتورة و${nV} زيارة)`};
+}
+function plSuggestUi(){
+  const L=plShown.slice(0,60).map(plSuggest);
+  openM(`<div class="row"><b class="grow">💡 اقتراح أيام الزيارة</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">الاقتراح بيتحسب من فواتير آخر 6 شهور وزيارات العملاء المسجلة، وبيتجنب إجازة المندوب. عدد الأيام = عدد عملاء المنطقة ÷ قدرة المندوب في اليوم. علّم على اللي عايزه وطبّق.${plShown.length>60?' (ظاهر أول 60 منطقة)':''}</p>
+   <div style="overflow-x:auto"><table class="plx"><tr><th></th><th>المنطقة</th><th>عملاء</th><th>الأيام المقترحة</th><th>توزيع النشاط</th><th>السبب</th></tr>${L.map((r,i)=>`<tr><td><input type="checkbox" data-sg="${i}" ${r.days.length?'checked':'disabled'} style="width:auto"></td><td><b>${esc(r.a.area)}</b><div class="muted">${esc(r.a.gov||'')}</div></td><td>${r.n}</td><td><b>${r.days.map(i=>WDN[i]).join('، ')||'—'}</b></td><td class="muted">${WDS.map((w,i)=>r.cnt[i]?w+' '+r.cnt[i]:'').filter(Boolean).join(' · ')||'—'}</td><td class="muted">${esc(r.why)}</td></tr>`).join('')}</table></div>
+   <div class="row" style="margin-top:10px"><button class="o" id="sg_go">✅ طبّق المحدد</button></div>`);
+  $('#sg_go').onclick=async()=>{ const m={}; document.querySelectorAll('[data-sg]:checked').forEach(c=>{const r=L[+c.dataset.sg]; m[r.a.id]=plSetDays(r.a,r.days);}); const n=Object.keys(m).length; if(!n) return toast('مفيش حاجة متعلّم عليها');
+    try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); closeM(); toast('اتحدد أيام الزيارة لـ '+n+' منطقة',5000); }catch(e){err(e)} };
 }
 let plShown=[];
 function plRepsHtml(){
@@ -4478,6 +4498,7 @@ function plWireAreas(){
   document.querySelectorAll('[data-kw]').forEach(b=>b.onclick=()=>{const d=+b.dataset.w,i=PLK.wks.indexOf(d);i<0?PLK.wks.push(d):PLK.wks.splice(i,1);R();});
   const bulk=async of=>{ const m={}; plShown.forEach(a=>{m[a.id]=of(a)}); if(!plShown.length) return; try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتحفظ التغيير لـ '+plShown.length+' منطقة'); }catch(e){err(e)} };
   q('#pk_repgo',b=>b.onclick=()=>{const r=document.querySelector('#pk_rep').value; if(!r) return toast('اختار المندوب'); bulk(()=>({rep:r}));});
+  q('#pk_sug',b=>b.onclick=plSuggestUi);
   q('#pk_days',b=>b.onclick=()=>{const d=PLK.days.slice().sort(); bulk(a=>plSetDays(a,d));});
   q('#pk_wks',b=>b.onclick=()=>{const w=PLK.wks.slice().sort(); bulk(a=>plSetWeeks(a,w));});
   q('#pk_vgo',b=>b.onclick=()=>{const v=document.querySelector('#pk_v').value; if(v==='-') return toast('اختار عدد الزيارات'); bulk(()=>({v:visValP(v)}));});
