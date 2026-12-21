@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="72">
+<meta name="build" content="73">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=72; let updSeen=0, updLast=0;
+const BUILD=73; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4135,7 +4135,7 @@ function apprCard(rep,mm,rep0){
   if(rep0||!isA()||!rep) return '';
   const mine=[...S.plans.values()].filter(p=>p.rep===rep&&String(p.date).startsWith(mm));
   const sent=mine.filter(p=>p.sent).length, appr=mine.filter(p=>p.appr).length;
-  return `<div class="card"><div class="row"><b class="grow">✅ اعتماد الخطة</b><button class="o" id="pl_appr">اعتمد خطة ${esc(uname(rep))} لشهر ${esc(mm)} وابعتها لخط السير</button></div>
+  return `<div class="card"><div class="row"><b class="grow">✅ اعتماد الخطة</b><button class="o" id="pl_appr">اعتمد خطة ${esc(uname(rep))} لشهر ${esc(mm)} وابعتها لخط السير</button>${mine.length?'<button class="l" id="pl_sync">🔄 حدّث خط السير بعد تعديل الخطة</button>':''}</div>
    <p class="muted">بيثبّت كل الأيام الجاية من الخطة ويبعتها لخط سير المندوب، كل يوم في تاريخه. الأيام اللي فاتت مش بتتبعت. ${sent?`دلوقتي مبعوت ${sent} يوم${appr?` (معتمد منهم ${appr})`:''} من الشهر ده.`:'لسه مفيش أيام مبعوتة من الشهر ده.'}</p></div>`;
 }
 async function approveMonth(rep,mm){
@@ -4151,6 +4151,25 @@ async function approveMonth(rep,mm){
       const r=await sendPlan(p,true); if(r?.err) return toast('وقفت عند '+date+'، جرب تاني.',5000); pts+=r.n; noLL+=r.noLL; ok++; }catch(e){ return err(e); } }
   log('اعتماد خطة شهر',uname(rep),mm+' · '+ok+' يوم · '+pts+' زيارة');
   toast(`اتعتمدت. اتبعت ${ok} يوم (${pts} زيارة).${noLL?` ${noLL} عميل من غير لوكيشن ما اتبعتوش.`:''}${empty?` ${empty} يوم من غير عملاء متسجلين.`:''}`,9000); vPlan();
+}
+async function syncMonth(rep,mm){
+  if(!isA()) return; const [y,m]=mm.split('-').map(Number), Pn=buildPlan(rep,y,m-1), t=today(), trk=trkOf(rep);
+  const days=new Set(Pn.rows.map(r=>isoN(r.day))); for(const p of S.plans.values()) if(p.rep===rep&&String(p.date).startsWith(mm)) days.add(p.date);
+  let upd=0, added=0, removed=0, nw=0;
+  toast('بنحدّث خط السير...',3000);
+  for(const date of [...days].sort()){ if(date<t) continue; const id=rep+'_'+date, ex=S.plans.get(id), d=fromIso(date);
+    const list=Pn.rows.filter(r=>r.day===d).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||'',cls:({'نشط':'act','غير نشط':'inact'})[c.cls]||'new'})));
+    if(!ex&&!list.length) continue;
+    const oldIds=new Set((ex?.list||[]).map(x=>x.cid)), newIds=new Set(list.map(x=>x.cid));
+    const same=oldIds.size===newIds.size&&[...oldIds].every(i=>newIds.has(i)); if(ex&&same) continue;
+    try{
+      if(ex?.sent&&trk){ const sn=await getDocs(query(collection(db,'reps',trk,'points'),where('date','==',date))); const b=writeBatch(db); let k=0;
+        sn.docs.forEach(x=>{ const v=x.data(); if(v.cid&&!newIds.has(v.cid)&&v.status==='pending'){ b.delete(x.ref); k++; } }); if(k){ await b.commit(); removed+=k; } }
+      const p={id,rep,date,list,by:ME,ts:Date.now(),sent:!!ex?.sent,appr:ex?.appr||{by:ME,ts:Date.now()}};
+      await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:p.ts,sent:p.sent,appr:p.appr,...(ex?.sentAt?{sentAt:ex.sentAt,sentBy:ex.sentBy||ME}:{})}); upd++; if(!ex) nw++;
+      if(p.sent&&list.length){ const r=await sendPlan(p,true); added+=r?.n||0; }
+    }catch(e){ return err(e); } }
+  log('تحديث خط السير من الخطة',uname(rep),mm+' · '+upd+' يوم'); toast(upd?`اتحدّث ${upd} يوم (${nw} جديد). اتضاف ${added} زيارة واتشال ${removed} زيارة لسه ما اتزارتش.`:'خط السير مطابق للخطة، مفيش تغيير.',8000); vPlan();
 }
 async function perfPts(repId,from,to){ const trk=trkOf(repId), pts={}; if(trk){ try{ const s=await getDocs(query(collection(db,'reps',trk,'points'),where('date','>=',from),where('date','<=',to))); s.docs.forEach(d=>{const x=d.data(); if(x.cid) pts[x.date+'|'+x.cid]=x;}); }catch(e){} } return pts; }
 function perfCalc(repId,from,to,pts){ const t=today(), rows=[];
@@ -4207,6 +4226,7 @@ function plWire(){
   document.querySelectorAll('.pl-det[data-a]').forEach(d=>d.ontoggle=()=>{d.open?plOpenA.add(d.dataset.a):plOpenA.delete(d.dataset.a)});
   document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>plPin(plRep,+b.dataset.pin));
   q('#pl_prn',b=>b.onclick=()=>{ const rep=plRepU(plRep); if(!rep||!plLast) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة'); w.document.write(plPrintHtml(plLast,rep,plMonth)); w.document.close(); });
+  q('#pl_sync',b=>b.onclick=()=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني'; return; } b.disabled=true; syncMonth(plRep,plMonth); });
   q('#pl_appr',b=>b.onclick=()=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني للاعتماد'; return; } b.disabled=true; approveMonth(plRep,plMonth); });
   if(plTab==='perf') perfFill();
   if(plTab==='areas') plWireAreas(); if(plTab==='reps') plWireReps(); if(plTab==='set') plWireSet();
