@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="83">
+<meta name="build" content="84">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=83; let updSeen=0, updLast=0;
+const BUILD=84; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3109,6 +3109,26 @@ const ctK=c=>c&&c.ctype==='متعامل'?'g':c&&c.ctype==='غير متعامل'?
 const ctCol=c=>MCOL[ctK(c)];
 const VD={date:''};
 function repProg(date){ const p=S.plans.get(ME+'_'+date)||null, list=p?.list||[]; const isD=x=>(S.custs.get(x.cid)||{}).lastVisit===date; return {p,list,done:list.filter(isD),pend:list.filter(x=>!isD(x))}; }
+function locTodo(date){
+  const g=repProg(date); if(!g.list.length) return {pend:[],done:[],n:0};
+  const ar=new Set(); for(const x of g.list){ const c=S.custs.get(x.cid)||{}; const a=plNorm(c.area||x.area||''); if(a) ar.add(a); }
+  const pend=[],done=[]; for(const c of S.custs.values()){ if(!ar.has(plNorm(c.area||''))) continue; if(c.locAt===date&&c.locBy===ME) done.push(c); else if(!parseLL(c.loc)) pend.push(c); }
+  return {pend,done,n:pend.length+done.length};
+}
+async function setLoc(cid,btn){
+  const c=S.custs.get(cid); if(!c) return; if(btn){ btn.disabled=true; btn.textContent='بحدد مكانك...'; }
+  try{ const g0=await getPosV(), g={la:g0.latitude,ln:g0.longitude,ac:g0.accuracy}; if(g.ac>80&&!confirm('دقة الـGPS ضعيفة ('+Math.round(g.ac)+' م). تسجل برضه؟')){ if(btn){btn.disabled=false;btn.textContent='📍 سجّل لوكيشنه';} return; }
+    await updateDoc(doc(db,'customers',cid),{loc:`https://www.google.com/maps?q=${g.la.toFixed(6)},${g.ln.toFixed(6)}`,locBy:ME,locAt:today(),locAc:Math.round(g.ac||0)}); toast('اتسجل لوكيشن '+c.name+' ✓'); if(typeof render==='function') render(); }
+  catch(e){ if(btn){btn.disabled=false;btn.textContent='📍 سجّل لوكيشنه';} toast(e.message||'مش قادر أحدد لوكيشنك',5000); }
+}
+window.setLoc=setLoc;
+function locCard(date){
+  const L=locTodo(date); if(!L.n) return '';
+  const pc=Math.round(L.done.length/L.n*100);
+  return `<div class="card" style="border:2px solid #E67E22"><div class="row"><b class="grow">📍 عملاء في منطقتك من غير لوكيشن: لازم تسجلهم</b><b class="num">${L.done.length}/${L.n}</b></div>
+   <div style="height:10px;background:#e6e1cf;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pc}%;background:#E67E22"></div></div>
+   ${L.pend.length?`<table>${L.pend.map(c=>`<tr><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.area||'')} ${esc(c.phone||'')}</span></td><td><button class="o s" onclick="setLoc('${c.id}',this)">📍 سجّل لوكيشنه</button></td></tr>`).join('')}</table><p class="muted" style="margin:4px 0 0">لازم تكون واقف عند العميل وقت التسجيل.</p>`:'<p style="font-weight:700;color:#1E8E5A;margin:4px 0">🎉 سجلت لوكيشن كل عملاء المنطقة!</p>'}</div>`;
+}
 function repHdr(date){
   const g=repProg(date); if(!g.list.length) return '';
   const n=g.list.length, d=g.done.length, pc=Math.round(d/n*100);
@@ -3128,7 +3148,7 @@ function repHdr(date){
      <div class="row" style="margin-top:6px"><button class="l s" onclick="studyCust('${nx.cid}')">📚 مذاكرة</button><button class="o s" onclick="visitRec('${nx.cid}')">📝 سجّل الزيارة</button>${nx.lat!=null?`<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${nx.lat},${nx.lng}">🧭 وصّلني</a>`:''}</div></div>`; }
   return `<div class="card" id="rep_hdr"><div class="row"><b class="grow">🏁 تقدّمك النهارده: ${d} من ${n}</b><b class="num">${pc}%</b></div>
    <div style="height:12px;background:#e6e1cf;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pc}%;background:linear-gradient(90deg,#1aa35b,#C9A227)"></div></div>
-   <p style="margin:2px 0;font-weight:700">${msg}</p>${nextH}</div>`;
+   <p style="margin:2px 0;font-weight:700">${msg}</p>${nextH}</div>${locCard(date)}`;
 }
 async function vVisited(){
   const adm=can('admin','sales'), t=today(); VD.date=VD.date||t;
