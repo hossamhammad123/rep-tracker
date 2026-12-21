@@ -334,7 +334,7 @@ async function updateRoute(){
   if(routeCache.busy)return;
   if(key===routeCache.key&&Date.now()-routeCache.at<180000){drawRoute();return}
   routeCache.busy=true;
-  try{routeCache.data=wps.length>1?await trafficRoute(wps):null;routeCache.live=live;routeCache.stops=list}finally{routeCache.busy=false;routeCache.key=key;routeCache.at=Date.now()}
+  try{try{routeCache.data=wps.length>1?((await trafficRoute(wps))||straightRt(wps)):null}catch(e){routeCache.data=wps.length>1?straightRt(wps):null};routeCache.live=live;routeCache.stops=list}finally{routeCache.busy=false;routeCache.key=key;routeCache.at=Date.now()}
   drawRoute();renderPanel();
 }
 function drawRoute(){
@@ -371,7 +371,7 @@ function routeHtml(){
   h+='<div class="stats"><span>'+list.length+' نقطة</span><span>خلص '+dn+'</span>'+(d?'<span>~'+d.km.toFixed(1)+' كم</span><span>~'+Math.round(d.min)+' د سواقة</span>':'')+'</div>';
   {const np=list.filter(p=>p.status==='pending'&&p.lat!=null).length;if(d&&np){const tot=(d.min+STOP*np)*60000;h+='<div class="hint" style="background:#eef6ff;border:1px solid #93c5fd">⏱ الوقت المتوقع لإنهاء '+(dn?'الباقي':'الخطة')+': <b>'+dur(tot)+'</b><br><small>سواقة '+dur(d.min*60000)+' + '+np+' نقطة × '+STOP+' د انتظار'+(routeCache.live?' · يخلص حوالي <b>'+hm(Date.now()+tot)+'</b>':'')+'</small></div>'}}
   if(d&&!d.noTraffic)h+='<div class="lg"><span><i style="background:'+CC.low+'"></i>سالك</span><span><i style="background:'+CC.moderate+'"></i>متوسط</span><span><i style="background:'+CC.heavy+'"></i>زحمة</span></div>';
-  h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.<br><button class="b gold" id="imp" style="margin-top:8px">📥 إضافة مجموعة عملاء من شيت</button></div>';
+  h+='<div class="hint">➕ لإضافة نقطة: ابحث عن المكان فوق، أو دوس على أي مكان في الخريطة.</div>';
   if(!list.length)h+='<div class="empty">مفيش نقاط للمندوب ده يوم '+D+'.</div>';
   const R=reps.get(sel),T=R&&R.trip&&R.trip.date===D?R.trip:null;
   if(R)h+='<div class="hint" style="background:#f6f7fb;border-style:solid;border-color:#e6e8ef">'+(T?(T.end?'🏁 الرحلة: '+hm(T.start)+' ← '+hm(T.end)+' ('+dur(tAct(T))+')':(T.brk?'☕ في استراحة من '+hm(T.brk)+' · ':'')+'⏱ الرحلة شغالة من '+hm(T.start)+' · '+dur(tAct(T))+(T.plan&&Object.keys(T.plan).length?'<br><small>🎯 الخطة وقت البداية كانت تخلص '+hm(Math.max(...Object.values(T.plan))+STOP*60000)+' (مدة متوقعة '+dur(Math.max(...Object.values(T.plan))+STOP*60000-T.start)+')</small>':'')):'⏸ المندوب لسه ما داسش "ابدأ الرحلة"')+'</div>';
