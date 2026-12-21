@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="119">
+<meta name="build" content="120">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=119;
+const BUILD=120;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -208,7 +208,9 @@ const gMobile=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(naviga
 const db = initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 
 const CO = {name:'EGY FILTER', tag:'فلاتر موثوقة من مصدر مضمون', phone:'01141127461', site:'egyfilter.com'};
-const ROLES = {admin:'مدير', sales:'مبيعات', warehouse:'مخزن', delivery:'توصيل', rep:'مندوب'};
+/* 'sales.sup' / 'sales.cc' = role 'sales' (same permissions, no rules change) with its own title, kept in users.sub */
+const ROLES = {admin:'مدير', sales:'مدير مبيعات', 'sales.sup':'مشرف مبيعات', 'sales.cc':'مسئول كول سنتر', warehouse:'مسئول مخزن', delivery:'مسئول توصيل', rep:'مسئول مبيعات'};
+const roleKey=u=>u?(u.sub&&ROLES[u.role+'.'+u.sub]?u.role+'.'+u.sub:u.role):'';
 const ST = {new:'اتسجلت', confirmed:'اتأكدت', notready:'غير جاهزة', supply:'توريد', arrived:'وصلت المخزن', ready:'جاهزة', sorted:'اتفرزت', out:'خرجت للتوصيل', delivered:'اتسلمت', collected:'اتحصلت', cancelled:'ملغية'};
 const FLOW = {
   new:[{to:'confirmed',label:'✔️ تأكيد الطلب',roles:['admin','sales']}],
@@ -356,7 +358,7 @@ const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبي�
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
 function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
-  $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
+  $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[roleKey(P)]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
   <div id="page"><div id="pushBar"></div><main id="main"></main></div><div id="bbar"></div>`;
   $('#so').onclick=()=>signOut(auth); $('#pb').onclick=pushPanel; drawPushBar();
@@ -473,7 +475,7 @@ function vNew(){
        <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>
        ${(()=>{const u=usualItems(c.id,12); return u.length?`<label>⭐ بيشتري عادةً (دوس للإضافة)</label><div class="chips">${u.map(x=>`<span class="chip" data-ui="${x.id}">${esc(x.name)} <span class="muted">×${x.n}</span></span>`).join('')}</div>`:'';})()}`
      :`<div class="row"><input id="cq" class="grow" placeholder="اكتب اسم العميل أو تليفونه"><button class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div>`}
-   ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${ROLES[u.role]})</option>`).join('')}</select>`:''}
+   ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${ROLES[roleKey(u)]})</option>`).join('')}</select>`:''}
   </div>
   ${promoStrip()}
   <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button><button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
@@ -638,7 +640,7 @@ function openOrder(id){
     ${o.note?`<p class="muted">ملاحظات: ${esc(o.note)}</p>`:''}
     ${o.proof?`<div class="ok">اتسلمت لـ ${esc(o.proof.name||'—')} · ${fmtD(o.proof.ts)}${o.proof.photo?`<br><img src="${o.proof.photo}" style="max-width:160px;border-radius:8px;margin-top:4px">`:''}</div>`:''}
     ${acts.length?`<div class="card" style="margin-top:8px"><b>الخطوة الجاية</b>
-      ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${ROLES[u.role]})</option>`).join('')}</select>`:''}
+      ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${ROLES[roleKey(u)]})</option>`).join('')}</select>`:''}
       ${o.status==='out'?`<label>اسم المستلم</label><input id="pv_name" placeholder="مين استلم؟"><label>صورة إثبات التسليم (اختياري)</label><input id="pv_ph" type="file" accept="image/*" capture="environment">`:''}
       <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}" ${(a.to==='arrived'||a.to==='ready')&&short.length?'disabled style="opacity:.45"':''}>${a.label}</button>`).join('')}</div>
       ${acts.some(a=>a.to==='arrived'||a.to==='ready')&&short.length?`<div class="muted" style="margin-top:4px">🔒 ${o.status==='supply'?'"وصلت المخزن"':'"جاهزة"'} مقفولة لحد ما التوريد يتستلم في المخزن (الكمية لسه مش كفاية). بعد الاستلام من 🚚 التوريد أو فاتورة مشتريات، الفاتورة بتتحول لوصلت لوحدها.</div>`:''}</div>`:''}
@@ -1772,7 +1774,7 @@ function vMe(){
   <div class="card"><b>😴 عملاء بطّلوا يشتروا منك (أكتر من 30 يوم)</b>
    ${lapsed.length?`<table><tr><th>العميل</th><th>آخر فاتورة</th><th>بيشتري عادةً</th><th></th></tr>${lapsed.map(([cid,v])=>`<tr><td>${esc(v.name)}</td><td>${Math.floor((Date.now()-v.ts)/864e5)} يوم</td><td class="muted">${usualItems(cid,3).map(x=>esc(x.name)).join('، ')}</td><td><button class="o s" data-lo="${esc(cid)}">طلب جديد</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش. كل عملائك اشتروا في آخر 30 يوم 👍</p>'}</div>
   ${myLv.length?`<div class="card"><b>طلبات إجازاتي</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:''}</td><td>${LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
-  <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[u.role]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
+  <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
   if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=checkOut;
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
@@ -1835,7 +1837,7 @@ function leaveHO(by,from,to,visits){
 }
 const hoCount=ho=>ho?(ho.tasks||[]).length+(ho.dues||[]).length:0;
 function hoHtml(ho){ if(!ho) return ''; return `${(ho.tasks||[]).length?`<div>✅ ${ho.tasks.length} تاسك: ${ho.tasks.slice(0,4).map(x=>esc(x.t)).join('، ')}${ho.tasks.length>4?'…':''}</div>`:''}${(ho.dues||[]).length?`<div>💵 ${ho.dues.length} تحصيل مجدول (${money(ho.dues.reduce((a,x)=>a+x.a,0))}): ${ho.dues.slice(0,3).map(x=>esc(x.c)+' '+x.d).join('، ')}${ho.dues.length>3?'…':''}</div>`:''}${(ho.visits||[]).length?`<div>🗺️ زيارات في ${ho.visits.length} يوم (${ho.visits.reduce((a,x)=>a+x.n,0)} عميل): الإدارة هتحدد أيام بديلة</div>`:''}`; }
-function subPicker(by,sel){ return `<select id="lv_sub"><option value="">اختار الموظف البديل...</option>${[...S.users.values()].filter(u=>u.active!==false&&u.id!==by).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(u=>`<option value="${esc(u.id)}" ${sel===u.id?'selected':''}>${esc(u.name)}${u.role?' · '+esc(({rep:'مندوب',sales:'مبيعات',admin:'مدير',warehouse:'مخزن',delivery:'توصيل',cc:'كول سنتر'})[u.role]||u.role):''}</option>`).join('')}</select>`; }
+function subPicker(by,sel){ return `<select id="lv_sub"><option value="">اختار الموظف البديل...</option>${[...S.users.values()].filter(u=>u.active!==false&&u.id!==by).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(u=>`<option value="${esc(u.id)}" ${sel===u.id?'selected':''}>${esc(u.name)}${u.role?' · '+esc(ROLES[roleKey(u)]||u.role):''}</option>`).join('')}</select>`; }
 window.coverAns=async(id,ok)=>{ const l=S.leaves.get(id); if(!l) return; try{ await updateDoc(doc(db,'leaves',id),{subSt:ok?'accepted':'declined',subAt:Date.now()}); log(ok?'قبول تغطية إجازة':'رفض تغطية إجازة',uname(l.by)); pushTo([l.by,...pushAdmins()],{t:ok?'🤝 '+uname(ME)+' وافق يغطيك':'❌ '+uname(ME)+' اعتذر عن التغطية',b:'إجازة '+l.from,g:'req',u:ok?'team':'me',k:'req'}); toast(ok?'اتقبلت التغطية':'اتبلّغ الموظف'); }catch(e){err(e)} };
 function coverCard(){ const L=[...S.leaves.values()].filter(l=>l.sub===ME&&l.status==='pending'&&l.subSt==='pending'); const A=[...S.leaves.values()].filter(l=>l.sub===ME&&l.status==='approved'&&l.subSt==='accepted'&&today()<=(l.to||l.from));
   if(!L.length&&!A.length) return '';
@@ -1908,7 +1910,7 @@ const lineQty=o=>(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0);
 const hrUsers=()=>[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
 function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
   const tot=+u.leaveDays||0, taken=leaveTaken(u.id,m.slice(0,4));
-  return {e:u.id,name:u.name,role:u.role,sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
+  return {e:u.id,name:u.name,role:roleKey(u),sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
 const hrSum=(rows,k)=>r2(rows.reduce((a,r)=>a+(+r[k]||0),0));
 function hrPayRows(m){ const snap=S.cfg['payroll_'+m]; return {snap,rows:snap?.rows||hrRows(m)}; }
 function vHR(){
@@ -2095,7 +2097,7 @@ function vTeam(){
   if(teamTab==='att'){
     body=`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
      <table><tr><th>الاسم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${us.map(u=>{const a=S.att.get(u.id+'_'+teamDay); const lv=[...S.leaves.values()].find(l=>l.by===u.id&&lvCovers(l,teamDay));
-       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[u.role]||''}</span></td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
      <p class="muted">دوس على أي اسم يفتح سجله الشهري. 📍 بيفتح المكان على الخريطة، و⚠️ يعني اتسجل من غير موقع.</p></div>`;
   } else if(teamTab==='month'){
     body=`<div class="card"><div class="row"><b class="grow">ملخص الشهر</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
@@ -2458,7 +2460,7 @@ function vSettings(){
   const us=[...S.users.values()].sort((a,b)=>a.role.localeCompare(b.role));
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">المستخدمين</b><button class="t s" id="unew">+ مستخدم</button></div>
    <p class="muted">كل واحد بيدخل بحساب جوجل بتاعه. ضيف الإيميل والدور، وابعتله لينك الصفحة دي.</p>
-   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.map(u=>`<tr data-u="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[u.role]||u.role}</td><td>${u.active===false?'موقوف':'شغال'}</td></tr>`).join('')}</table></div>
+   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.map(u=>`<tr data-u="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[roleKey(u)]||u.role}</td><td>${u.active===false?'موقوف':'شغال'}</td></tr>`).join('')}</table></div>
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
    <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    ${discCard()}
@@ -2482,11 +2484,11 @@ function userForm(id){
    <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label>
    <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
-  $('#u_role').value=u.role;
+  $('#u_role').value=roleKey(u);
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value,comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
@@ -2608,7 +2610,7 @@ function bindChatList(){ document.querySelectorAll('[data-ch]').forEach(e=>e.onc
 function chatHeadHTML(c){
   const mem=(c.members||[]);
   return `<button class="l s chback" id="chBack">→</button><div class="grow" style="min-width:0"><b>${esc(chatTitle(c))}</b>
-   <div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.type==='dm'?(ROLES[S.users.get(mem.find(e=>e!==ME))?.role]||''):mem.map(uname).join('، ')}</div></div>
+   <div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.type==='dm'?(ROLES[roleKey(S.users.get(mem.find(e=>e!==ME)))]||''):mem.map(uname).join('، ')}</div></div>
    ${mem.includes(ME)?`<button class="l s" data-call="0" title="مكالمة صوتية">📞</button><button class="l s" data-call="1" title="مكالمة فيديو">📹</button>`:''}
    ${c.type==='order'&&c.oid?`<button class="l s" id="chOrd">فتح الفاتورة</button>`:''}
    ${c.type==='group'&&(c.by===ME||isA())?`<button class="l s" id="chEdit">⚙️</button>`:''}
@@ -2875,7 +2877,7 @@ async function openOrderChat(o){
 function newDMForm(){
   const us=[...S.users.entries()].filter(([k,u])=>k!==ME&&u.active!==false).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ar'));
   openM(`<div class="row"><b class="grow">محادثة جديدة</b><button class="l s" onclick="closeM()">✕</button></div>
-   ${us.map(([k,u])=>`<div class="chi" data-dm="${esc(k)}"><div class="chav">${esc((u.name||'?').charAt(0))}</div><div class="grow"><b>${esc(u.name)}</b><div class="muted">${ROLES[u.role]||''}</div></div></div>`).join('')||'<p class="muted">مفيش زملاء متسجلين.</p>'}`);
+   ${us.map(([k,u])=>`<div class="chi" data-dm="${esc(k)}"><div class="chav">${esc((u.name||'?').charAt(0))}</div><div class="grow"><b>${esc(u.name)}</b><div class="muted">${ROLES[roleKey(u)]||''}</div></div></div>`).join('')||'<p class="muted">مفيش زملاء متسجلين.</p>'}`);
   document.querySelectorAll('[data-dm]').forEach(e=>e.onclick=()=>openDM(e.dataset.dm));
 }
 function groupForm(c){
@@ -2885,7 +2887,7 @@ function groupForm(c){
    <label>اسم الجروب</label><input id="g_name" value="${esc(c?.name||'')}" placeholder="مثال: المناديب، المخزن، الإدارة">
    <div class="chips" style="margin-top:8px"><span class="chip" data-gall="rep">كل المناديب</span><span class="chip" data-gall="*">الكل</span></div>
    <label>الأعضاء</label>
-   ${us.map(([k,u])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--n);font-size:15px"><input type="checkbox" style="width:auto" data-gm="${esc(k)}" ${sel.has(k)?'checked':''} ${k===ME?'disabled':''}> ${esc(u.name)} <span class="muted">${ROLES[u.role]||''}</span></label>`).join('')}
+   ${us.map(([k,u])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--n);font-size:15px"><input type="checkbox" style="width:auto" data-gm="${esc(k)}" ${sel.has(k)?'checked':''} ${k===ME?'disabled':''}> ${esc(u.name)} <span class="muted">${ROLES[roleKey(u)]||''}</span></label>`).join('')}
    <div class="row" style="margin-top:10px"><button class="o" id="g_save">💾 حفظ</button></div>`);
   document.querySelectorAll('[data-gall]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-gm]').forEach(x=>{ const r=S.users.get(x.dataset.gm)?.role; if(b.dataset.gall==='*'||r===b.dataset.gall) x.checked=true; }));
   $('#g_save').onclick=async()=>{
@@ -3400,7 +3402,7 @@ async function vEmap(){
     const isLive=r=>!!r.p&&Date.now()-r.p.ts<180000;
     const stTxt=r=>isLive(r)?'🟢 لايف دلوقتي في الموقع ده':(r.on?'🟠 التطبيق مفتوح بس الموقع مش بيتحدث':(seenOf(r)?'⚫ أوفلاين · آخر ظهور '+tmS(seenOf(r)):'⚫ أوفلاين · لسه ما فتحش التطبيق'));
     const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
+    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(ROLES[roleKey(r.u)]||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
     $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
