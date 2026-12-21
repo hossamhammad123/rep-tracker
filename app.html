@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="65">
+<meta name="build" content="66">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=65; let updSeen=0, updLast=0;
+const BUILD=66; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3110,20 +3110,22 @@ async function vMap(){
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
    <div class="row" style="margin-top:6px">${adm?`<select id="mp_rep" style="width:auto"><option value="">كل المناديب</option>${reps.map(u=>`<option value="${esc(u.id)}" ${MAPS.rep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}
     <select id="mp_area" style="width:auto"><option value="">كل المناطق</option>${areas.map(a=>`<option ${MAPS.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
+    <select id="mp_ty" style="width:auto"><option value="">كل أنواع العملاء</option><option ${MAPS.ty==='متعامل'?'selected':''}>متعامل</option><option ${MAPS.ty==='غير متعامل'?'selected':''}>غير متعامل</option><option value="-" ${MAPS.ty==='-'?'selected':''}>غير محدد</option></select>
     <input id="mp_q" placeholder="بحث باسم العميل" value="${esc(MAPS.q)}" style="width:150px"><input type="date" id="mp_date" value="${MAPS.date}" style="width:auto"></div>
-   <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> بيشتري (آخر ${G} يوم)</label>
+   <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> متعامل / بيشتري (آخر ${G} يوم)</label>
     <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
     <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div id="mp_box" style="flex:1 1 420px;height:62vh;min-height:340px;border-radius:14px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div><div id="mp_side" class="card" style="flex:0 0 330px;max-width:100%;max-height:62vh;min-height:120px;overflow:auto;margin:0"><p class="muted center">دوس على أي pin في الخريطة تشوف بيانات العميل هنا.</p></div></div><div id="mp_route"></div>`;
   const bind=(id,k,ck)=>{ const e=$('#'+id); if(e) e.onchange=ev=>{MAPS[k]=ck?ev.target.checked:ev.target.value; vMap();}; };
-  bind('mp_rep','rep'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
+  bind('mp_rep','rep'); bind('mp_ty','ty'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
   const rep=MAPS.rep||'';
   const mine=c=>!rep||c.rep===rep||AR.get(plNorm(c.area||''))===rep;
   const q=plNorm(MAPS.q);
   const pts=[]; let noLoc=0;
   for(const c of S.custs.values()){ if(!mine(c)||(MAPS.area&&(c.area||'').trim()!==MAPS.area)||(q&&!plNorm(c.name).includes(q))) continue;
+    if(MAPS.ty&&(MAPS.ty==='-'?(c.ctype&&c.ctype!=='غير محدد'):c.ctype!==MAPS.ty)) continue;
     const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
-    const l=lb[c.id], k=!l?'r':(dayDiff(l,t)<=G?'g':'y'); if(!MAPS[k]) continue; pts.push({c,ll,k,l}); }
+    const l=lb[c.id], k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; pts.push({c,ll,k,l}); }
   $('#mp_cnt').textContent=`${pts.length} عميل على الخريطة${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
   const rr=rep||(P.role==='rep'?ME:''), plan=rr?planOf(rr,MAPS.date):null;
