@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="60">
+<meta name="build" content="61">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=60; let updSeen=0, updLast=0;
+const BUILD=61; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1470,6 +1470,34 @@ function cpCal(){ const t=today(); if(!cpMon) cpMon=t.slice(0,7); const [y,m]=cp
    <div class="muted" style="margin-top:4px">🟥 متأخر · 🟨 النهارده · 🟩 جاي. دوس على اليوم تشوف الدفعات.</div></div>
   <div class="card"><div class="row"><b class="grow">${cpDay?'دفعات يوم '+cpDay:'كل دفعات الشهر'}</b>${cpDay?'<button class="l s" id="cpAll">كل الشهر</button>':''}</div>${list.length?`<table><tr><th>الميعاد</th><th>البند</th><th>المبلغ</th><th></th></tr>${list.map(row).join('')}</table>`:'<p class="muted">مفيش دفعات مجدولة.</p>'}</div>
   ${(()=>{ const lo=late.filter(o=>!o.d.startsWith(cpMon)); return lo.length&&!cpDay?`<div class="card"><b>🔴 متأخرة من شهور تانية (${lo.length})</b><table><tr><th>الميعاد</th><th>البند</th><th>المبلغ</th><th></th></tr>${lo.slice(0,40).map(row).join('')}</table></div>`:''; })()}`; }
+
+var cpTBy='', cpTTo='', cpTCat='', cpTM='', cpTQ='';
+function cpTSet(k,v){ if(k==='cpTBy') cpTBy=v; else if(k==='cpTTo') cpTTo=v; else if(k==='cpTCat') cpTCat=v; else if(k==='cpTM') cpTM=v; else if(k==='cpTQ') cpTQ=v; }
+function cpPeriod(k){ const t=today(), d=new Date(t+'T12:00:00'), p=n=>String(n).padStart(2,'0'), ymd=x=>x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());
+  if(k==='day'){ cpF=cpT=t; } else if(k==='week'){ const x=new Date(d); x.setDate(x.getDate()-((x.getDay()+1)%7)); cpF=ymd(x); cpT=t; } else if(k==='month'){ cpF=t.slice(0,8)+'01'; cpT=t; }
+  else if(k==='prev'){ const a=new Date(d.getFullYear(),d.getMonth()-1,1), b=new Date(d.getFullYear(),d.getMonth(),0); cpF=ymd(a); cpT=ymd(b); } else if(k==='year'){ cpF=t.slice(0,4)+'-01-01'; cpT=t; } else if(k==='all'){ cpF='2020-01-01'; cpT=t; } }
+function cpTot(){ const t=today(); if(!cpF){ cpF=t.slice(0,8)+'01'; cpT=t; }
+  const base=allExp(cpF,cpT,false), pend=allExp(cpF,cpT,true).filter(x=>x.pend).length;
+  const L=base.filter(x=>(!cpTBy||x.by===cpTBy)&&(!cpTTo||(x.payee||'—')===cpTTo)&&(!cpTCat||x.cat===cpTCat)&&(!cpTM||(x.m||'cash')===cpTM)&&(!cpTQ||[x.payee,x.note,x.cat].join(' ').includes(cpTQ)));
+  const tot=L.reduce((a,x)=>a+x.a,0), byW={}, byP={}, byC={};
+  for(const x of L){ byW[x.by]=(byW[x.by]||0)+x.a; const p=x.payee||'—'; byP[p]=(byP[p]||0)+x.a; byC[x.cat]=(byC[x.cat]||0)+x.a; }
+  const payees=[...new Set(base.map(x=>x.payee||'—'))].sort((a,b)=>a.localeCompare(b,'ar')), whos=[...new Set(base.map(x=>x.by).filter(Boolean))];
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]), PM={cash:'كاش',transfer:'تحويل',wallet:'محفظة',cheque:'شيك'};
+  const tbl=(o,key,lab)=>`<table>${top(o).map(([k,v])=>`<tr data-tf="${key}|${encodeURIComponent(k)}" style="cursor:pointer"><td>${esc(lab?lab(k):k)}</td><td class="num"><b>${money(v)}</b></td><td class="muted">${tot?(v/tot*100).toFixed(0):0}%</td></tr>`).join('')||'<tr><td class="muted">مفيش بيانات</td></tr>'}</table>`;
+  return `<div class="card"><div class="row"><div class="grow"><label>من</label><input type="date" id="lf" value="${cpF}"></div><div class="grow"><label>إلى</label><input type="date" id="lt" value="${cpT}"></div><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
+   <div class="chips noprint" style="margin-top:6px">${[['day','النهارده'],['week','الأسبوع'],['month','الشهر ده'],['prev','الشهر اللي فات'],['year','السنة'],['all','الكل']].map(([k,l])=>`<span class="chip" data-tper="${k}">${l}</span>`).join('')}</div>
+   <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+    <input id="tq" placeholder="🔎 بند: اسم أو بيان" value="${esc(cpTQ)}" style="width:170px">
+    <select id="tb" style="width:auto"><option value="">👤 مين صرف: الكل</option>${whos.map(w=>`<option value="${esc(w)}" ${cpTBy===w?'selected':''}>${esc(uname(w))}</option>`).join('')}</select>
+    <select id="tt" style="width:auto"><option value="">🏪 لمين: الكل</option>${payees.map(p=>`<option value="${esc(p)}" ${cpTTo===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+    <select id="tc" style="width:auto"><option value="">كل الكاتيجوري</option>${[...new Set(base.map(x=>x.cat))].map(c=>`<option ${cpTCat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <select id="tm" style="width:auto"><option value="">كل طرق الدفع</option>${Object.entries(PM).map(([k,v])=>`<option value="${k}" ${cpTM===k?'selected':''}>${v}</option>`).join('')}</select>
+    ${cpTBy||cpTTo||cpTCat||cpTM||cpTQ?'<button class="l s" id="tclr">✖ شيل الفلتر</button>':''}</div>
+   <p class="muted" style="margin:6px 0 0">دوس على أي سطر في الجداول تحت عشان تفلتر بيه. المصروفات المستنية موافقة (${pend}) مش محسوبة.</p></div>
+  <div class="kpis"><div class="kpi"><span>إجمالي المصروفات</span><b class="num">${money(tot)}</b><span>${L.length} بند${L.length?' · متوسط '+money(tot/L.length):''}</span></div></div>
+  <div class="row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="card grow" style="min-width:240px"><b>👤 مين صرف</b>${tbl(byW,'cpTBy',uname)}</div><div class="card grow" style="min-width:240px"><b>🏪 لمين اتدفع</b>${tbl(byP,'cpTTo')}</div><div class="card grow" style="min-width:240px"><b>الكاتيجوري</b>${tbl(byC,'cpTCat')}</div></div>
+  <div class="card"><b>التفاصيل (${L.length})</b>${L.length?`<table><tr><th>التاريخ</th><th>لمين / البيان</th><th>الكاتيجوري</th><th>مين صرف</th><th>الدفع</th><th>المبلغ</th></tr>${L.slice(0,400).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.payee||'—')}${x.note?`<br><span class="muted">${esc(x.note)}</span>`:''}</td><td>${esc(x.cat)}</td><td>${esc(uname(x.by))}</td><td>${PM[x.m||'cash']||''}</td><td class="num">${money(x.a)}</td></tr>`).join('')}<tr><th colspan="5">الإجمالي</th><th class="num">${money(tot)}</th></tr></table>${L.length>400?'<p class="muted">معروض أول 400 بند. ضيّق الفلتر.</p>':''}`:'<p class="muted center">مفيش مصروفات بالفلتر ده.</p>'}</div>`; }
+
 function cpLog(){ const t=today(); if(!cpF){ cpF=t.slice(0,8)+'01'; cpT=t; } let L=allExp(cpF,cpT,true); if(cpCat) L=L.filter(x=>x.cat===cpCat); if(cpBy) L=L.filter(x=>x.by===cpBy);
   const tot=L.filter(x=>!x.pend).reduce((a,x)=>a+x.a,0), users=[...S.users.values()];
   return `<div class="card"><div class="row"><div class="grow"><label>من</label><input type="date" id="lf" value="${cpF}"></div><div class="grow"><label>إلى</label><input type="date" id="lt" value="${cpT}"></div></div>
@@ -1506,8 +1534,8 @@ function cpAI(){ const t=today(), ym=t.slice(0,7), mk=n=>{ const d=new Date(t.sl
   ${fin.length?fin.sort((a,b)=>b.sv-a.sv).map(f=>`<div class="row" style="gap:8px;margin:8px 0"><span style="font-size:20px">${f.ic}</span><span class="grow">${f.tx}</span>${f.sv>0?`<span class="pill" style="background:#E6F6F3">توفير ممكن ${money(f.sv)}</span>`:''}</div>`).join(''):(tot?'<p>✅ مفيش مصروفات واضح إنها من غير داعي في بيانات الشهر ده.</p>':'')}</div>
   <div class="card"><b>🎯 مقترح ميزانية الشهر الجاي</b>${plan.length?`<table><tr><th>الكاتيجوري</th><th>متوسط 3 شهور</th><th>المقترح</th><th>التوفير</th></tr>${plan.map(x=>`<tr><td>${esc(x.c)}</td><td class="num">${money(x.a)}</td><td class="num"><b>${money(x.bud)}</b></td><td class="num">${x.sv>0?money(x.sv):'—'}</td></tr>`).join('')}</table><p><b>إجمالي التوفير المتوقع: ${money(svT)}</b></p><p class="muted" style="font-size:12px">المقترح = المتوسط، ومخفّض 10% للكاتيجوري اللي ظهرت فيها ملاحظات فوق. محتاج 3 شهور مسجلة عشان يبقى دقيق.</p>`:'<p class="muted">محتاج مصروفات مسجلة من شهور سابقة عشان أقترح ميزانية.</p>'}</div>`; }
 function vCPay(){ if(!S.cexp){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
-  const T=[['cal','📅 الكاليندر'],['sched','🔁 المجدولة'],['log','🧾 المصروفات'+(()=>{const n=[...S.cexp.values()].filter(x=>x.st==='pending').length;return n?` (${n} مستني)`:'';})()],['rep','📊 التقرير'],['ai','🤖 توفير']];
-  const body=cpTab==='cal'?cpCal():cpTab==='log'?cpLog():cpTab==='rep'?cpRep():cpTab==='ai'?cpAI():`<div class="card"><div class="row"><b class="grow">الدفعات المجدولة والمتكررة</b><button class="o s" id="cpAdd">➕ جديدة</button></div>${S.csch.size?`<table><tr><th>البند</th><th>المبلغ</th><th>التكرار</th><th>الجاية</th><th></th></tr>${[...S.csch.values()].sort((a,b)=>(a.due||'').localeCompare(b.due||'')).map(sc=>`<tr style="${sc.active?'':'opacity:.5'}"><td><b>${esc(sc.title)}</b><br><span class="muted">${esc(sc.cat||'')}${sc.payee?' · '+esc(sc.payee):''}</span></td><td class="num">${money(sc.a)}</td><td>${FREQ[sc.freq]}</td><td>${sc.active?esc(sc.due):'خلصت'}</td><td><button class="l s" data-se="${sc.id}">✏️</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش دفعات مجدولة. ضيف إيجار، مرتبات، دفعات موردين، اشتراكات...</p>'}</div>`;
+  const T=[['cal','📅 الكاليندر'],['sched','🔁 المجدولة'],['log','🧾 المصروفات'+(()=>{const n=[...S.cexp.values()].filter(x=>x.st==='pending').length;return n?` (${n} مستني)`:'';})()],['tot','🧮 إجمالي المصروفات'],['rep','📊 التقرير'],['ai','🤖 توفير']];
+  const body=cpTab==='cal'?cpCal():cpTab==='log'?cpLog():cpTab==='tot'?cpTot():cpTab==='rep'?cpRep():cpTab==='ai'?cpAI():`<div class="card"><div class="row"><b class="grow">الدفعات المجدولة والمتكررة</b><button class="o s" id="cpAdd">➕ جديدة</button></div>${S.csch.size?`<table><tr><th>البند</th><th>المبلغ</th><th>التكرار</th><th>الجاية</th><th></th></tr>${[...S.csch.values()].sort((a,b)=>(a.due||'').localeCompare(b.due||'')).map(sc=>`<tr style="${sc.active?'':'opacity:.5'}"><td><b>${esc(sc.title)}</b><br><span class="muted">${esc(sc.cat||'')}${sc.payee?' · '+esc(sc.payee):''}</span></td><td class="num">${money(sc.a)}</td><td>${FREQ[sc.freq]}</td><td>${sc.active?esc(sc.due):'خلصت'}</td><td><button class="l s" data-se="${sc.id}">✏️</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش دفعات مجدولة. ضيف إيجار، مرتبات، دفعات موردين، اشتراكات...</p>'}</div>`;
   $('#main').innerHTML=`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${T.map(([k,l])=>`<button class="${cpTab===k?'t':'l'} s" data-cpt="${k}">${l}</button>`).join('')}<span class="grow"></span><button class="o s" id="cpExp">➕ مصروف</button></div>${body}`;
   document.querySelectorAll('[data-cpt]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cpt;vCPay()}); $('#cpExp').onclick=expForm; if($('#cpAdd')) $('#cpAdd').onclick=()=>schForm();
   document.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>schForm(b.dataset.se)); document.querySelectorAll('[data-po]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.po.split('|'); payOcc(i,d);});
@@ -1515,6 +1543,9 @@ function vCPay(){ if(!S.cexp){ $('#main').innerHTML='<p class="muted">للمدي
   const mv=n=>{ const [y,m]=(cpMon||today().slice(0,7)).split('-').map(Number), d=new Date(y,m-1+n,1); cpMon=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; cpDay=''; vCPay(); };
   if($('#cpP')){ $('#cpP').onclick=()=>mv(-1); $('#cpN').onclick=()=>mv(1); $('#cpT').onclick=()=>{cpMon=today().slice(0,7);cpDay=today();vCPay()}; }
   if($('#lf')){ $('#lf').onchange=e=>{cpF=e.target.value;vCPay()}; $('#lt').onchange=e=>{cpT=e.target.value;vCPay()}; }
+  [['tb','cpTBy'],['tt','cpTTo'],['tc','cpTCat'],['tm','cpTM']].forEach(([i,k])=>{ if($('#'+i)) $('#'+i).onchange=e=>{ cpTSet(k,e.target.value); vCPay(); }; });
+  document.querySelectorAll('[data-tf]').forEach(r=>r.onclick=()=>{ const [k,v]=r.dataset.tf.split('|'); cpTSet(k,decodeURIComponent(v)); vCPay(); }); if($('#tclr')) $('#tclr').onclick=()=>{ cpTBy=cpTTo=cpTCat=cpTM=cpTQ=''; vCPay(); };
+  document.querySelectorAll('[data-tper]').forEach(c=>c.onclick=()=>{ cpPeriod(c.dataset.tper); vCPay(); }); if($('#tq')) $('#tq').onchange=e=>{ cpTQ=e.target.value.trim(); vCPay(); };
   if($('#lc')) $('#lc').onchange=e=>{cpCat=e.target.value;vCPay()}; if($('#lb')) $('#lb').onchange=e=>{cpBy=e.target.value;vCPay()}; if($('#lnew')) $('#lnew').onclick=expForm;
   document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=e=>{e.stopPropagation();expDecide(b.dataset.ap,true)}); document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=e=>{e.stopPropagation();expDecide(b.dataset.rj,false)});
   document.querySelectorAll('[data-ce]').forEach(r=>r.onclick=async(ev)=>{ if(ev.target.closest('[data-ap],[data-rj]')) return; const x=S.cexp.get(r.dataset.ce); if(x&&confirm(`تحذف المصروف ده؟ ${x.cat} ${money(x.a)}\nسجّله: ${uname(x.by)} · ${fmtD(x.ts)}`)){ try{ await deleteDoc(doc(db,'cexp',x.id)); log('حذف مصروف',x.cat,money(x.a)); }catch(e){err(e)} } }); }
