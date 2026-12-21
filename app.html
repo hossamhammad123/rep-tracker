@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="125">
+<meta name="build" content="126">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=125;
+const BUILD=126;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -417,7 +417,7 @@ function vHome(){
   </div>
   <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
-  ${missCard()}${earlyCard()}${otCard()}
+  ${annCard()}${missCard()}${earlyCard()}${otCard()}
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
@@ -1763,6 +1763,7 @@ function vMe(){
      :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?(a.co.man?'<span class="muted">✍️ حدده المدير</span>':locA(a.co.loc)):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${isEarly(ME,a)?`<span style="color:#b26a00">انصراف بدري ${fmtMin(earlyOf(ME,a))}${!isA()&&earlyActive(t)?' · '+ESL[earlySt(ME,t)]:''}</span>`:''}</div>
        ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>${!isA()&&earlyActive(t)?`<p class="muted">ميعاد انصرافك ${t12(shiftOf(ME,t).e)}. الانصراف قبله بـ ${+hrCfg().earlyMin||15} دقيقة أو أكتر محتاج موافقة المدير.</p>`:''}${!isA()&&hrCfg().otOn&&!isOffDay(t)&&!S.leaves.has(otId(ME,t))&&cairoMin(Date.now())>=toMin(shiftOf(ME,t).e)?`<button class="o" id="otGo" style="width:100%;margin-top:6px">⏱️ مكمّل شغل؟ سجّل أوفر تايم</button>`:''}`}${hasOt(ME,t)?`<div class="ok">${otTxt(ME,t)}</div>`:''}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
+  ${servCard()}${annCard()}
   ${coverCard()}
   ${tgtBox(ME,t.slice(0,7),'تارجتي')}
   ${isA()?'':promoCoach(ME)}
@@ -1789,7 +1790,7 @@ function vMe(){
   ${myLv.length?`<div class="card"><b>طلباتي (إجازات وانصراف وأوفر تايم)</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:l.type==='ot'?otTxt(l.by,l.from):LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'&&l.type!=='early'&&l.type!=='ot'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
   <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
-  if($('#otGo')) $('#otGo').onclick=endAsk; if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
+  annBind(); if($('#otGo')) $('#otGo').onclick=endAsk; if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
   if($('#notOn')) $('#notOn').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} vMe(); };
   $('#myLoan').onclick=()=>loanForm(ME);
@@ -2321,7 +2322,7 @@ async function earlySweep(){ if(!isA()||!P||!ME) return; const h=Math.floor(cair
     try{ await updateDoc(doc(db,'leaves',l.id),{status:'rejected',auto:true,decidedAt:Date.now()}); const d=earlyDed(l.mins||0); await pushTo([l.by],{t:'⚠️ المدير ماردش على انصرافك البدري',b:'يوم '+l.from+(d?' · اتطبق خصم '+d+' يوم':''),g:'req',u:'me',k:'req'}); log('انصراف بدري من غير رد',uname(l.by),l.from); }catch(e){ console.warn('earlySweep',e); } } }
 setInterval(earlySweep,60000);
 const earlyBtns=l=>`<button class="t s" data-ea="${esc(l.id)}|1">${l.status==='pending'?'موافقة':'وافق وشيل الخصم'}</button>${l.status==='pending'?` <button class="r s" data-ea="${esc(l.id)}|0">رفض</button>`:''}`;
-const earlyBind=()=>{ cosBind(); document.querySelectorAll('[data-ota]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ota.split('|'); b.disabled=true; otAns(id,ok==='1'); }); document.querySelectorAll('[data-ea]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ea.split('|'); b.disabled=true; earlyAns(id,ok==='1'); }); };
+const earlyBind=()=>{ annBind(); cosBind(); document.querySelectorAll('[data-ota]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ota.split('|'); b.disabled=true; otAns(id,ok==='1'); }); document.querySelectorAll('[data-ea]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ea.split('|'); b.disabled=true; earlyAns(id,ok==='1'); }); };
 const earlyPend=()=>[...S.leaves.values()].filter(l=>l.type==='early'&&l.status==='pending');
 const earlyCard=()=>{ const L=isA()?earlyPend():[]; return L.length?`<div class="card" style="border:2px solid #C9A227"><b>🚪 انصراف بدري مستني موافقتك (${L.length})</b>${L.map(l=>`<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(l.by))}</b><div class="muted">${esc(l.from)} · انصرف ${tm(l.ts)} · قبل ميعاده (${t12(l.end)}) بـ ${fmtMin(l.mins||0)}${l.reason?' · '+esc(l.reason):''}</div></div>${earlyBtns(l)}</div>`).join('')}<p class="muted">لو ماردتش لحد آخر اليوم، الخصم بيتطبق والموظف بيتبلّغ.</p></div>`:''; };
 /* overtime: leaves doc type 'ot'; paid only when the manager approves. Minutes come from the recorded checkout */
@@ -2634,7 +2635,7 @@ function userForm(id){
     const days={}; for(let k=0;k<7;k++) days[k]={s:$(`[data-ds="${k}"]`).value||'',e:$(`[data-de="${k}"]`).value||''};
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
@@ -3000,7 +3001,37 @@ function emailForm(o){ const u=S.users.get(o); if(!u) return; if(o===ME) return 
       catch(x){ busy=false; console.error(x); if($('#em_s')) $('#em_s').innerHTML=`<div class="warn">النقل وقف: ${esc(x.message||x)}. البيانات محفوظة. افتح الموظف القديم تاني ودوس "كمّل النقل".</div>`; } }; }; }
 /* ---------- employee file: hire date (pay.hired) + contract + 6 documents. Collection empDocs: admin only (rules) ---------- */
 const EDOC=[['contract','📜 عقد العمل'],['d1','🪪 صورة البطاقة'],['d2','👶 شهادة الميلاد'],['d3','🎓 المؤهل الدراسي'],['d4','🎖️ الموقف من التجنيد'],['d5','⚖️ الفيش الجنائي'],['d6','📄 مستند آخر']];
-const servTxt=d=>{ if(!d||d>today()) return ''; const [y,m,dd]=d.split('-').map(Number), [Y,M,D]=today().split('-').map(Number); let n=(Y-y)*12+M-m-(D<dd?1:0); const a=Math.floor(n/12), b=n%12; return n<1?'أقل من شهر':[a?(a===1?'سنة':a===2?'سنتين':a+' سنين'):'',b?(b===1?'شهر':b===2?'شهرين':b+' شهور'):''].filter(Boolean).join(' و'); };
+const servTxt=d=>{ if(!d||d>today()) return ''; const [y,m,dd]=d.split('-').map(Number), [Y,M,D]=today().split('-').map(Number); let n=(Y-y)*12+M-m-(D<dd?1:0); const a=Math.floor(n/12), b=n%12; return n<1?'أقل من شهر':[a?(a===1?'سنة':a===2?'سنتين':a+' سنين'):'',b?(b===1?'شهر':b===2?'شهرين':b+(b<=10?' شهور':' شهر')):''].filter(Boolean).join(' و'); };
+/* work anniversary. users.hired is the staff-readable copy of pay.hired */
+const hiredOf=e=>S.users.get(e)?.hired||(e===ME||isA()?(S.pay.get(e)||{}).hired:'')||'';
+const annDay=(h,y)=>{ const md=h.slice(5); return y+'-'+(md==='02-29'&&!(y%4===0&&(y%100!==0||y%400===0))?'02-28':md); };
+const annYears=e=>{ const h=hiredOf(e), t=today(); if(!h||h>=t) return 0; const y=+t.slice(0,4); return annDay(h,y)===t?y-(+h.slice(0,4)):0; };
+const yTxt=n=>n===1?'سنة':n===2?'سنتين':n<=10?n+' سنين':n+' سنة';
+const annToday=()=>[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo&&annYears(u.id)>0);
+const annKey=()=>'anniv_'+today().slice(0,4);
+function servCard(){ const h=hiredOf(ME), t=today(); if(!h||h>t) return ''; const n=annYears(ME), d=dayDiff(h,t);
+  if(n){ const G=[...(S.nts?.values()||[])].filter(x=>x.i===annKey()&&x.k==='msg').sort((a,b)=>a.ts-b.ts);
+    return `<div class="card" style="border:2px solid #C9A227;background:#FFF9EC;text-align:center"><div style="font-size:44px">🎂</div><b style="font-size:19px">عيد ميلاد تعيينك في الشركة</b><p style="margin:6px 0">النهارده بتكمّل <b>${yTxt(n)}</b> معانا. شكراً على تعبك، وعقبال سنين كتير 🎉</p>${G.length?`<div style="text-align:start;margin-top:8px"><b>معايدات زمايلك (${G.length})</b>${G.map(x=>`<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(uname(x.by))}</b><div class="muted">${esc(x.b||'')}</div></div>`).join('')}</div>`:''}</div>`; }
+  const y=+t.slice(0,4), nx=annDay(h,y)>t?annDay(h,y):annDay(h,y+1), left=dayDiff(t,nx);
+  return `<div class="card"><div class="row"><span style="font-size:26px">🏢</span><div class="grow"><b>مدتك في الشركة: ${d<31?(d<1?'أول يوم ليك معانا 👋':d===1?'يوم':d===2?'يومين':d+(d<=10?' أيام':' يوم')):servTxt(h)}</b><div class="muted">من ${esc(h)}${d>=31&&left<=30?` · 🎂 عيد ميلاد تعيينك بعد ${left===1?'يوم':left===2?'يومين':left+(left<=10?' أيام':' يوم')}`:''}</div></div></div></div>`; }
+function annCard(){ const L=annToday().filter(u=>u.id!==ME); return L.map(u=>{ const done=localStorage.getItem('annG_'+ME+'_'+u.id+'_'+today()); return `<div class="card" style="border:2px solid #C9A227;background:#FFF9EC"><div class="row"><span style="font-size:32px">🎂</span><div class="grow"><b>النهارده عيد ميلاد تعيين ${esc(u.name)}</b><div class="muted">${yTxt(annYears(u.id))} في الشركة</div></div>${done?'<span class="pill" style="background:#E6F6F3">✅ عايدته</span>':`<button class="o s" data-ann="${esc(u.id)}">🎉 عايده</button>`}</div></div>`; }).join(''); }
+const annBind=()=>document.querySelectorAll('[data-ann]').forEach(b=>b.onclick=()=>annForm(b.dataset.ann));
+function annForm(e){ openM(`<div class="row"><b class="grow">🎉 معايدة ${esc(uname(e))}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <label>رسالتك</label><textarea id="an_t" rows="3" maxlength="300">كل سنة وانت معانا يا ${esc(uname(e))} 🎉 عقبال سنين كتير</textarea><button class="o" id="an_s" style="width:100%;margin-top:10px">🎉 ابعت المعايدة</button>`);
+  $('#an_s').onclick=async()=>{ const t=$('#an_t').value.trim(); if(!t) return toast('اكتب رسالة'); $('#an_s').disabled=true; const r=await pushTo([e],{t:'🎉 معايدة من '+uname(ME),b:t,g:'ann_'+ME,i:annKey(),u:'nt',k:'msg',ttl:86400}); if(r&&r.err==='off'){ $('#an_s').disabled=false; return toast('الإشعارات مش شغالة دلوقتي. جرّب تاني'); }
+    localStorage.setItem('annG_'+ME+'_'+e+'_'+today(),'1'); closeM(); toast('المعايدة اتبعتت 🎉'); }; }
+/* a manager's open app tells everybody once on the day; each person also sees the card in his own app */
+let annBusy=false;
+async function annTick(){ if(!P||!ME||annBusy||!S.users.size) return; const t=today();
+  if(annYears(ME)&&!localStorage.getItem('annMe_'+ME+'_'+t)&&!modalOpen()){ localStorage.setItem('annMe_'+ME+'_'+t,'1'); openM(`<div class="center" style="padding:20px 10px"><div style="font-size:70px">🎂</div><h2 style="margin:8px 0">عيد ميلاد تعيينك في الشركة</h2><p>كمّلت <b>${yTxt(annYears(ME))}</b> معانا يا ${esc(uname(ME))}. شكراً على تعبك، وعقبال سنين كتير 🎉</p><button class="o" onclick="closeM()">شكراً ❤️</button></div>`); }
+  if(!isA()) return; annBusy=true; try{
+    for(const [e,p] of S.pay){ const u=S.users.get(e); if(u&&!u.movedTo&&p.hired&&u.hired==null) await updateDoc(doc(db,'users',e),{hired:p.hired}); }
+    const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21||S.cfg.anniv?.day===t) return; const L=annToday(); if(!L.length) return;
+    await setDoc(doc(db,'settings','anniv'),{day:t,ts:Date.now(),by:ME}); S.cfg.anniv={day:t}; const all=[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo).map(u=>u.id);
+    for(const u of L){ const y=yTxt(annYears(u.id)); await pushTo([u.id],{t:'🎂 عيد ميلاد تعيينك في الشركة',b:'كمّلت '+y+' معانا. شكراً على تعبك، وعقبال سنين كتير 🎉',g:'annme',u:'me',k:'req',ttl:43200,self:1});
+      await pushTo(all.filter(e=>e!==u.id),{t:'🎂 النهارده عيد ميلاد تعيين '+u.name,b:y+' في الشركة. افتح التطبيق وعايده 🎉',g:'ann_'+u.id,u:'me',k:'req',ttl:43200,self:1}); log('إشعار عيد ميلاد تعيين',u.name,y); }
+  }catch(e){ console.warn('annTick',e); }finally{ annBusy=false; } }
+setInterval(annTick,45000); setTimeout(annTick,9000);
 let edBusy=false;
 async function empDocsDraw(e){ const box=$('#edocs'); if(!box) return; let M={};
   try{ const sn=await getDocs(query(collection(db,'empDocs'),where('e','==',e))); sn.forEach(d=>{ const x=d.data(); M[x.slot]={id:d.id,...x}; }); }catch(x){ if($('#edocs')) $('#edocs').innerHTML='<p class="muted">مش قادر أفتح المستندات: '+esc(x.code||x.message)+'</p>'; return; }
