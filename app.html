@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="88">
+<meta name="build" content="89">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=88; let updSeen=0, updLast=0;
+const BUILD=89; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1914,7 +1914,7 @@ function trEvents(){ const A=trAccs(), idOf=t=>A.find(x=>x.type===t)?.id, ev=[],
     else push(mAcc[p.m],p.ts,a,who,p.by); }
   for(const x of S.cexp?.values()||[]) if(x.st!=='pending'&&x.st!=='rejected') push(mAcc[x.m||'cash'],x.date?new Date(x.date+'T12:00:00').getTime():x.ts,-(+x.a||0),`مصروف: ${x.cat||''} ${x.payee||''}`,x.by);
   for(const sp of S.sups.values()) for(const p of sp.pays||[]) push(mAcc[p.m||'cash'],p.ts,-(+p.a||0),`دفعة مورد ${sp.name}`,p.by);
-  for(const x of S.rcash.values()){ if(x.type==='adv') push(mAcc.cash,x.ts,-(+x.a||0),`عهدة لـ ${uname(x.u)}`,x.by); else if(x.type==='hand') push(mAcc.cash,x.ts,+(+x.a||0),`استلام نقدية من ${uname(x.u)}`,x.by); }
+  for(const x of S.rcash.values()){ if(x.type==='adv') push(mAcc.cash,x.ts,-(+x.a||0),`عهدة لـ ${uname(x.u)}`,x.by); else if(x.type==='hand') push(mAcc.cash,x.ts,+(+x.a||0),`استلام نقدية من ${uname(x.u)}`,x.by); else if(x.type==='dep'&&x.st==='approved'&&x.acc) push(x.acc,x.decidedAt||x.ts,+(+x.a||0),`إيداع من خزنة ${uname(x.u)}`,x.u); }
   for(const m of trMoves()){ const nm=(id)=>id==='ext'?'برا الشركة':(A.find(a=>a.id===id)?.name||id); const t=`${m.from==='ext'?'إيداع':m.to==='ext'?'سحب':'تحويل'}: ${nm(m.from)} ← ${nm(m.to)}${m.note?' · '+m.note:''}`;
     if(m.from!=='ext') push(m.from,m.ts,-(+m.a||0),t,m.by); if(m.to!=='ext') push(m.to,m.ts,+(+m.a||0),t,m.by); }
   return ev.sort((a,b)=>a.ts-b.ts); }
@@ -2221,25 +2221,25 @@ const EXPC=['بنزين','مواصلات','أكل','صيانة عربية','كا
 function treasury(e){ let col=0; const cl=[];
   const nc=[]; for(const o of S.orders.values()) (o.pays||[]).forEach(p=>{ if(p.by!==e) return; if(p.m==='cash'&&!p.rcv){ col+=+p.a||0; cl.push({o,p}); } else if(p.m!=='cash') nc.push({o,p}); });
   const en=[...S.rcash.values()].filter(x=>x.u===e); const sum=f=>en.filter(f).reduce((s,x)=>s+(+x.a||0),0);
-  const adv=sum(x=>x.type==='adv'), exp=sum(x=>x.type==='exp'&&x.st!=='rejected'), hand=sum(x=>x.type==='hand'), pend=en.filter(x=>x.type==='exp'&&x.st==='pending').length;
-  return {col,cl,nc,adv,exp,hand,pend,en,bal:adv+col-exp-hand}; }
+  const adv=sum(x=>x.type==='adv'), exp=sum(x=>x.type==='exp'&&x.st!=='rejected'), hand=sum(x=>x.type==='hand'), dep=sum(x=>x.type==='dep'&&x.st==='approved'), pend=en.filter(x=>(x.type==='exp'||x.type==='dep')&&x.st==='pending').length;
+  return {col,cl,nc,adv,exp,hand,dep,pend,en,bal:adv+col-exp-hand-dep}; }
 function treasuryView(e){
   const T=treasury(e); const self=e===ME;
   const ev=[...T.cl.map(({o,p})=>({ts:p.ts,d:`تحصيل كاش فاتورة #${o.no} ${o.customerName}`,in:+p.a||0})),
     ...T.nc.map(({o,p})=>({ts:p.ts,d:`تحصيل ${PAYM[p.m]||p.m} فاتورة #${o.no} ${o.customerName} (مش في الخزينة)`})),
-    ...T.en.map(x=>({ts:x.ts,x,d:x.type==='adv'?`عهدة استلمها${x.note?' · '+x.note:''}`:x.type==='hand'?`سلّم للخزنة${x.note?' · '+x.note:''}`:`مصروف: ${x.cat||''}${x.note?' · '+x.note:''}`,in:x.type==='adv'?+x.a:0,out:x.type!=='adv'&&!(x.type==='exp'&&x.st==='rejected')?+x.a:0}))].sort((a,b)=>a.ts-b.ts);
+    ...T.en.map(x=>({ts:x.ts,x,d:x.type==='adv'?`عهدة استلمها${x.note?' · '+x.note:''}`:x.type==='hand'?`سلّم للخزنة${x.note?' · '+x.note:''}`:x.type==='dep'?`🏦 إيداع في ${x.accName||'حساب الشركة'}${x.note?' · '+x.note:''}`:`مصروف: ${x.cat||''}${x.note?' · '+x.note:''}`,in:x.type==='adv'?+x.a:0,out:x.type==='adv'?0:x.type==='dep'?(x.st==='approved'?+x.a:0):!(x.type==='exp'&&x.st==='rejected')?+x.a:0}))].sort((a,b)=>a.ts-b.ts);
   { let run=0; for(const r of ev){ run+=(r.in||0)-(r.out||0); r.bal=run; } ev.reverse(); }
   const STX={pending:'⏳ مستني موافقة',approved:'✅ اتوافق',rejected:'❌ اترفض (مش متخصوم)'};
   openM(`<div class="row"><b class="grow">💼 خزينة ${esc(uname(e))}</b><button class="l s noprint" onclick="print()">🖨️</button><button class="l s" onclick="closeM()">✕</button></div>
    <div class="kpis" style="margin-top:8px"><div class="kpi"><span>معاه دلوقتي</span><b class="num" style="color:var(--o)">${money(T.bal)}</b></div><div class="kpi"><span>عهدة استلمها</span><b class="num">${money(T.adv)}</b></div>
-    <div class="kpi"><span>تحصيلات كاش</span><b class="num">${money(T.col)}</b></div><div class="kpi"><span>مصروفات</span><b class="num">${money(T.exp)}</b>${T.pend?`<span>${T.pend} مستني موافقة</span>`:''}</div><div class="kpi"><span>سلّمه للخزنة</span><b class="num">${money(T.hand)}</b></div></div>
-   <div class="row">${self||isA()?'<button class="t s" id="tr_col">💵 تسجيل تحصيل</button>':''}${self?'<button class="o s" id="tr_exp">➕ مصروف</button>':''}${isA()?'<button class="l s" id="tr_adv">➕ إدّيله عهدة</button><button class="t s" id="tr_hand">💵 استلمت منه</button>':''}</div>
-   <table style="margin-top:8px"><tr><th>الوقت</th><th>البيان</th><th>داخل</th><th>خارج</th><th>الرصيد</th><th></th></tr>${ev.map(r=>`<tr><td>${fmtD(r.ts)}</td><td>${esc(r.d)}${r.x?.photo?` <a data-ph="${r.x.id}" style="cursor:pointer">🧾</a>`:''}${r.x?.type==='exp'?`<br><span class="muted">${STX[r.x.st]||''}</span>`:''}</td><td class="num">${r.in?money(r.in):''}</td><td class="num">${r.out?money(r.out):''}</td>
-     <td class="num"><b>${money(r.bal)}</b></td><td>${isA()&&r.x?.type==='exp'&&r.x.st==='pending'?`<button class="t s" data-xa="${r.x.id}|approved">موافقة</button> <button class="r s" data-xa="${r.x.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش حركة.</td></tr>'}</table>
+    <div class="kpi"><span>تحصيلات كاش</span><b class="num">${money(T.col)}</b></div><div class="kpi"><span>مصروفات</span><b class="num">${money(T.exp)}</b>${T.pend?`<span>${T.pend} مستني موافقة</span>`:''}</div><div class="kpi"><span>سلّمه للخزنة</span><b class="num">${money(T.hand)}</b></div>${T.dep||T.en.some(x=>x.type==='dep')?`<div class="kpi"><span>أودعه في حسابات الشركة</span><b class="num">${money(T.dep)}</b></div>`:''}</div>
+   <div class="row">${self||isA()?'<button class="t s" id="tr_col">💵 تسجيل تحصيل</button>':''}${self?'<button class="o s" id="tr_exp">➕ مصروف</button><button class="o s" id="tr_dep">🏦 إيداع في حساب الشركة</button>':''}${isA()?'<button class="l s" id="tr_adv">➕ إدّيله عهدة</button><button class="t s" id="tr_hand">💵 استلمت منه</button>':''}</div>
+   <table style="margin-top:8px"><tr><th>الوقت</th><th>البيان</th><th>داخل</th><th>خارج</th><th>الرصيد</th><th></th></tr>${ev.map(r=>`<tr><td>${fmtD(r.ts)}</td><td>${esc(r.d)}${r.x?.photo?` <a data-ph="${r.x.id}" style="cursor:pointer">🧾</a>`:''}${r.x?.type==='exp'||r.x?.type==='dep'?`<br><span class="muted">${STX[r.x.st]||''}</span>`:''}</td><td class="num">${r.in?money(r.in):''}</td><td class="num">${r.out?money(r.out):''}</td>
+     <td class="num"><b>${money(r.bal)}</b></td><td>${isA()&&(r.x?.type==='exp'||r.x?.type==='dep')&&r.x.st==='pending'?`<button class="t s" data-xa="${r.x.id}|approved">موافقة</button> <button class="r s" data-xa="${r.x.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش حركة.</td></tr>'}</table>
    <p class="muted">معاه = العهدة + التحصيلات الكاش − المصروفات (غير المرفوضة) − اللي سلّمه. كل مصروف محتاج موافقة المدير.</p>`);
   window._mRefresh=()=>treasuryView(e);
   document.querySelectorAll('[data-ph]').forEach(a=>a.onclick=()=>{ const x=S.rcash.get(a.dataset.ph); const w=window.open(''); if(w) w.document.write(`<img src="${x.photo}" style="max-width:100%">`); });
-  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة مصروف':'رفض مصروف',uname(e),money(S.rcash.get(id)?.a)); pushTo([e],{t:st==='approved'?'✅ اتوافق على المصروف':'❌ المصروف اترفض',b:money(S.rcash.get(id)?.a),g:'req',u:'me',k:'req',s:'cash'}); }catch(x){err(x)} });
+  document.querySelectorAll('[data-xa]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.xa.split('|'); try{ await updateDoc(doc(db,'rcash',id),{st,decidedBy:ME,decidedAt:Date.now()}); const isD=S.rcash.get(id)?.type==='dep'; log(st==='approved'?(isD?'موافقة إيداع':'موافقة مصروف'):(isD?'رفض إيداع':'رفض مصروف'),uname(e),money(S.rcash.get(id)?.a)); pushTo([e],{t:st==='approved'?(isD?'✅ اتوافق على الإيداع':'✅ اتوافق على المصروف'):(isD?'❌ الإيداع اترفض':'❌ المصروف اترفض'),b:money(S.rcash.get(id)?.a),g:'req',u:'me',k:'req',s:'cash'}); }catch(x){err(x)} });
   const amtForm=(title,type,def)=>{ openM(`<div class="row"><b class="grow">${title}</b><button class="l s" id="af_b">رجوع</button></div>
      ${type==='exp'?`<label>النوع</label><select id="af_c">${EXPC.map(c=>`<option>${c}</option>`).join('')}</select>`:''}
      <label>المبلغ</label><input type="number" id="af_a" value="${def||''}" min="0"><label>ملاحظة</label><input id="af_n">
@@ -2251,6 +2251,19 @@ function treasuryView(e){
       const d={u:e,type,a,note:$('#af_n').value.trim(),ts:Date.now(),by:ME,...(type==='exp'?{cat:$('#af_c').value,st:'pending',...(photo?{photo}:{})}:{})};
       try{ await addDoc(collection(db,'rcash'),d); log(type==='exp'?'مصروف':type==='adv'?'عهدة':'استلام نقدية',uname(e),money(a)); if(type==='exp'&&!isA()) pushTo(pushAdmins(),{t:'🧾 مصروف من '+uname(e)+' مستني موافقتك',b:money(a)+(d.note?' · '+d.note:''),g:'req',u:'team',k:'req',s:'cash'}); toast(type==='exp'?'اتسجل ومستني موافقة المدير':'اتسجل'); treasuryView(e); }catch(x){err(x)} }; };
   if($('#tr_exp')) $('#tr_exp').onclick=()=>amtForm('➕ مصروف جديد','exp');
+  if($('#tr_dep')) $('#tr_dep').onclick=()=>{ const accs=trAccs().filter(a=>a.type==='bank'||a.type==='wallet'); if(!accs.length) return toast('مفيش حسابات بنك أو محافظ متسجلة. المدير يضيفها من الخزينة > ⚙️ الحسابات',5000);
+    openM(`<div class="row"><b class="grow">🏦 إيداع في حساب الشركة</b><button class="l s" id="dp_b">رجوع</button></div>
+     <p class="muted">معاك دلوقتي ${money(T.bal)}. الإيداع بيتخصم من خزنتك بعد موافقة المدير.</p>
+     <label>الحساب / المحفظة</label><select id="dp_acc">${accs.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (${TRT[a.type]})</option>`).join('')}</select>
+     <label>المبلغ</label><input type="number" id="dp_a" min="0" value="${Math.max(0,Math.round(T.bal))||''}"><label>ملاحظة / رقم العملية</label><input id="dp_n">
+     <label class="chip" style="margin-top:8px;display:inline-block">📷 صورة إثبات الإيداع أو التحويل (إجباري)<input type="file" id="dp_p" accept="image/*" style="display:none"></label> <span id="dp_pn" class="muted"></span>
+     <div class="row" style="margin-top:10px"><button class="o" id="dp_s">📤 إرسال للاعتماد</button></div>`);
+    let photo=''; $('#dp_p').onchange=async ev=>{ const f=ev.target.files[0]; if(f){ photo=await resizeImg(f,1100,.6); $('#dp_pn').textContent='✓ الصورة جاهزة'; } };
+    $('#dp_b').onclick=()=>treasuryView(e);
+    $('#dp_s').onclick=async()=>{ const a=+$('#dp_a').value||0, acc=$('#dp_acc').value, A=accs.find(x=>x.id===acc); if(a<=0) return toast('اكتب المبلغ'); if(a>T.bal+0.009) return toast('المبلغ أكبر من اللي معاك ('+money(T.bal)+')',4000); if(!photo) return toast('لازم تدخل صورة إثبات الإيداع أو التحويل',4000);
+      const d={u:e,type:'dep',a,acc,accName:A?A.name:'',note:$('#dp_n').value.trim(),ts:Date.now(),by:ME,st:'pending',photo}; if(isA()){ d.st='approved'; d.decidedBy=ME; d.decidedAt=Date.now(); }
+      const b=$('#dp_s'); b.disabled=true;
+      try{ await addDoc(collection(db,'rcash'),d); log('إيداع في حساب الشركة',uname(e),money(a)+' · '+(A?A.name:'')); if(!isA()) pushTo(pushAdmins(),{t:'🏦 إيداع من '+uname(e)+' مستني اعتمادك',b:money(a)+' · '+(A?A.name:''),g:'req',u:'team',k:'req',s:'cash'}); toast(isA()?'اتسجل واتخصم من خزنتك':'اتبعت للمدير للاعتماد'); treasuryView(e); }catch(x){ b.disabled=false; err(x); } }; };
   if($('#tr_col')) $('#tr_col').onclick=()=>collectForm(e,()=>treasuryView(e));
   if($('#tr_adv')) $('#tr_adv').onclick=()=>amtForm('➕ عهدة للمندوب','adv');
   if($('#tr_hand')) $('#tr_hand').onclick=()=>amtForm('💵 استلمت نقدية منه','hand',Math.max(0,Math.round(T.bal)));
