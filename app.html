@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="121">
+<meta name="build" content="122">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=121;
+const BUILD=122;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -417,13 +417,15 @@ function vHome(){
   </div>
   <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
-  ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending').length} طلب إجازة مستني موافقتك</div>`:''}
+  ${earlyCard()}
+  ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
   <div class="card"><b>آخر الطلبيات</b><div id="last"></div></div>`;
   document.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.f;go('orders')});
   $('#last').innerHTML=orderCards([...S.orders.values()].sort((a,b)=>b.createdAt-a.createdAt).slice(0,8));
   bindOrderCards();
+  earlyBind();
 }
 
 /* ---------------- ORDERS LIST ---------------- */
@@ -1700,7 +1702,7 @@ async function showAudit(){
 }
 
 /* ---------------- TEAM: my page, attendance, leaves, tasks, catalog ---------------- */
-const LV={day:'يوم كامل',half:'نص يوم',perm:'إذن (ساعات)'};
+const LV={day:'يوم كامل',half:'نص يوم',perm:'إذن (ساعات)',early:'انصراف بدري'};
 const LVS={pending:'مستني الموافقة ⏳',approved:'اتوافق ✅',rejected:'اترفض ❌',cancelled:'اتلغى'};
 const TS={new:'جديدة',doing:'شغال عليها',review:'مستنية مراجعة المدير',done:'خلصت',back:'اتراجعت'};
 const TSC={new:'#EEF',doing:'#FFF4E5',review:'#E8F0FF',done:'#E6F6F3',back:'#FDE'};
@@ -1715,10 +1717,15 @@ function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return r
 async function checkIn(){ const b=$('#ciBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
   try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع');
     toast(loc?'✅ اتسجل حضورك':'اتسجل حضورك من غير موقع. شغّل الـ GPS المرة الجاية',3500); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🟢 تسجيل حضور';} } }
-async function checkOut(){ const b=$('#coBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
-  try{ await updateDoc(doc(db,'attendance',ME+'_'+d),{co:{ts:Date.now(),loc}}); log('انصراف',d,loc?'':'من غير موقع'); toast('👋 اتسجل انصرافك'); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
-const lvDays=l=>l.type==='half'?0.5:l.type==='perm'?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
-const lvCovers=(l,d)=>l.status==='approved'&&d>=l.from&&d<=(l.to||l.from);
+async function checkOut(why){ const m=earlyNow(); if(m&&typeof why!=='string') return earlyWarn(m);
+  const b=$('#coBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
+  try{ const co={ts:Date.now(),loc}, end=shiftOf(ME,d).e;
+    if(m){ const bt=writeBatch(db); bt.update(doc(db,'attendance',ME+'_'+d),{co}); bt.set(doc(db,'leaves',earlyId(ME,d)),{by:ME,type:'early',from:d,to:d,mins:m,end,reason:why==='-'?'':why,status:'pending',ts:co.ts}); await bt.commit();
+      pushTo(pushAdmins(),{t:'🚪 '+uname(ME)+' انصرف بدري ومستني موافقتك',b:'قبل ميعاده بـ '+fmtMin(m)+(why&&why!=='-'?' · '+why:''),g:'req',u:'team',k:'req',s:'lv'}); }
+    else await updateDoc(doc(db,'attendance',ME+'_'+d),{co});
+    log(m?'انصراف بدري':'انصراف',d,(m?'قبل الميعاد بـ '+fmtMin(m)+' ':'')+(loc?'':'من غير موقع')); if(typeof why==='string') closeM(); toast(m?'اتسجل انصرافك، والطلب راح للمدير':'👋 اتسجل انصرافك',4000); refresh(); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
+const lvDays=l=>l.type==='half'?0.5:(l.type==='perm'||l.type==='early')?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
+const lvCovers=(l,d)=>l.type!=='early'&&l.status==='approved'&&d>=l.from&&d<=(l.to||l.from);
 function leaveTaken(e,year){ return [...S.leaves.values()].filter(l=>l.by===e&&l.status==='approved'&&String(l.from).startsWith(year)&&(!l.dec||l.dec.k==='annual')).reduce((a,l)=>a+lvDays(l),0); }
 const DECK={none:'بدون خصم من المرتب',full:'خصم كلي من المرتب',part:'خصم جزئي',annual:'من رصيد الإجازات السنوية'};
 const decTxt=l=>!l.dec?'':l.dec.k==='part'?`خصم جزئي ${+l.dec.pct||0}%`:(DECK[l.dec.k]||'');
@@ -1748,8 +1755,8 @@ function vMe(){
    ${(x=>x.sp?`<div class="ok">ميعادك النهارده: من ${t12(x.s)} لـ ${t12(x.e)}</div>`:'')(shiftOf(ME,today()))}
    ${onLeave?`<div class="ok">انت في إجازة النهارده (${LV[onLeave.type]}).</div>`:''}
    ${!a?`<button class="t" id="ciBtn" style="width:100%;padding:14px;font-size:17px;margin-top:6px">🟢 تسجيل حضور</button><p class="muted">بيتسجل الوقت ومكانك. لازم تسمح للتطبيق بالموقع.</p>`
-     :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?locA(a.co.loc):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${earlyOf(ME,a)>+hrCfg().grace?`<span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(ME,a))}</span>`:''}</div>
-       ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>`}`}
+     :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?locA(a.co.loc):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${isEarly(ME,a)?`<span style="color:#b26a00">انصراف بدري ${fmtMin(earlyOf(ME,a))}${!isA()&&earlyActive(t)?' · '+ESL[earlySt(ME,t)]:''}</span>`:''}</div>
+       ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>${!isA()&&earlyActive(t)?`<p class="muted">ميعاد انصرافك ${t12(shiftOf(ME,t).e)}. الانصراف قبله بـ ${+hrCfg().earlyMin||15} دقيقة أو أكتر محتاج موافقة المدير.</p>`:''}`}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
   ${coverCard()}
   ${tgtBox(ME,t.slice(0,7),'تارجتي')}
@@ -1774,10 +1781,10 @@ function vMe(){
    ${tasks.length?tasks.slice(0,8).map(taskRow).join(''):'<p class="muted">مفيش مهام مفتوحة.</p>'}</div>
   <div class="card"><b>😴 عملاء بطّلوا يشتروا منك (أكتر من 30 يوم)</b>
    ${lapsed.length?`<table><tr><th>العميل</th><th>آخر فاتورة</th><th>بيشتري عادةً</th><th></th></tr>${lapsed.map(([cid,v])=>`<tr><td>${esc(v.name)}</td><td>${Math.floor((Date.now()-v.ts)/864e5)} يوم</td><td class="muted">${usualItems(cid,3).map(x=>esc(x.name)).join('، ')}</td><td><button class="o s" data-lo="${esc(cid)}">طلب جديد</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش. كل عملائك اشتروا في آخر 30 يوم 👍</p>'}</div>
-  ${myLv.length?`<div class="card"><b>طلبات إجازاتي</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:''}</td><td>${LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
+  ${myLv.length?`<div class="card"><b>طلبات إجازاتي</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'&&l.type!=='early'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
   <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
-  if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=checkOut;
+  if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
   if($('#notOn')) $('#notOn').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} vMe(); };
   $('#myLoan').onclick=()=>loanForm(ME);
@@ -1823,9 +1830,10 @@ function attLog(e,month){
     <div class="kpi"><span>أيام تأخير</span><b>${L.late}</b><span>${fmtMin(L.lateMin)}</span></div><div class="kpi"><span>أيام انصراف بدري</span><b>${L.early}</b><span>${fmtMin(L.earlyMin)}</span></div><div class="kpi"><span>غياب بدون إذن</span><b>${L.absNo}</b></div><div class="kpi"><span>الخصم</span><b>${L.ded} يوم</b><span>${L.egp?money(L.egp):''}</span></div></div>
    ${L.rows.filter(r=>r.k!=='late'&&r.k!=='early').length?`<div class="warn">${L.rows.filter(r=>r.k!=='late'&&r.k!=='early').map(r=>`${r.d}: ${r.k==='abs'?'غياب بدون إذن':r.k==='lvdec'?'إجازة ('+r.lab+')':'غياب بإذن'}${r.ded?` (خصم ${r.ded} يوم)`:''}`).join(' · ')}</div>`:''}
    ${spT?`<div class="ok">📅 مواعيد خاصة: ${spT}</div>`:''}
-   <table><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(x=>`<tr><td>${new Date(x.date+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'numeric'})}</td><td>${tm(x.ci?.ts)} ${locA(x.ci?.loc)}${lr[x.date]?`<br><span style="color:var(--r)">متأخر ${fmtMin(lr[x.date].min)}${lr[x.date].ded?` · خصم ${lr[x.date].ded}`:''}</span>`:''}</td><td>${x.co?tm(x.co.ts)+' '+locA(x.co.loc):'<span class="muted">لسه</span>'}${er[x.date]?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(er[x.date].min)}${er[x.date].ded?` · خصم ${er[x.date].ded}`:''}</span>`:''}</td><td class="num">${hrs(attMs(x))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش حضور في الشهر ده.</td></tr>'}</table>
+   <table><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(x=>`<tr><td>${new Date(x.date+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'numeric'})}</td><td>${tm(x.ci?.ts)} ${locA(x.ci?.loc)}${lr[x.date]?`<br><span style="color:var(--r)">متأخر ${fmtMin(lr[x.date].min)}${lr[x.date].ded?` · خصم ${lr[x.date].ded}`:''}</span>`:''}</td><td>${x.co?tm(x.co.ts)+' '+locA(x.co.loc):'<span class="muted">لسه</span>'}${er[x.date]?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(er[x.date].min)}${er[x.date].ded?` · خصم ${er[x.date].ded}`:''}${er[x.date].st?'<br>'+ESL[er[x.date].st]:''}</span>${isA()&&er[x.date].ded?`<br><button class="l s noprint" data-eok="${esc(x.id||e+'_'+x.date)}">شيل الخصم</button>`:''}`:''}</td><td class="num">${hrs(attMs(x))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش حضور في الشهر ده.</td></tr>'}</table>
    ${isA()?'<p class="muted">المدير بيشوف الشهر ده واللي قبله بس هنا (عشان التحميل يبقى سريع).</p>':''}`);
   $('#alm').onchange=ev=>attLog(e,ev.target.value);
+  document.querySelectorAll('[data-eok]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const id=b.dataset.eok, ds=id.slice(-10); try{ if(S.leaves.has(earlyId(e,ds))) await earlyAns(earlyId(e,ds),true); else { await updateDoc(doc(db,'attendance',id),{eok:true}); log('إلغاء خصم انصراف بدري',uname(e),ds); pushTo([e],{t:'✅ اتشال خصم الانصراف البدري',b:'يوم '+ds,g:'req',u:'me',k:'req'}); toast('الخصم اتشال'); } setTimeout(()=>{ if($('#alm')) attLog(e,month); },500); }catch(x){ b.disabled=false; err(x); } });
 }
 function dayList(rep,date){ const p=S.plans.get(rep+'_'+date); if(p) return (p.list||[]).filter(x=>!(S.custs.get(x.cid)||{}).hold).map(x=>({...x}));
   try{ const [yy,mm,dd]=date.split('-').map(Number), Pn=buildPlan(rep,yy,mm-1); return (Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); }catch(e){ return []; } }
@@ -1887,7 +1895,7 @@ function leaveDecide(id){
 }
 function leaveForm(){
   openM(`<div class="row"><b class="grow">🏖️ طلب إجازة أو إذن</b><button class="l s" onclick="closeM()">✕</button></div>
-   <label>النوع</label><select id="lv_t">${Object.entries(LV).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+   <label>النوع</label><select id="lv_t">${Object.entries(LV).filter(([k])=>k!=='early').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <div class="row"><div class="grow"><label>من يوم</label><input type="date" id="lv_f" value="${today()}"></div><div class="grow" id="lv_tw"><label>لحد يوم</label><input type="date" id="lv_to" value="${today()}"></div></div>
    <div class="row" id="lv_hw" style="display:none"><div class="grow"><label>من الساعة</label><input type="time" id="lv_hf"></div><div class="grow"><label>لحد الساعة</label><input type="time" id="lv_ht"></div></div>
    <label>السبب</label><textarea id="lv_r" rows="2"></textarea>
@@ -2099,7 +2107,7 @@ function vTeam(){
   if(teamTab==='att'){
     body=`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
      <table><tr><th>الاسم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${us.map(u=>{const a=S.att.get(u.id+'_'+teamDay); const lv=[...S.leaves.values()].find(l=>l.by===u.id&&lvCovers(l,teamDay));
-       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span>${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}${earlyOf(u.id,a)>+hrCfg().grace?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span>${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}${isEarly(u.id,a)?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}${u.role!=='admin'&&earlyActive(teamDay)?'<br>'+ESL[earlySt(u.id,teamDay)]:''}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
      <p class="muted">دوس على أي اسم يفتح سجله الشهري. 📍 بيفتح المكان على الخريطة، و⚠️ يعني اتسجل من غير موقع.</p></div>`;
   } else if(teamTab==='month'){
     body=`<div class="card"><div class="row"><b class="grow">ملخص الشهر</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
@@ -2118,8 +2126,8 @@ function vTeam(){
      <div class="row" style="margin-top:8px"><select id="trU" class="grow"><option value="">افتح خزينة...</option>${us.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div></div>`;
   } else {
     const all=[...S.leaves.values()].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.ts-a.ts);
-    body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته ⏳',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>`:''}${(l.ho&&l.ho.visits||[]).length&&l.status==='pending'?'<br><span class="muted">🗺️ فيه زيارات هتحدد لها أيام</span>':''}</td>
-      <td style="white-space:nowrap">${l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
+    body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته ⏳',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>`:''}${(l.ho&&l.ho.visits||[]).length&&l.status==='pending'?'<br><span class="muted">🗺️ فيه زيارات هتحدد لها أيام</span>':''}</td>
+      <td style="white-space:nowrap">${l.type==='early'?(l.status==='approved'?'':earlyBtns(l)):l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
   }
   $('#main').innerHTML=`<div class="chips"><span class="chip ${teamTab==='att'?'on':''}" data-tt="att">🕒 الحضور اليومي</span><span class="chip ${teamTab==='month'?'on':''}" data-tt="month">📅 ملخص الشهر</span><span class="chip ${teamTab==='lv'?'on':''}" data-tt="lv">🏖️ الإجازات${pend.length?` (${pend.length} مستني)`:''}</span><span class="chip ${teamTab==='cash'?'on':''}" data-tt="cash">💼 الخزاين</span><span class="chip ${teamTab==='pay'?'on':''}" data-tt="pay">💰 المرتبات والخصومات${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} سلفة مستنية)`:'';})()}</span><span class="chip" id="hrRules">⚙️ قواعد الخصم</span></div>${body}`;
   $('#hrRules').onclick=hrForm; document.querySelectorAll('[data-tr]').forEach(r=>r.onclick=()=>treasuryView(r.dataset.tr)); if($('#trU')) $('#trU').onchange=e=>e.target.value&&treasuryView(e.target.value);
@@ -2129,7 +2137,7 @@ function vTeam(){
   document.querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;} try{ await updateDoc(doc(db,'deducts',b.dataset.ddel),{cancelled:true,cancelledBy:ME,cancelledAt:Date.now()}); toast('اتلغى الخصم'); }catch(e){err(e)} });
   if($('#tdd')) $('#tdd').onchange=e=>{teamDay=e.target.value;vTeam()}; if($('#tmm')) $('#tmm').onchange=e=>{teamMonth=e.target.value;vTeam()};
   document.querySelectorAll('[data-ul]').forEach(r=>r.onclick=()=>attLog(r.dataset.ul,teamTab==='month'?teamMonth:teamDay.slice(0,7)));
-  document.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.la.split('|'); if(st==='approved') return leaveDecide(id); b.disabled=true;
+  earlyBind(); document.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.la.split('|'); if(st==='approved') return leaveDecide(id); b.disabled=true;
     try{ await updateDoc(doc(db,'leaves',id),{status:st,decidedBy:ME,decidedAt:Date.now()}); log(st==='approved'?'موافقة إجازة':'رفض إجازة',uname(S.leaves.get(id)?.by)); pushTo([S.leaves.get(id)?.by],{t:st==='approved'?'✅ اتوافق على إجازتك':'❌ طلب الإجازة اترفض',b:'',g:'req',u:'me',k:'req'}); toast(st==='approved'?'اتوافق':'اترفض'); }catch(e){err(e)} });
 }
 
@@ -2268,7 +2276,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
 }
 
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
-const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1};
+const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22'};
 const hrCfg=()=>({...HR0,...(S.cfg.hr||{})});
 const toMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
 const cairoMin=ts=>{const [h,m]=new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour12:false}).split(':').map(Number);return (h%24)*60+m;};
@@ -2280,6 +2288,36 @@ const attDate=a=>a.date||dayKey(a.ci.ts);
 const t12=s=>{ const m=toMin(s), h=Math.floor(m/60); return `${h%12||12}:${String(m%60).padStart(2,'0')} ${h<12?'ص':'م'}`; };
 function lateOf(e,a){ if(!a?.ci) return 0; return Math.max(0,cairoMin(a.ci.ts)-toMin(shiftOf(e,attDate(a)).s)); }
 function earlyOf(e,a){ if(!a?.ci||!a.co||dayKey(a.co.ts)!==attDate(a)) return 0; return Math.max(0,toMin(shiftOf(e,attDate(a)).e)-cairoMin(a.co.ts)); }
+/* early leaving: needs the manager's approval (leaves doc type 'early'); without it the late tiers apply */
+const earlyId=(e,ds)=>e+'_early_'+ds;
+const isEarly=(e,a)=>{ const m=earlyOf(e,a); return m>0&&m>=Math.max(1,+hrCfg().earlyMin||15); };
+function earlySt(e,ds){ const l=S.leaves.get(earlyId(e,ds)), a=S.att.get(e+'_'+ds); if(a?.eok||l?.status==='approved') return 'ok'; if(!l) return 'none'; if(l.status==='pending') return ds===today()?'wait':'ign'; return l.auto?'ign':'no'; }
+const ESL={ok:'المدير وافق ✅ من غير خصم',wait:'مستني موافقة المدير ⏳',ign:'المدير ماردش، والخصم اتطبق',no:'المدير رفض ❌ والخصم اتطبق',none:'من غير موافقة المدير'};
+function earlyDed(m){ const t=[...(hrCfg().tiers||[])].sort((a,b)=>b.min-a.min); return +(t.find(x=>m>=+x.min)||t[t.length-1])?.ded||0; }
+const earlyActive=ds=>{ const H=hrCfg(); return !!H.earlyOn&&ds>=(H.earlyFrom||''); };
+/* minutes left to my end time if leaving now needs approval, else 0 */
+function earlyNow(){ const H=hrCfg(), ds=today(), a=S.att.get(ME+'_'+ds); if(isA()||!a?.ci||a.co||!earlyActive(ds)) return 0;
+  if((H.off||[]).includes(new Date(ds+'T12:00:00').getDay())||(H.hol||[]).includes(ds)||[...S.leaves.values()].some(l=>l.by===ME&&lvCovers(l,ds))) return 0;
+  const m=toMin(shiftOf(ME,ds).e)-cairoMin(Date.now()); return m>=Math.max(1,+H.earlyMin||15)?m:0; }
+function earlyWarn(m){ const e=shiftOf(ME,today()).e, d=earlyDed(m);
+  openM(`<div class="row"><b class="grow">⚠️ انصراف قبل الميعاد</b><button class="l s" onclick="closeM()">✕</button></div>
+   <div class="warn" style="margin-top:8px">ميعاد انصرافك ${t12(e)}، ولسه فاضل عليه <b>${fmtMin(m)}</b>.<br>الانصراف دلوقتي محتاج موافقة المدير. ممكن المدير يرفض أو ما يردش، وساعتها هيتطبق عليك خصم${d?` <b>${d} يوم</b>`:''}.</div>
+   <label>السبب (بيوصل للمدير)</label><input id="ew_r" maxlength="200" placeholder="مثال: عندي ميعاد دكتور">
+   <div class="row" style="margin-top:12px"><button class="l grow" id="ew_no">أكمّل لحد ميعادي</button><button class="r grow" id="ew_ok">أنصرف وابعت للمدير</button></div>`);
+  $('#ew_no').onclick=closeM; $('#ew_ok').onclick=async()=>{ const b=$('#ew_ok'); b.disabled=true; b.textContent='بيتسجل...'; await checkOut($('#ew_r').value.trim()||'-'); if($('#ew_ok')){ b.disabled=false; b.textContent='أنصرف وابعت للمدير'; } }; }
+async function earlyAns(id,ok){ const l=S.leaves.get(id); if(!l) return;
+  try{ await updateDoc(doc(db,'leaves',id),{status:ok?'approved':'rejected',auto:false,decidedBy:ME,decidedAt:Date.now()}); log(ok?'موافقة انصراف بدري':'رفض انصراف بدري',uname(l.by),l.from+' · '+fmtMin(l.mins||0));
+    const d=earlyDed(l.mins||0); pushTo([l.by],{t:ok?'✅ المدير وافق على انصرافك البدري':'❌ المدير رفض انصرافك البدري',b:ok?'يوم '+l.from+' من غير خصم':'يوم '+l.from+(d?' · اتطبق خصم '+d+' يوم':''),g:'req',u:'me',k:'req'}); toast(ok?'اتوافق من غير خصم':'اترفض والخصم اتطبق'); }catch(e){err(e)} }
+/* unanswered requests from past days: close as ignored and tell the employee (runs on the manager's device, 8 AM - 9 PM) */
+const ewDone=new Set();
+async function earlySweep(){ if(!isA()||!P||!ME) return; const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21) return; const t=today();
+  for(const l of [...S.leaves.values()]) if(l.type==='early'&&l.status==='pending'&&l.from<t&&!ewDone.has(l.id)){ ewDone.add(l.id);
+    try{ await updateDoc(doc(db,'leaves',l.id),{status:'rejected',auto:true,decidedAt:Date.now()}); const d=earlyDed(l.mins||0); await pushTo([l.by],{t:'⚠️ المدير ماردش على انصرافك البدري',b:'يوم '+l.from+(d?' · اتطبق خصم '+d+' يوم':''),g:'req',u:'me',k:'req'}); log('انصراف بدري من غير رد',uname(l.by),l.from); }catch(e){ console.warn('earlySweep',e); } } }
+setInterval(earlySweep,60000);
+const earlyBtns=l=>`<button class="t s" data-ea="${esc(l.id)}|1">${l.status==='pending'?'موافقة':'وافق وشيل الخصم'}</button>${l.status==='pending'?` <button class="r s" data-ea="${esc(l.id)}|0">رفض</button>`:''}`;
+const earlyBind=()=>document.querySelectorAll('[data-ea]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ea.split('|'); b.disabled=true; earlyAns(id,ok==='1'); });
+const earlyPend=()=>[...S.leaves.values()].filter(l=>l.type==='early'&&l.status==='pending');
+const earlyCard=()=>{ const L=isA()?earlyPend():[]; return L.length?`<div class="card" style="border:2px solid #C9A227"><b>🚪 انصراف بدري مستني موافقتك (${L.length})</b>${L.map(l=>`<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(l.by))}</b><div class="muted">${esc(l.from)} · انصرف ${tm(l.ts)} · قبل ميعاده (${t12(l.end)}) بـ ${fmtMin(l.mins||0)}${l.reason?' · '+esc(l.reason):''}</div></div>${earlyBtns(l)}</div>`).join('')}<p class="muted">لو ماردتش لحد آخر اليوم، الخصم بيتطبق والموظف بيتبلّغ.</p></div>`:''; };
 const spDays=u=>Object.entries(u.days||{}).filter(([,x])=>x&&(x.s||x.e)).map(([k,x])=>`${DWN[k]}: ${x.s?'من '+t12(x.s):''}${x.s&&x.e?' ':''}${x.e?'لحد '+t12(x.e):''}`).join(' · ');
 function lateStats(e,month){
   const H=hrCfg(), u=S.users.get(e)||{}, t=today();
@@ -2290,7 +2328,7 @@ function lateStats(e,month){
     const dow=new Date(ds+'T12:00:00').getDay(); if((H.off||[]).includes(dow)||(H.hol||[]).includes(ds)) continue;
     const a=S.att.get(e+'_'+ds), lv=[...S.leaves.values()].find(l=>l.by===e&&lvCovers(l,ds));
     if(a?.ci){ if(lv) continue; let used=0; const lm=lateOf(e,a); if(lm>+H.grace){ const tr=tiers.find(x=>lm>=+x.min); const dd=tr?+tr.ded:0; used=dd; r.late++; r.lateMin+=lm; r.ded+=dd; r.rows.push({d:ds,k:'late',min:lm,ded:dd}); }
-      const em=earlyOf(e,a); if(em>+H.grace){ const tr=H.early&&ds>=(H.earlyFrom||'')?tiers.find(x=>em>=+x.min):null; const dd=tr?Math.min(+tr.ded,Math.max(0,1-used)):0; r.early++; r.earlyMin+=em; r.ded+=dd; r.rows.push({d:ds,k:'early',min:em,ded:dd}); } }
+      const em=earlyOf(e,a); if(isEarly(e,a)){ const es=earlySt(e,ds); const dd=u.role!=='admin'&&earlyActive(ds)&&es!=='ok'&&es!=='wait'?Math.min(earlyDed(em),Math.max(0,1-used)):0; r.early++; r.earlyMin+=em; r.ded+=dd; r.rows.push({d:ds,k:'early',min:em,ded:dd,st:u.role!=='admin'&&earlyActive(ds)?es:''}); } }
     else if(ds===t&&cairoMin(Date.now())<toMin(shiftOf(e,ds).e)) continue;
     else if(lv){ const q=lv.type==='half'?0.5:1, dk=lv.dec?.k;
       if(dk==='none'||dk==='full'||dk==='part'){ const f=dk==='full'?1:dk==='part'?(+lv.dec.pct||0)/100:0, dd=Math.round(q*f*100)/100; r.ded+=dd; r.lvDed+=dd; r.rows.push({d:ds,k:'lvdec',ded:dd,lab:decTxt(lv)}); }
@@ -2305,7 +2343,8 @@ function hrForm(){
   const DW=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
   openM(`<div class="row"><b class="grow">⚙️ مواعيد العمل وقواعد الخصم</b><button class="l s" onclick="closeM()">✕</button></div>
    <div class="row"><div class="grow"><label>ميعاد الحضور</label><input type="time" id="h_s" value="${H.start}"></div><div class="grow"><label>ميعاد الانصراف</label><input type="time" id="h_e" value="${H.end}"></div><div class="grow"><label>سماح التأخير (دقيقة)</label><input type="number" id="h_g" value="${H.grace}"></div></div>
-   <label><input type="checkbox" id="h_early" style="width:auto" ${H.early?'checked':''}> اخصم على الانصراف البدري كمان (بنفس شرايح التأخير${H.early&&H.earlyFrom?`، شغال من ${H.earlyFrom}`:'، من يوم التشغيل'})</label>
+   <label><input type="checkbox" id="h_early" style="width:auto" ${H.earlyOn?'checked':''}> الانصراف البدري محتاج موافقة المدير، ومن غيرها يتخصم بنفس شرايح التأخير</label>
+   <label>يعتبر انصراف بدري لو قبل الميعاد بـ (دقيقة) أو أكتر</label><input type="number" id="h_em" min="1" value="${+H.earlyMin||15}">
    <label>أيام الإجازة الأسبوعية</label><div class="chips">${DW.map((d,k)=>`<label class="chip" style="margin:0"><input type="checkbox" data-off="${k}" ${H.off.includes(k)?'checked':''} style="width:auto"> ${d}</label>`).join('')}</div>
    <label>الإجازات الرسمية (تواريخ مفصولة بفاصلة، مثال 2027-01-07)</label><input id="h_hol" value="${esc((H.hol||[]).join(', '))}" dir="ltr">
    <label>خصم التأخير (الأعلى بيطبّق)</label><div id="h_tiers"></div><button class="l s" id="h_tadd">+ شريحة</button>
@@ -2319,7 +2358,7 @@ function hrForm(){
     document.querySelectorAll('[data-td]').forEach(e=>e.onchange=()=>tiers[+e.dataset.td].ded=+e.value||0);
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
   drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();};
-  $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,early:$('#h_early').checked,earlyFrom:$('#h_early').checked?(H.early&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
+  $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
       hol:$('#h_hol').value.split(/[,\s]+/).map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
