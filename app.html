@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="69">
+<meta name="build" content="70">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=69; let updSeen=0, updLast=0;
+const BUILD=70; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3092,7 +3092,7 @@ function mpSide(c,ll,k,l,rr,AR){
   const box=$('#mp_side'); if(!box) return; const st=custStats()[c.id], bal=custBalance(c.id), lab={g:'بيشتري',y:'وقف عن الشراء',r:'عمره ما اشترى'}[k];
   const last=st?st.list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,6):[];
   box.innerHTML=`<div class="row"><b class="grow" style="font-size:16px">${esc(c.name)}</b><span class="chip on" style="background:${MCOL[k]};border-color:${MCOL[k]}">${lab}</span></div>
-   <p class="muted" style="margin:2px 0 8px">${esc(c.phone||'')} · ${esc(c.area||'')}${c.kind?' · '+esc(c.kind):''}${c.spec?' · '+esc(c.spec):''}</p>${c.ctype==='غير متعامل'&&c.reason?`<p style="color:#C0392B;margin:0 0 8px">⛔ سبب عدم الشراء: ${esc(c.reason)}</p>`:''}
+   <p class="muted" style="margin:2px 0 8px">${esc(c.phone||'')} · ${esc(c.area||'')}${c.kind?' · '+esc(c.kind):''}${c.spec?' · '+esc(c.spec):''}</p>${c.reason&&(c.ctype==='غير متعامل'||!st)?`<p style="color:#C0392B;margin:0 0 8px">⛔ سبب عدم الشراء: ${esc(c.reason)}</p>`:''}
    <div class="row"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${st?st.n:0}</b><div class="muted">فاتورة</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.tot:0)}</b><div class="muted">إجمالي السحب</div></div></div>
    <div class="row" style="margin-top:6px"><div class="card" style="flex:1;margin:0;text-align:center"><b class="num">${money(st?st.d90:0)}</b><div class="muted">آخر 90 يوم</div></div><div class="card" style="flex:1;margin:0;text-align:center"><b class="num" style="color:${bal>0.009?'var(--r)':'inherit'}">${money(bal)}</b><div class="muted">الرصيد عليه</div></div></div>
    <p class="muted" style="margin:8px 0 4px">آخر فاتورة: ${l||'عمره ما اشترى'}${st&&st.n?` · متوسط الفاتورة ${money(st.tot/st.n)}`:''}</p>
@@ -3143,9 +3143,9 @@ async function vMap(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
     const all=[];
     mpCss(); const CS=custStats(); const cmp=v=>v>=1e6?(v/1e6).toFixed(1)+' مليون ج.م':v>=1000?Math.round(v/1000)+' ألف ج.م':Math.round(v)+' ج.م';
-    for(const p of pts){ const st=CS[p.c.id], rsn=(p.c.ctype==='غير متعامل'&&p.c.reason)?'<br><span style="color:#C0392B">⛔ '+esc(p.c.reason)+'</span>':'', lab0=st?esc((p.c.name||'').split(' ').slice(0,2).join(' '))+' · '+cmp(st.tot):esc((p.c.name||'').split(' ').slice(0,2).join(' '));
+    for(const p of pts){ const st=CS[p.c.id], rsn=(p.c.reason&&(p.c.ctype==='غير متعامل'||!st))?'<br><span style="color:#C0392B">⛔ '+esc(p.c.reason)+'</span>':'', lab0=st?esc((p.c.name||'').split(' ').slice(0,2).join(' '))+' · '+cmp(st.tot):esc((p.c.name||'').split(' ').slice(0,2).join(' '));
       const lab=lab0+rsn; const m=L.marker([p.ll.lat,p.ll.lng],{icon:mpPin(MCOL[p.k],lab)}).addTo(map);
-      m.bindTooltip(`<b>${esc(p.c.name)}</b><br>${st?`${st.n} فاتورة · ${money(st.tot)}`:'مفيش فواتير'}${p.c.kind?'<br>'+esc(p.c.kind)+(p.c.spec?' · '+esc(p.c.spec):''):''}${p.c.ctype==='غير متعامل'&&p.c.reason?'<br>⛔ '+esc(p.c.reason):''}`,{direction:'top',offset:[0,-36]});
+      m.bindTooltip(`<b>${esc(p.c.name)}</b><br>${st?`${st.n} فاتورة · ${money(st.tot)}`:(p.c.reason?'⛔ '+esc(p.c.reason):'مفيش فواتير')}${p.c.kind?'<br>'+esc(p.c.kind)+(p.c.spec?' · '+esc(p.c.spec):''):''}${st&&p.c.reason&&p.c.ctype==='غير متعامل'?'<br>⛔ '+esc(p.c.reason):''}`,{direction:'top',offset:[0,-36]});
       m.on('click',()=>mpSide(p.c,p.ll,p.k,p.l,rr,AR)); all.push([p.ll.lat,p.ll.lng]); }
     const zl=()=>box.classList.toggle('zl',map.getZoom()>=12); map.on('zoomend',zl);
     let ord=route; if(route.length>1){ ord=routeOrder(route); }
