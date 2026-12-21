@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="77">
+<meta name="build" content="78">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=77; let updSeen=0, updLast=0;
+const BUILD=78; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1679,6 +1679,29 @@ function vMe(){
   bindTaskRows();
   document.querySelectorAll('[data-mdm]').forEach(b=>b.onclick=()=>openDM(b.dataset.mdm));
   document.querySelectorAll('[data-mcall]').forEach(b=>b.onclick=async()=>{ await openDM(b.dataset.mcall); startCall(dmId(ME,b.dataset.mcall),false); });
+  meArrange();
+}
+let ME_EDIT=false;
+function meArrange(){
+  const root=$('#main'); if(!root) return; root.querySelectorAll('.mvTog,.mvb').forEach(x=>x.remove());
+  const kids=[...root.children]; const seen={}; const keyOf=el=>{ const h=el.querySelector('b,h3,h2'); let k=(el.className||'').toString().replace(/\s+/g,'.')+'|'+(h?h.textContent:'').replace(/[\d()٠-٩.,:%/]+/g,'').trim().slice(0,22); seen[k]=(seen[k]||0)+1; return k+'#'+seen[k]; };
+  const keys=kids.map(keyOf); const LS='meOrd_'+ME; let saved=[]; try{ saved=JSON.parse(localStorage.getItem(LS)||'[]'); }catch(e){}
+  const els=Object.fromEntries(keys.map((k,i)=>[k,kids[i]]));
+  let ord=saved.filter(k=>els[k]);
+  keys.forEach((k,i)=>{ if(ord.includes(k)) return; const pk=keys[i-1], at=pk?ord.indexOf(pk):-1; ord.splice(at+1,0,k); });
+  ord.forEach(k=>root.appendChild(els[k]));
+  const tog=document.createElement('div'); tog.className='mvTog'; tog.style.cssText='text-align:left;margin-bottom:6px';
+  tog.innerHTML=`<button class="${ME_EDIT?'o':'l'} s">↕️ ${ME_EDIT?'خلصت الترتيب':'ترتيب الصفحة'}</button>${ME_EDIT&&saved.length?' <button class="l s" id="mvReset">رجّع الترتيب الأصلي</button>':''}`;
+  root.insertBefore(tog,root.firstChild);
+  tog.querySelector('button').onclick=()=>{ ME_EDIT=!ME_EDIT; meArrange(); };
+  if($('#mvReset')) $('#mvReset').onclick=()=>{ localStorage.removeItem(LS); vMe(); };
+  if(!ME_EDIT) return;
+  const bars=()=>{ root.querySelectorAll('.mvb').forEach(x=>x.remove());
+   ord.forEach((k,i)=>{ const el=els[k]; el.style.position='relative'; const bar=document.createElement('div'); bar.className='mvb'; bar.style.cssText='position:absolute;top:4px;left:4px;z-index:5;display:flex;gap:4px';
+    bar.innerHTML=`<button class="o s" style="padding:2px 9px" ${i===0?'disabled':''}>▲</button><button class="o s" style="padding:2px 9px" ${i===ord.length-1?'disabled':''}>▼</button>`;
+    const mv=d=>{ const j=i+d; [ord[i],ord[j]]=[ord[j],ord[i]]; localStorage.setItem(LS,JSON.stringify(ord)); ord.forEach(q=>root.appendChild(els[q])); bars(); try{MM.obj&&MM.obj.invalidateSize();}catch(e){} els[ord[j]].scrollIntoView({block:'nearest',behavior:'smooth'}); };
+    bar.children[0].onclick=()=>mv(-1); bar.children[1].onclick=()=>mv(1); el.appendChild(bar); }); };
+  bars();
 }
 function attLog(e,month){
   month=month||today().slice(0,7);
