@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="71">
+<meta name="build" content="72">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=71; let updSeen=0, updLast=0;
+const BUILD=72; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3120,10 +3120,10 @@ async function vMap(){
     <input id="mp_q" placeholder="بحث باسم العميل" value="${esc(MAPS.q)}" style="width:150px"><input type="date" id="mp_date" value="${MAPS.date}" style="width:auto"></div>
    <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> متعامل / بيشتري (آخر ${G} يوم)</label>
     <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
-    <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
+    <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><label style="margin:0"><input type="checkbox" id="mp_only" ${MAPS.only?'checked':''} style="width:auto"> خط سير اليوم بس</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div id="mp_box" style="flex:1 1 420px;height:62vh;min-height:340px;border-radius:14px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div><div id="mp_side" class="card" style="flex:0 0 330px;max-width:100%;max-height:62vh;min-height:120px;overflow:auto;margin:0"><p class="muted center">دوس على أي pin في الخريطة تشوف بيانات العميل هنا.</p></div></div><div id="mp_route"></div>`;
   const bind=(id,k,ck)=>{ const e=$('#'+id); if(e) e.onchange=ev=>{MAPS[k]=ck?ev.target.checked:ev.target.value; vMap();}; };
-  bind('mp_rep','rep'); if($('#mp_gov')) $('#mp_gov').onchange=ev=>{MAPS.gov=ev.target.value;MAPS.area='';vMap();}; bind('mp_ty','ty'); bind('mp_kd','kd'); bind('mp_sp','sp'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
+  bind('mp_rep','rep'); bind('mp_only','only',1); if($('#mp_gov')) $('#mp_gov').onchange=ev=>{MAPS.gov=ev.target.value;MAPS.area='';vMap();}; bind('mp_ty','ty'); bind('mp_kd','kd'); bind('mp_sp','sp'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
   const rep=MAPS.rep||'';
   const mine=c=>!rep||c.rep===rep||AR.get(plNorm(c.area||''))===rep;
   const q=plNorm(MAPS.q);
@@ -3133,10 +3133,12 @@ async function vMap(){
     if(MAPS.gov&&(c.gov||'').trim()!==MAPS.gov) continue;
     if(MAPS.kd&&(MAPS.kd==='-'?c.kind:c.kind!==MAPS.kd)) continue; if(MAPS.sp&&(MAPS.sp==='-'?c.spec:c.spec!==MAPS.sp)) continue;
     const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
+    if(MAPS.only) continue;
     const l=lb[c.id], k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; pts.push({c,ll,k,l}); }
   $('#mp_cnt').textContent=`${pts.length} عميل على الخريطة${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
-  const rr=rep||(P.role==='rep'?ME:''), plan=rr?planOf(rr,MAPS.date):null;
+  const rr=rep||(P.role==='rep'?ME:''); let plan=rr?planOf(rr,MAPS.date):null, prevPlan=false;
+  if(rr&&!plan&&adm){ try{ const [yy,mm]=MAPS.date.split('-').map(Number), dd=fromIso(MAPS.date), Pn=buildPlan(rr,yy,mm-1), list=(Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); if(list.length){ plan={list}; prevPlan=true; } }catch(e){} }
   let route=[], noRoute=[];
   if(plan) for(const x of plan.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); ll?route.push({...x,...ll}):noRoute.push(x); }
   const ok=await loadLeaflet(); const box=$('#mp_box'); if(!box) return;
@@ -3161,7 +3163,8 @@ async function vMap(){
     MAPS.ord=ord;
   }
   const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
-  $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''})</span>`:''}
+  if(!rr&&adm) $('#mp_route').innerHTML='<div class="card muted">اختار مندوب وتاريخ من فوق عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
+  $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
     ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
     ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
 }
