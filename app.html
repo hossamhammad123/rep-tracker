@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="113">
+<meta name="build" content="114">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=113; let updSeen=0, updLast=0;
+const BUILD=114; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1256,23 +1256,32 @@ function colRemind(){
   if('Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('📅 تذكير بالتحصيل',{body,tag:'col_'+today(),icon:APP_ICON}); n.onclick=()=>{window.focus(); go('me'); n.close();}; }catch(e){} }
 }
 const payOf=e=>({...(S.users.get(e)||{}),...(S.pay.get(e)||{})});
-const dayRateOf=e=>{ const u=payOf(e); return +u.dayRate||Math.round((+u.salary||0)/26*100)/100; };
+const dayRateOf=e=>{ const u=payOf(e); return +u.dayRate||Math.round((+u.salary||0)/30*100)/100; };
+function dayCounts(e,month){
+  const H=hrCfg(), u=S.users.get(e)||{}, t=today(), [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=u.createdAt?dayKey(u.createdAt):'';
+  const c={att:0,off:0,hol:0,lv:0,fut:0};
+  for(let d=1;d<=n;d++){ const ds=`${month}-${String(d).padStart(2,'0')}`; if(from&&ds<from) continue;
+    const dow=new Date(ds+'T12:00:00').getDay();
+    if((H.off||[]).includes(dow)){ c.off++; continue; } if((H.hol||[]).includes(ds)){ c.hol++; continue; }
+    if(ds>t){ c.fut++; continue; }
+    const a=S.att.get(e+'_'+ds); if(a?.ci) c.att++; else if([...S.leaves.values()].find(l=>l.by===e&&lvCovers(l,ds))) c.lv++; }
+  return c; }
 function incomeOf(e,month){
   const u=payOf(e), rate=+(u.comm??2), sal=+u.salary||0, dr=dayRateOf(e);
   let coll=0, collE=0;
   for(const o of S.orders.values()){ if(o.type!=='invoice'||(o.rep||o.createdBy)!==e) continue; const ce=commSplit(o);
     (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&dayKey(p.ts||0).startsWith(month)){ coll+=+p.a||0; collE+=ce[k]; } }); }
-  const L=lateStats(e,month), attDays=L.ded, attEgp=Math.round(attDays*dr*100)/100, lvEgp=Math.round(L.lvDed*dr*100)/100, lvRows=L.rows.filter(x=>x.k==='lvdec');
+  const L=lateStats(e,month), H0=hrCfg(), an=+H0.absNo||0, attDays=Math.max(0,L.ded-L.absNo*an+L.absNo*Math.max(0,an-1)), DC=dayCounts(e,month), paidDays=Math.max(0,30-L.absNo), base=Math.round(dr*paidDays*100)/100, attEgp=Math.round(attDays*dr*100)/100, lvEgp=Math.round(L.lvDed*dr*100)/100, lvRows=L.rows.filter(x=>x.k==='lvdec');
   const man=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled);
   const manEgp=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
   const comm=Math.round(collE*rate/100*100)/100;
   const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
   const PE=promoEarn(e,month);
-  return {PE,promo:PE.tot,ln,lnEgp,sal,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,man,manEgp,dr,net:Math.round((sal+comm+PE.tot-attEgp-manEgp-lnEgp)*100)/100};
+  return {PE,promo:PE.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,man,manEgp,dr,net:Math.round((base+comm+PE.tot-attEgp-manEgp-lnEgp)*100)/100};
 }
 function incomeCard(I,e,full){
   return `<div class="card"><b>💰 ${e===ME?'دخلي':'الدخل'} الشهر ده</b>
-   <table><tr><td>المرتب</td><td class="num">${I.sal?money(I.sal):'<span class="muted">لسه متسجلش</span>'}</td></tr>
+   <table><tr><td>المرتب الشهري</td><td class="num">${I.sal?money(I.sal):'<span class="muted">لسه متسجلش</span>'}</td></tr>${I.sal?`<tr><td>أجر الحضور (${I.paidDays} يوم من 30 × ${money(I.dr)} · الإجازة الأسبوعية والرسمية مدفوعة)</td><td class="num">${money(I.base)}</td></tr>`:''}
    <tr><td>العمولة (${I.rate}% من ${money(I.collE)} اتحصّلوا في ميعادهم)</td><td class="num" style="color:var(--t)">+ ${money(I.comm)}</td></tr>
    ${I.promo>0.009?`<tr><td>حوافز ومكافآت العروض</td><td class="num" style="color:var(--t)">+ ${money(I.promo)}</td></tr>`:''}
    ${I.lostComm>0.009?`<tr><td class="muted">عمولة ضاعت بسبب تأخير التحصيل</td><td class="num muted">${money(I.lostComm)}</td></tr>`:''}
@@ -1891,9 +1900,9 @@ const hmm=min=>{ if(min==null||isNaN(min)) return '—'; const m=Math.round(min)
 const inMon=(ts,m)=>!!ts&&dayKey(ts).startsWith(m);
 const lineQty=o=>(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0);
 const hrUsers=()=>[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.sal+I.comm+I.promo), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
+function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
   const tot=+u.leaveDays||0, taken=leaveTaken(u.id,m.slice(0,4));
-  return {e:u.id,name:u.name,role:u.role,sal:I.sal,comm:I.comm,promo:I.promo,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
+  return {e:u.id,name:u.name,role:u.role,sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
 const hrSum=(rows,k)=>r2(rows.reduce((a,r)=>a+(+r[k]||0),0));
 function hrPayRows(m){ const snap=S.cfg['payroll_'+m]; return {snap,rows:snap?.rows||hrRows(m)}; }
 function vHR(){
@@ -1910,9 +1919,9 @@ function vHR(){
   } else if(hrTab==='pay'){ const {snap,rows}=hrPayRows(m);
     body=`<div class="noprint row" style="margin-bottom:8px">${snap?`<span class="pill" style="background:#E6F6F3">✅ معتمد ${fmtD(snap.ts)} · ${esc(uname(snap.by))}</span><button class="l s" id="hrRe">🔄 اعمل الكشف من جديد</button>`:'<span class="muted grow">الكشف ده لسه محسوب على الأرقام الحالية. اعتمده عشان يتثبّت.</span><button class="o s" id="hrAp">✅ اعتمد وثبّت كشف الشهر</button>'}</div>
      <div class="card" id="hrPrt"><div style="text-align:center;margin-bottom:8px"><b style="font-size:18px">${esc(CO.name)}</b><br><b>كشف مرتبات شهر ${esc(m)}</b><br><span class="muted">${snap?'معتمد':'غير معتمد'} · اتطبع ${fmtD(Date.now())}</span></div>
-     <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>العمولة</th><th>حوافز ومكافآت</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th><th>التوقيع</th></tr>
-     ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r.promo)}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td><td style="min-width:90px"></td></tr>`).join('')}
-     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(hrSum(rows,'promo'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td><td></td></tr></table></div>
+     <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>قيمة اليوم</th><th>أيام حضور</th><th>إجازة أسبوعية/رسمية</th><th>غياب</th><th>أيام مدفوعة</th><th>أجر الحضور</th><th>العمولة</th><th>حوافز ومكافآت</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th><th>التوقيع</th></tr>
+     ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r.promo)}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td><td style="min-width:90px"></td></tr>`).join('')}
+     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(hrSum(rows,'promo'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td><td></td></tr></table></div>
      <div class="row" style="margin-top:30px"><span class="grow">إعداد: ____________</span><span class="grow">مراجعة: ____________</span><span class="grow">اعتماد المدير: ____________</span></div></div>`;
   } else body=`<div id="hrPerf"><p class="muted">⏳ بيتحسب الأداء...</p></div>`;
   $('#main').innerHTML=head+body;
