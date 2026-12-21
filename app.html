@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="122">
+<meta name="build" content="124">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=122;
+const BUILD=124;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -417,8 +417,8 @@ function vHome(){
   </div>
   <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
-  ${earlyCard()}
-  ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early').length} طلب إجازة مستني موافقتك</div>`:''}
+  ${missCard()}${earlyCard()}${otCard()}
+  ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
   <div class="card"><b>آخر الطلبيات</b><div id="last"></div></div>`;
@@ -1286,13 +1286,14 @@ function incomeOf(e,month){
   const manEgp=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
   const comm=Math.round(collE*rate/100*100)/100;
   const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
-  const PE=promoEarn(e,month);
-  return {PE,promo:PE.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,dr,net:Math.round((base+comm+PE.tot-attEgp-manEgp-lnEgp)*100)/100};
+  const PE=promoEarn(e,month), OT=otStats(e,month);
+  return {PE,OT,ot:OT.egp,promo:PE.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,dr,net:Math.round((base+comm+PE.tot+OT.egp-attEgp-manEgp-lnEgp)*100)/100};
 }
 function incomeCard(I,e,full){
   return `<div class="card"><b>💰 ${e===ME?'دخلي':'الدخل'} الشهر ده</b>
    <table><tr><td>المرتب الشهري</td><td class="num">${I.sal?money(I.sal):'<span class="muted">لسه متسجلش</span>'}</td></tr>${I.sal?`<tr><td>أجر الحضور (${I.paidDays} يوم من 30 × ${money(I.dr)} · الإجازة الأسبوعية والرسمية مدفوعة)</td><td class="num">${money(I.base)}</td></tr>`:''}
    <tr><td>العمولة (${I.rate}% من ${money(I.collE)} اتحصّلوا في ميعادهم)</td><td class="num" style="color:var(--t)">+ ${money(I.comm)}</td></tr>
+   ${I.OT.m||I.OT.pend?`<tr><td>⏱️ أوفر تايم (${fmtMin(I.OT.m)} في ${I.OT.n} يوم)${I.OT.pend?` <span class="muted">+ ${I.OT.pend} مستني الموافقة</span>`:''}</td><td class="num" style="color:var(--t)">+ ${money(I.ot)}</td></tr>`:''}
    ${I.promo>0.009?`<tr><td>حوافز ومكافآت العروض</td><td class="num" style="color:var(--t)">+ ${money(I.promo)}</td></tr>`:''}
    ${I.lostComm>0.009?`<tr><td class="muted">عمولة ضاعت بسبب تأخير التحصيل</td><td class="num muted">${money(I.lostComm)}</td></tr>`:''}
    <tr><td>خصم الغياب والتأخير (${r2(I.attDays-I.lvDed)} يوم · غياب ${I.abs} · تأخير ${I.late}${I.early?` · انصراف بدري ${I.early}`:''})</td><td class="num" style="color:var(--r)">− ${money(I.attEgp-I.lvEgp)}</td></tr>
@@ -1702,7 +1703,7 @@ async function showAudit(){
 }
 
 /* ---------------- TEAM: my page, attendance, leaves, tasks, catalog ---------------- */
-const LV={day:'يوم كامل',half:'نص يوم',perm:'إذن (ساعات)',early:'انصراف بدري'};
+const LV={day:'يوم كامل',half:'نص يوم',perm:'إذن (ساعات)',early:'انصراف بدري',ot:'أوفر تايم'};
 const LVS={pending:'مستني الموافقة ⏳',approved:'اتوافق ✅',rejected:'اترفض ❌',cancelled:'اتلغى'};
 const TS={new:'جديدة',doing:'شغال عليها',review:'مستنية مراجعة المدير',done:'خلصت',back:'اتراجعت'};
 const TSC={new:'#EEF',doing:'#FFF4E5',review:'#E8F0FF',done:'#E6F6F3',back:'#FDE'};
@@ -1717,15 +1718,19 @@ function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return r
 async function checkIn(){ const b=$('#ciBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
   try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع');
     toast(loc?'✅ اتسجل حضورك':'اتسجل حضورك من غير موقع. شغّل الـ GPS المرة الجاية',3500); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🟢 تسجيل حضور';} } }
-async function checkOut(why){ const m=earlyNow(); if(m&&typeof why!=='string') return earlyWarn(m);
+async function checkOut(why,ot){ const m=earlyNow(); if(m&&typeof why!=='string') return earlyWarn(m);
+  const oH=hrCfg(), oid=otId(ME,today()), oReq=S.leaves.get(oid), oNow=isA()||!oH.otOn||m?null:otCalc(ME,today(),cairoMin(Date.now()));
+  if(oNow&&!oReq&&ot===undefined&&oNow.raw>=Math.max(1,+oH.otMin||1)) return otLateAsk(oNow.raw,oNow.off);
   const b=$('#coBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
   try{ const co={ts:Date.now(),loc}, end=shiftOf(ME,d).e;
     if(m){ const bt=writeBatch(db); bt.update(doc(db,'attendance',ME+'_'+d),{co}); bt.set(doc(db,'leaves',earlyId(ME,d)),{by:ME,type:'early',from:d,to:d,mins:m,end,reason:why==='-'?'':why,status:'pending',ts:co.ts}); await bt.commit();
       pushTo(pushAdmins(),{t:'🚪 '+uname(ME)+' انصرف بدري ومستني موافقتك',b:'قبل ميعاده بـ '+fmtMin(m)+(why&&why!=='-'?' · '+why:''),g:'req',u:'team',k:'req',s:'lv'}); }
+    else if(typeof ot==='string'){ const bt=writeBatch(db); bt.update(doc(db,'attendance',ME+'_'+d),{co}); bt.set(doc(db,'leaves',oid),{by:ME,type:'ot',from:d,to:d,end,reason:ot==='-'?'':ot,status:'pending',ts:co.ts}); await bt.commit(); }
     else await updateDoc(doc(db,'attendance',ME+'_'+d),{co});
-    log(m?'انصراف بدري':'انصراف',d,(m?'قبل الميعاد بـ '+fmtMin(m)+' ':'')+(loc?'':'من غير موقع')); if(typeof why==='string') closeM(); toast(m?'اتسجل انصرافك، والطلب راح للمدير':'👋 اتسجل انصرافك',4000); refresh(); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
-const lvDays=l=>l.type==='half'?0.5:(l.type==='perm'||l.type==='early')?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
-const lvCovers=(l,d)=>l.type!=='early'&&l.status==='approved'&&d>=l.from&&d<=(l.to||l.from);
+    if(oNow&&(typeof ot==='string'||oReq?.status==='pending')) pushTo(pushAdmins(),{t:'⏱️ '+uname(ME)+' خلّص أوفر تايم ومستني موافقتك',b:fmtMin(oNow.m||oNow.raw)+(oReq?.reason?' · '+oReq.reason:typeof ot==='string'&&ot!=='-'?' · '+ot:''),g:'req',u:'team',k:'req',s:'lv'});
+    log(m?'انصراف بدري':'انصراف',d,(m?'قبل الميعاد بـ '+fmtMin(m)+' ':'')+(loc?'':'من غير موقع')); if(typeof why==='string') closeM(); toast(m||typeof ot==='string'?'اتسجل انصرافك، والطلب راح للمدير':'👋 اتسجل انصرافك',4000); refresh(); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
+const lvDays=l=>l.type==='half'?0.5:(l.type==='perm'||l.type==='early'||l.type==='ot')?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
+const lvCovers=(l,d)=>l.type!=='early'&&l.type!=='ot'&&l.status==='approved'&&d>=l.from&&d<=(l.to||l.from);
 function leaveTaken(e,year){ return [...S.leaves.values()].filter(l=>l.by===e&&l.status==='approved'&&String(l.from).startsWith(year)&&(!l.dec||l.dec.k==='annual')).reduce((a,l)=>a+lvDays(l),0); }
 const DECK={none:'بدون خصم من المرتب',full:'خصم كلي من المرتب',part:'خصم جزئي',annual:'من رصيد الإجازات السنوية'};
 const decTxt=l=>!l.dec?'':l.dec.k==='part'?`خصم جزئي ${+l.dec.pct||0}%`:(DECK[l.dec.k]||'');
@@ -1755,8 +1760,8 @@ function vMe(){
    ${(x=>x.sp?`<div class="ok">ميعادك النهارده: من ${t12(x.s)} لـ ${t12(x.e)}</div>`:'')(shiftOf(ME,today()))}
    ${onLeave?`<div class="ok">انت في إجازة النهارده (${LV[onLeave.type]}).</div>`:''}
    ${!a?`<button class="t" id="ciBtn" style="width:100%;padding:14px;font-size:17px;margin-top:6px">🟢 تسجيل حضور</button><p class="muted">بيتسجل الوقت ومكانك. لازم تسمح للتطبيق بالموقع.</p>`
-     :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?locA(a.co.loc):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${isEarly(ME,a)?`<span style="color:#b26a00">انصراف بدري ${fmtMin(earlyOf(ME,a))}${!isA()&&earlyActive(t)?' · '+ESL[earlySt(ME,t)]:''}</span>`:''}</div>
-       ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>${!isA()&&earlyActive(t)?`<p class="muted">ميعاد انصرافك ${t12(shiftOf(ME,t).e)}. الانصراف قبله بـ ${+hrCfg().earlyMin||15} دقيقة أو أكتر محتاج موافقة المدير.</p>`:''}`}`}
+     :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?(a.co.man?'<span class="muted">✍️ حدده المدير</span>':locA(a.co.loc)):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${isEarly(ME,a)?`<span style="color:#b26a00">انصراف بدري ${fmtMin(earlyOf(ME,a))}${!isA()&&earlyActive(t)?' · '+ESL[earlySt(ME,t)]:''}</span>`:''}</div>
+       ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>${!isA()&&earlyActive(t)?`<p class="muted">ميعاد انصرافك ${t12(shiftOf(ME,t).e)}. الانصراف قبله بـ ${+hrCfg().earlyMin||15} دقيقة أو أكتر محتاج موافقة المدير.</p>`:''}${!isA()&&hrCfg().otOn&&!isOffDay(t)&&!S.leaves.has(otId(ME,t))&&cairoMin(Date.now())>=toMin(shiftOf(ME,t).e)?`<button class="o" id="otGo" style="width:100%;margin-top:6px">⏱️ مكمّل شغل؟ سجّل أوفر تايم</button>`:''}`}${hasOt(ME,t)?`<div class="ok">${otTxt(ME,t)}</div>`:''}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
   ${coverCard()}
   ${tgtBox(ME,t.slice(0,7),'تارجتي')}
@@ -1781,10 +1786,10 @@ function vMe(){
    ${tasks.length?tasks.slice(0,8).map(taskRow).join(''):'<p class="muted">مفيش مهام مفتوحة.</p>'}</div>
   <div class="card"><b>😴 عملاء بطّلوا يشتروا منك (أكتر من 30 يوم)</b>
    ${lapsed.length?`<table><tr><th>العميل</th><th>آخر فاتورة</th><th>بيشتري عادةً</th><th></th></tr>${lapsed.map(([cid,v])=>`<tr><td>${esc(v.name)}</td><td>${Math.floor((Date.now()-v.ts)/864e5)} يوم</td><td class="muted">${usualItems(cid,3).map(x=>esc(x.name)).join('، ')}</td><td><button class="o s" data-lo="${esc(cid)}">طلب جديد</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش. كل عملائك اشتروا في آخر 30 يوم 👍</p>'}</div>
-  ${myLv.length?`<div class="card"><b>طلبات إجازاتي</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'&&l.type!=='early'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
+  ${myLv.length?`<div class="card"><b>طلباتي (إجازات وانصراف وأوفر تايم)</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:l.type==='ot'?otTxt(l.by,l.from):LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'&&l.type!=='early'&&l.type!=='ot'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
   <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
-  if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
+  if($('#otGo')) $('#otGo').onclick=endAsk; if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
   if($('#notOn')) $('#notOn').onclick=async()=>{ try{ pushToastState(await pushSub(true)); }catch(e){} vMe(); };
   $('#myLoan').onclick=()=>loanForm(ME);
@@ -1827,13 +1832,13 @@ function attLog(e,month){
   const lv=[...S.leaves.values()].filter(l=>l.by===e&&l.status==='approved'&&(String(l.from).startsWith(month)||String(l.to||'').startsWith(month)));
   openM(`<div class="row"><b class="grow">سجل حضور ${esc(uname(e))}</b><input type="month" id="alm" value="${month}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️</button><button class="l s" onclick="closeM()">✕</button></div>
    <div class="kpis" style="margin-top:8px"><div class="kpi"><span>أيام حضور</span><b>${rows.length}</b></div><div class="kpi"><span>إجمالي الساعات</span><b class="num">${hrs(tot)}</b></div><div class="kpi"><span>متوسط اليوم</span><b class="num">${hrs(rows.length?tot/rows.length:0)}</b></div><div class="kpi"><span>إجازات متوافق عليها</span><b>${lv.reduce((s,l)=>s+lvDays(l),0)}</b></div>
-    <div class="kpi"><span>أيام تأخير</span><b>${L.late}</b><span>${fmtMin(L.lateMin)}</span></div><div class="kpi"><span>أيام انصراف بدري</span><b>${L.early}</b><span>${fmtMin(L.earlyMin)}</span></div><div class="kpi"><span>غياب بدون إذن</span><b>${L.absNo}</b></div><div class="kpi"><span>الخصم</span><b>${L.ded} يوم</b><span>${L.egp?money(L.egp):''}</span></div></div>
+    <div class="kpi"><span>أيام تأخير</span><b>${L.late}</b><span>${fmtMin(L.lateMin)}</span></div><div class="kpi"><span>أيام انصراف بدري</span><b>${L.early}</b><span>${fmtMin(L.earlyMin)}</span></div>${(o=>`<div class="kpi"><span>أوفر تايم معتمد</span><b>${fmtMin(o.m)}</b><span>${o.egp?money(o.egp):''}</span></div>`)(otStats(e,month))}<div class="kpi"><span>غياب بدون إذن</span><b>${L.absNo}</b></div><div class="kpi"><span>الخصم</span><b>${L.ded} يوم</b><span>${L.egp?money(L.egp):''}</span></div></div>
    ${L.rows.filter(r=>r.k!=='late'&&r.k!=='early').length?`<div class="warn">${L.rows.filter(r=>r.k!=='late'&&r.k!=='early').map(r=>`${r.d}: ${r.k==='abs'?'غياب بدون إذن':r.k==='lvdec'?'إجازة ('+r.lab+')':'غياب بإذن'}${r.ded?` (خصم ${r.ded} يوم)`:''}`).join(' · ')}</div>`:''}
    ${spT?`<div class="ok">📅 مواعيد خاصة: ${spT}</div>`:''}
-   <table><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(x=>`<tr><td>${new Date(x.date+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'numeric'})}</td><td>${tm(x.ci?.ts)} ${locA(x.ci?.loc)}${lr[x.date]?`<br><span style="color:var(--r)">متأخر ${fmtMin(lr[x.date].min)}${lr[x.date].ded?` · خصم ${lr[x.date].ded}`:''}</span>`:''}</td><td>${x.co?tm(x.co.ts)+' '+locA(x.co.loc):'<span class="muted">لسه</span>'}${er[x.date]?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(er[x.date].min)}${er[x.date].ded?` · خصم ${er[x.date].ded}`:''}${er[x.date].st?'<br>'+ESL[er[x.date].st]:''}</span>${isA()&&er[x.date].ded?`<br><button class="l s noprint" data-eok="${esc(x.id||e+'_'+x.date)}">شيل الخصم</button>`:''}`:''}</td><td class="num">${hrs(attMs(x))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش حضور في الشهر ده.</td></tr>'}</table>
+   <table><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(x=>`<tr><td>${new Date(x.date+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'short',day:'numeric',month:'numeric'})}</td><td>${tm(x.ci?.ts)} ${locA(x.ci?.loc)}${lr[x.date]?`<br><span style="color:var(--r)">متأخر ${fmtMin(lr[x.date].min)}${lr[x.date].ded?` · خصم ${lr[x.date].ded}`:''}</span>`:''}</td><td>${x.co?tm(x.co.ts)+' '+(x.co.man?'<span class="muted">✍️ حدده المدير</span>':locA(x.co.loc)):`<span class="muted">${x.date===today()?'لسه':'مسجلش'}</span>`}${isA()&&(!x.co||x.co.man)?` <button class="l s noprint" data-cos="${esc(e)}|${x.date}">${x.co?'تعديل':'حدّد الوقت'}</button>`:''}${er[x.date]?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(er[x.date].min)}${er[x.date].ded?` · خصم ${er[x.date].ded}`:''}${er[x.date].st?'<br>'+ESL[er[x.date].st]:''}</span>${isA()&&er[x.date].ded?`<br><button class="l s noprint" data-eok="${esc(x.id||e+'_'+x.date)}">شيل الخصم</button>`:''}`:''}${hasOt(e,x.date)?`<br><span style="color:var(--t)">${otTxt(e,x.date)}</span>`:''}</td><td class="num">${hrs(attMs(x))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">مفيش حضور في الشهر ده.</td></tr>'}</table>
    ${isA()?'<p class="muted">المدير بيشوف الشهر ده واللي قبله بس هنا (عشان التحميل يبقى سريع).</p>':''}`);
   $('#alm').onchange=ev=>attLog(e,ev.target.value);
-  document.querySelectorAll('[data-eok]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const id=b.dataset.eok, ds=id.slice(-10); try{ if(S.leaves.has(earlyId(e,ds))) await earlyAns(earlyId(e,ds),true); else { await updateDoc(doc(db,'attendance',id),{eok:true}); log('إلغاء خصم انصراف بدري',uname(e),ds); pushTo([e],{t:'✅ اتشال خصم الانصراف البدري',b:'يوم '+ds,g:'req',u:'me',k:'req'}); toast('الخصم اتشال'); } setTimeout(()=>{ if($('#alm')) attLog(e,month); },500); }catch(x){ b.disabled=false; err(x); } });
+  cosBind(()=>attLog(e,month)); document.querySelectorAll('[data-eok]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const id=b.dataset.eok, ds=id.slice(-10); try{ if(S.leaves.has(earlyId(e,ds))) await earlyAns(earlyId(e,ds),true); else { await updateDoc(doc(db,'attendance',id),{eok:true}); log('إلغاء خصم انصراف بدري',uname(e),ds); pushTo([e],{t:'✅ اتشال خصم الانصراف البدري',b:'يوم '+ds,g:'req',u:'me',k:'req'}); toast('الخصم اتشال'); } setTimeout(()=>{ if($('#alm')) attLog(e,month); },500); }catch(x){ b.disabled=false; err(x); } });
 }
 function dayList(rep,date){ const p=S.plans.get(rep+'_'+date); if(p) return (p.list||[]).filter(x=>!(S.custs.get(x.cid)||{}).hold).map(x=>({...x}));
   try{ const [yy,mm,dd]=date.split('-').map(Number), Pn=buildPlan(rep,yy,mm-1); return (Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); }catch(e){ return []; } }
@@ -1895,7 +1900,7 @@ function leaveDecide(id){
 }
 function leaveForm(){
   openM(`<div class="row"><b class="grow">🏖️ طلب إجازة أو إذن</b><button class="l s" onclick="closeM()">✕</button></div>
-   <label>النوع</label><select id="lv_t">${Object.entries(LV).filter(([k])=>k!=='early').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+   <label>النوع</label><select id="lv_t">${Object.entries(LV).filter(([k])=>k!=='early'&&k!=='ot').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <div class="row"><div class="grow"><label>من يوم</label><input type="date" id="lv_f" value="${today()}"></div><div class="grow" id="lv_tw"><label>لحد يوم</label><input type="date" id="lv_to" value="${today()}"></div></div>
    <div class="row" id="lv_hw" style="display:none"><div class="grow"><label>من الساعة</label><input type="time" id="lv_hf"></div><div class="grow"><label>لحد الساعة</label><input type="time" id="lv_ht"></div></div>
    <label>السبب</label><textarea id="lv_r" rows="2"></textarea>
@@ -1918,9 +1923,9 @@ const hmm=min=>{ if(min==null||isNaN(min)) return '—'; const m=Math.round(min)
 const inMon=(ts,m)=>!!ts&&dayKey(ts).startsWith(m);
 const lineQty=o=>(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0);
 const hrUsers=()=>[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
+function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo+I.ot), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
   const tot=+u.leaveDays||0, taken=leaveTaken(u.id,m.slice(0,4));
-  return {e:u.id,name:u.name,role:roleKey(u),sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
+  return {e:u.id,name:u.name,role:roleKey(u),sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,ot:I.ot,otM:I.OT.m,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,lvTot:tot,lvTaken:taken,lvBal:tot?tot-taken:null}; }); }
 const hrSum=(rows,k)=>r2(rows.reduce((a,r)=>a+(+r[k]||0),0));
 function hrPayRows(m){ const snap=S.cfg['payroll_'+m]; return {snap,rows:snap?.rows||hrRows(m)}; }
 function vHR(){
@@ -1931,18 +1936,19 @@ function vHR(){
     const kp=(v,l,c)=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:20px;color:${c||'inherit'}">${v}</b><div class="muted">${l}</div></div>`;
     body=`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(hrSum(rows,'promo')),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
      <p class="muted">${Object.entries(by).map(([r,n])=>`${ROLES[r]||r}: ${n}`).join(' · ')}</p>
-     <div class="card" style="overflow:auto"><table><tr><th>الاسم</th><th>الوظيفة</th><th>المرتب</th><th>رصيد الإجازات</th><th>خصم غياب وتأخير</th><th>خصومات يدوية</th><th>سلف</th><th>العمولة</th><th>حوافز ومكافآت</th><th>الصافي</th></tr>
-     ${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvTot?`${r.lvBal} من ${r.lvTot}`:'<span class="muted">—</span>'}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo?money(r.promo):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
-     <p class="muted">المرتب والرصيد بيتكتبوا من ⚙️ الإعدادات ← المستخدمين. الأرقام محسوبة للشهر المختار.</p></div>`;
+     <div class="card" style="overflow:auto"><table><tr><th>الاسم</th><th>الوظيفة</th><th>تاريخ التعيين</th><th>المرتب</th><th>رصيد الإجازات</th><th>خصم غياب وتأخير</th><th>خصومات يدوية</th><th>سلف</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>الصافي</th></tr>
+     ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvTot?`${r.lvBal} من ${r.lvTot}`:'<span class="muted">—</span>'}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo?money(r.promo):'—'}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
+     <p class="muted">دوس على أي موظف يفتح بياناته وملفه. الأرقام محسوبة للشهر المختار.</p></div>`;
   } else if(hrTab==='pay'){ const {snap,rows}=hrPayRows(m);
     body=`<div class="noprint row" style="margin-bottom:8px">${snap?`<span class="pill" style="background:#E6F6F3">✅ معتمد ${fmtD(snap.ts)} · ${esc(uname(snap.by))}</span><button class="l s" id="hrRe">🔄 اعمل الكشف من جديد</button>`:'<span class="muted grow">الكشف ده لسه محسوب على الأرقام الحالية. اعتمده عشان يتثبّت.</span><button class="o s" id="hrAp">✅ اعتمد وثبّت كشف الشهر</button>'}</div>
      <div class="card" id="hrPrt"><div style="text-align:center;margin-bottom:8px"><b style="font-size:18px">${esc(CO.name)}</b><br><b>كشف مرتبات شهر ${esc(m)}</b><br><span class="muted">${snap?'معتمد':'غير معتمد'} · اتطبع ${fmtD(Date.now())}</span></div>
-     <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>قيمة اليوم</th><th>أيام حضور</th><th>إجازة أسبوعية/رسمية</th><th>غياب</th><th>أيام مدفوعة</th><th>أجر الحضور</th><th>العمولة</th><th>حوافز ومكافآت</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th><th>التوقيع</th></tr>
-     ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r.promo)}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td><td style="min-width:90px"></td></tr>`).join('')}
-     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(hrSum(rows,'promo'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td><td></td></tr></table></div>
+     <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>قيمة اليوم</th><th>أيام حضور</th><th>إجازة أسبوعية/رسمية</th><th>غياب</th><th>أيام مدفوعة</th><th>أجر الحضور</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th><th>التوقيع</th></tr>
+     ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r.promo)}</td><td class="num">${money(r.ot||0)}${r.otM?`<br><span class="muted">${fmtMin(r.otM)}</span>`:''}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td><td style="min-width:90px"></td></tr>`).join('')}
+     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(hrSum(rows,'promo'))}</td><td class="num">${money(hrSum(rows,'ot'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td><td></td></tr></table></div>
      <div class="row" style="margin-top:30px"><span class="grow">إعداد: ____________</span><span class="grow">مراجعة: ____________</span><span class="grow">اعتماد المدير: ____________</span></div></div>`;
   } else body=`<div id="hrPerf"><p class="muted">⏳ بيتحسب الأداء...</p></div>`;
   $('#main').innerHTML=head+body;
+  document.querySelectorAll('[data-huf]').forEach(r=>r.onclick=()=>{ userForm(r.dataset.huf); const f=$('#u_file'); if(f){ f.open=true; f.scrollIntoView({block:'start'}); } });
   document.querySelectorAll('[data-hrt]').forEach(b=>b.onclick=()=>{hrTab=b.dataset.hrt;vHR()});
   $('#hrm').onchange=e=>{ hrMon=e.target.value||hrMon; vHR(); };
   const save=async()=>{ try{ const rows=hrRows(m); await setDoc(doc(db,'settings','payroll_'+m),{rows,by:ME,ts:Date.now(),month:m}); log('اعتماد كشف مرتبات',m); toast('✅ اتثبّت كشف '+m); }catch(e){err(e)} };
@@ -2105,9 +2111,9 @@ function vTeam(){
   const pend=[...S.leaves.values()].filter(l=>l.status==='pending');
   let body='';
   if(teamTab==='att'){
-    body=`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
+    body=missCard()+`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
      <table><tr><th>الاسم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${us.map(u=>{const a=S.att.get(u.id+'_'+teamDay); const lv=[...S.leaves.values()].find(l=>l.by===u.id&&lvCovers(l,teamDay));
-       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span>${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+locA(a.co.loc):'<span class="muted">لسه</span>'}${isEarly(u.id,a)?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}${u.role!=='admin'&&earlyActive(teamDay)?'<br>'+ESL[earlySt(u.id,teamDay)]:''}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span>${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+(a.co.man?'✍️':locA(a.co.loc)):`<span class="muted">${teamDay===today()?'لسه':'مسجلش'}</span>`}${isEarly(u.id,a)?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}${u.role!=='admin'&&earlyActive(teamDay)?'<br>'+ESL[earlySt(u.id,teamDay)]:''}</span>`:''}${hasOt(u.id,teamDay)?`<br><span style="color:var(--t)">${otTxt(u.id,teamDay)}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
      <p class="muted">دوس على أي اسم يفتح سجله الشهري. 📍 بيفتح المكان على الخريطة، و⚠️ يعني اتسجل من غير موقع.</p></div>`;
   } else if(teamTab==='month'){
     body=`<div class="card"><div class="row"><b class="grow">ملخص الشهر</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
@@ -2117,7 +2123,7 @@ function vTeam(){
      <p class="muted">التأخير والخصم محسوبين من "⚙️ قواعد الخصم". أجر اليوم وميعاد الحضور لكل واحد بيتكتبوا في الإعدادات.</p></div>`;
   } else if(teamTab==='pay'){
     body=`<div class="card"><div class="row"><b class="grow">💰 دخل الموظفين</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="t s" id="dedNew">➖ توقيع خصم</button><button class="o s" id="lnNew">💸 صرف سلفة</button><button class="l s noprint" onclick="print()">🖨️</button></div>
-     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num">${I.lnEgp?'-'+money(I.lnEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
+     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>أوفر تايم</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.ot?money(I.ot):'—'}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num">${I.lnEgp?'-'+money(I.lnEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
      <p class="muted">المرتب الشهري وأجر اليوم بيتكتبوا من ⚙️ الإعدادات ← المستخدمين. لو أجر اليوم مش مكتوب، بيتحسب المرتب ÷ 26. دوس على أي اسم تشوف التفاصيل.</p></div>
      <div class="card"><b>💸 السلف${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} طلب مستني)`:'';})()}</b>${loanTable([...S.loans.values()].sort((a,b)=>(a.st==='pending'?0:1)-(b.st==='pending'?0:1)||b.ts-a.ts).slice(0,60),true)}</div>
      <div class="card"><b>الخصومات اللي اتوقعت في ${teamMonth}</b>${(()=>{const l=[...S.deducts.values()].filter(d=>d.month===teamMonth).sort((a,b)=>b.ts-a.ts); return l.length?`<table><tr><th>الموظف</th><th>الخصم</th><th>السبب</th><th>وقّعه</th><th></th></tr>${l.map(d=>`<tr><td>${esc(uname(d.u))}</td><td>${d.kind==='days'?d.v+' يوم ('+money(d.v*dayRateOf(d.u))+')':money(d.v)}</td><td class="muted">${esc(d.why||'')}</td><td class="muted">${esc(uname(d.by))} · ${fmtD(d.ts)}</td><td><button class="l s" data-ddel="${d.id}">إلغاء</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش خصومات.</p>';})()}</div>`;
@@ -2126,8 +2132,8 @@ function vTeam(){
      <div class="row" style="margin-top:8px"><select id="trU" class="grow"><option value="">افتح خزينة...</option>${us.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div></div>`;
   } else {
     const all=[...S.leaves.values()].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.ts-a.ts);
-    body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته ⏳',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>`:''}${(l.ho&&l.ho.visits||[]).length&&l.status==='pending'?'<br><span class="muted">🗺️ فيه زيارات هتحدد لها أيام</span>':''}</td>
-      <td style="white-space:nowrap">${l.type==='early'?(l.status==='approved'?'':earlyBtns(l)):l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
+    body=`<div class="card"><b>طلبات الإجازات والأذونات</b><table><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>السبب</th><th>الحالة</th><th></th></tr>${all.map(l=>`<tr><td>${esc(uname(l.by))}</td><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom)}-${esc(l.hTo)})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td class="muted">${esc(l.reason||'')}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:l.type==='ot'?otTxt(l.by,l.from):LVS[l.status]}${l.decidedBy?`<br><span class="muted">${esc(uname(l.decidedBy))}</span>`:''}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته ⏳',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>`:''}${(l.ho&&l.ho.visits||[]).length&&l.status==='pending'?'<br><span class="muted">🗺️ فيه زيارات هتحدد لها أيام</span>':''}</td>
+      <td style="white-space:nowrap">${l.type==='ot'?otBtns(l):l.type==='early'?(l.status==='approved'?'':earlyBtns(l)):l.status==='pending'?`<button class="t s" data-la="${l.id}|approved">موافقة</button> <button class="r s" data-la="${l.id}|rejected">رفض</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">مفيش طلبات.</td></tr>'}</table></div>`;
   }
   $('#main').innerHTML=`<div class="chips"><span class="chip ${teamTab==='att'?'on':''}" data-tt="att">🕒 الحضور اليومي</span><span class="chip ${teamTab==='month'?'on':''}" data-tt="month">📅 ملخص الشهر</span><span class="chip ${teamTab==='lv'?'on':''}" data-tt="lv">🏖️ الإجازات${pend.length?` (${pend.length} مستني)`:''}</span><span class="chip ${teamTab==='cash'?'on':''}" data-tt="cash">💼 الخزاين</span><span class="chip ${teamTab==='pay'?'on':''}" data-tt="pay">💰 المرتبات والخصومات${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} سلفة مستنية)`:'';})()}</span><span class="chip" id="hrRules">⚙️ قواعد الخصم</span></div>${body}`;
   $('#hrRules').onclick=hrForm; document.querySelectorAll('[data-tr]').forEach(r=>r.onclick=()=>treasuryView(r.dataset.tr)); if($('#trU')) $('#trU').onchange=e=>e.target.value&&treasuryView(e.target.value);
@@ -2276,7 +2282,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
 }
 
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
-const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22'};
+const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2};
 const hrCfg=()=>({...HR0,...(S.cfg.hr||{})});
 const toMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
 const cairoMin=ts=>{const [h,m]=new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour12:false}).split(':').map(Number);return (h%24)*60+m;};
@@ -2291,8 +2297,8 @@ function earlyOf(e,a){ if(!a?.ci||!a.co||dayKey(a.co.ts)!==attDate(a)) return 0;
 /* early leaving: needs the manager's approval (leaves doc type 'early'); without it the late tiers apply */
 const earlyId=(e,ds)=>e+'_early_'+ds;
 const isEarly=(e,a)=>{ const m=earlyOf(e,a); return m>0&&m>=Math.max(1,+hrCfg().earlyMin||15); };
-function earlySt(e,ds){ const l=S.leaves.get(earlyId(e,ds)), a=S.att.get(e+'_'+ds); if(a?.eok||l?.status==='approved') return 'ok'; if(!l) return 'none'; if(l.status==='pending') return ds===today()?'wait':'ign'; return l.auto?'ign':'no'; }
-const ESL={ok:'المدير وافق ✅ من غير خصم',wait:'مستني موافقة المدير ⏳',ign:'المدير ماردش، والخصم اتطبق',no:'المدير رفض ❌ والخصم اتطبق',none:'من غير موافقة المدير'};
+function earlySt(e,ds){ const l=S.leaves.get(earlyId(e,ds)), a=S.att.get(e+'_'+ds); if(a?.eok||l?.status==='approved') return 'ok'; if(a?.eok===false) return 'man'; if(!l) return 'none'; if(l.status==='pending') return ds===today()?'wait':'ign'; return l.auto?'ign':'no'; }
+const ESL={ok:'المدير وافق ✅ من غير خصم',wait:'مستني موافقة المدير ⏳',ign:'المدير ماردش، والخصم اتطبق',no:'المدير رفض ❌ والخصم اتطبق',none:'من غير موافقة المدير',man:'المدير طبّق الخصم'};
 function earlyDed(m){ const t=[...(hrCfg().tiers||[])].sort((a,b)=>b.min-a.min); return +(t.find(x=>m>=+x.min)||t[t.length-1])?.ded||0; }
 const earlyActive=ds=>{ const H=hrCfg(); return !!H.earlyOn&&ds>=(H.earlyFrom||''); };
 /* minutes left to my end time if leaving now needs approval, else 0 */
@@ -2315,9 +2321,85 @@ async function earlySweep(){ if(!isA()||!P||!ME) return; const h=Math.floor(cair
     try{ await updateDoc(doc(db,'leaves',l.id),{status:'rejected',auto:true,decidedAt:Date.now()}); const d=earlyDed(l.mins||0); await pushTo([l.by],{t:'⚠️ المدير ماردش على انصرافك البدري',b:'يوم '+l.from+(d?' · اتطبق خصم '+d+' يوم':''),g:'req',u:'me',k:'req'}); log('انصراف بدري من غير رد',uname(l.by),l.from); }catch(e){ console.warn('earlySweep',e); } } }
 setInterval(earlySweep,60000);
 const earlyBtns=l=>`<button class="t s" data-ea="${esc(l.id)}|1">${l.status==='pending'?'موافقة':'وافق وشيل الخصم'}</button>${l.status==='pending'?` <button class="r s" data-ea="${esc(l.id)}|0">رفض</button>`:''}`;
-const earlyBind=()=>document.querySelectorAll('[data-ea]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ea.split('|'); b.disabled=true; earlyAns(id,ok==='1'); });
+const earlyBind=()=>{ cosBind(); document.querySelectorAll('[data-ota]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ota.split('|'); b.disabled=true; otAns(id,ok==='1'); }); document.querySelectorAll('[data-ea]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [id,ok]=b.dataset.ea.split('|'); b.disabled=true; earlyAns(id,ok==='1'); }); };
 const earlyPend=()=>[...S.leaves.values()].filter(l=>l.type==='early'&&l.status==='pending');
 const earlyCard=()=>{ const L=isA()?earlyPend():[]; return L.length?`<div class="card" style="border:2px solid #C9A227"><b>🚪 انصراف بدري مستني موافقتك (${L.length})</b>${L.map(l=>`<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(l.by))}</b><div class="muted">${esc(l.from)} · انصرف ${tm(l.ts)} · قبل ميعاده (${t12(l.end)}) بـ ${fmtMin(l.mins||0)}${l.reason?' · '+esc(l.reason):''}</div></div>${earlyBtns(l)}</div>`).join('')}<p class="muted">لو ماردتش لحد آخر اليوم، الخصم بيتطبق والموظف بيتبلّغ.</p></div>`:''; };
+/* overtime: leaves doc type 'ot'; paid only when the manager approves. Minutes come from the recorded checkout */
+const otId=(e,ds)=>e+'_ot_'+ds;
+const isOffDay=ds=>{ const H=hrCfg(); return (H.off||[]).includes(new Date(ds+'T12:00:00').getDay())||(H.hol||[]).includes(ds); };
+function stdHours(e){ const H=hrCfg(), u=S.users.get(e)||{}; const m=toMin(u.end||H.end)-toMin(u.start||H.start); return m>0?m/60:8; }
+/* till = minute of the day the work ended; raw = before the minimum and the daily cap */
+function otCalc(e,ds,till){ const H=hrCfg(), a=S.att.get(e+'_'+ds), off=isOffDay(ds), z={raw:0,m:0,w:0,egp:0,off}; if(!a?.ci) return z;
+  if(till==null){ if(!a.co||dayKey(a.co.ts)!==ds) return z; till=cairoMin(a.co.ts); }
+  const st=off?cairoMin(a.ci.ts):Math.max(toMin(shiftOf(e,ds).e),cairoMin(a.ci.ts)), raw=Math.max(0,till-st); if(raw<Math.max(1,+H.otMin||1)) return {...z,raw};
+  const m=Math.min(raw,Math.round(off?stdHours(e)*60:(+H.otMax||0)*60)), nm=off?0:Math.max(0,st+m-Math.max(st,toMin(H.otNightAt||'19:00')));
+  const w=(off?m*(+H.otOff||0):(m-nm)*(+H.otRate||0)+nm*(+H.otNight||0))/60; return {raw,m,nm,w,off,egp:r2(w*dayRateOf(e)/stdHours(e))}; }
+function otStats(e,month){ const r={m:0,egp:0,n:0,pend:0}; for(const a of S.att.values()) if(a.by===e&&String(a.date).startsWith(month)){ const st=otSt(e,a.date); if(st==='pending') r.pend++; if(st!=='approved') continue; const c=otCalc(e,a.date); if(c.m){ r.n++; r.m+=c.m; r.egp=r2(r.egp+c.egp); } } return r; }
+const otSt=(e,ds)=>{ const a=S.att.get(e+'_'+ds); return a?.otok===true?'approved':a?.otok===false?'rejected':S.leaves.get(otId(e,ds))?.status||''; };
+const hasOt=(e,ds)=>S.leaves.has(otId(e,ds))||S.att.get(e+'_'+ds)?.otok===true;
+const OTS={pending:'مستني موافقة المدير ⏳',approved:'المدير وافق ✅',rejected:'المدير رفض ❌',cancelled:'اتلغى'};
+const otTxt=(e,ds)=>{ const c=otCalc(e,ds); if(!hasOt(e,ds)) return ''; const a=S.att.get(e+'_'+ds); return `⏱️ أوفر تايم ${c.m?fmtMin(c.m)+(c.raw>c.m?' (أقصى حد)':''):a&&!a.co?(ds===today()?'شغال دلوقتي':'مسجلش انصراف'):'أقل من '+fmtMin(+hrCfg().otMin||1)} · ${OTS[otSt(e,ds)]||''}`; };
+const otRule=()=>{ const H=hrCfg(); return `الساعة ×${H.otRate}، وبعد ${t12(H.otNightAt)} ×${H.otNight}، ويوم الإجازة ×${H.otOff}. أقل مدة ${H.otMin} دقيقة، وأقصى مدة ${H.otMax} ساعة في اليوم. بيتحسب بعد موافقة المدير.`; };
+async function otStart(why){ const d=today(); try{ await setDoc(doc(db,'leaves',otId(ME,d)),{by:ME,type:'ot',from:d,to:d,end:shiftOf(ME,d).e,reason:why||'',status:'pending',ts:Date.now()}); log('بدأ أوفر تايم',d,why||'');
+    pushTo(pushAdmins(),{t:'⏱️ '+uname(ME)+' بدأ أوفر تايم ومستني موافقتك',b:why||'',g:'req',u:'team',k:'req',s:'lv'}); closeM(); toast('اتسجل أوفر تايم، والطلب راح للمدير. سجّل انصرافك لما تخلص',5000); refresh(); }catch(e){err(e)} }
+/* at the end of the shift: check out or go on as overtime */
+function endAsk(){ const ot=hrCfg().otOn, late=cairoMin(Date.now())-toMin(shiftOf(ME,today()).e);
+  openM(`<div class="row"><b class="grow">⏰ ميعاد انصرافك جه (${t12(shiftOf(ME,today()).e)})</b><button class="l s" onclick="closeM()">✕</button></div>
+   ${late>=5?`<p class="muted">عدّى على ميعادك ${fmtMin(late)}.</p>`:''}
+   <button class="r" id="ea_out" style="width:100%;padding:14px;font-size:17px;margin-top:10px">🔴 تسجيل انصراف</button>
+   ${ot?`<div class="card" style="margin-top:12px"><b>⏱️ مكمّل شغل؟</b><p class="muted">${otRule()}</p><label>هتشتغل على إيه؟ (بيوصل للمدير)</label><input id="ea_r" maxlength="200" placeholder="مثال: تجهيز طلبيات بكرة"><button class="o" id="ea_ot" style="width:100%;margin-top:8px">⏱️ سجّل أوفر تايم</button></div>`:''}`);
+  $('#ea_out').onclick=async()=>{ $('#ea_out').disabled=true; closeM(); await checkOut(undefined,cairoMin(Date.now())-toMin(shiftOf(ME,today()).e)>=(+hrCfg().otMin||1)?undefined:false); };
+  if(ot) $('#ea_ot').onclick=()=>{ $('#ea_ot').disabled=true; otStart($('#ea_r').value.trim()); }; }
+/* checking out long after the end without an overtime request */
+function otLateAsk(m,off){ openM(`<div class="row"><b class="grow">⏱️ ${off?'شغل في يوم إجازة':'انصراف بعد الميعاد'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <div class="ok" style="margin-top:8px">${off?`اشتغلت ${fmtMin(m)} في يوم إجازة.`:`عدّى على ميعادك ${fmtMin(m)}.`} لو كان شغل، ابعته للمدير كأوفر تايم.</div><p class="muted">${otRule()}</p>
+   <label>كنت شغال على إيه؟</label><input id="ol_r" maxlength="200"><div class="row" style="margin-top:12px"><button class="l grow" id="ol_no">انصراف عادي</button><button class="o grow" id="ol_ok">انصراف وابعت أوفر تايم</button></div>`);
+  $('#ol_no').onclick=()=>{ closeM(); checkOut(undefined,false); }; $('#ol_ok').onclick=()=>{ const r=$('#ol_r').value.trim(); closeM(); checkOut(undefined,r||'-'); }; }
+const modalOpen=()=>$('#modal').style.display==='block';
+function endTick(){ try{ if(!P||!ME||isA()) return; const ds=today(), a=S.att.get(ME+'_'+ds); if(!a?.ci||a.co||isOffDay(ds)||[...S.leaves.values()].some(l=>l.by===ME&&lvCovers(l,ds))) return;
+    const past=cairoMin(Date.now())-toMin(shiftOf(ME,ds).e), l=S.leaves.get(otId(ME,ds)); if(past<0) return;
+    const run=l&&l.status!=='rejected', cap=Math.round((+hrCfg().otMax||0)*60); if(run&&past<cap) return;
+    const k='endR_'+ME+'_'+ds+'_'+(run?'cap':past>=30?1:0); if(localStorage.getItem(k)||modalOpen()) return; localStorage.setItem(k,'1');
+    const t=run?'⏱️ وصلت لأقصى أوفر تايم':'⏰ ميعاد انصرافك جه', b=run?'سجّل انصرافك عشان الأوفر تايم يتحسب':'سجّل انصراف، أو سجّل أوفر تايم لو مكمّل';
+    try{ chatBeep(); }catch(e){} if('Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification(t,{body:b,tag:'end_'+ds,icon:APP_ICON}); n.onclick=()=>{window.focus(); go('me'); n.close();}; }catch(e){} }
+    if(run){ toast(t+'. '+b,9000); if(route==='me') render(); } else endAsk(); }catch(e){ console.warn('endTick',e); } }
+/* a manager's open app pushes the reminder to employees whose app is closed */
+async function endPush(){ if(!isA()||!P||!ME) return; const ds=today(); if(isOffDay(ds)) return; const now=cairoMin(Date.now());
+  for(const a of [...S.att.values()]){ if(a.date!==ds||!a.ci||a.co||a.outRem) continue; const u=S.users.get(a.by); if(!u||u.active===false||u.role==='admin') continue; const past=now-toMin(shiftOf(a.by,ds).e); if(past<0||past>90||S.leaves.has(otId(a.by,ds))) continue;
+    a.outRem=1; try{ await updateDoc(doc(db,'attendance',a.by+'_'+ds),{outRem:Date.now()}); await pushTo([a.by],{t:'⏰ ميعاد انصرافك جه',b:hrCfg().otOn?'سجّل انصراف دلوقتي، أو سجّل أوفر تايم لو مكمّل':'سجّل انصرافك دلوقتي',g:'end',u:'me',k:'req',ttl:7200}); }catch(e){ console.warn('endPush',e); } } }
+/* missing checkout: the manager sets the time by hand and chooses deduction / overtime */
+const MISS_FROM='2026-12-22', MISS_MIN=60;
+function missing(a){ if(!a?.ci||a.co||a.date<MISS_FROM) return false; const u=S.users.get(a.by); if(!u||u.active===false||u.role==='admin') return false; const t=today(); if(a.date<t) return true; if(a.date>t||isOffDay(a.date)) return false;
+  const l=S.leaves.get(otId(a.by,a.date)), run=l&&l.status!=='rejected'; return cairoMin(Date.now())-toMin(shiftOf(a.by,a.date).e)>=MISS_MIN+(run?Math.round((+hrCfg().otMax||0)*60):0); }
+const missList=()=>isA()?[...S.att.values()].filter(missing).sort((a,b)=>b.date.localeCompare(a.date)):[];
+const missCard=()=>{ const L=missList(); return L.length?`<div class="card" style="border:2px solid var(--r)"><b>❓ ماسجلوش انصراف (${L.length})</b>${L.slice(0,30).map(a=>`<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(a.by))}</b><div class="muted">${esc(a.date)} · حضر ${tm(a.ci.ts)}${isOffDay(a.date)?' · يوم إجازة':' · ميعاد انصرافه '+t12(shiftOf(a.by,a.date).e)}${hasOt(a.by,a.date)?' · طلب أوفر تايم':''}</div></div><button class="o s" data-cos="${esc(a.by)}|${a.date}">حدّد وقت الانصراف</button></div>`).join('')}</div>`:''; };
+const cairoTs=(ds,hm)=>{ let t=Date.parse(ds+'T'+hm+':00Z'); let d=cairoMin(t)-toMin(hm); if(d<-720) d+=1440; if(d>720) d-=1440; return t-d*60000; };
+function coSet(e,ds,done){ const a=S.att.get(e+'_'+ds); if(!a?.ci) return; const sh=shiftOf(e,ds), off=isOffDay(ds), H=hrCfg(), l=S.leaves.get(otId(e,ds));
+  const def=a.co?new Date(a.co.ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}):off?'':sh.e;
+  openM(`<div class="row"><b class="grow">✍️ وقت انصراف ${esc(uname(e))}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">${esc(ds)} · حضر ${tm(a.ci.ts)}${off?' · يوم إجازة':` · ميعاد انصرافه ${t12(sh.e)}`}${l?.reason?' · أوفر تايم: '+esc(l.reason):''}</p>
+   <label>انصرف الساعة</label><input type="time" id="cs_t" value="${def}"><div id="cs_x" style="margin-top:10px"></div>
+   <div class="row" style="margin-top:12px"><button class="o grow" id="cs_ok">💾 حفظ</button></div>`);
+  const kind=()=>{ const v=$('#cs_t').value; if(!v) return {}; const m=toMin(v); if(cairoTs(ds,v)<=a.ci.ts) return {bad:1}; const em=off?0:toMin(sh.e)-m; if(em>=Math.max(1,+H.earlyMin||15)) return {k:'early',m:em,d:earlyDed(em)}; const c=otCalc(e,ds,m); return c.m&&H.otOn?{k:'ot',c}:{k:'ok',raw:c.raw}; };
+  const opt=(v,t,on)=>`<label class="chip" style="display:block;margin:6px 0;cursor:pointer"><input type="radio" name="cs_r" value="${v}" ${on?'checked':''} style="width:auto"> ${t}</label>`;
+  const draw=()=>{ const x=kind(); $('#cs_x').innerHTML=x.bad?'<div class="warn">الوقت ده قبل ميعاد حضوره.</div>':x.k==='early'?`<div class="warn">انصرف بدري ${fmtMin(x.m)}.</div>${opt('y',`طبّق الخصم (${x.d} يوم = ${money(x.d*dayRateOf(e))})`,a.eok!==true)}${opt('n','من غير خصم',a.eok===true)}`:x.k==='ot'?`<div class="ok">${off?'شغل يوم إجازة':'كمّل بعد ميعاده'} ${fmtMin(x.c.raw)}${x.c.raw>x.c.m?`، وأقصى حد يتحسب ${fmtMin(x.c.m)}`:''}.</div>${opt('y',`احسبه أوفر تايم (${fmtMin(x.c.m)} = ${money(x.c.egp)})`,a.otok!==false)}${opt('n','من غير أوفر تايم',a.otok===false)}`:x.k==='ok'?`<div class="ok">${x.raw>0?'أقل من الحد الأدنى للأوفر تايم، ':''}اليوم كامل من غير خصم انصراف.</div>`:''; };
+  $('#cs_t').oninput=draw; draw();
+  $('#cs_ok').onclick=async()=>{ const x=kind(), v=$('#cs_t').value; if(!v) return toast('اكتب وقت الانصراف'); if(x.bad) return toast('الوقت ده قبل ميعاد حضوره'); const ts=cairoTs(ds,v); if(ts>Date.now()) return toast('الوقت ده لسه ماجاش'); const yes=document.querySelector('[name=cs_r]:checked')?.value==='y'; $('#cs_ok').disabled=true;
+    try{ const bt=writeBatch(db), okOt=x.k==='ot'&&yes; bt.update(doc(db,'attendance',e+'_'+ds),{co:{ts,loc:null,man:ME,at:Date.now()},eok:x.k==='early'?!yes:null,otok:x.k==='ot'?yes:l?false:null}); if(l) bt.update(doc(db,'leaves',l.id),{status:okOt?'approved':'rejected',decidedBy:ME,decidedAt:Date.now()}); await bt.commit();
+      const res=x.k==='early'?(yes?'خصم '+x.d+' يوم':'من غير خصم'):x.k==='ot'?(yes?'أوفر تايم '+fmtMin(x.c.m):'من غير أوفر تايم'):'من غير خصم'; log('تحديد انصراف يدوي',uname(e),ds+' '+v+' · '+res);
+      pushTo([e],{t:'✍️ المدير حدّد وقت انصرافك',b:'يوم '+ds+' الساعة '+t12(v)+' · '+res,g:'req',u:'me',k:'req'}); closeM(); toast('اتحفظ وقت الانصراف: '+res,4000); if(done) setTimeout(done,400); }catch(er){ err(er); if($('#cs_ok')) $('#cs_ok').disabled=false; } }; }
+const cosBind=done=>document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [e,ds]=b.dataset.cos.split('|'); coSet(e,ds,done); });
+const missMsg=(e,ds)=>({t:'❓ '+uname(e)+' ماسجلش انصراف',b:'يوم '+ds+' · حدّد وقت انصرافه والخصم أو الأوفر تايم',g:'miss_'+e+'_'+ds,i:'miss_'+e+'_'+ds,u:'team',k:'req',s:'att'});
+/* tells the managers once per missing checkout: from a manager's open app, or from the employee's own app */
+async function missPush(){ if(!P||!ME) return; const h=Math.floor(cairoMin(Date.now())/60);
+  if(isA()){ for(const a of missList()){ if(a.missRem||(a.date<today()&&(h<8||h>=21))) continue; a.missRem=1; const seen=[...(S.nts?.values()||[])].some(n=>n.i==='miss_'+a.by+'_'+a.date);
+      try{ await updateDoc(doc(db,'attendance',a.by+'_'+a.date),{missRem:Date.now()}); if(!seen) await pushTo(pushAdmins(),{...missMsg(a.by,a.date),self:1}); }catch(e){ console.warn('missPush',e); } } }
+  else { const ds=today(), a=S.att.get(ME+'_'+ds), k='missR_'+ME+'_'+ds; if(a&&missing(a)&&!localStorage.getItem(k)){ localStorage.setItem(k,'1'); pushTo(pushAdmins(),missMsg(ME,ds)); } } }
+setInterval(missPush,60000); setInterval(endTick,20000); setInterval(endPush,60000);
+async function otAns(id,ok){ const l=S.leaves.get(id); if(!l) return; try{ await updateDoc(doc(db,'leaves',id),{status:ok?'approved':'rejected',decidedBy:ME,decidedAt:Date.now()}); log(ok?'موافقة أوفر تايم':'رفض أوفر تايم',uname(l.by),l.from);
+    const a=S.att.get(l.by+'_'+l.from), c=otCalc(l.by,l.from); if(a&&a.otok!=null) await updateDoc(doc(db,'attendance',l.by+'_'+l.from),{otok:ok}); pushTo([l.by],{t:ok?'✅ المدير وافق على الأوفر تايم':'❌ المدير رفض الأوفر تايم',b:'يوم '+l.from+(ok?(c.m?' · '+fmtMin(c.m)+' هتتحسب في المرتب':' · سجّل انصرافك لما تخلص عشان يتحسب'):(a&&!a.co?' · سجّل انصرافك':'')),g:'req',u:'me',k:'req'}); toast(ok?'اتوافق على الأوفر تايم':'اترفض'); }catch(e){err(e)} }
+const otBtns=l=>(l.status!=='approved'?`<button class="t s" data-ota="${esc(l.id)}|1">موافقة</button> `:'')+(l.status!=='rejected'?`<button class="${l.status==='pending'?'r':'l'} s" data-ota="${esc(l.id)}|0">${l.status==='pending'?'رفض':'إلغاء الموافقة'}</button>`:'');
+const otCard=()=>{ const L=isA()?[...S.leaves.values()].filter(l=>l.type==='ot'&&l.status==='pending'):[]; return L.length?`<div class="card" style="border:2px solid #14A08B"><b>⏱️ أوفر تايم مستني موافقتك (${L.length})</b>${L.map(l=>{ const c=otCalc(l.by,l.from), a=S.att.get(l.by+'_'+l.from); return `<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(l.by))}</b><div class="muted">${esc(l.from)}${c.off?' · يوم إجازة':' · ميعاده '+t12(l.end)} · ${a?.co?`انصرف ${tm(a.co.ts)} · ${c.m?fmtMin(c.m)+' = '+money(c.egp):'أقل من الحد الأدنى'}`:l.from===today()?'لسه شغال':'مسجلش انصراف'}${l.reason?' · '+esc(l.reason):''}</div></div>${otBtns(l)}</div>`; }).join('')}</div>`:''; };
 const spDays=u=>Object.entries(u.days||{}).filter(([,x])=>x&&(x.s||x.e)).map(([k,x])=>`${DWN[k]}: ${x.s?'من '+t12(x.s):''}${x.s&&x.e?' ':''}${x.e?'لحد '+t12(x.e):''}`).join(' · ');
 function lateStats(e,month){
   const H=hrCfg(), u=S.users.get(e)||{}, t=today();
@@ -2345,6 +2427,10 @@ function hrForm(){
    <div class="row"><div class="grow"><label>ميعاد الحضور</label><input type="time" id="h_s" value="${H.start}"></div><div class="grow"><label>ميعاد الانصراف</label><input type="time" id="h_e" value="${H.end}"></div><div class="grow"><label>سماح التأخير (دقيقة)</label><input type="number" id="h_g" value="${H.grace}"></div></div>
    <label><input type="checkbox" id="h_early" style="width:auto" ${H.earlyOn?'checked':''}> الانصراف البدري محتاج موافقة المدير، ومن غيرها يتخصم بنفس شرايح التأخير</label>
    <label>يعتبر انصراف بدري لو قبل الميعاد بـ (دقيقة) أو أكتر</label><input type="number" id="h_em" min="1" value="${+H.earlyMin||15}">
+   <div class="card" style="margin:10px 0;padding:10px"><label><input type="checkbox" id="h_ot" style="width:auto" ${H.otOn?'checked':''}> <b>⏱️ الأوفر تايم شغال (بيتحسب بعد موافقة المدير)</b></label>
+    <div class="row"><div class="grow"><label>أقل مدة تتحسب (دقيقة)</label><input type="number" id="h_om" min="1" value="${+H.otMin||30}"></div><div class="grow"><label>أقصى مدة في اليوم (ساعة)</label><input type="number" step="0.5" min="0" id="h_ox" value="${H.otMax}"></div></div>
+    <div class="row"><div class="grow"><label>الساعة العادية ×</label><input type="number" step="0.05" min="0" id="h_or" value="${H.otRate}"></div><div class="grow"><label>الساعة بالليل ×</label><input type="number" step="0.05" min="0" id="h_on" value="${H.otNight}"></div><div class="grow"><label>الليل يبدأ من</label><input type="time" id="h_ot2" value="${H.otNightAt}"></div><div class="grow"><label>يوم الإجازة ×</label><input type="number" step="0.05" min="0" id="h_oo" value="${H.otOff}"></div></div>
+    <p class="muted">سعر الساعة = أجر اليوم ÷ عدد ساعات شغله العادية. مثال: أجر اليوم 160 و8 ساعات يبقى الساعة 20 ج، وساعة الأوفر تايم ${money(20*(+H.otRate||0))}. يوم الإجازة أقصى حد فيه يوم شغل كامل.</p></div>
    <label>أيام الإجازة الأسبوعية</label><div class="chips">${DW.map((d,k)=>`<label class="chip" style="margin:0"><input type="checkbox" data-off="${k}" ${H.off.includes(k)?'checked':''} style="width:auto"> ${d}</label>`).join('')}</div>
    <label>الإجازات الرسمية (تواريخ مفصولة بفاصلة، مثال 2027-01-07)</label><input id="h_hol" value="${esc((H.hol||[]).join(', '))}" dir="ltr">
    <label>خصم التأخير (الأعلى بيطبّق)</label><div id="h_tiers"></div><button class="l s" id="h_tadd">+ شريحة</button>
@@ -2358,7 +2444,7 @@ function hrForm(){
     document.querySelectorAll('[data-td]').forEach(e=>e.onchange=()=>tiers[+e.dataset.td].ded=+e.value||0);
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
   drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();};
-  $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
+  $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
       hol:$('#h_hol').value.split(/[,\s]+/).map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
@@ -2533,19 +2619,22 @@ function userForm(id){
     <p class="muted">اكتب الميعاد في اليوم المختلف بس. اليوم بيتحسب كامل في المرتب، والتأخير بيتحسب على الميعاد الجديد. الخانة الفاضية بتمشي على ميعاده العادي (${t12(u.start||hrCfg().start)} لـ ${t12(u.end||hrCfg().end)}).</p>
     <table><tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th></tr>${[6,0,1,2,3,4,5].map(k=>{const x=(u.days||{})[k]||{}, off=(hrCfg().off||[]).includes(k); return `<tr><td>${DWN[k]}${off?' <span class="muted">(إجازة)</span>':''}</td><td><input type="time" data-ds="${k}" value="${esc(x.s||'')}" ${off?'disabled':''}></td><td><input type="time" data-de="${k}" value="${esc(x.e||'')}" ${off?'disabled':''}></td></tr>`;}).join('')}</table></details>
    <div class="row"><div class="grow"><label>المرتب الشهري</label><input type="number" id="u_sal" min="0" value="${payOf(id||'').salary||''}"></div><div class="grow"><label>أجر اليوم (للخصم)</label><input type="number" id="u_rate" min="0" value="${payOf(id||'').dayRate||''}"></div></div>
+   <details class="card" id="u_file" style="margin:8px 0;padding:10px"><summary style="cursor:pointer"><b>📁 ملف الموظف</b>${payOf(id||'').hired?` <span class="muted">تعيين ${esc(payOf(id).hired)}</span>`:''}</summary>
+    <label>تاريخ التعيين</label><input type="date" id="u_hired" value="${esc(payOf(id||'').hired||'')}" max="${today()}">${servTxt(payOf(id||'').hired)?`<p class="muted">مدة الخدمة: ${servTxt(payOf(id).hired)}</p>`:''}
+    <div style="margin-top:10px"><b>العقد والمستندات</b><p class="muted">صورة أو PDF لحد 5 ميجا. المدير بس هو اللي يقدر يشوفها أو يمسحها.</p><div id="edocs">${id?'<p class="muted">⏳ بيحمّل...</p>':'<p class="muted">احفظ الموظف الأول، وبعدها افتحه تاني وارفع مستنداته.</p>'}</div></div></details>
    <label>حساب التتبع (المندوب في خريطة التتبع)</label><select id="u_trk"><option value="">—</option></select>
    <label>رصيد الإجازات في السنة (أيام)</label><input id="u_leave" type="number" min="0" value="${u.leaveDays??''}" placeholder="مثال: 21">
    <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label>
    <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
-  $('#u_role').value=roleKey(u);
+  $('#u_role').value=roleKey(u); if(id){ let ld=0; $('#u_file').ontoggle=()=>{ if($('#u_file').open&&!ld){ ld=1; empDocsDraw(id); } }; }
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
     const days={}; for(let k=0;k<7;k++) days[k]={s:$(`[data-ds="${k}"]`).value||'',e:$(`[data-de="${k}"]`).value||''};
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_rate').value||0,...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ---------------- CHAT (internal staff messaging) ---------------- */
@@ -2875,9 +2964,37 @@ function supReturn(id){ const s=S.sups.get(id); if(!s) return; const lines=[];
   draw(); }
 /* ---- backup ---- */
 const backupStale=()=>{ const n=S.orders.size+S.items.size+S.custs.size; return n>0&&Date.now()-(S.cfg.backup?.ts||0)>7*864e5; };
+/* ---------- employee file: hire date (pay.hired) + contract + 6 documents. Collection empDocs: admin only (rules) ---------- */
+const EDOC=[['contract','📜 عقد العمل'],['d1','🪪 صورة البطاقة'],['d2','👶 شهادة الميلاد'],['d3','🎓 المؤهل الدراسي'],['d4','🎖️ الموقف من التجنيد'],['d5','⚖️ الفيش الجنائي'],['d6','📄 مستند آخر']];
+const servTxt=d=>{ if(!d||d>today()) return ''; const [y,m,dd]=d.split('-').map(Number), [Y,M,D]=today().split('-').map(Number); let n=(Y-y)*12+M-m-(D<dd?1:0); const a=Math.floor(n/12), b=n%12; return n<1?'أقل من شهر':[a?(a===1?'سنة':a===2?'سنتين':a+' سنين'):'',b?(b===1?'شهر':b===2?'شهرين':b+' شهور'):''].filter(Boolean).join(' و'); };
+let edBusy=false;
+async function empDocsDraw(e){ const box=$('#edocs'); if(!box) return; let M={};
+  try{ const sn=await getDocs(query(collection(db,'empDocs'),where('e','==',e))); sn.forEach(d=>{ const x=d.data(); M[x.slot]={id:d.id,...x}; }); }catch(x){ if($('#edocs')) $('#edocs').innerHTML='<p class="muted">مش قادر أفتح المستندات: '+esc(x.code||x.message)+'</p>'; return; }
+  if(!$('#edocs')) return;
+  box.innerHTML=EDOC.map(([k,l])=>{ const x=M[k]; return `<div class="row" data-edrow="${k}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="grow"><b>${l}</b><div class="muted" style="overflow-wrap:anywhere">${x?`${esc(x.name)} · ${fileSize(x.size)} · ${fmtD(x.ts)}`:'مفيش ملف'}</div></div>${x?`<button class="t s" data-edv="${k}">👁️ افتح</button><button class="l s" data-edd="${k}">🗑️ مسح</button>`:`<label class="chip" style="margin:0;cursor:pointer">📎 ارفع<input type="file" data-edu="${k}" accept="image/*,application/pdf" style="display:none"></label>`}</div>`; }).join('');
+  box.querySelectorAll('[data-edu]').forEach(i=>i.onchange=()=>{ if(i.files[0]) empDocUp(e,i.dataset.edu,i.files[0]); });
+  box.querySelectorAll('[data-edv]').forEach(b=>b.onclick=()=>empDocOpen(M[b.dataset.edv]));
+  box.querySelectorAll('[data-edd]').forEach(b=>b.onclick=()=>empDocDel(e,M[b.dataset.edd],1)); }
+async function empDocUp(e,slot,f){ if(edBusy) return toast('استنى الملف اللي بيترفع يخلص'); const pdf=f.type==='application/pdf', img=/^image\//.test(f.type)&&f.type!=='image/svg+xml'; if(!pdf&&!img) return toast('ارفع صورة أو PDF بس');
+  edBusy=true; try{ let buf, mime=f.type; toast('📎 بيترفع...',120000);
+    if(img){ const u=await resizeImg(f,2000,.82); const b=atob(u.split(',')[1]); buf=new Uint8Array(b.length); for(let i=0;i<b.length;i++) buf[i]=b.charCodeAt(i); mime='image/jpeg'; } else buf=new Uint8Array(await f.arrayBuffer());
+    if(!buf.length) throw new Error('الملف فاضي'); if(buf.length>FILE_MAX){ toast('الملف كبير ('+fileSize(buf.length)+'). أقصى حجم 5 ميجا',6000); return; }
+    const n=Math.ceil(buf.length/FILE_PART), fid=Date.now().toString(36)+Math.random().toString(36).slice(2,8), base=e+'__'+slot+'__'+fid;
+    for(let i=0;i<n;i++){ const part=buf.subarray(i*FILE_PART,(i+1)*FILE_PART); let t=''; for(let j=0;j<part.length;j+=0x8000) t+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000)); await setDoc(doc(db,'empDocs',base+'_'+i),{of:e,fid,i,d:btoa(t)}); toast('📎 بيترفع '+Math.round((i+1)/n*100)+'%',120000); }
+    await setDoc(doc(db,'empDocs',e+'__'+slot),{e,slot,name:String(f.name||'ملف').slice(0,120),mime,size:buf.length,n,fid,ts:Date.now(),by:ME}); log('رفع مستند موظف',uname(e),(EDOC.find(x=>x[0]===slot)||[])[1]); toast('✅ الملف اتحفظ'); }
+  catch(x){ err(x); } finally{ edBusy=false; empDocsDraw(e); } }
+async function empDocOpen(x){ try{ toast('⏳ بيتفتح...',60000); const parts=[]; for(let i=0;i<x.n;i++){ const sn=await getDoc(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); if(!sn.exists()) throw new Error('جزء من الملف مش موجود'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
+    const pdf=x.mime==='application/pdf', url=URL.createObjectURL(new Blob(parts,{type:pdf?'application/pdf':'image/jpeg'})), o=document.createElement('div'); o.id='edView'; o.style.cssText='position:fixed;inset:0;z-index:9999;background:#111c;display:flex;flex-direction:column;padding:10px;gap:8px';
+    o.innerHTML=`<div class="row"><b class="grow" style="color:#fff">${esc((EDOC.find(k=>k[0]===x.slot)||[])[1]||'')}</b><a class="t s" id="edDl" style="text-decoration:none;padding:6px 12px;border-radius:9px;background:var(--t);color:#fff">⬇️ تنزيل</a><button class="l s" id="edX">✕ قفل</button></div><div style="flex:1;overflow:auto;background:#fff;border-radius:10px;text-align:center">${pdf?`<iframe src="${url}" style="width:100%;height:100%;border:0"></iframe>`:`<img src="${url}" style="max-width:100%">`}</div>`;
+    document.body.appendChild(o); const a=$('#edDl'); a.href=url; a.download=x.name.replace(/\.[^.]+$/,'')+(pdf?'.pdf':'.jpg'); $('#edX').onclick=()=>{ o.remove(); URL.revokeObjectURL(url); }; toast('اتفتح',800); }catch(e){ err(e); } }
+/* two separate confirmations before a document is deleted */
+function empDocDel(e,x,step){ const r=document.querySelector(`[data-edrow="${x.slot}"]`), l=(EDOC.find(k=>k[0]===x.slot)||[])[1]||''; if(!r) return;
+  r.innerHTML=`<div class="warn grow" style="margin:0">${step===1?`<b>تأكيد 1 من 2:</b> عايز تمسح ${l} (${esc(x.name)})؟`:`<b>تأكيد 2 من 2:</b> الملف هيتمسح نهائي ومش هيرجع. متأكد؟`}<div class="row" style="margin-top:8px"><button class="l s grow" data-edno>لأ، سيبه</button><button class="r s grow" data-edyes disabled>${step===1?'أيوه، كمّل':'امسح نهائي'}</button></div></div>`;
+  const y=r.querySelector('[data-edyes]'); setTimeout(()=>{ y.disabled=false; },900); r.querySelector('[data-edno]').onclick=()=>empDocsDraw(e);
+  y.onclick=async()=>{ if(step===1) return empDocDel(e,x,2); y.disabled=true; try{ const bt=writeBatch(db); bt.delete(doc(db,'empDocs',x.id)); for(let i=0;i<x.n;i++) bt.delete(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); await bt.commit(); log('مسح مستند موظف',uname(e),l+' · '+x.name); toast('الملف اتمسح'); }catch(z){ err(z); } empDocsDraw(e); }; }
 async function backupNow(full){
   const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch'];
-  if(full) cols.push('itemPhotos','custPhotos','chats','chatReads');
+  if(full) cols.push('empDocs','itemPhotos','custPhotos','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
   for(const c of cols){ try{ const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
       if(c==='chats'&&full){ for(const d of sn.docs){ const m=await getDocs(collection(db,'chats',d.id,'msgs')); out['chats_msgs_'+d.id]=m.docs.map(x=>({id:x.id,...x.data()})); } } }catch(e){ cnt[c]='خطأ '+(e.code||e.message); } }
@@ -4331,7 +4448,7 @@ function pushOpen(d){
   if(k==='chat'||k==='call'){ if(i&&S.chats.has(i)) return openChat(i); go('chat'); if(i) when(S.chats,()=>openChat(i),1); return; }
   if(k==='order'){ go('orders'); if(i) setTimeout(()=>when(S.orders,()=>openOrder(i)),250); return; }
   if(k==='task'){ go('tasks'); if(i) setTimeout(()=>when(S.tasks,()=>openTask(i)),250); return; }
-  if(k==='req'){ if(d.u==='team'&&isA()){ if(['lv','pay','cash'].includes(d.s)) teamTab=d.s; return go('team'); }
+  if(k==='req'){ if(d.u==='team'&&isA()){ if(['lv','pay','cash','att'].includes(d.s)) teamTab=d.s; return go('team'); }
     go('me'); if(d.s==='cash') setTimeout(()=>treasuryView(ME),300); return; }
   go(d.u||'home');
 }
