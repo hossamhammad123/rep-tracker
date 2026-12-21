@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="118">
+<meta name="build" content="119">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=118;
+const BUILD=119;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1845,7 +1845,7 @@ async function moveVisits(by,moves){
   const rem={}, add={}; for(const m of moves){ (rem[m.from]=rem[m.from]||new Set()).add(m.cid); (add[m.to]=add[m.to]||[]).push(m); }
   const dates=new Set([...Object.keys(rem),...Object.keys(add)]);
   for(const d of dates){ let list=dayList(by,d).filter(x=>!(rem[d]&&rem[d].has(x.cid))); for(const m of add[d]||[]){ if(!list.some(x=>x.cid===m.cid)){ const c=S.custs.get(m.cid)||{}; list.push({cid:m.cid,name:m.name||c.name||'',area:c.area||'',phone:c.phone||'',cls:'t'}); } }
-    await setDoc(doc(db,'plans',by+'_'+d),{rep:by,date:d,list,by:ME,ts:Date.now(),sent:!!S.plans.get(by+'_'+d)?.sent}); }
+    await setDoc(doc(db,'plans',by+'_'+d),{rep:by,date:d,list,by:ME,ts:Date.now(),sent:!!S.plans.get(by+'_'+d)?.sent},{merge:true}); }
 }
 function leaveDecide(id){
   const l=S.leaves.get(id); if(!l) return; const by=l.by, u=S.users.get(by)||{}, yr=String(l.from).slice(0,4), tot=+u.leaveDays||0, taken=leaveTaken(by,yr), d=lvDays(l);
@@ -3360,7 +3360,7 @@ async function addToRoute(cid,rep,date){ if((S.custs.get(cid)||{}).hold) return 
   const id=rep+'_'+date, p=S.plans.get(id), list=[...(p?.list||[])];
   if(list.some(x=>x.cid===cid)) return toast('العميل ده موجود في خط السير');
   list.push({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:custClass(c,today()).k});
-  try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:!!p?.sent}); log('إضافة عميل لخط سير',uname(rep),c.name); toast('اتضاف لخط سير '+date); }catch(e){err(e)}
+  try{ await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:Date.now(),sent:!!p?.sent},{merge:true}); log('إضافة عميل لخط سير',uname(rep),c.name); toast('اتضاف لخط سير '+date); }catch(e){err(e)}
 }
 
 function mpCss(){ if(document.getElementById('mpcss')) return; document.head.insertAdjacentHTML('beforeend','<style id="mpcss">.mpin .pinw{position:relative;width:30px;height:40px}.mpin .pl{position:absolute;top:42px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #cfc7b0;border-radius:8px;padding:1px 6px;font:700 11px system-ui,sans-serif;white-space:nowrap;display:none;color:#14213D;box-shadow:0 1px 3px #0003}#mp_box.zl .pl{display:block}.mpin{background:none;border:0}</style>'); }
@@ -3496,7 +3496,7 @@ async function vMap(){
   const [yy2,mm2]=MAPS.date.split('-').map(Number), dd2=fromIso(MAPS.date);
   const planList=r=>{ const out=[],seen=new Set(),pl=planOf(r,MAPS.date); let prev=false;
     (pl&&pl.list||[]).forEach(x=>{ if(x.cid&&(seen.has(x.cid)||(S.custs.get(x.cid)||{}).hold)) return; if(x.cid) seen.add(x.cid); out.push(x); });
-    { try{ (buildPlan(r,yy2,mm2-1).rows||[]).filter(g=>g.day===dd2).forEach(g=>g.cus.filter(c=>c.cid).forEach(c=>{ if(!seen.has(c.cid)){ seen.add(c.cid); out.push({cid:c.cid,name:c.name,area:g.a.area,phone:c.phone||''}); if(!pl) prev=true; } })); }catch(e){} }
+    if(!(pl&&(pl.ed||pl.un))){ try{ (buildPlan(r,yy2,mm2-1).rows||[]).filter(g=>g.day===dd2).forEach(g=>g.cus.filter(c=>c.cid).forEach(c=>{ if(!seen.has(c.cid)){ seen.add(c.cid); out.push({cid:c.cid,name:c.name,area:g.a.area,phone:c.phone||''}); if(!pl) prev=true; } })); }catch(e){} }
     return {list:out,pl,prev}; };
   const grpReps=rr?[rr]:(adm&&MAPS.dsel?planRepUsers().map(u=>u.id):[]);
   const GR=[]; let route=[], noRoute=[];
@@ -4533,24 +4533,93 @@ function plAllHtml(){
    <div class="card"><b>مقارنة المناديب</b><table class="plx"><tr><th>المندوب</th><th>مناطق</th><th>أيام شغل</th><th>زيارات</th><th>قدرة</th><th>استخدام</th><th>بلا مكان</th></tr>${Ps.map(x=>`<tr><td>${esc(x.u.name)}</td><td>${PL.areas.filter(a=>a.rep===x.u.id).length}</td><td>${x.P.W}</td><td>${x.P.total}</td><td>${x.P.capT}</td><td>${x.P.capT?Math.round(x.P.total/x.P.capT*100):0}%</td><td>${x.P.miss?`<span class="pl-r">${x.P.miss}</span>`:'0'}</td></tr>`).join('')}</table></div>
    ${Ps.map(x=>`<details class="card pl-det"><summary><b>${esc(x.u.name)}</b> · ${x.P.total} زيارة</summary><table class="plx"><tr><th>اليوم</th><th>المناطق</th><th>زيارات</th><th>التوصيل</th></tr>${(()=>{const by={};x.P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));return Object.keys(by).map(Number).sort((a,b)=>a-b).map(d=>`<tr><td>${WDN[wday(d)]} ${shortD(d)}</td><td>${esc(by[d].map(g=>g.a.area+' ('+g.n+')').join('، '))}</td><td>${by[d].reduce((t,g)=>t+g.n,0)}</td><td>${esc(delLinesG(by[d]).join(' | '))}</td></tr>`).join('')})()}</table></details>`).join('')}`;
 }
+const apOpen=new Set();
+const apLive=ls=>(ls||[]).filter(x=>!(S.custs.get(x.cid)||{}).hold);
+const apDay=d=>WDN[new Date(d+'T12:00:00').getDay()]+' '+d;
 function plApprHtml(){
-  const t=today(), by={};
-  for(const p of S.plans.values()){ if(!p.appr||String(p.date)<t) continue; (by[p.rep]=by[p.rep]||[]).push(p); }
-  const reps=Object.keys(by).sort((a,b)=>uname(a).localeCompare(uname(b)));
-  const nm=ls=>(ls||[]).filter(x=>!(S.custs.get(x.cid)||{}).hold);
-  const totD=reps.reduce((s0,r)=>s0+by[r].length,0), totV=reps.reduce((s0,r)=>s0+by[r].reduce((q,p)=>q+nm(p.list).length,0),0);
+  const t=today(), by={}, adm=isA();
+  for(const p of S.plans.values()){ if(!(p.appr||p.un)||String(p.date)<t) continue; (by[p.rep]=by[p.rep]||[]).push(p); }
+  const reps=Object.keys(by).sort((a,b)=>uname(a).localeCompare(uname(b))), ok=r=>by[r].filter(p=>p.appr);
+  const totD=reps.reduce((q,r)=>q+ok(r).length,0), totV=reps.reduce((q,r)=>q+ok(r).reduce((z,p)=>z+apLive(p.list).length,0),0);
   const clsT={act:'متعامل',inact:'غير نشط',new:'جديد'};
-  const head=`<div class="card"><div class="row">${[[reps.length,'مندوب عنده خطة معتمدة'],[totD,'يوم معتمد جاي'],[totV,'زيارة معتمدة']].map(([n,l])=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:22px">${n}</b><br><span class="muted">${l}</span></div>`).join('')}</div>
-    <p class="muted">بيعرض الأيام المعتمدة من النهارده ولقدّام بس (الأيام اللي فاتت مش ظاهرة). عشان تعتمد خطة مندوب ادخل على تاب الخطة واضغط "اعتمد".</p></div>`;
+  const head=`<div class="card"><div class="row">${[[reps.filter(r=>ok(r).length).length,'مندوب عنده خطة معتمدة'],[totD,'يوم معتمد جاي'],[totV,'زيارة معتمدة']].map(([n,l])=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:22px">${n}</b><br><span class="muted">${l}</span></div>`).join('')}</div>
+    <p class="muted">الأيام من النهارده ولقدّام بس.${adm?' أي تعديل أو إلغاء هنا بيتنفذ على خط سير المندوب على طول، والزيارات اللي المندوب سجّل عليها مش بتتشال.':''}</p></div>`;
   if(!reps.length) return head+'<div class="card center">مفيش خطط معتمدة جاية. اعتمد خطة مندوب من تاب 🗓️ الخطة.</div>';
-  return head+reps.map(r=>{ const L=by[r].sort((a,b)=>String(a.date).localeCompare(String(b.date))), v=L.reduce((q,p)=>q+nm(p.list).length,0), nx=L[0];
-    const sent=L.filter(p=>p.sent).length, ap=L[0].appr||{};
-    return `<details class="card pl-det" ${reps.length===1?'open':''}><summary><b>${esc(uname(r))}</b> · ${L.length} يوم · ${v} زيارة · مبعوت لخط السير ${sent}/${L.length}${nx?` · أقرب يوم ${WDN[new Date(nx.date+'T12:00:00').getDay()]} ${esc(String(nx.date).slice(5))}`:''}</summary>
-      <p class="muted">اعتمدها ${esc(uname(ap.by||''))} ${ap.ts?'· '+esc(new Date(ap.ts).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'})):''}</p>
-      ${L.map(p=>{ const ls=nm(p.list), areas=[...new Set(ls.map(x=>x.area).filter(Boolean))]; const dn=new Date(p.date+'T12:00:00').getDay();
-        return `<details style="margin:4px 0;border-top:1px solid var(--line);padding-top:4px"><summary>${WDN[dn]} ${esc(String(p.date))} · ${ls.length} زيارة · ${esc(areas.join('، ')||'—')} ${p.sent?'<span class="pill">✅ مبعوتة</span>':'<span class="pill">لسه ما اتبعتتش</span>'}</summary>
-          <div style="overflow-x:auto"><table class="plx"><tr><th>#</th><th>العميل</th><th>المنطقة</th><th>التليفون</th><th>النوع</th><th>الحالة</th></tr>${ls.map((x,i)=>{ const c=S.custs.get(x.cid)||{}; const done=c.lastVisit===p.date; return `<tr><td>${i+1}</td><td><a href="#" data-pcv="${esc(x.cid)}">${esc(x.name||c.name||'')}</a></td><td>${esc(x.area||c.area||'')}</td><td>${esc(x.phone||c.phone||'')}</td><td>${esc(clsT[x.cls]||'')}</td><td>${done?'✅ اتزار':(p.date<t?'لم تتم':'مستني')}</td></tr>`; }).join('')}</table></div></details>`; }).join('')}
+  return head+reps.map(r=>{ const L=by[r].sort((a,b)=>String(a.date).localeCompare(String(b.date))), A=ok(r), v=A.reduce((q,p)=>q+apLive(p.list).length,0), nx=A[0], ap=nx?.appr||{};
+    return `<details class="card" data-apo="${esc(r)}" ${reps.length===1||apOpen.has(r)?'open':''}><summary><b>${esc(uname(r))}</b> · ${A.length} يوم · ${v} زيارة · مبعوت لخط السير ${A.filter(p=>p.sent).length}/${A.length}${nx?` · أقرب يوم ${esc(apDay(nx.date))}`:''}</summary>
+      <div class="row" style="margin:6px 0"><span class="muted grow">${ap.ts?`اعتمدها ${esc(uname(ap.by||''))} · ${esc(new Date(ap.ts).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'}))}`:''}</span>${adm&&A.length>1?`<button class="r s" data-apall="${esc(r)}">🚫 الغي اعتماد كل الأيام (${A.length})</button>`:''}</div>
+      ${L.map(p=>{ const ls=apLive(p.list), areas=[...new Set(ls.map(x=>x.area).filter(Boolean))], un=p.un?(p.un.list||[]).length:0;
+        return `<details data-apo="${esc(p.id)}" ${apOpen.has(p.id)?'open':''} style="margin:4px 0;border-top:1px solid var(--line);padding-top:4px"><summary>${esc(apDay(p.date))} · ${p.appr?`${ls.length} زيارة · ${esc(areas.join('، ')||'—')} ${p.sent?'<span class="pill">✅ مبعوتة</span>':'<span class="pill">لسه ما اتبعتتش</span>'}${p.ed?' <span class="pill">✏️ متعدّلة</span>':''}`:`<span class="pill" style="background:var(--r);color:#fff">🚫 اعتمادها اتلغى</span>`}</summary>
+          ${adm?`<div class="row" style="margin:6px 0">${p.appr?`<button class="o s" data-aped="${esc(p.id)}">✏️ تعديل اليوم</button><button class="r s" data-apun="${esc(p.id)}">🚫 الغي الاعتماد</button>`:''}${un?`<button class="t s" data-apre="${esc(p.id)}">↩️ رجّع ${un} زيارة ملغية</button>`:''}</div>`:''}
+          ${p.un?`<p class="muted">لغى ${un} زيارة: ${esc(uname(p.un.by||''))} · ${esc(new Date(p.un.ts||0).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'}))}</p>`:''}
+          ${p.appr?`<div style="overflow-x:auto"><table class="plx"><tr><th>#</th><th>العميل</th><th>المنطقة</th><th>التليفون</th><th>النوع</th><th>الحالة</th></tr>${ls.map((x,i)=>{ const c=S.custs.get(x.cid)||{}; return `<tr><td>${i+1}</td><td><a href="#" data-pcv="${esc(x.cid)}">${esc(x.name||c.name||'')}</a></td><td>${esc(x.area||c.area||'')}</td><td>${esc(x.phone||c.phone||'')}</td><td>${esc(clsT[x.cls]||'')}</td><td>${c.lastVisit===p.date?'✅ اتزار':'مستني'}</td></tr>`; }).join('')}</table></div>`:''}</details>`; }).join('')}
     </details>`; }).join('');
+}
+/* approved-plan changes: the plan document and the rep's route points change in one batch */
+async function apPts(p){ const trk=trkOf(p.rep); if(!trk) return []; const s=await getDocs(query(collection(db,'reps',trk,'points'),where('date','==',p.date))); return s.docs.map(d=>({ref:d.ref,...d.data()})).filter(v=>v.cid&&v.kind!=='delivery'); }
+const apDone=(p,cid,pts)=>pts.some(v=>v.cid===cid&&v.status!=='pending')||(S.custs.get(cid)||{}).lastVisit===p.date;
+function apRoute(b,p,list,pts,send){
+  const trk=trkOf(p.rep), ids=new Set(list.map(x=>x.cid)), have=new Set(pts.map(v=>v.cid)); let del=0, add=0, noLL=0;
+  for(const v of pts) if(!ids.has(v.cid)&&v.status==='pending'){ b.delete(v.ref); del++; }
+  if(send&&trk){ let seq=pts.reduce((m,v)=>Math.max(m,v.seq||0),0); const nw=[];
+    for(const x of list){ if(have.has(x.cid)) continue; const c=S.custs.get(x.cid)||{}; if(c.hold) continue; const ll=parseLL(c.loc); ll?nw.push({...x,...ll,addr:c.addr||c.area||''}):noLL++; }
+    for(const x of routeOrder(nw)){ b.set(doc(collection(db,'reps',trk,'points')),{name:x.name,addr:x.addr,phone:x.phone||'',note:'خطة الزيارات',date:p.date,lat:x.lat,lng:x.lng,seq:++seq,status:'pending',statusTs:0,repNote:'',created:Date.now(),cid:x.cid}); add++; } }
+  return {del,add,noLL};
+}
+async function apCancel(id){
+  const p=S.plans.get(id); if(!p||!p.appr||!isA()) return null; const pts=await apPts(p), all=p.list||[];
+  const done=all.filter(x=>apDone(p,x.cid,pts)), rest=all.filter(x=>!apDone(p,x.cid,pts)); if(!rest.length) return {n:0,done:done.length};
+  const old=((p.un||{}).list||[]).filter(x=>!all.some(y=>y.cid===x.cid)), b=writeBatch(db); apRoute(b,p,done,pts,false);
+  b.update(doc(db,'plans',id),{list:done,un:{by:ME,ts:Date.now(),list:[...old,...rest]},...(done.length?{}:{appr:deleteField(),sent:false})}); await b.commit();
+  log('إلغاء اعتماد خطة',uname(p.rep),p.date+' · '+rest.length+' زيارة'); return {n:rest.length,done:done.length};
+}
+async function apRestore(id){
+  const p=S.plans.get(id); if(!p||!p.un||!isA()) return null; const pts=await apPts(p), have=new Set((p.list||[]).map(x=>x.cid));
+  const list=[...(p.list||[]),...(p.un.list||[]).filter(x=>!have.has(x.cid)&&!(S.custs.get(x.cid)||{}).hold)], b=writeBatch(db), r=apRoute(b,p,list,pts,true);
+  b.update(doc(db,'plans',id),{list,un:deleteField(),ed:true,appr:{by:ME,ts:Date.now()},sent:!!p.sent||!!trkOf(p.rep)}); await b.commit();
+  log('إرجاع اعتماد خطة',uname(p.rep),p.date); return r;
+}
+async function apEdit(id){
+  const p0=S.plans.get(id); if(!p0||!isA()) return; let pts; try{ pts=await apPts(p0); }catch(e){ return err(e); }
+  let F=apLive(p0.list).map(x=>({...x})), q='', busy=false; const mv={}, start=new Set(F.map(x=>x.cid));
+  const days=[...S.plans.values()].filter(x=>x.rep===p0.rep&&x.id!==id&&x.appr&&x.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));
+  const found=()=>q.trim()?searchCusts(q,30).filter(c=>!c.hold&&!F.some(x=>x.cid===c.id)).slice(0,8):[];
+  const drawR=()=>{ $('#ap_r').innerHTML=found().map(c=>`<div data-apa="${esc(c.id)}"><b>${esc(c.name)}</b> <span class="muted">${esc(c.area||'')}${parseLL(c.loc)?'':' · من غير لوكيشن'}</span></div>`).join('');
+    document.querySelectorAll('[data-apa]').forEach(d=>d.onclick=()=>{ const c=S.custs.get(d.dataset.apa); F.push({cid:c.id,name:c.name,area:c.area||'',phone:c.phone||'',cls:custClass(c,today()).k}); q=''; draw(); }); };
+  const draw=()=>{
+    openM(`<div class="row"><b class="grow">✏️ ${esc(uname(p0.rep))} · ${esc(apDay(p0.date))}</b><button class="l s" onclick="closeM()">✕</button></div>
+      <p class="muted">شيل أو ضيف أو انقل عملاء، وبعدها دوس حفظ. مفيش حاجة بتتغير قبل الحفظ.</p>
+      <table>${F.map((x,k)=>{ const dn=apDone(p0,x.cid,pts); return `<tr><td>${k+1}</td><td><b>${esc(x.name)}</b>${start.has(x.cid)?'':' <span class="pill">جديد</span>'}<br><span class="muted">${esc(x.area||'')}</span></td><td>${dn?'<span class="muted">🔒 المندوب سجّل عليها</span>':`${days.length&&start.has(x.cid)?`<select data-apm="${esc(x.cid)}" style="width:auto"><option value="">في اليوم ده</option>${days.map(d=>`<option value="${esc(d.id)}" ${mv[x.cid]===d.id?'selected':''}>انقل لـ ${esc(apDay(d.date))}</option>`).join('')}</select> `:''}<button class="r s" data-apx="${esc(x.cid)}">✕ شيل</button>`}</td></tr>`; }).join('')}</table>
+      <label>إضافة عميل</label><input id="ap_q" placeholder="اسم العميل أو التليفون" value="${esc(q)}"><div class="res" id="ap_r"></div>
+      <div class="row" style="margin-top:8px"><button class="o" id="ap_s">💾 حفظ وتحديث خط السير</button></div>`);
+    document.querySelectorAll('[data-apx]').forEach(b=>b.onclick=()=>{ F=F.filter(x=>x.cid!==b.dataset.apx); delete mv[b.dataset.apx]; draw(); });
+    document.querySelectorAll('[data-apm]').forEach(e=>e.onchange=()=>{ if(e.value) mv[e.dataset.apm]=e.value; else delete mv[e.dataset.apm]; });
+    $('#ap_q').oninput=()=>{ q=$('#ap_q').value; drawR(); }; drawR(); $('#ap_s').onclick=save;
+  };
+  const save=async()=>{ if(busy) return; busy=true; $('#ap_s').disabled=true;
+    try{ const p=S.plans.get(id); if(!p||!p.appr){ closeM(); return toast('الخطة دي اتغيرت، افتحها تاني.',5000); }
+      const now=await apPts(p), keep=new Set(F.filter(x=>!mv[x.cid]).map(x=>x.cid)), cur=p.list||[];
+      /* start from the saved list so changes made meanwhile are not lost */
+      const list=cur.filter(x=>!start.has(x.cid)||keep.has(x.cid)||apDone(p,x.cid,now)); for(const x of F) if(!mv[x.cid]&&!start.has(x.cid)&&!list.some(y=>y.cid===x.cid)) list.push(x);
+      if(!list.length){ busy=false; $('#ap_s').disabled=false; return toast('كده اليوم هيبقى فاضي. لو عايز تلغيه كله استخدم "الغي الاعتماد".',6000); }
+      const b=writeBatch(db); let r=apRoute(b,p,list,now,!!p.sent), noLL=r.noLL;
+      b.update(doc(db,'plans',id),{list,ed:true,edBy:ME,edTs:Date.now()});
+      const to={}; for(const c in mv) if(!apDone(p,c,now)) (to[mv[c]]=to[mv[c]]||[]).push(c);
+      for(const tid in to){ const d=S.plans.get(tid); if(!d||!d.appr) throw new Error('اليوم اللي بتنقل له اعتماده اتلغى'); const dl=[...(d.list||[])]; for(const c of to[tid]) if(!dl.some(y=>y.cid===c)){ const x=F.find(y=>y.cid===c); if(x) dl.push(x); }
+        noLL+=apRoute(b,d,dl,await apPts(d),!!d.sent).noLL; b.update(doc(db,'plans',tid),{list:dl,ed:true,edBy:ME,edTs:Date.now()}); }
+      await b.commit(); log('تعديل خطة معتمدة',uname(p.rep),p.date); closeM(); toast('اتحفظ واتحدّث خط سير المندوب.'+(noLL?` ${noLL} عميل من غير لوكيشن مش هيظهروا في تطبيق التتبع.`:''),6000); vPlan();
+    }catch(e){ busy=false; if($('#ap_s')) $('#ap_s').disabled=false; err(e); } };
+  draw();
+}
+function apWire(){
+  document.querySelectorAll('[data-apo]').forEach(d=>d.ontoggle=()=>{ d.open?apOpen.add(d.dataset.apo):apOpen.delete(d.dataset.apo); });
+  document.querySelectorAll('[data-aped]').forEach(b=>b.onclick=()=>apEdit(b.dataset.aped));
+  const run=async(b,f)=>{ b.disabled=true; try{ await f(); }catch(e){ err(e); } vPlan(); };
+  document.querySelectorAll('[data-apun]').forEach(b=>b.onclick=()=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني'; return; }
+    run(b,async()=>{ const r=await apCancel(b.dataset.apun); if(r) toast(r.n?`اتلغى الاعتماد واتشالت ${r.n} زيارة من خط السير.${r.done?` ${r.done} زيارة المندوب سجّل عليها فضلت زي ما هي.`:''}`:'كل زيارات اليوم ده المندوب سجّل عليها، مفيش حاجة تتلغي.',7000); }); });
+  document.querySelectorAll('[data-apall]').forEach(b=>b.onclick=()=>{ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='هتلغي كل الأيام. متأكد؟ دوس تاني'; return; }
+    run(b,async()=>{ const L=[...S.plans.values()].filter(p=>p.rep===b.dataset.apall&&p.appr&&p.date>=today()); let d=0,n=0; try{ for(const p of L){ const r=await apCancel(p.id); if(r&&r.n){ d++; n+=r.n; } } }finally{ toast(`اتلغى ${d} يوم من ${L.length} (${n} زيارة).`,7000); } }); });
+  document.querySelectorAll('[data-apre]').forEach(b=>b.onclick=()=>run(b,async()=>{ const r=await apRestore(b.dataset.apre); if(r) toast('رجع الاعتماد واتبعت لخط السير.'+(r.noLL?` ${r.noLL} عميل من غير لوكيشن.`:''),6000); }));
 }
 function plPrintHtml(P,rep,mm){
   const by={};P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));
@@ -4580,7 +4649,7 @@ async function approveMonth(rep,mm){
   const [y,m]=mm.split('-').map(Number), Pn=buildPlan(rep,y,m-1), t=today();
   const days=[...new Set(Pn.rows.map(r=>r.day))].sort((a,b)=>a-b); let ok=0,pts=0,noLL=0,empty=0,old=0;
   toast('بنعتمد الخطة وبنبعتها...',4000);
-  for(const d of days){ const date=isoN(d); if(date<t){old++;continue;} const id=rep+'_'+date, ex=S.plans.get(id); if(ex?.sent){continue;}
+  for(const d of days){ const date=isoN(d); if(date<t){old++;continue;} const id=rep+'_'+date, ex=S.plans.get(id); if(ex?.sent||(ex?.appr&&ex.ed)){continue;}
     const g=Pn.rows.filter(r=>r.day===d);
     const list=g.flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||'',cls:({'نشط':'act','غير نشط':'inact'})[c.cls]||'new'})));
     if(!list.length){empty++;continue;}
@@ -4592,9 +4661,9 @@ async function approveMonth(rep,mm){
 async function syncMonth(rep,mm){
   if(!isA()) return; const [y,m]=mm.split('-').map(Number), Pn=buildPlan(rep,y,m-1), t=today(), trk=trkOf(rep);
   const days=new Set(Pn.rows.map(r=>isoN(r.day))); for(const p of S.plans.values()) if(p.rep===rep&&String(p.date).startsWith(mm)) days.add(p.date);
-  let upd=0, added=0, removed=0, nw=0;
+  let upd=0, added=0, removed=0, nw=0, kept=0;
   toast('بنحدّث خط السير...',3000);
-  for(const date of [...days].sort()){ if(date<t) continue; const id=rep+'_'+date, ex=S.plans.get(id), d=fromIso(date);
+  for(const date of [...days].sort()){ if(date<t) continue; const id=rep+'_'+date, ex=S.plans.get(id), d=fromIso(date); if(ex&&(ex.ed||ex.un)){ kept++; continue; }
     const list=Pn.rows.filter(r=>r.day===d).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||'',cls:({'نشط':'act','غير نشط':'inact'})[c.cls]||'new'})));
     if(!ex&&!list.length) continue;
     const oldIds=new Set((ex?.list||[]).map(x=>x.cid)), newIds=new Set(list.map(x=>x.cid));
@@ -4606,7 +4675,7 @@ async function syncMonth(rep,mm){
       await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:p.ts,sent:p.sent,appr:p.appr,...(ex?.sentAt?{sentAt:ex.sentAt,sentBy:ex.sentBy||ME}:{})}); upd++; if(!ex) nw++;
       if(p.sent&&list.length){ const r=await sendPlan(p,true); added+=r?.n||0; }
     }catch(e){ return err(e); } }
-  log('تحديث خط السير من الخطة',uname(rep),mm+' · '+upd+' يوم'); toast(upd?`اتحدّث ${upd} يوم (${nw} جديد). اتضاف ${added} زيارة واتشال ${removed} زيارة لسه ما اتزارتش.`:'خط السير مطابق للخطة، مفيش تغيير.',8000); vPlan();
+  log('تحديث خط السير من الخطة',uname(rep),mm+' · '+upd+' يوم'); toast((upd?`اتحدّث ${upd} يوم (${nw} جديد). اتضاف ${added} زيارة واتشال ${removed} زيارة لسه ما اتزارتش.`:'خط السير مطابق للخطة، مفيش تغيير.')+(kept?` ${kept} يوم متعدّل أو ملغي من "الخطط المعتمدة" سيبناه زي ما هو.`:''),9000); vPlan();
 }
 async function perfPts(repId,from,to){ const trk=trkOf(repId), pts={}; if(trk){ try{ const s=await getDocs(query(collection(db,'reps',trk,'points'),where('date','>=',from),where('date','<=',to))); s.docs.forEach(d=>{const x=d.data(); if(x.cid) pts[x.date+'|'+x.cid]=x;}); }catch(e){} } return pts; }
 function perfCalc(repId,from,to,pts){ const t=today(), rows=[];
@@ -4656,6 +4725,7 @@ function vPlan(){
   plWire();
 }
 function plWire(){
+  apWire();
   const q=(s,f)=>{const e=document.querySelector(s); if(e) f(e);};
   document.querySelectorAll('[data-pt]').forEach(c=>c.onclick=()=>{plTab=c.dataset.pt;vPlan();});
   q('#pl_rep',e=>e.onchange=()=>{plRep=e.value;vPlan();}); q('#pl_m',e=>e.onchange=()=>{plMonth=e.value||plMonth;vPlan();}); q('#pg_m',e=>e.onchange=()=>{plAllMonth=e.value||plMonth;vPlan();});
