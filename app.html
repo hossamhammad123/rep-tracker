@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="55">
+<meta name="build" content="56">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -94,6 +94,17 @@ th{color:var(--g);font-weight:600;font-size:13px}
 .ccard .noimg{display:flex;align-items:center;justify-content:center;font-size:34px}
 a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .qty0{color:var(--r);font-weight:700}
+
+#chFab{position:fixed;bottom:18px;inset-inline-end:18px;width:58px;height:58px;border-radius:50%;background:var(--n);color:#fff;border:0;font-size:26px;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:40;cursor:pointer;display:none}
+#chFab .bdg{position:absolute;top:-4px;inset-inline-start:-4px;margin:0}
+#chPanel{position:fixed;bottom:86px;inset-inline-end:18px;width:min(400px,calc(100vw - 24px));height:min(580px,calc(100vh - 120px));background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:41;display:none;flex-direction:column;overflow:hidden}
+#chPanel .ph{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--n);color:#fff}
+#chHost{flex:1;min-height:0;padding:6px;overflow:hidden}
+#chHost .chwrap{height:100%;min-height:0;grid-template-columns:1fr;display:grid}
+#chHost .chwrap.open .chside{display:none}#chHost .chwrap:not(.open) .chmain{display:none}#chHost .chback{display:inline-block}
+#chHost .chside{overflow:auto}
+@media(max-width:900px){#chFab{bottom:76px}#chPanel{bottom:144px;inset-inline-end:10px;height:min(540px,calc(100dvh - 210px))}}
+@media print{#chFab,#chPanel{display:none!important}}
 @media print{header,nav,#side,#bbar,#scrim,#pushBar,.noprint{display:none!important}#page{margin:0!important}main{padding:0}}
 /* invoice A5 */
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#14213D;font-size:11px;direction:rtl}
@@ -167,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=55; let updSeen=0, updLast=0;
+const BUILD=56; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -300,7 +311,7 @@ function startData(){
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
 let rT=null;
-function refresh(){ clearTimeout(rT); rT=setTimeout(()=>{ if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
+function refresh(){ clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
 
 /* ---------------- helpers: money ---------------- */
 const paidOf=o=>(o.pays||[]).filter(p=>p.chq?.st!=='bounced').reduce((a,p)=>a+(+p.a||0),0);
@@ -365,7 +376,7 @@ function drawNav(){
 function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
 window.go=go;
 function render(){
-  if(!P||!$('#main'))return;
+  if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
   ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
@@ -2143,7 +2154,7 @@ function startChatData(){
   { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>25000){ lastBeat=Date.now(); setDoc(doc(db,'chatReads',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
     document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat(); }
-  unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if(route==='chat'&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
+  unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
 }
 function chatBadge(){
@@ -2179,7 +2190,7 @@ async function sndFilePlay(f){
 function chatBeep(){ sndPlay(); }
 function chatSnd(k){ if(sndKind()==='off') return; sndPlay(k); }
 function chatNotify(c){
-  const viewing = route==='chat' && chatOpen===c.id && !document.hidden;
+  const viewing = (route==='chat'||chatPanel) && chatOpen===c.id && !document.hidden;
   if(viewing){ chatSnd('cin'); markRead(c.id); return; }
   chatBeep();
   if(document.hidden && !PUSH_ON && 'Notification' in window && notifPerm()==='granted'){
@@ -2204,7 +2215,7 @@ async function markRead(id){
   try{ await setDoc(doc(db,'chatReads',ME),{r:{[id]:ts}},{merge:true}); }catch(e){}
 }
 function chatRefreshUI(){
-  if(route!=='chat'||!$('#chList')) return;
+  if((route!=='chat'&&!chatPanel)||!$('#chList')) return;
   $('#chList').innerHTML=chatListHTML(); bindChatList();
   if(chatOpen){ const c=S.chats.get(chatOpen); if(c&&$('#chHead')) $('#chHead').innerHTML=chatHeadHTML(c), bindChatHead(c); }
 }
@@ -2240,7 +2251,8 @@ function bindChatHead(c){
 
 function vChat(){
   const notif=('Notification' in window)?notifPerm():'unsupported';
-  $('#main').innerHTML=`
+  if(route==='chat'&&chatPanel){ chatPanel=false; drawFab(); }
+  (chatPanel&&$('#chHost')?$('#chHost'):$('#main')).innerHTML=`
   <div class="chwrap${chatOpen?' open':''}">
    <div class="chside card">
      <div class="row"><button class="o s" id="chNew">+ محادثة</button><button class="l s" id="chGrp">+ جروب</button>
@@ -2287,7 +2299,7 @@ function startMsgs(id){
   stopMsgs(); chatMsgs=[];
   const u=onSnapshot(query(collection(db,'chats',id,'msgs'),orderBy('ts','desc'),limit(300)),s=>{
     const arr=[]; s.forEach(d=>arr.push({id:d.id,...d.data()})); arr.sort((a,b)=>a.ts-b.ts); chatMsgs=arr;
-    if(chatOpen===id){ drawMsgs(); if(!document.hidden) markRead(id); }
+    if(chatOpen===id){ drawMsgs(); if(!document.hidden&&(route==='chat'||chatPanel)) markRead(id); }
   },e=>{ console.error(e); if($('#chMsgs')) $('#chMsgs').innerHTML=`<p class="muted">مش قادر أفتح الرسايل: ${esc(e.message)}</p>`; });
   u._id=id; chatMsgUnsub=u;
 }
@@ -2385,7 +2397,23 @@ function recBar(on){
   else { bar.style.display=''; if(rb) rb.remove(); }
 }
 
-function openChat(id){ chatOpen=id; if(route!=='chat') go('chat'); else vChat(); }
+
+/* ---------------- v56: floating chat bubble + mini panel ---------------- */
+let chatPanel=false;
+function drawFab(){
+  let b=document.getElementById('chFab'), pn=document.getElementById('chPanel');
+  if(!b){ b=document.createElement('button'); b.id='chFab'; b.title='المحادثات'; b.onclick=toggleChatPanel; document.body.appendChild(b);
+    pn=document.createElement('div'); pn.id='chPanel'; pn.innerHTML='<div class="ph"><b class="grow">💬 المحادثات</b><button class="l s" id="chFull" title="افتح بحجم الصفحة">⤢</button><button class="l s" id="chPX">✕</button></div><div id="chHost"></div>'; document.body.appendChild(pn);
+    document.getElementById('chFull').onclick=()=>{ chatPanel=false; drawFab(); go('chat'); }; document.getElementById('chPX').onclick=toggleChatPanel; }
+  const show=!!(P&&ME&&route!=='chat'&&document.getElementById('app')&&document.getElementById('app').children.length);
+  if(route==='chat') chatPanel=false;
+  const n=show?unreadCount():0;
+  b.style.display=show?'block':'none'; b.innerHTML=chatPanel?'✕':'💬'+(n?`<span class="bdg">${n>99?'99+':n}</span>`:'');
+  pn.style.display=show&&chatPanel?'flex':'none';
+}
+function toggleChatPanel(){ chatPanel=!chatPanel; drawFab(); if(chatPanel){ vChat(); } else { stopMsgs(); } }
+setInterval(()=>{ try{ drawFab(); }catch(e){} },2000);
+function openChat(id){ chatOpen=id; if(chatPanel&&route!=='chat'&&$('#chHost')) vChat(); else if(route!=='chat') go('chat'); else vChat(); }
 async function openDM(e){
   if(e===ME) return;
   const id=dmId(ME,e);
@@ -2435,7 +2463,7 @@ function groupForm(c){
     }catch(e){ err(e); }
   };
 }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&route==='chat'&&chatOpen) markRead(chatOpen); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&(route==='chat'||chatPanel)&&chatOpen) markRead(chatOpen); });
 { const unlock=()=>{ try{ if(!chatAudioCtx) chatAudioCtx=new (window.AudioContext||window.webkitAudioContext)(); else if(chatAudioCtx.state!=='running') chatAudioCtx.resume(); }catch(e){} };
   document.addEventListener('click',unlock); document.addEventListener('touchend',unlock,{passive:true}); }
 
