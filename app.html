@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="106">
+<meta name="build" content="107">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=106; let updSeen=0, updLast=0;
+const BUILD=107; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1001,6 +1001,31 @@ function csvParse(t){ const rows=[]; let r=[], f='', q=false; t=t.replace(/^\uFE
     else if(c==='"') q=true; else if(c===','){ r.push(f); f=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; r.push(f); f=''; if(r.some(x=>x.trim())) rows.push(r); r=[]; } else f+=c; }
   if(f||r.length){ r.push(f); if(r.some(x=>x.trim())) rows.push(r); } return rows; }
 function localPhone(p){ let d=String(p||'').replace(/\D/g,''); if(d.startsWith('0020')) d=d.slice(2); if(d.startsWith('20')&&d.length===12) d='0'+d.slice(2); return d; }
+function photoImport(){
+  let todo=[];
+  openM(`<div class="row"><b class="grow">🖼️ استيراد الصور القديمة</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">1) اختار ملف customer-photos-map.csv 2) الصق رابط السكريبت 3) ابدأ</p>
+   <input type="file" id="pi_f" accept=".csv,text/csv"><input id="pi_u" placeholder="الصق رابط السكريبت هنا" style="width:100%;direction:ltr;margin-top:6px"><div id="pi_p" class="muted" style="margin:8px 0"></div><button class="o" id="pi_go" disabled>🖼️ ابدأ</button>`);
+  $('#pi_f').onchange=async e=>{
+    const t=await e.target.files[0].text(); const map=t.replace(/^\uFEFF/,'').split(/\r?\n/).slice(1).map(l=>l.split(',')).filter(x=>x[1]);
+    const byPh=new Map(); for(const c of S.custs.values()){ const k=normPhone(c.phone); if(k) byPh.set(k,c); }
+    todo=[]; let have=0, miss=0;
+    for(const [p,f] of map){ const c=byPh.get(normPhone(p)); if(!c){miss++;continue;} if(c.hasPh){have++;continue;} todo.push([c,f.trim()]); }
+    $('#pi_p').innerHTML='صور في الملف: '+map.length+' · هتتحمّل: <b>'+todo.length+'</b> · عندهم صورة: '+have+' · مش موجودين: '+miss; $('#pi_go').disabled=!todo.length;
+  };
+  $('#pi_go').onclick=async()=>{
+    const base=$('#pi_u').value.trim(); if(!/^https:\/\/script\.google\.com\/macros\/s\/[^?]+\/exec\?k=\w+$/.test(base)){ toast('الرابط مش مظبوط'); return; }
+    const bt=$('#pi_go'); bt.disabled=true; let ok=0, fail=0;
+    for(let i=0;i<todo.length;i+=4){
+      const part=todo.slice(i,i+4); $('#pi_p').textContent='⏳ '+Math.min(i,todo.length)+' / '+todo.length+' · نجح '+ok+' · فشل '+fail;
+      let j={}; try{ const r=await fetch(base+'&n='+encodeURIComponent(part.map(x=>x[1]).join('|'))); j=await r.json(); }catch(e){ fail+=part.length; continue; }
+      const b=writeBatch(db); let n=0;
+      for(const [c,f] of part){ const b64=j[f]; if(!b64){fail++;continue;} try{ const bin=atob(b64), u=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k); const d=await resizeImg(new Blob([u],{type:'image/jpeg'}),900,.75); b.set(doc(db,'custPhotos',c.id),{d,by:ME,ts:Date.now(),old:1}); b.update(doc(db,'customers',c.id),{hasPh:1}); n++; }catch(e){fail++} }
+      if(n){ try{ await b.commit(); ok+=n; }catch(e){ fail+=n; err(e); } }
+    }
+    $('#pi_p').textContent='✅ خلص · نجح '+ok+' · فشل '+fail; log('استيراد صور عملاء',ok+' صورة'); bt.textContent='تم';
+  };
+}
 function custImport(){
   openM(`<div class="row"><b class="grow">📥 استيراد عملاء من ملف</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted">ملف CSV (UTF-8) فيه الأعمدة: <b>name, phone</b> وبعدها اختياري: gov, area, addr, kind, spec, cars, ctype, rep, last, loc, reason, phone2, notes. العميل اللي رقمه متسجل قبل كده بيتخطى.</p>
@@ -1022,11 +1047,11 @@ function custImport(){
 }
 
 function vCusts(){
-  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button><button class="l s" id="cphi">🖼️ استيراد الصور</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
   const draw=()=>{ const l0=searchCusts(cq,1e9).filter(c=>(!cty||(cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty))&&(!cgv||(c.gov||'').trim()===cgv)&&(!car||(c.area||'').trim()===car)&&(!ckd||(ckd==='-'?!c.kind:c.kind===ckd))&&(!csp||(csp==='-'?!c.spec:c.spec===csp))); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
     $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p>`+l.map(c=>{const b=custBalance(c.id);return `<div class="card row" data-cu="${c.id}" style="cursor:pointer"><span class="grow"><b>${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · <b style="color:#E67E22">${esc(c.area||'')}</b> · ${c.tier==='r'?'قطاعي':'جملة'}${c.ctype==='متعامل'?' · ✅ متعامل':c.ctype==='غير متعامل'?' · ⛔ غير متعامل':' · ❔ غير محدد'}</span></span><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div>`}).join('');
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
-  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#cgv').onchange=e=>{cgv=e.target.value;car='';vCusts()}; $('#car').onchange=e=>{car=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
+  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#cgv').onchange=e=>{cgv=e.target.value;car='';vCusts()}; $('#car').onchange=e=>{car=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; if($('#cphi')) $('#cphi').onclick=photoImport; draw();
 }
 function custForm(id,after,preName=''){
   const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''};
