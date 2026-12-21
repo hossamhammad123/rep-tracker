@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="82">
+<meta name="build" content="83">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=82; let updSeen=0, updLast=0;
+const BUILD=83; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -347,11 +347,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[P.role]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -384,7 +384,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -3104,7 +3104,51 @@ let MAPS={rep:'',date:'',g:true,y:true,r:true,area:'',q:'',obj:null};
 function loadLeaflet(){ return new Promise(res=>{ if(window.L) return res(true);
   const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
   const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
-const MCOL={g:'#1aa35b',y:'#e6a700',r:'#d33'};
+const MCOL={g:'#1aa35b',y:'#e6a700',r:'#d33',u:'#E67E22'};
+const ctK=c=>c&&c.ctype==='متعامل'?'g':c&&c.ctype==='غير متعامل'?'r':'u';
+const ctCol=c=>MCOL[ctK(c)];
+const VD={date:''};
+function repProg(date){ const p=S.plans.get(ME+'_'+date)||null, list=p?.list||[]; const isD=x=>(S.custs.get(x.cid)||{}).lastVisit===date; return {p,list,done:list.filter(isD),pend:list.filter(x=>!isD(x))}; }
+function repHdr(date){
+  const g=repProg(date); if(!g.list.length) return '';
+  const n=g.list.length, d=g.done.length, pc=Math.round(d/n*100);
+  const msg=d===0?'يلا نبدأ اليوم! أول زيارة هي الأصعب 💪':pc>=100?'🎉 ماشاء الله! خلصت كل زيارات النهارده. شغل ممتاز':pc>=75?'🔥 فاضل القليل! كمّل بنفس الحماس':pc>=50?'👏 عدّيت النص! إنت ماشي كويس جداً':'👍 بداية حلوة، كمّل كده وخلّي بالك من الزيارة الجاية';
+  const pr=[]; for(const x of g.pend){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); pr.push(ll?{...x,...ll}:{...x,lat:null}); }
+  const withLL=pr.filter(x=>x.lat!=null), ord=withLL.length>1?routeOrder(withLL):withLL; const nx=ord[0]||pr[0];
+  let nextH='';
+  if(nx){ const c=S.custs.get(nx.cid)||{}, st=custStats()[nx.cid], bal=custBalance(nx.cid);
+    const IT={}; for(const o of (st?st.list:[])) for(const l of o.lines||[]){ const q=IT[l.itemId]=IT[l.itemId]||{name:l.name,qty:0,lastP:0,lastD:0}; q.qty+=+l.qty||0; if((o.createdAt||0)>=q.lastD){ q.lastD=o.createdAt||0; q.lastP=+l.price||0; } }
+    const top=Object.values(IT).sort((a,b)=>b.qty-a.qty).slice(0,3);
+    nextH=`<div style="border:2px solid ${ctCol(c)};border-radius:12px;padding:8px 10px;margin-top:8px;background:#fff">
+     <div class="row"><b class="grow">⏭️ الزيارة الجاية: ${esc(nx.name||c.name||'')}</b><span class="chip on" style="background:${ctCol(c)};border-color:${ctCol(c)}">${c.ctype==='متعامل'?'متعامل':c.ctype==='غير متعامل'?'غير متعامل':'غير محدد'}</span></div>
+     <p class="muted" style="margin:2px 0">${esc(c.area||nx.area||'')}${c.kind?' · 🏪 '+esc(c.kind):''}${c.spec?' · 🔧 '+esc(c.spec):''}</p>
+     <p style="margin:2px 0">${st?`🧾 ${st.n} فاتورة · إجمالي ${money(st.tot)} · آخر فاتورة ${esc(st.last)}`:'🧾 لسه ماشتراش'}${bal>0.009?` · <b style="color:var(--r)">💰 عليه ${money(bal)}</b>`:''}</p>
+     ${top.length?`<p style="margin:2px 0">📦 أكتر مسحوباته: ${top.map(t=>`${esc(t.name)} (${t.qty} · آخر سعر ${money(t.lastP)})`).join(' ، ')}</p>`:''}
+     ${c.reason?`<p style="margin:2px 0;color:#C0392B">⛔ آخر سبب عدم شراء: ${esc(c.reason)}</p>`:''}
+     <div class="row" style="margin-top:6px"><button class="l s" onclick="studyCust('${nx.cid}')">📚 مذاكرة</button><button class="o s" onclick="visitRec('${nx.cid}')">📝 سجّل الزيارة</button>${nx.lat!=null?`<a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${nx.lat},${nx.lng}">🧭 وصّلني</a>`:''}</div></div>`; }
+  return `<div class="card" id="rep_hdr"><div class="row"><b class="grow">🏁 تقدّمك النهارده: ${d} من ${n}</b><b class="num">${pc}%</b></div>
+   <div style="height:12px;background:#e6e1cf;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pc}%;background:linear-gradient(90deg,#1aa35b,#C9A227)"></div></div>
+   <p style="margin:2px 0;font-weight:700">${msg}</p>${nextH}</div>`;
+}
+async function vVisited(){
+  const adm=can('admin','sales'), t=today(); VD.date=VD.date||t;
+  const rows=[]; for(const c of S.custs.values()) for(const e of (c.vlog||[])) if(e.d===VD.date&&!e.old&&(adm||e.by===ME)) rows.push({c,e,ll:parseLL(c.loc)});
+  rows.sort((a,b)=>(b.e.ts||0)-(a.e.ts||0));
+  const g=adm?null:repProg(VD.date), nm=r=>((VRES.find(x=>x[0]===r)||[])[1]||'');
+  const pc=g&&g.list.length?Math.round(g.done.length/g.list.length*100):0;
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">✅ عملاء تم زيارتهم</b><input type="date" id="vd_date" value="${VD.date}" style="width:auto"></div>
+   ${g?(g.list.length?`<div class="row" style="margin-top:6px"><b>التقدم: ${g.done.length} من ${g.list.length} (${pc}%)</b></div><div style="height:12px;background:#e6e1cf;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pc}%;background:linear-gradient(90deg,#1aa35b,#C9A227)"></div></div>`:'<p class="muted">مفيش خط سير متثبّت للتاريخ ده.</p>'):`<p class="muted">${rows.length} زيارة مسجلة في اليوم ده</p>`}
+   <div id="vd_box" style="height:300px;border-radius:14px;background:#e8eef2;margin-top:8px;position:relative;z-index:0;isolation:isolate"></div></div>
+   <div class="card">${rows.length?`<table>${rows.map(({c,e})=>`<tr data-vs="${c.id}" style="cursor:pointer"><td class="num">${e.ts?new Date(e.ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):''}</td><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.area||'')}${adm?' · '+esc(uname(e.by)):''}</span></td><td>${esc(nm(e.r))}</td><td>${e.rs?'<span style="color:#C0392B">⛔ '+esc(e.rs)+'</span>':'✅'}${e.g&&e.g.d!=null?`<div class="muted">📍 ${e.g.d} م</div>`:''}</td></tr>`).join('')}</table>`:'<p class="muted center">لسه مفيش زيارات مسجلة. أول زيارة هتظهر هنا ✨</p>'}</div>`;
+  $('#vd_date').onchange=e=>{VD.date=e.target.value||t; vVisited();};
+  document.querySelectorAll('[data-vs]').forEach(r=>r.onclick=()=>studyCust(r.dataset.vs));
+  const ok=await loadLeaflet(); const bx=$('#vd_box'); if(!bx) return; if(!ok||!window.L){ bx.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت.</div>'; return; }
+  const pts=rows.filter(r=>r.ll); if(!pts.length){ bx.innerHTML='<div class="center muted" style="padding:30px">مفيش نقاط تتعرض</div>'; return; }
+  if(VD.obj){ try{VD.obj.remove()}catch(e){} } const map=VD.obj=L.map(bx,{preferCanvas:true}).setView([pts[0].ll.lat,pts[0].ll.lng],12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OSM'}).addTo(map);
+  pts.forEach(({c,ll,e})=>L.marker([ll.lat,ll.lng],{icon:L.divIcon({className:'',html:`<div style="background:${e.rs&&!String(e.rs).startsWith('اشترى')?'#d33':'#1E8E5A'};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">✓</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindTooltip(esc(c.name)).on('click',()=>studyCust(c.id)));
+  map.fitBounds(pts.map(r=>[r.ll.lat,r.ll.lng]),{padding:[30,30],maxZoom:15});
+}
 function mapAreaRep(){ const m=new Map(); PL.areas.forEach(a=>{ if(a.rep) m.set(plNorm(a.area),a.rep); }); return m; }
 function planOf(rep,date){ return S.plans.get(rep+'_'+date); }
 async function addToRoute(cid,rep,date){
@@ -3119,7 +3163,7 @@ function mpCss(){ if(document.getElementById('mpcss')) return; document.head.ins
 const mpPin=(col,lab)=>L.divIcon({className:'mpin',html:`<div class="pinw"><svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 2 24 2 14.5C2 7 7.8 1.5 15 1.5S28 7 28 14.5C28 24 15 39 15 39Z" fill="${col}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>${lab?`<span class="pl">${lab}</span>`:''}</div>`,iconSize:[30,40],iconAnchor:[15,39]});
 function custStats(){ const m={}, t=today(); for(const o of S.orders.values()){ if(!o.customerId||!liveInv(o)) continue; const x=m[o.customerId]=m[o.customerId]||{n:0,tot:0,d90:0,last:'',list:[]}; const tot=+o.total||0, d=dayKey(o.createdAt||0); x.n++; x.tot+=tot; if(dayDiff(d,t)<=90) x.d90+=tot; if(d>x.last) x.last=d; x.list.push(o); } return m; }
 function mpSide(c,ll,k,l,rr,AR){
-  const box=$('#mp_side'); if(!box) return; const st=custStats()[c.id], bal=custBalance(c.id), lab={g:'بيشتري',y:'وقف عن الشراء',r:'عمره ما اشترى'}[k];
+  const box=$('#mp_side'); if(!box) return; const st=custStats()[c.id], bal=custBalance(c.id), lab={g:'بيشتري',y:'وقف عن الشراء',r:'عمره ما اشترى',u:'نوعه غير محدد'}[k];
   const last=st?st.list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,6):[];
   box.innerHTML=`<div class="row"><b class="grow" style="font-size:16px">${esc(c.name)}</b><span class="chip on" style="background:${MCOL[k]};border-color:${MCOL[k]}">${lab}</span></div>
    <p class="muted" style="margin:2px 0 8px">${esc(c.phone||'')} · ${esc(c.area||'')}${c.kind?' · '+esc(c.kind):''}${c.spec?' · '+esc(c.spec):''}</p>${c.reason&&(c.ctype==='غير متعامل'||!st)?`<p style="color:#C0392B;margin:0 0 8px">⛔ سبب عدم الشراء: ${esc(c.reason)}</p>`:''}
@@ -3142,16 +3186,16 @@ async function vMap(){
   MAPS.date=MAPS.date||t; if(!adm&&MAPS.onlyInit===undefined){ MAPS.onlyInit=1; MAPS.only=true; }
   const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
   const areas=areaList(MAPS.gov||'');
-  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
+  $('#main').innerHTML=`${adm?'':repHdr(MAPS.date)}<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
    <div class="row" style="margin-top:6px">${adm?`<select id="mp_rep" style="width:auto"><option value="">كل المناديب</option>${reps.map(u=>`<option value="${esc(u.id)}" ${MAPS.rep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}
     <select id="mp_gov" style="width:auto"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${MAPS.gov===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
     <select id="mp_area" style="width:auto"><option value="">كل المناطق</option>${areas.map(a=>`<option ${MAPS.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
     <select id="mp_ty" style="width:auto"><option value="">كل أنواع العملاء</option><option ${MAPS.ty==='متعامل'?'selected':''}>متعامل</option><option ${MAPS.ty==='غير متعامل'?'selected':''}>غير متعامل</option><option value="-" ${MAPS.ty==='-'?'selected':''}>غير محدد</option></select>
     <select id="mp_kd" style="width:auto"><option value="">كل الأنشطة</option>${optL(CKINDS,MAPS.kd||'')}<option value="-" ${MAPS.kd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="mp_sp" style="width:auto"><option value="">كل التخصصات</option>${optL(CSPECS,MAPS.sp||'')}<option value="-" ${MAPS.sp==='-'?'selected':''}>تخصص غير محدد</option></select>
     <input id="mp_q" placeholder="بحث باسم العميل" value="${esc(MAPS.q)}" style="width:150px"><input type="date" id="mp_date" value="${MAPS.date}" style="width:auto"></div>
-   <div class="row" style="margin-top:6px"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> متعامل / بيشتري (آخر ${G} يوم)</label>
+   ${adm?'':`<div class="row" style="margin-top:6px"><span><span style="color:${MCOL.g}">●</span> متعامل</span><span><span style="color:${MCOL.r}">●</span> غير متعامل</span><span><span style="color:${MCOL.u}">●</span> غير محدد</span><label style="margin:0"><input type="checkbox" id="mp_only" ${MAPS.only?'checked':''} style="width:auto"> خط سير اليوم بس</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div>`}<div class="row" style="margin-top:6px;${adm?'':'display:none'}"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> متعامل / بيشتري (آخر ${G} يوم)</label>
     <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
-    <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label><label style="margin:0"><input type="checkbox" id="mp_only" ${MAPS.only?'checked':''} style="width:auto"> خط سير اليوم بس</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div></div>
+    <label style="margin:0"><input type="checkbox" id="mp_r" ${MAPS.r?'checked':''} style="width:auto"> <span style="color:${MCOL.r}">●</span> عمره ما اشترى</label>${adm?`<label style="margin:0"><input type="checkbox" id="mp_only" ${MAPS.only?'checked':''} style="width:auto"> خط سير اليوم بس</label><span class="grow"></span><span class="muted" id="mp_cnt"></span>`:''}</div>${adm?'</div>':'</div>'}
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div id="mp_box" style="flex:1 1 420px;height:62vh;min-height:340px;border-radius:14px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div><div id="mp_side" class="card" style="flex:0 0 330px;max-width:100%;max-height:62vh;min-height:120px;overflow:auto;margin:0"><p class="muted center">دوس على أي pin في الخريطة تشوف بيانات العميل هنا.</p></div></div><div id="mp_route"></div>`;
   const bind=(id,k,ck)=>{ const e=$('#'+id); if(e) e.onchange=ev=>{MAPS[k]=ck?ev.target.checked:ev.target.value; vMap();}; };
   bind('mp_rep','rep'); bind('mp_only','only',1); if($('#mp_gov')) $('#mp_gov').onchange=ev=>{MAPS.gov=ev.target.value;MAPS.area='';vMap();}; bind('mp_ty','ty'); bind('mp_kd','kd'); bind('mp_sp','sp'); bind('mp_area','area'); bind('mp_date','date'); bind('mp_g','g',1); bind('mp_y','y',1); bind('mp_r','r',1); if($('#mp_q')) $('#mp_q').onchange=e=>{MAPS.q=e.target.value;vMap();};
@@ -3165,13 +3209,13 @@ async function vMap(){
     if(MAPS.kd&&(MAPS.kd==='-'?c.kind:c.kind!==MAPS.kd)) continue; if(MAPS.sp&&(MAPS.sp==='-'?c.spec:c.spec!==MAPS.sp)) continue;
     const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
     if(MAPS.only) continue;
-    const l=lb[c.id], k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; pts.push({c,ll,k,l}); }
+    const l=lb[c.id]; let k; if(adm){ k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; } else { if(c.lastVisit===t) continue; k=ctK(c); } pts.push({c,ll,k,l}); }
   $('#mp_cnt').textContent=`${pts.length} عميل على الخريطة${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
   const rr=rep||(P.role==='rep'?ME:''); let plan=rr?planOf(rr,MAPS.date):null, prevPlan=false;
   if(rr&&!plan&&adm){ try{ const [yy,mm]=MAPS.date.split('-').map(Number), dd=fromIso(MAPS.date), Pn=buildPlan(rr,yy,mm-1), list=(Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); if(list.length){ plan={list}; prevPlan=true; } }catch(e){} }
   let route=[], noRoute=[];
-  if(plan) for(const x of plan.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); ll?route.push({...x,...ll}):noRoute.push(x); }
+  if(plan) for(const x of plan.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); if(!adm&&c.lastVisit===MAPS.date) continue; ll?route.push({...x,...ll,ck:ctK(c)}):noRoute.push(x); }
   const ok=await loadLeaflet(); const box=$('#mp_box'); if(!box) return;
   if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل. جرّب تاني.</div>'; }
   else{
@@ -3187,7 +3231,7 @@ async function vMap(){
     const zl=()=>box.classList.toggle('zl',map.getZoom()>=12); map.on('zoomend',zl);
     let ord=route; if(route.length>1){ ord=routeOrder(route); }
     if(ord.length){ L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
-      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:#14213D;color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) studyCust(x.cid); }).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="l s" onclick="studyCust('${x.cid}')">📚 مذاكرة</button> <button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); }
+      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${adm?'#14213D':MCOL[x.ck||'u']};color:#fff;border:3px solid ${adm?'#C9A227':'#fff'};box-shadow:0 0 0 1px #14213D66;border-radius:50%;width:28px;height:28px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) studyCust(x.cid); }).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="l s" onclick="studyCust('${x.cid}')">📚 مذاكرة</button> <button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); }
     box.onclick=null; if(false) map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
     if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15}); zl();
     if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ if(MAPS.obj!==map) return; L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:2,fillColor:'#2a6ef5',fillOpacity:1}).addTo(map).bindPopup('موقعي الحالي'); },()=>{},{enableHighAccuracy:true,timeout:8000});
@@ -3195,8 +3239,8 @@ async function vMap(){
   }
   const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
   if(!rr&&adm) $('#mp_route').innerHTML='<div class="card muted">اختار مندوب وتاريخ من فوق عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
-  $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${(plan.list||[]).length} زيارة${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
-    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span>${(()=>{const cc=S.custs.get(x.cid)||{}; return (cc.kind||cc.spec)?`<br><span class="muted">🏪 ${esc(cc.kind||'—')} · 🔧 ${esc(cc.spec||'—')}</span>`:'';})()}</td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="l s" data-st="${x.cid}">📚 مذاكرة</button> <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>'}
+  $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${adm?(plan.list||[]).length+' زيارة':'فاضل '+(route.length+noRoute.length)+' زيارة'}${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
+    ${ord.length?`<table>${ord.map((x,k)=>`<tr><td><span style="display:inline-block;min-width:24px;text-align:center;border-radius:50%;color:#fff;background:${adm?'#14213D':MCOL[x.ck||'u']}">${k+1}</span></td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span>${(()=>{const cc=S.custs.get(x.cid)||{}; return (cc.kind||cc.spec)?`<br><span class="muted">🏪 ${esc(cc.kind||'—')} · 🔧 ${esc(cc.spec||'—')}</span>`:'';})()}</td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="l s" data-st="${x.cid}">📚 مذاكرة</button> <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:(!adm&&plan&&(plan.list||[]).length?'<p style="font-weight:700;color:#1E8E5A">🎉 خلصت كل زيارات اليوم! شوف تاب ✅ تم زيارتهم.</p>':'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>')}
     ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
   document.querySelectorAll('[data-vr2]').forEach(b=>b.onclick=()=>visitRec(b.dataset.vr2)); document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>studyCust(b.dataset.st));
 }
@@ -4429,7 +4473,7 @@ const MM={obj:null};
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const n=(p?.list||[]).length, dn=(p?.list||[]).filter(x=>(S.custs.get(x.cid)||{}).lastVisit===today()).length;
   setTimeout(miniMap,60);
-  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${dn}/${n})`:''}</b><button class="t s" onclick="go('map')">🗺️ كبّر الخريطة</button></div>
+  return repHdr(today())+`<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${dn}/${n})`:''}</b><button class="t s" onclick="go('map')">🗺️ كبّر الخريطة</button></div>
    ${n?'<div id="mm_box" style="height:230px;border-radius:12px;background:#e8eef2;margin-top:8px;position:relative;z-index:0;isolation:isolate"></div><p class="muted" style="margin:4px 0 0">دوس على أي نقطة لتسجيل الزيارة</p>':'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
 }
 async function miniMap(){
@@ -4442,7 +4486,7 @@ async function miniMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OSM'}).addTo(map);
   const ord=route.length>1?routeOrder(route):route;
   if(ord.length>1) L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:3,opacity:.8,dashArray:'6 6'}).addTo(map);
-  ord.forEach((x,k)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${x.done?'#1E8E5A':'#14213D'};color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${x.done?'✓':k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>studyCust(x.cid)));
+  ord.forEach((x,k)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${x.done?'#1E8E5A':ctCol(S.custs.get(x.cid))};color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${x.done?'✓':k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>studyCust(x.cid)));
   map.fitBounds(ord.map(x=>[x.lat,x.lng]),{padding:[24,24],maxZoom:15});
 }
 
