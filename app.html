@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="81">
+<meta name="build" content="82">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=81; let updSeen=0, updLast=0;
+const BUILD=82; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -529,11 +529,11 @@ const addDays=(d,n)=>{const x=new Date((d||today())+'T12:00:00'); x.setDate(x.ge
 function instRows(){ const tot=draftTotal(), r=(draft.inst||[]).map(x=>({d:x.d,a:Math.round((+x.a||0)*100)/100})); if(r.length){ const others=r.slice(0,-1).reduce((s,x)=>s+x.a,0); r[r.length-1].a=Math.round((tot-others)*100)/100; } return r; }
 function drawInst(){
   const box=$('#dinst'); if(!box) return;
-  if(draft.pay!=='credit'||draft.type!=='invoice'){ box.innerHTML=''; return; }
-  if(!(draft.inst||[]).length) draft.inst=[{d:addDays(today(),30),a:0}];
+  if(draft.pay!=='credit'){ box.innerHTML=''; return; }
+  if(!(draft.inst||[]).length) draft.inst=[{d:today(),a:0,down:true},{d:addDays(today(),30),a:0}];
   const r=instRows(), bad=r.length&&r[r.length-1].a<0;
-  box.innerHTML=`<div class="card" style="background:#FFFBEA;margin-top:8px"><b>📅 مواعيد تحصيل الأجل</b>
-   <table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th></th></tr>${r.map((x,k)=>`<tr><td>${k+1}</td><td><input type="date" value="${x.d||''}" data-id="${k}"></td><td>${k===r.length-1?`<b class="num" style="color:${bad?'var(--r)':'inherit'}">${money(x.a)}</b><br><span class="muted">الباقي</span>`:`<input type="number" min="0" step="0.5" value="${x.a}" data-ia="${k}">`}</td><td>${r.length>1?`<button class="l s" data-ix="${k}">✕</button>`:''}</td></tr>`).join('')}</table>
+  box.innerHTML=`<div class="card" style="background:#FFFBEA;margin-top:8px"><b>📅 البيع الآجل: الدفعة المقدمة ومواعيد باقي الدفعات</b>${draft.inst[0]?.down?'<div class="muted">لازم تحدد الدفعة المقدمة (الصف الأول) وتاريخ كل دفعة باقية. آخر دفعة بتتحسب لوحدها.</div>':''}
+   <table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th></th></tr>${r.map((x,k)=>`<tr><td>${k+1}${draft.inst[0]?.down&&k===0?'<br><b style="color:var(--o)">مقدمة</b>':''}</td><td><input type="date" value="${x.d||''}" data-id="${k}"></td><td>${k===r.length-1?`<b class="num" style="color:${bad?'var(--r)':'inherit'}">${money(x.a)}</b><br><span class="muted">الباقي</span>`:`<input type="number" min="0" step="0.5" value="${x.a}" data-ia="${k}">`}</td><td>${(draft.inst[0]?.down?(k>0&&r.length>2):r.length>1)?`<button class="l s" data-ix="${k}">✕</button>`:''}</td></tr>`).join('')}</table>
    ${bad?'<div class="warn">مجموع الدفعات أكبر من إجمالي الفاتورة.</div>':''}
    <div class="row" style="margin-top:6px"><button class="l s" id="iadd">+ ميعاد</button>
     <span class="muted">أو قسّم على</span><input id="isn" type="number" min="1" value="${r.length}" style="width:60px"><span class="muted">دفعات كل</span><input id="isg" type="number" min="1" value="30" style="width:60px"><span class="muted">يوم</span><button class="l s" id="isplit">وزّع</button></div></div>`;
@@ -541,8 +541,8 @@ function drawInst(){
   box.querySelectorAll('[data-ia]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.ia].a=Math.max(0,+e.value||0);drawInst();});
   box.querySelectorAll('[data-ix]').forEach(e=>e.onclick=()=>{draft.inst.splice(+e.dataset.ix,1);drawInst();});
   $('#iadd').onclick=()=>{ const r=instRows(); const last=r[r.length-1]; if(last) draft.inst[r.length-1].a=Math.max(0,Math.round(last.a/2*100)/100); draft.inst.push({d:addDays(last?.d,30),a:0}); drawInst(); };
-  $('#isplit').onclick=()=>{ const n=Math.max(1,+$('#isn').value||1), g=Math.max(1,+$('#isg').value||30), tot=draftTotal(), base=Math.floor(tot/n*100)/100, d0=draft.inst[0]?.d||addDays(today(),g);
-    draft.inst=[...Array(n)].map((_,k)=>({d:addDays(d0,k*g),a:base})); drawInst(); };
+  $('#isplit').onclick=()=>{ const hasD=!!draft.inst[0]?.down, dn=hasD?(+draft.inst[0].a||0):0, n=Math.max(1,+$('#isn').value||1), g=Math.max(1,+$('#isg').value||30), tot=draftTotal()-dn, base=Math.floor(tot/n*100)/100, d0=hasD?(draft.inst[0].d||today()):(draft.inst[0]?.d||addDays(today(),g));
+    const rows=[...Array(n)].map((_,k)=>({d:addDays(d0,(hasD?k+1:k)*g),a:base})); draft.inst=hasD?[draft.inst[0],...rows]:rows; drawInst(); };
 }
 async function nextNo(kind){ return runTransaction(db, async tx=>{ const r=doc(db,'counters',kind); const s=await tx.get(r); const n=(s.exists()?s.data().n:0)+1; tx.set(r,{n}); return n; }); }
 async function saveDraft(){
@@ -557,10 +557,13 @@ async function saveDraft(){
     if(P.role==='rep'&&!draft.id) draft.type='estimate';
     const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{})})),
       discount:Math.round((draftGross()-total)*100)/100,discType:lineDisc()?'lines':draft.discType,discVal:lineDisc()?0:(+draft.discVal||0),discPct:draftGross()?Math.round((draftGross()-total)/draftGross()*1000)/10:0,total,pay:draft.pay,note:draft.note||'',rep:draft.rep||''};
-    if(draft.type==='invoice'&&draft.pay==='credit'){ const r=instRows();
+    if(draft.pay==='credit'){ const r=instRows(), hasD=!!draft.inst[0]?.down;
       if(!r.length||r.some(x=>!x.d)) return btn.disabled=false, toast('حدد تواريخ مواعيد الأجل');
+      if(hasD&&!(r[0].a>0)) return btn.disabled=false, toast('حدد قيمة الدفعة المقدمة (لازم أكبر من صفر)',4000);
+      if(hasD&&r.length<2) return btn.disabled=false, toast('ضيف ميعاد للدفعات الباقية');
+      if(hasD&&!(r[r.length-1].a>0)) return btn.disabled=false, toast('الدفعات الباقية لازم يبقى ليها مبلغ، راجع المقدمة والمواعيد',4000);
       if(r[r.length-1].a<0) return btn.disabled=false, toast('مجموع الدفعات أكبر من إجمالي الفاتورة');
-      data.inst=r.filter(x=>x.a>0.009).sort((a,b)=>a.d.localeCompare(b.d)); }
+      if(hasD) r[0].down=true; data.inst=r.filter(x=>x.a>0.009).sort((a,b)=>a.d.localeCompare(b.d)); }
     // credit check (invoices only)
     let hold=false;
     if(draft.type==='invoice'&&+c.creditLimit>0){ const und=[...S.orders.values()].filter(o=>o.customerId===c.id&&liveInv(o)&&!isDelivered(o)&&o.id!==draft.id).reduce((a,o)=>a+(+o.total||0),0); if(custBalance(c.id)+und+total>+c.creditLimit) hold=true; }
@@ -640,7 +643,7 @@ function openOrder(id){
     ${(o.pays||[]).length?`<div class="muted"><b>الدفعات:</b><br>${o.pays.map(payLabel).join('<br>')}</div>`:''}
     ${(o.returns||[]).length?`<div class="muted"><b>المرتجعات:</b><br>${o.returns.map(r=>`${money(r.total)} · ${r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join('، ')} · ${fmtD(r.ts)} · ${esc(uname(r.by))}`).join('<br>')}</div>`:''}
     ${live&&(o.pay==='credit'||inst.length)?`<div class="card" style="margin-top:8px"><b>مواعيد التحصيل (الأقساط)</b>
-      ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
+      ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}${x.down?' <b style="color:var(--o)">(مقدمة)</b>':''}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
       ${can('admin','sales')?`<div class="row"><div class="grow"><label>عدد الدفعات</label><input id="in_n" type="number" min="1" value="${inst.length||3}"></div><div class="grow"><label>أول ميعاد</label><input id="in_d" type="date" value="${inst[0]?.d||today()}"></div><div class="grow"><label>كل كام يوم</label><input id="in_g" type="number" min="1" value="30"></div></div>
         <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button>`:''}</div>`:''}
     <div class="row" style="margin-top:10px">
