@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="102">
+<meta name="build" content="103">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=102; let updSeen=0, updLast=0;
+const BUILD=103; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1712,7 +1712,7 @@ function vMe(){
    <div class="kpi"><span>طلبياتي المفتوحة</span><b>${open}</b></div>
    <div class="kpi"><span>رصيد إجازاتي</span><b>${bal==null?'—':bal}</b><span>${taken?`أخدت ${taken} يوم السنة دي`:''}</span></div>
   </div>
-  ${myPlanCard()}
+  ${selfLocCard()}${myPlanCard()}
   ${dueCard(DUE)}
   ${incomeCard(INC,ME)}
   <div class="card"><div class="row"><b class="grow">💸 سلفي</b><button class="o s" id="myLoan">طلب سلفة</button></div>${loanTable([...S.loans.values()].filter(l=>l.u===ME).sort((a,b)=>b.ts-a.ts).slice(0,10),false)}</div>
@@ -4734,7 +4734,34 @@ function studyCust(cid){
   $('#st_ord').onclick=()=>{ closeM(); draft=newDraft(); draft.customerId=cid; go('new'); };
 }
 window.studyCust=studyCust;
-const MM={obj:null};
+const MM={obj:null}, SL={w:null,m:null,obj:null};
+function selfLocCard(){ setTimeout(selfLocStart,80);
+  return `<div class="card" id="sl_card"><div class="row"><b class="grow">📍 موقعي</b><button class="l s" id="sl_re">🔄 حدّث</button></div>
+   <div id="sl_st" class="muted" style="margin:4px 0">⏳ بحدد مكانك...</div>
+   <div id="sl_box" style="height:170px;border-radius:12px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div>
+   <p class="muted" style="margin:4px 0 0">لو النقطة الزرقا ظهرت في مكانك يبقى اللوكيشن شغال والمدير شايفك.</p></div>`; }
+function selfLocPaint(fit){ const st=$('#sl_st'); if(!st||!SL.obj||!SL.last) return; const {la,ln,ac,ts}=SL.last, ll=[la,ln];
+  if(!SL.m||SL.m._map!==SL.obj&&SL.mo!==SL.obj){ SL.m=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(SL.obj); SL.c=L.circle(ll,{radius:ac,color:'#2563eb',weight:1,fillOpacity:.1}).addTo(SL.obj); SL.mo=SL.obj; }
+  else { SL.m.setLatLng(ll); SL.c.setLatLng(ll); SL.c.setRadius(ac); }
+  if(fit) SL.obj.setView(ll,16);
+  const good=ac<=60;
+  st.innerHTML=`<span style="color:${good?'#16a34a':'#d97706'}">${good?'✅ اللوكيشن شغال':'⚠️ شغال بس الدقة ضعيفة'}</span> · دقة ${ac} م · آخر تحديث ${new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`; }
+function selfLocErr(e){ SL.err=e; const st=$('#sl_st'); if(st) st.innerHTML=`<span style="color:#C0392B">❌ ${e.code===1?'اللوكيشن مقفول أو مش مسموح للتطبيق. افتح إعدادات الموبايل واسمح بالموقع (أثناء الاستخدام).':'مش قادر أحدد مكانك. اطلع مكان مفتوح وجرّب تاني.'}</span>`; }
+async function selfLocStart(force){
+  const st=$('#sl_st'), box=$('#sl_box'); if(!st||!box) return;
+  if(!navigator.geolocation){ st.innerHTML='<span style="color:#C0392B">❌ الموبايل مش بيدعم اللوكيشن</span>'; return; }
+  const ok=await loadLeaflet(); if(!ok||!window.L||!$('#sl_box')){ st.textContent='الخريطة محتاجة إنترنت'; return; }
+  if(SL.obj){ try{SL.obj.remove()}catch(e){} } SL.obj=null; SL.m=null;
+  SL.obj=L.map($('#sl_box'),{zoomControl:false,attributionControl:false}).setView(SL.last?[SL.last.la,SL.last.ln]:[30.05,31.25],SL.last?16:6);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(SL.obj);
+  if(SL.err&&!SL.last) selfLocErr(SL.err);
+  if(SL.last) selfLocPaint(false);
+  if(force&&SL.w!=null){ try{navigator.geolocation.clearWatch(SL.w)}catch(e){} SL.w=null; SL.err=null; if(!SL.last) st.textContent='⏳ بحدد مكانك...'; }
+  if(SL.w==null){ let first=!SL.last;
+    SL.w=navigator.geolocation.watchPosition(p=>{ SL.err=null; SL.last={la:p.coords.latitude,ln:p.coords.longitude,ac:Math.round(p.coords.accuracy||0),ts:Date.now()}; selfLocPaint(first); first=false;
+      if(Date.now()-(SL.send||0)>45000){ SL.send=Date.now(); setDoc(doc(db,'chatReads',ME),{gl:{la:+SL.last.la.toFixed(6),ln:+SL.last.ln.toFixed(6),ac:SL.last.ac,ts:Date.now()}},{merge:true}).catch(()=>{}); } },selfLocErr,{enableHighAccuracy:true,timeout:25000,maximumAge:5000}); }
+  const re=$('#sl_re'); if(re) re.onclick=()=>{ SL.send=0; selfLocStart(true); };
+}
 function myPlanCard(){
   const p=S.plans.get(ME+'_'+today()); const n=(p?.list||[]).length, dn=(p?.list||[]).filter(x=>(S.custs.get(x.cid)||{}).lastVisit===today()).length;
   setTimeout(miniMap,60);
