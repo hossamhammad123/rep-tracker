@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="67">
+<meta name="build" content="68">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=67; let updSeen=0, updLast=0;
+const BUILD=68; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -950,7 +950,9 @@ function printStock(l){
 }
 
 /* ---------------- CUSTOMERS ---------------- */
-let cq='', cty='';
+let cq='', cty='', ckd='', csp='';
+const CKINDS=['محل قطع غيار','مركز خدمة','مركز تغيير زيوت','محل تغيير زيوت','ميكانيكي - ورشة','مركز تكييف سيارات','موزع / شركة توزيع','بنزينة','شركة / كيان','كهربائي سيارات'], CSPECS=['كوري و ياباني','جميع الانواع','فرنساوي','صيني','امريكي','الماني'];
+const optL=(arr,cur)=>[...new Set([...arr,...(cur&&!arr.includes(cur)?[cur]:[])])].map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join('');
 
 function csvParse(t){ const rows=[]; let r=[], f='', q=false; t=t.replace(/^\uFEFF/,'');
   for(let i=0;i<t.length;i++){ const c=t[i];
@@ -979,24 +981,24 @@ function custImport(){
 }
 
 function vCusts(){
-  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option></select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
-  const draw=()=>{ const l0=searchCusts(cq,1e9).filter(c=>!cty||(cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty)); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
+  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option></select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  const draw=()=>{ const l0=searchCusts(cq,1e9).filter(c=>(!cty||(cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty))&&(!ckd||(ckd==='-'?!c.kind:c.kind===ckd))&&(!csp||(csp==='-'?!c.spec:c.spec===csp))); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
     $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p>`+l.map(c=>{const b=custBalance(c.id);return `<div class="card row" data-cu="${c.id}" style="cursor:pointer"><span class="grow"><b>${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · <b style="color:#E67E22">${esc(c.area||'')}</b> · ${c.tier==='r'?'قطاعي':'جملة'}${c.ctype==='متعامل'?' · ✅ متعامل':c.ctype==='غير متعامل'?' · ⛔ غير متعامل':' · ❔ غير محدد'}</span></span><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div>`}).join('');
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
-  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
+  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; draw();
 }
 function custForm(id,after,preName=''){
   const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''};
   openM(`<div class="row"><b class="grow">${id?'تعديل عميل':'عميل جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>الاسم</label><input id="c_name" value="${esc(c.name)}"><label>التليفون (واتساب)</label><input id="c_phone" value="${esc(c.phone)}" inputmode="tel">
    <div class="row"><div class="grow"><label>المنطقة</label><input id="c_area" value="${esc(c.area)}"></div><div class="grow"><label>نوع السعر</label><select id="c_tier"><option value="w">جملة</option><option value="r">قطاعي</option></select></div></div>
-   <label>نوع العميل</label><select id="c_ctype"><option value="">غير محدد</option><option>متعامل</option><option>غير متعامل</option></select><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
+   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div><label>نوع العميل</label><select id="c_ctype"><option value="">غير محدد</option><option>متعامل</option><option>غير متعامل</option></select><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
   $('#c_tier').value=c.tier||'w'; $('#c_ctype').value=(c.ctype==='غير محدد'?'':c.ctype)||'';
   $('#csave').onclick=async()=>{ const g=k=>$('#c_'+k)?.value??'';
-    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:g('ctype'),reason:g('reason').trim()};
+    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:g('ctype'),reason:g('reason').trim(),kind:g('kind'),spec:g('spec')};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custs.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}". دوس حفظ تاني لو متأكد`,4000);}
