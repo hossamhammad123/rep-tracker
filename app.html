@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="96">
+<meta name="build" content="97">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=96; let updSeen=0, updLast=0;
+const BUILD=97; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3368,10 +3368,19 @@ async function vMap(){
     const l=lb[c.id]; let k; if(adm){ k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; } else { if(c.lastVisit===t) continue; k=ctK(c); } pts.push({c,ll,k,l}); }
   $('#mp_cnt').textContent=`${pts.length} عميل ${sched?'مجدول زيارته يوم '+MAPS.date+(sched.size&&sched.size!==pts.length?' (من '+sched.size+' في الخطة)':''):'على الخريطة'}${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
-  const rr=rep||(P.role==='rep'?ME:''); let plan=rr?planOf(rr,MAPS.date):null, prevPlan=false;
-  if(rr&&!plan&&adm){ try{ const [yy,mm]=MAPS.date.split('-').map(Number), dd=fromIso(MAPS.date), Pn=buildPlan(rr,yy,mm-1), list=(Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); if(list.length){ plan={list}; prevPlan=true; } }catch(e){} }
-  let route=[], noRoute=[];
-  if(plan) for(const x of plan.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); if(!adm&&c.lastVisit===MAPS.date) continue; ll?route.push({...x,...ll,ck:ctK(c)}):noRoute.push(x); }
+  const rr=rep||(P.role==='rep'?ME:''); let plan=null, prevPlan=false;
+  const GC=['#14213D','#C0392B','#0f766e','#7c3aed','#b45309','#2563eb','#be185d','#4d7c0f'];
+  const [yy2,mm2]=MAPS.date.split('-').map(Number), dd2=fromIso(MAPS.date);
+  const planList=r=>{ const out=[],seen=new Set(),pl=planOf(r,MAPS.date); let prev=false;
+    (pl&&pl.list||[]).forEach(x=>{ if(x.cid&&seen.has(x.cid)) return; if(x.cid) seen.add(x.cid); out.push(x); });
+    if(adm){ try{ (buildPlan(r,yy2,mm2-1).rows||[]).filter(g=>g.day===dd2).forEach(g=>g.cus.filter(c=>c.cid).forEach(c=>{ if(!seen.has(c.cid)){ seen.add(c.cid); out.push({cid:c.cid,name:c.name,area:g.a.area,phone:c.phone||''}); if(!pl) prev=true; } })); }catch(e){} }
+    return {list:out,pl,prev}; };
+  const grpReps=rr?[rr]:(adm&&MAPS.dsel?planRepUsers().map(u=>u.id):[]);
+  const GR=[]; let route=[], noRoute=[];
+  grpReps.forEach((r,gi)=>{ const pr=planList(r); if(!pr.list.length) return; const col=grpReps.length>1?GC[gi%GC.length]:GC[0], rt=[], nr=[];
+    for(const x of pr.list){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); if(!adm&&c.lastVisit===MAPS.date) continue; ll?rt.push({...x,...ll,ck:ctK(c),gr:r,gc:col}):nr.push({...x,gr:r}); }
+    GR.push({r,col,rt:rt.length>1?routeOrder(rt):rt,nr,pr}); route.push(...rt); noRoute.push(...nr); });
+  if(rr&&GR[0]){ plan=GR[0].pr.pl||{list:GR[0].pr.list}; if(!GR[0].pr.pl) prevPlan=true; if(GR[0].pr.pl) plan={...GR[0].pr.pl,list:GR[0].pr.list}; }
   const ok=await loadLeaflet(); const box=$('#mp_box'); if(!box) return;
   if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل. جرّب تاني.</div>'; }
   else{
@@ -3385,16 +3394,17 @@ async function vMap(){
       m.bindTooltip(`<b>${esc(p.c.name)}</b><br>${st?`${st.n} فاتورة · ${money(st.tot)}`:(p.c.reason?'⛔ '+esc(p.c.reason):'مفيش فواتير')}${p.c.kind?'<br>'+esc(p.c.kind)+(p.c.spec?' · '+esc(p.c.spec):''):''}${st&&p.c.reason&&p.c.ctype==='غير متعامل'?'<br>⛔ '+esc(p.c.reason):''}`,{direction:'top',offset:[0,-36]});
       m.on('click',()=>{ mpSide(p.c,p.ll,p.k,p.l,rr,AR); if(!adm) studyCust(p.c.id); }); all.push([p.ll.lat,p.ll.lng]); }
     const zl=()=>box.classList.toggle('zl',map.getZoom()>=12); map.on('zoomend',zl);
-    let ord=route; if(route.length>1){ ord=routeOrder(route); }
-    if(ord.length){ L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
-      ord.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${adm?'#14213D':MCOL[x.ck||'u']};color:#fff;border:3px solid ${adm?'#C9A227':'#fff'};box-shadow:0 0 0 1px #14213D66;border-radius:50%;width:28px;height:28px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) studyCust(x.cid); }).bindPopup(`<div style="direction:rtl"><b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="l s" onclick="studyCust('${x.cid}')">📚 مذاكرة</button> <button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); }
+    const ord=GR.flatMap(g=>g.rt);
+    GR.forEach(g=>{ const o=g.rt; if(!o.length) return; L.polyline(o.map(x=>[x.lat,x.lng]),{color:g.col,weight:4,opacity:.8,dashArray:'6 6'}).addTo(map);
+      o.forEach((x,k)=>{ L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${adm?g.col:MCOL[x.ck||'u']};color:#fff;border:3px solid ${adm?'#C9A227':'#fff'};box-shadow:0 0 0 1px #14213D66;border-radius:50%;width:28px;height:28px;line-height:22px;text-align:center;font-weight:700">${k+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map).on('click',()=>{ if(!adm&&x.cid) studyCust(x.cid); }).bindPopup(`<div style="direction:rtl">${g.rt.length&&GR.length>1?'<span style="color:'+g.col+'">● '+esc(uname(g.r))+'</span><br>':''}<b>${k+1}. ${esc(x.name)}</b><br>${esc(x.area||'')}${x.cid?`<br><button class="l s" onclick="studyCust('${x.cid}')">📚 مذاكرة</button> <button class="o s" onclick="visitRec('${x.cid}')">📝 سجّل زيارة</button>`:''}</div>`); all.push([x.lat,x.lng]); }); });
     box.onclick=null; if(false) map.on('popupopen',e=>{ const n=e.popup.getElement(); if(!n) return; n.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>custView(b.dataset.mo)); n.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{ const c=S.custs.get(b.dataset.mr); const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); }); });
     if(all.length) map.fitBounds(all,{padding:[30,30],maxZoom:15}); zl();
     if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ if(MAPS.obj!==map) return; L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:2,fillColor:'#2a6ef5',fillOpacity:1}).addTo(map).bindPopup('موقعي الحالي'); },()=>{},{enableHighAccuracy:true,timeout:8000});
     MAPS.ord=ord;
   }
-  const ord=(MAPS.obj&&window.L)?MAPS.ord:route;
-  if(!rr&&adm) $('#mp_route').innerHTML='<div class="card muted">اختار مندوب وتاريخ من فوق عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
+  const ord=GR.flatMap(g=>g.rt);
+  if(!rr&&adm&&GR.length) $('#mp_route').innerHTML=GR.map(g=>`<div class="card"><b style="color:${g.col}">🧭 خط سير ${esc(uname(g.r))} · ${MAPS.date}</b> <span class="muted">(${g.pr.list.length} زيارة${g.pr.prev?' · معاينة من الخطة الشهرية':''})</span><table>${g.rt.map((x,k)=>`<tr><td><span style="display:inline-block;min-width:24px;text-align:center;border-radius:50%;color:#fff;background:${g.col}">${k+1}</span></td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span></td></tr>`).join('')}</table>${g.nr.length?`<p class="muted" style="color:var(--r)">${g.nr.length} من غير لوكيشن: ${g.nr.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`).join('');
+  else if(!rr&&adm) $('#mp_route').innerHTML=MAPS.dsel?'<div class="card muted">مفيش خطة زيارات للتاريخ ده لأي مندوب.</div>':'<div class="card muted">اختار مندوب أو غيّر التاريخ عشان يظهر خط سير اليوم بترتيب العملاء على الخريطة.</div>'; else
   $('#mp_route').innerHTML=rr?`<div class="card"><b>🧭 خط سير ${esc(uname(rr))} · ${MAPS.date}</b>${plan?` <span class="muted">(${adm?(plan.list||[]).length+' زيارة':'فاضل '+(route.length+noRoute.length)+' زيارة'}${plan.sent?' · اتبعتت لخط السير':''}${prevPlan?' · معاينة من الخطة الشهرية، لسه متثبتتش':''})</span>`:''}
     ${ord.length?`<table>${ord.map((x,k)=>`<tr><td><span style="display:inline-block;min-width:24px;text-align:center;border-radius:50%;color:#fff;background:${adm?'#14213D':MCOL[x.ck||'u']}">${k+1}</span></td><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.area||'')} ${esc(x.phone||'')}</span>${(()=>{const cc=S.custs.get(x.cid)||{}; return (cc.kind||cc.spec)?`<br><span class="muted">🏪 ${esc(cc.kind||'—')} · 🔧 ${esc(cc.spec||'—')}</span>`:'';})()}</td><td><a class="l s" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}">🧭 وصّلني</a>${x.phone?` <a class="l s" style="text-decoration:none" href="tel:${esc(x.phone)}">☎️</a>`:''}${x.cid?` <button class="l s" data-st="${x.cid}">📚 مذاكرة</button> <button class="o s" data-vr2="${x.cid}">📝 زيارة</button>`:''}</td></tr>`).join('')}</table>`:(!adm&&plan&&(plan.list||[]).length?'<p style="font-weight:700;color:#1E8E5A">🎉 خلصت كل زيارات اليوم! شوف تاب ✅ تم زيارتهم.</p>':'<p class="muted">مفيش زيارات على الخريطة لليوم ده. دوس على عميل في الخريطة واختار "➕ لخط السير"، أو ولّد الخطة من خطة الزيارات.</p>')}
     ${noRoute.length?`<p class="muted" style="color:var(--r)">${noRoute.length} عميل في الخطة من غير لوكيشن: ${noRoute.slice(0,6).map(x=>esc(x.name)).join('، ')}</p>`:''}</div>`:'';
