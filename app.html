@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="103">
+<meta name="build" content="104">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=103; let updSeen=0, updLast=0;
+const BUILD=104; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2475,7 +2475,7 @@ function startChatData(){
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
     document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat();
     let lastGl=0; const glPing=()=>{ if(document.visibilityState!=='visible'||!navigator.geolocation||Date.now()-lastGl<55000) return; lastGl=Date.now();
-      navigator.geolocation.getCurrentPosition(p=>{ setDoc(doc(db,'chatReads',ME),{gl:{la:+p.coords.latitude.toFixed(6),ln:+p.coords.longitude.toFixed(6),ac:Math.round(p.coords.accuracy||0),ts:Date.now()}},{merge:true}).catch(()=>{}); },e=>{ lastGl=Date.now()-40000; setDoc(doc(db,'chatReads',ME),{gle:{c:e.code||0,ts:Date.now()}},{merge:true}).catch(()=>{}); },{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
+      navigator.geolocation.getCurrentPosition(p=>{ const la=+p.coords.latitude.toFixed(6), ln=+p.coords.longitude.toFixed(6), ac=Math.round(p.coords.accuracy||0); setDoc(doc(db,'chatReads',ME),{gl:{la,ln,ac,ts:Date.now()}},{merge:true}).catch(()=>{}); trailPt(la,ln,ac); },e=>{ lastGl=Date.now()-40000; setDoc(doc(db,'chatReads',ME),{gle:{c:e.code||0,ts:Date.now()}},{merge:true}).catch(()=>{}); },{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
     setInterval(glPing,30000); document.addEventListener('visibilitychange',glPing); window.addEventListener('focus',glPing); setTimeout(glPing,1500); window.__glPing=glPing; }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
@@ -3335,7 +3335,7 @@ function mpSide(c,ll,k,l,rr,AR){
   box.querySelector('[data-mr]').onclick=()=>{ const r=rr||c.rep||AR.get(plNorm(c.area||''))||''; addToRoute(c.id,r,MAPS.date).then(()=>vMap()); };
   if(window.innerWidth<760) box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-let EM={t:null,obj:null,mk:{},sel:'',fit:true};
+let EM={t:null,t2:null,obj:null,mk:{},sel:'',fit:true,date:'',tl:[]};
 async function vEmap(){
   const ago=ts=>{ const m=Math.round((Date.now()-ts)/60000); return m<1?'الآن':m<60?'من '+m+' د':m<1440?'من '+Math.round(m/60)+' س':'من '+Math.round(m/1440)+' يوم'; };
   const posOf=e=>{ let b=null; const g=(S.rd||{})[e]?.gl; if(g&&g.la) b={la:g.la,ln:g.ln,ts:g.ts,ac:g.ac,src:'التطبيق'};
@@ -3358,12 +3358,33 @@ async function vEmap(){
       if(EM.mk[r.u.id]){ EM.mk[r.u.id].setLatLng([r.p.la,r.p.ln]).setIcon(ic).setPopupContent(tip); } else { EM.mk[r.u.id]=L.marker([r.p.la,r.p.ln],{icon:ic}).addTo(map).bindPopup(tip); }
       pts.push([r.p.la,r.p.ln]); }
     if(EM.fit&&pts.length){ EM.fit=false; try{ map.fitBounds(pts,{padding:[40,40],maxZoom:14}); }catch(e){} }
-    document.querySelectorAll('[data-em]').forEach(d=>d.onclick=()=>{ const m=EM.mk[d.dataset.em]; if(m){ map.setView(m.getLatLng(),15); m.openPopup(); } else toast('مفيش موقع للموظف ده'); });
+    document.querySelectorAll('[data-em]').forEach(d=>d.onclick=()=>{ EM.sel=d.dataset.em; const m=EM.mk[EM.sel]; if(m&&(EM.date||today())===today()){ map.setView(m.getLatLng(),15); m.openPopup(); } emTrail(true); });
+    if(EM.sel) emTrail(false);
   };
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🛰️ خريطة الموظفين (لايف)</b><span class="muted" id="em_cnt"></span></div>
+    <div class="row" style="margin:4px 0"><label style="margin:0">📅 تاريخ حركة الموظف</label><input type="date" id="em_date" value="${EM.date||today()}" style="width:auto"><span class="muted" id="em_hint">اختار موظف من القايمة عشان يظهر مساره</span></div>
+    <div id="em_info" class="card" style="display:none;margin:6px 0"></div>
     <div class="muted" style="margin:4px 0">الموقع بيتحدث كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#d97706">●</span> أقل من 15 د · <span style="color:#9AA0A6">●</span> أقدم</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><div id="em_box" style="flex:3;min-width:280px;height:62vh;border-radius:10px;overflow:hidden"></div><div id="em_list" style="flex:1;min-width:200px;max-height:62vh;overflow:auto"></div></div></div>`;
-  EM.obj=null; EM.fit=true; await draw(); clearInterval(EM.t); EM.t=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t); return; } draw(); },10000);
+  const emTrail=async(fit)=>{ const u=EM.sel; if(!u||!EM.obj) return; const date=EM.date||today(), info=$('#em_info'); if(!info) return;
+    const key=u+'|'+date; if(!fit&&EM.tk===key&&date!==today()) return;
+    let pts=[]; try{ const sn=await getDoc(doc(db,'trail',u+'_'+date)); pts=((sn.exists()&&sn.data().pts)||[]).slice().sort((x,y)=>x.t-y.t); }catch(e){}
+    EM.tk=key; if(EM.tl){ try{EM.tl.forEach(l=>EM.obj.removeLayer(l))}catch(e){} } EM.tl=[];
+    let km=0; for(let i=1;i<pts.length;i++){ const d=distM(pts[i-1].a,pts[i-1].o,pts[i].a,pts[i].o), dt=(pts[i].t-pts[i-1].t)/1000; if(d<=dt*45+200) km+=d; }
+    const a=S.att.get(u+'_'+date), ci=a?.ci?.ts, co=a?.co?.ts; EM.ci=ci; EM.co=co; EM.date2=date;
+    if(pts.length){ const ll=pts.map(x=>[x.a,x.o]); EM.tl.push(L.polyline(ll,{color:'#2563eb',weight:5,opacity:.85}).addTo(EM.obj));
+      EM.tl.push(L.circleMarker(ll[0],{radius:8,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).addTo(EM.obj).bindTooltip('بداية '+new Date(pts[0].t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})));
+      if(pts.length>1) EM.tl.push(L.circleMarker(ll[ll.length-1],{radius:8,color:'#fff',weight:2,fillColor:'#C0392B',fillOpacity:1}).addTo(EM.obj).bindTooltip('آخر نقطة '+new Date(pts[pts.length-1].t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})));
+      if(fit){ try{ EM.obj.fitBounds(ll,{padding:[40,40],maxZoom:16}); }catch(e){} } }
+    const tm=ts=>new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    info.style.display='block'; info.innerHTML=`<b>${esc(uname(u))}</b> · ${esc(date)}<br>${ci?`سجّل حضور الساعة <b>${tm(ci)}</b>${co?` · انصراف <b>${tm(co)}</b>`:''}`:'<span class="muted">مفيش حضور مسجل في اليوم ده</span>'}
+      <div class="kpis" style="margin-top:6px"><div class="kpi"><span>⏱ المدة</span><b class="num" id="em_tm">—</b></div><div class="kpi"><span>🛣️ المسافة</span><b class="num">${(km/1000).toFixed(1)} كم</b></div><div class="kpi"><span>📍 نقاط المسار</span><b>${pts.length}</b></div></div>
+      ${pts.length?'':'<div class="muted">مفيش مسار متسجل لليوم ده (المسار بيتسجل من النسخة 104 وطول ما الموظف حاضر والتطبيق مفتوح).</div>'}`;
+    emTick(); };
+  const emTick=()=>{ const e=$('#em_tm'); if(!e){ return; } if(!EM.ci){ e.textContent='—'; return; } const end=EM.co||(EM.date2===today()?Date.now():EM.ci); const s=Math.max(0,Math.floor((end-EM.ci)/1000)); e.textContent=String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+  { const dt=$('#em_date'); if(dt) dt.onchange=()=>{ EM.date=dt.value||today(); EM.tk=''; if(EM.sel) emTrail(true); }; }
+  clearInterval(EM.t2); EM.t2=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t2); return; } emTick(); },1000);
+  EM.obj=null; EM.fit=true; await draw(); clearInterval(EM.t); EM.t=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t); return; } draw(); if(EM.sel&&(EM.date||today())===today()) emTrail(false); },15000);
 }
 async function vMap(){
   plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
@@ -4645,6 +4666,11 @@ async function planDay(id){
   window._mRefresh=draw; draw();
 }
 const VISIT_M=100;
+let TR_LAST=null;
+function trailPt(la,ln,ac){ try{ const d=today(), a=S.att.get(ME+'_'+d); if(!a||!a.ci||a.co||ac>150) return;
+  const now=Date.now(); if(TR_LAST&&TR_LAST.d===d){ const mv=distM(TR_LAST.la,TR_LAST.ln,la,ln); if(mv<30&&now-TR_LAST.t<300000) return; }
+  TR_LAST={la,ln,t:now,d};
+  setDoc(doc(db,'trail',ME+'_'+d),{by:ME,date:d,pts:arrayUnion({a:la,o:ln,t:now,c:ac})},{merge:true}).catch(()=>{}); }catch(e){} }
 function distM(a,b,c,d){ const R=6371000,t=x=>x*Math.PI/180,dl=t(c-a),dg=t(d-b),h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function getPosV(){ return new Promise((ok,no)=>{ if(!navigator.geolocation) return no({message:'الموبايل مش بيدعم اللوكيشن'}); navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>no({message:e.code===1?'اسمح للتطبيق بالوصول للوكيشن':'مش قادر أحدد لوكيشنك، جرّب تاني'}),{enableHighAccuracy:true,timeout:20000,maximumAge:0}); }); }
 function vHist(c){ const L=[...(c.vlog||[])].reverse(); if(!L.length) return ''; const nm=r=>((VRES.find(x=>x[0]===r)||[])[1]||'');
