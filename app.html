@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="86">
+<meta name="build" content="87">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=86; let updSeen=0, updLast=0;
+const BUILD=87; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1652,6 +1652,7 @@ function vMe(){
        ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>`}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
   ${tgtBox(ME,t.slice(0,7),'تارجتي')}
+  ${isA()?'':promoCoach(ME)}
   ${coachCard(ME)}
   ${isA()?'':expReqCard()}
   <div class="kpis">
@@ -3663,6 +3664,37 @@ async function mergeCusts(ids){ const keep=S.custs.get(ids[0]), others=ids.slice
 
 /* ---------- target coach (rule-based, no external AI) ---------- */
 let COACH_MSG={};
+function custBuys(cid){ const IT={}, cats=new Set(), brs=new Set(); let last=''; for(const o of S.orders.values()){ if(o.customerId!==cid||!liveInv(o)) continue; const d=dayKey(o.createdAt||0); if(d>last) last=d; for(const l of o.lines||[]){ const x=IT[l.itemId]=IT[l.itemId]||{id:l.itemId,name:l.name,q:0}; x.q+=+l.qty||0; const i=S.items.get(l.itemId); if(i){ if(i.cat) cats.add(i.cat); if(i.brand) brs.add(i.brand); } } }
+  return {IT,cats,brs,last,top:Object.values(IT).sort((a,b)=>b.q-a.q)}; }
+function promoHitsCust(p,B){ if(p.scope==='item') return !!B.IT[p.key]; if(p.scope==='cat') return B.cats.has(p.key); return B.brs.has(p.key); }
+function promoCoach(e){
+  const t=today(), month=t.slice(0,7), PE=promoEarn(e,month), act=promoAll().filter(p=>promoOn(p)&&promoFor(p,e)&&promoLeft(p)>0);
+  if(!act.length&&!PE.rows.length) return '';
+  const dim=new Date(+t.slice(0,4),+t.slice(5,7),0).getDate(), left=Math.max(1,dim-(+t.slice(8,10))+1);
+  const soldBy={}; PE.rows.forEach(r=>soldBy[r.p.id]=r);
+  const tg=PE.targets.filter(x=>promoOn(x.p)&&!x.hit); const near=tg.sort((a,b)=>(b.q/(+b.p.tQty||1))-(a.q/(+a.p.tQty||1)))[0];
+  const hitN=PE.targets.filter(x=>x.mine).length;
+  // my customers
+  let mine=[...S.custs.values()].filter(c=>c.rep===e); if(!mine.length){ const pl=S.plans.get(e+'_'+t); mine=(pl?.list||[]).map(x=>S.custs.get(x.cid)).filter(Boolean); }
+  const rows=mine.map(c=>{ const B=custBuys(c.id); const ps=act.filter(p=>promoHitsCust(p,B)); const dd=B.last?dayDiff(B.last,t):9999; return {c,B,ps,dd}; });
+  // customers to pitch for the nearest target
+  let pitch=[], need=0; if(near){ need=Math.max(0,(+near.p.tQty||0)-near.q); pitch=rows.filter(r=>promoHitsCust(near.p,r.B)).sort((a,b)=>b.B.top.length-a.B.top.length||a.dd-b.dd).slice(0,4); }
+  const msg=near?(need<=Math.ceil((+near.p.tQty||1)*0.25)?`🔥 قربت جداً! فاضل ${need} قطعة وتاخد مكافأة ${money(near.p.tBonus)}`:`💪 كمّل! فاضل ${need} قطعة على مكافأة ${money(near.p.tBonus)}`):(hitN?`🎉 حققت ${hitN} مكافأة الشهر ده، كمّل على باقي العروض`:(act.length?'🚀 فيه عروض شغالة، كل بيعة عليها بتزوّد دخلك':'👏 شغل حلو'));
+  const plan=near?`<p style="margin:4px 0"><b>📋 خطتك:</b> محتاج ${need} قطعة من «${esc(near.p.name||promoScopeTxt(near.p))}» ${left>1?`يعني حوالي ${Math.ceil(need/left*10)/10} قطعة في اليوم لحد آخر الشهر (${left} يوم)`:'النهارده آخر يوم'}.${pitch.length?' ابدأ بالعملاء دول لأنهم بيشتروا من النوع ده:':''}</p>${pitch.length?pitch.map(r=>`<div class="row" style="margin:2px 0"><span class="grow">👤 ${esc(r.c.name)} <span class="muted">${r.B.last?'آخر شراء '+esc(r.B.last):''}</span></span><button class="l s" onclick="studyCust('${r.c.id}')">📚 مذاكرة</button></div>`).join(''):''}`:'';
+  const prow=act.slice(0,6).map(p=>{ const r=soldBy[p.id], tt=PE.targets.find(x=>x.p.id===p.id); return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${promoOfferTxt(p)} · ${esc(promoIncTxt(p))}</span></td><td class="num">${r?r.q:0}</td><td class="num" style="color:var(--t)">${r?money(r.inc):'0'}</td></tr>${tt&&!tt.hit?`<tr><td colspan="3">${targetBar(tt)}</td></tr>`:tt?`<tr><td colspan="3" style="color:var(--t)">✅ حققت تارجت ${esc(p.name||promoScopeTxt(p))}، المكافأة ${money(p.tBonus)}</td></tr>`:''}`; }).join('');
+  // customers to study
+  const study=rows.filter(r=>r.dd>=14).sort((a,b)=>(b.ps.length-a.ps.length)||(a.dd-b.dd)).slice(0,6);
+  const srow=r=>{ const tp=r.B.top.slice(0,2).map(x=>esc(x.name)).join('، '); return `<div style="border-bottom:1px solid #eee;padding:5px 0"><div class="row"><b class="grow">${esc(r.c.name)}</b><span class="muted">${r.c.kind?esc(r.c.kind):''}${r.c.spec?' · '+esc(r.c.spec):''}</span></div>
+    <div class="muted">${r.B.last?`آخر شراء من ${r.dd} يوم`:'لسه ماشتراش'}${tp?` · بيشتري: ${tp}`:''}</div>
+    ${r.ps.length?`<div>🔥 رشّح له: ${r.ps.slice(0,2).map(p=>`<b>${esc(p.name||promoScopeTxt(p))}</b> (${promoOfferTxt(p)})`).join('، ')}</div>`:''}
+    <div class="row" style="margin-top:3px"><button class="l s" onclick="studyCust('${r.c.id}')">📚 مذاكرة</button><button class="o s" onclick="visitRec('${r.c.id}')">📝 زيارة</button></div></div>`; };
+  return `<div class="card" style="border:2px solid #C9A227"><b>🔥 العروض وخطتي</b>
+   <p style="margin:6px 0;font-weight:700">${msg}</p>
+   ${PE.tot>0.009?`<p style="margin:2px 0">💰 حوافز العروض الشهر ده: <b class="num" style="color:var(--t)">${money(PE.tot)}</b></p>`:''}
+   ${prow?`<table><tr><th>العرض</th><th>بعت</th><th>حافزك</th></tr>${prow}</table>`:''}
+   ${plan}
+   ${study.length?`<p style="margin:8px 0 2px"><b>👥 عملاءك للمذاكرة والرجوع ليهم</b></p>${study.map(srow).join('')}`:''}</div>`;
+}
 function coachCard(e){
   const t=today(), month=t.slice(0,7), u=S.users.get(e)||{}, ts=+u.tSales||0, tc=+u.tColl||0;
   const r=commRow(e,month), gotS=r.sales-r.ret, gotC=r.I.coll, y=+t.slice(0,4), mo=+t.slice(5,7), dim=new Date(y,mo,0).getDate(), left=Math.max(1,dim-(+t.slice(8,10))+1);
