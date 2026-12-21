@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="58">
+<meta name="build" content="59">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=58; let updSeen=0, updLast=0;
+const BUILD=59; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -303,16 +303,19 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'loans'),orderBy('ts','desc'),limit(1000)):query(collection(db,'loans'),where('u','==',ME)),mapL('loans','loans'),err));
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
+  S.nts=new Map(); S.ntSent=new Map(); unsubs.push(onSnapshot(query(collection(db,'notifs'),where('to','==',ME)),mapL('notifs','nts'),()=>{}));
+  if(isA()) unsubs.push(onSnapshot(query(collection(db,'notifs'),where('k','==','msg')),mapL('notifs','ntSent'),()=>{}));
+  setTimeout(ntPrune,25000);
   if(!isA()){ S.cexpMine=new Map(); unsubs.push(onSnapshot(query(collection(db,'cexp'),where('by','==',ME)),mapL('cexp','cexpMine'),()=>{})); }
   if(isA()){ S.cexp=new Map(); S.csch=new Map(); unsubs.push(onSnapshot(collection(db,'cexp'),mapL('cexp','cexp'),()=>{})); unsubs.push(onSnapshot(collection(db,'csch'),mapL('csch','csch'),()=>{})); }
   unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>S.cnt[d.id]=+d.data().n||0);refresh('cnt')},()=>{}));
   setTimeout(promoNotify,8000); pushInit(); locGuard();
-  startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(pushDaily,12000); setInterval(pushDaily,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
+  startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(pushDaily,12000); setInterval(cdTick,1000); setInterval(pushDaily,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
 let rT=null;
-function refresh(){ clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
+function refresh(){ clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ ntBadge(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
 
 /* ---------------- helpers: money ---------------- */
 const paidOf=o=>(o.pays||[]).filter(p=>p.chq?.st!=='bounced').reduce((a,p)=>a+(+p.a||0),0);
@@ -343,9 +346,9 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={home:'🏠 الرئيسية',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
 function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
@@ -363,7 +366,7 @@ const sideMob=()=>window.matchMedia('(max-width:900px)').matches;
 function sideToggle(){ const app=$('#app');
   if(sideMob()){ const o=app.classList.toggle('sopen'); if(o){ const a=document.querySelector('#nav a.on'); if(a) a.scrollIntoView({block:'nearest'}); } }
   else { const off=app.classList.toggle('nos'); try{ localStorage.setItem('sideOff',off?'1':''); }catch(e){} } }
-const navA=k=>{ const l=TL[k], i=l.indexOf(' '); return `<a href="#${k}"><span class="ic">${l.slice(0,i)}</span><span class="tx">${l.slice(i+1)}</span>${k==='chat'?'<span class="bdg" style="display:none"></span>':''}</a>`; };
+const navA=k=>{ const l=TL[k], i=l.indexOf(' '); return `<a href="#${k}"><span class="ic">${l.slice(0,i)}</span><span class="tx">${l.slice(i+1)}</span>${k==='chat'||k==='nt'?'<span class="bdg" style="display:none"></span>':''}</a>`; };
 /* rebuilt only when the visible pages change, so the menu keeps its scroll position */
 function drawNav(){
   const vt=visTabs().map(t=>t[0]), sig=vt.join(','), nav=$('#nav'), bb=$('#bbar'); if(!nav) return;
@@ -380,7 +383,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -1054,6 +1057,56 @@ async function pushDaily(){
     log('إشعارات تذكير يومية','',n+' إشعار');
   }catch(e){ console.warn('pushDaily',e); }
 }
+
+/* ---------- countdown for promos ---------- */
+function cdFmt(ms){ if(ms<=0) return 'خلص'; const t=Math.floor(ms/1000), d=Math.floor(t/86400), h=Math.floor(t%86400/3600), m=Math.floor(t%3600/60), sc=t%60, p=n=>String(n).padStart(2,'0'); return (d?d+' يوم ':'')+p(h)+':'+p(m)+':'+p(sc); }
+function cdSpan(p){ if(!p||p.on===false) return ''; const now=Date.now(), st=p.from?new Date(p.from+'T00:00:00').getTime():0, en=p.to?new Date(p.to+'T23:59:59').getTime():0;
+  const mk=(ts,pre)=>`<span class="pill cdw" data-cd="${ts}" data-pre="${pre}" style="font-variant-numeric:tabular-nums">⏳ ${pre}${cdFmt(ts-now)}</span>`;
+  if(st>now) return mk(st,'يبدأ بعد '); if(en>now) return mk(en,'ينتهي بعد '); return ''; }
+function cdTick(){ const now=Date.now(); document.querySelectorAll('[data-cd]').forEach(e=>{ const ts=+e.dataset.cd, left=ts-now; e.textContent='⏳ '+e.dataset.pre+cdFmt(left); e.style.background=left<864e5?'#FDE2E1':left<3*864e5?'#FFF3CD':'#E6F6F3'; }); }
+/* ---------- notifications inbox + manager sender ---------- */
+let ntTab='in', ntSel=new Set();
+function ntUnread(){ return [...(S.nts?.values()||[])].filter(x=>!x.r).length; }
+function ntBadge(){ const n=ntUnread(); document.querySelectorAll('a[href="#nt"] .bdg').forEach(b=>{ b.textContent=n||''; b.style.display=n?'':'none'; }); const b=$('#pb'); if(b){ const t=b.textContent.replace(/\d+$/,''); b.textContent=t+(n||''); } }
+async function ntPrune(){ try{ const lim=Date.now()-30*864e5; for(const x of [...S.nts.values()]) if((x.ts||0)<lim) await deleteDoc(doc(db,'notifs',x.id)).catch(()=>{}); }catch(e){} }
+const NTI={task:'✅',order:'🧾',req:'📝',dues:'📅',msg:'📣'};
+function vNt(){
+  const all=[...(S.nts||new Map()).values()].sort((a,b)=>(b.ts||0)-(a.ts||0)), un=all.filter(x=>!x.r).length;
+  if(!isA()&&ntTab!=='in') ntTab='in';
+  const when=ts=>new Date(ts||0).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  let body='';
+  if(ntTab==='in'){
+    body=`<div class="card"><div class="row"><b class="grow">إشعاراتي (${all.length})</b>${un?'<button class="l s" id="ntAll">✔️ علّم الكل مقروء</button>':''}</div>
+      ${all.length?all.slice(0,150).map(x=>`<div class="row" data-nt="${x.id}" style="cursor:pointer;padding:8px 4px;border-bottom:1px solid var(--line);${x.r?'':'background:#FFF9EC'}"><span style="font-size:20px">${NTI[x.k]||'🔔'}</span><div class="grow"><b>${esc(x.t||'')}</b>${x.r?'':' <span class="pill" style="background:#FDE2E1">جديد</span>'}<div class="muted" style="white-space:pre-wrap">${esc(x.b||'')}</div><div class="muted" style="font-size:11px">${when(x.ts)}${x.by?' · من '+esc(uname(x.by)):''}</div></div></div>`).join(''):'<p class="muted center">مفيش إشعارات لسه. الإشعارات بتتحفظ هنا 30 يوم.</p>'}</div>`;
+  } else if(ntTab==='send'){
+    const us=[...S.users.values()].filter(u=>u.active!==false&&u.id!==ME).sort((a,b)=>a.name.localeCompare(b.name));
+    body=`<div class="card"><b>📣 ابعت إشعار</b><p class="muted">بيوصل على موبايل أو جهاز الموظف وبيتسجل في صفحة إشعاراته.</p>
+      <div class="chips"><span class="chip" id="nsAll">الكل</span><span class="chip" id="nsReps">كل المناديب</span><span class="chip" id="nsNone">مسح</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">${us.map(u=>`<label class="chip ${ntSel.has(u.id)?'on':''}" style="cursor:pointer"><input type="checkbox" data-ns="${esc(u.id)}" ${ntSel.has(u.id)?'checked':''} style="display:none">${esc(u.name)}</label>`).join('')}</div>
+      <label>العنوان</label><input id="ns_t" maxlength="90" placeholder="مثلًا: تنبيه مهم"><label>الرسالة</label><textarea id="ns_b" rows="3" maxlength="400"></textarea>
+      <button class="o" id="ns_s" style="margin-top:8px">📣 ابعت لـ <span id="ns_n">${ntSel.size}</span> موظف</button></div>`;
+  } else {
+    const L=[...(S.ntSent||new Map()).values()].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,80);
+    body=`<div class="card"><b>📜 اللي اتبعت</b>${L.length?`<table><tr><th>الوقت</th><th>إلى</th><th>الرسالة</th><th>اتقرأ؟</th></tr>${L.map(x=>`<tr><td class="muted">${when(x.ts)}</td><td>${esc(uname(x.to))}</td><td><b>${esc(x.t||'')}</b><br><span class="muted">${esc(x.b||'')}</span></td><td>${x.r?'✅':'⏳'}</td></tr>`).join('')}</table>`:'<p class="muted center">لسه ما بعتّش حاجة.</p>'}</div>`;
+  }
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🔔 الإشعارات</b></div>${isA()?`<div class="chips">${[['in',`📥 إشعاراتي${un?' ('+un+')':''}`],['send','📣 ابعت إشعار'],['log','📜 اللي اتبعت']].map(([k,l])=>`<span class="chip ${ntTab===k?'on':''}" data-ntt="${k}">${l}</span>`).join('')}</div>`:''}</div>${body}`;
+  document.querySelectorAll('[data-ntt]').forEach(c=>c.onclick=()=>{ ntTab=c.dataset.ntt; vNt(); });
+  if($('#ntAll')) $('#ntAll').onclick=async()=>{ for(const x of all.filter(x=>!x.r)){ x.r=1; updateDoc(doc(db,'notifs',x.id),{r:1}).catch(()=>{}); } vNt(); ntBadge(); };
+  document.querySelectorAll('[data-nt]').forEach(r=>r.onclick=()=>{ const x=(S.nts||new Map()).get(r.dataset.nt); if(!x) return; if(!x.r){ x.r=1; updateDoc(doc(db,'notifs',x.id),{r:1}).catch(()=>{}); ntBadge(); }
+    if(x.k==='msg') return openM(`<div class="row"><b class="grow">${esc(x.t||'')}</b><button class="l s" onclick="closeM()">✕</button></div><p style="white-space:pre-wrap">${esc(x.b||'')}</p><p class="muted">من ${esc(uname(x.by))} · ${when(x.ts)}</p>`);
+    pushOpen({k:x.k,i:x.i,s:x.s,u:x.u}); });
+  if(ntTab==='send'){
+    const cnt=()=>{ $('#ns_n').textContent=ntSel.size; };
+    document.querySelectorAll('[data-ns]').forEach(c=>c.onchange=()=>{ c.checked?ntSel.add(c.dataset.ns):ntSel.delete(c.dataset.ns); c.parentElement.classList.toggle('on',c.checked); cnt(); });
+    const setSel=f=>{ ntSel=new Set([...S.users.values()].filter(u=>u.active!==false&&u.id!==ME&&f(u)).map(u=>u.id)); const t=$('#ns_t').value, b=$('#ns_b').value; vNt(); $('#ns_t').value=t; $('#ns_b').value=b; };
+    $('#nsAll').onclick=()=>setSel(()=>true); $('#nsReps').onclick=()=>setSel(u=>u.role==='rep'); $('#nsNone').onclick=()=>setSel(()=>false);
+    $('#ns_s').onclick=async()=>{ const t=$('#ns_t').value.trim(), b=$('#ns_b').value.trim(); if(!ntSel.size) return toast('اختار موظف واحد على الأقل'); if(!t&&!b) return toast('اكتب عنوان أو رسالة');
+      const to=[...ntSel]; const r=await pushTo(to,{t:t||'📣 رسالة من الإدارة',b,g:'adm'+Date.now(),u:'nt',k:'msg',f:1,ttl:86400});
+      log('إشعار من المدير',t,to.map(uname).join('، ')); toast(r&&r.sent?'✅ اتبعت لـ '+r.sent+' جهاز واتسجل عند '+to.length+' موظف':'اتسجل عند الموظفين، بس مفيش جهاز عليه إشعارات وقت الإرسال',6000);
+      ntSel=new Set(); ntTab='log'; vNt(); };
+  }
+}
+
 function colRemind(){
   if(!P||!ME) return; const L=duesFor(ME); if(!L.length) return;
   const k='colNote_'+ME+'_'+today(); if(localStorage.getItem(k)) return; localStorage.setItem(k,'1');
@@ -3071,7 +3124,7 @@ function vPromos(){
   const all=promoAll(), act=all.filter(p=>promoOn(p)), mine=act.filter(p=>promoFor(p,ME)); const list=isA()?(prTab==='all'?all:act):mine;
   const stateTxt=p=>p.on===false?'<span class="pill" style="background:#eee">موقوف</span>':p.from&&today()<p.from?'<span class="pill" style="background:#FFF3CD">لسه مبدأش</span>':p.to&&today()>p.to?'<span class="pill" style="background:#eee">خلص</span>':promoLeft(p)<=0?'<span class="pill" style="background:#FDE2E1">الكمية خلصت</span>':'<span class="pill" style="background:#E6F6F3">شغال</span>';
   const row=p=>{ const i=p.scope==='item'?S.items.get(p.key):null, left=promoLeft(p);
-    return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${esc(promoScopeTxt(p))}</span></td><td>${esc(p.from||'—')}<br>${esc(p.to||'مفتوح')}</td>
+    return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${esc(promoScopeTxt(p))}</span></td><td>${esc(p.from||'—')}<br>${esc(p.to||'مفتوح')}${cdSpan(p)?'<br>'+cdSpan(p):''}</td>
      <td>${left===Infinity?(i?'المخزن: '+Math.max(0,avOf(i)):'—'):`<b>${left}</b> من ${p.maxQty}`}</td><td class="num">${i?money(tierPrice(i)):'—'}</td><td class="num"><b style="color:var(--o)">${promoOfferTxt(p)}</b></td><td>${esc(promoIncTxt(p))}</td>
      <td>${isA()?`${stateTxt(p)}<br><span class="muted">${(p.who||[]).length?p.who.map(uname).map(esc).join('، '):'كل البياعين'}</span>`:(i&&can('admin','sales','rep')?`<button class="o s" data-pradd="${esc(i.id)}">➕ ضيفه لطلب</button>`:'')}</td>
      ${isA()?`<td><button class="l s" data-pred="${p.id}">✏️</button></td>`:''}</tr>`; };
@@ -3131,7 +3184,7 @@ function promoForm(id){
   }; draw();
 }
 function promoStrip(){ const l=promoAll().filter(p=>promoOn(p)&&promoFor(p,draft?.rep||ME)&&promoLeft(p)>0); if(!l.length) return '';
-  return `<div class="card" style="border:2px solid var(--o)"><b>🔥 عروض شغالة (دوس للإضافة)</b><div class="chips">${l.map(p=>`<span class="chip" data-pst="${p.id}">${esc(p.name||promoScopeTxt(p))} · <b>${promoOfferTxt(p)}</b>${promoLeft(p)!==Infinity?` · باقي ${promoLeft(p)}`:''}${promoIncTxt(p)!=='—'?` · 🎁 ${esc(promoIncTxt(p))}`:''}</span>`).join('')}</div></div>`; }
+  return `<div class="card" style="border:2px solid var(--o)"><b>🔥 عروض شغالة (دوس للإضافة)</b><div class="chips">${l.map(p=>`<span class="chip" data-pst="${p.id}">${esc(p.name||promoScopeTxt(p))} · <b>${promoOfferTxt(p)}</b>${promoLeft(p)!==Infinity?` · باقي ${promoLeft(p)}`:''}${cdSpan(p)?' · '+cdSpan(p):''}${promoIncTxt(p)!=='—'?` · 🎁 ${esc(promoIncTxt(p))}`:''}</span>`).join('')}</div></div>`; }
 function bindPromoStrip(){ document.querySelectorAll('[data-pst]').forEach(c=>c.onclick=()=>{ const p=(S.cfg.promos?.m||{})[c.dataset.pst]; if(!p) return;
   if(p.scope==='item'){ addLine(p.key); toast('اتضاف بسعر العرض'); } else { catF.cat=p.scope==='cat'?p.key:''; catF.brand=p.scope==='brand'?p.key:''; catF.q=''; catalog(); } }); }
 
@@ -3650,6 +3703,7 @@ async function pushTo(emails,n){
   try{
     const c=pushCfg(); if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off'};
     const to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self)).filter(e=>!(n.k==='chat'&&Date.now()-(+(S.rd?.[e]?.pr)||0)<100000));
+    if(!n.noStore&&!['chat','call','test'].includes(n.k)) for(const e of to) addDoc(collection(db,'notifs'),{to:e,t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,400),u:n.u||'',i:n.i||'',s:n.s||'',k:n.k||'',by:ME,ts:Date.now(),r:0}).catch(()=>{});
     const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?1:0,ts:Date.now()}));
     const list=[], meta=[];
     for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
@@ -3680,7 +3734,7 @@ function drawPushBar(){
   if($('#pbIn')) $('#pbIn').onclick=pushInstall; if($('#pbBk')) $('#pbBk').onclick=()=>backupNow(false);
   if($('#pbUp')) $('#pbUp').onclick=()=>location.replace(location.pathname+'?v='+updSeen+'_'+Date.now()%100000+location.hash);
   if($('#pbX')) $('#pbX').onclick=()=>{ if(updSeen){ updSeen=0; return drawPushBar(); } localStorage.setItem('pushSnooze',String(Date.now()+3*864e5)); drawPushBar(); };
-  const b=$('#pb'); if(b) b.textContent=st==='on'?'🔔':'🔕';
+  const b=$('#pb'); if(b) b.textContent=(st==='on'?'🔔':'🔕')+(ntUnread()||'');
 }
 function pushToastState(r){ toast(r==='on'?'✅ الإشعارات اتفعلت على الجهاز ده':r==='denied'?'المتصفح رافض الإشعارات. اسمح بيها من إعدادات الموقع (علامة القفل جنب اللينك)':r==='nokey'?'الإشعارات لسه بتتجهز. جرب تاني بعد دقيقة':r==='no'?'المتصفح ده مش بيدعم الإشعارات':r==='default'?'لازم توافق على الإشعارات من المتصفح':String(r).startsWith('err')?'مقدرتش أفعّل الإشعارات: '+String(r).slice(4):'',6000); }
 async function pushInstall(){ if(!pushDefer) return; try{ pushDefer.prompt(); await pushDefer.userChoice; }catch(e){} pushDefer=null; drawPushBar(); }
