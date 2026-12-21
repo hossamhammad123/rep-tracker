@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="94">
+<meta name="build" content="95">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=94; let updSeen=0, updLast=0;
+const BUILD=95; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3325,13 +3325,29 @@ async function vMap(){
   if(!adm) MAPS.rep=ME; else if(!MAPS.rep&&P.role!=='rep') MAPS.rep=MAPS.rep||'';
   MAPS.date=MAPS.date||t; if(!adm&&MAPS.onlyInit===undefined){ MAPS.onlyInit=1; MAPS.only=true; }
   const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
-  const areas=areaList(MAPS.gov||'');
+  let sched=null;
+  if(MAPS.dsel){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
+    for(const r of (MAPS.rep?[MAPS.rep]:planRepUsers().map(u=>u.id))){ const pl=planOf(r,MAPS.date);
+      if(pl) (pl.list||[]).forEach(x=>x.cid&&sched.add(x.cid));
+      else { try{ (buildPlan(r,yy,mm-1).rows||[]).filter(g=>g.day===dd).forEach(g=>g.cus.forEach(c=>c.cid&&sched.add(c.cid))); }catch(e){} } } }
+  const uniq=(l,f)=>[...new Set(l.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const tyOf=c=>!c.ctype||c.ctype==='غير محدد'?'-':c.ctype;
+  const U1=[...S.custs.values()].filter(c=>sched?sched.has(c.id):(!MAPS.rep||c.rep===MAPS.rep||AR.get(plNorm(c.area||''))===MAPS.rep));
+  const govs=uniq(U1,c=>(c.gov||'').trim()); if(MAPS.gov&&!govs.includes(MAPS.gov)) MAPS.gov='';
+  const U2=U1.filter(c=>!MAPS.gov||(c.gov||'').trim()===MAPS.gov);
+  const areas=uniq(U2,c=>(c.area||'').trim()); if(MAPS.area&&!areas.includes(MAPS.area)) MAPS.area='';
+  const U3=U2.filter(c=>!MAPS.area||(c.area||'').trim()===MAPS.area);
+  const tys=new Set(U3.map(tyOf)); if(MAPS.ty&&!tys.has(MAPS.ty)) MAPS.ty='';
+  const U4=U3.filter(c=>!MAPS.ty||tyOf(c)===MAPS.ty);
+  const kds=uniq(U4,c=>c.kind), kdNone=U4.some(c=>!c.kind); if(MAPS.kd&&!(MAPS.kd==='-'?kdNone:kds.includes(MAPS.kd))) MAPS.kd='';
+  const U5=U4.filter(c=>!MAPS.kd||(MAPS.kd==='-'?!c.kind:c.kind===MAPS.kd));
+  const sps=uniq(U5,c=>c.spec), spNone=U5.some(c=>!c.spec); if(MAPS.sp&&!(MAPS.sp==='-'?spNone:sps.includes(MAPS.sp))) MAPS.sp='';
   $('#main').innerHTML=`${adm?'':repHdr(MAPS.date)}<div class="card"><div class="row"><b class="grow">🗺️ خريطة العملاء وخط السير</b></div>
    <div class="row" style="margin-top:6px">${adm?`<select id="mp_rep" style="width:auto"><option value="">كل المناديب</option>${reps.map(u=>`<option value="${esc(u.id)}" ${MAPS.rep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`:''}
-    <select id="mp_gov" style="width:auto"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${MAPS.gov===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
+    <select id="mp_gov" style="width:auto"><option value="">كل المحافظات</option>${govs.map(g=>`<option ${MAPS.gov===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
     <select id="mp_area" style="width:auto"><option value="">كل المناطق</option>${areas.map(a=>`<option ${MAPS.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
-    <select id="mp_ty" style="width:auto"><option value="">كل أنواع العملاء</option><option ${MAPS.ty==='متعامل'?'selected':''}>متعامل</option><option ${MAPS.ty==='غير متعامل'?'selected':''}>غير متعامل</option><option value="-" ${MAPS.ty==='-'?'selected':''}>غير محدد</option></select>
-    <select id="mp_kd" style="width:auto"><option value="">كل الأنشطة</option>${optL(CKINDS,MAPS.kd||'')}<option value="-" ${MAPS.kd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="mp_sp" style="width:auto"><option value="">كل التخصصات</option>${optL(CSPECS,MAPS.sp||'')}<option value="-" ${MAPS.sp==='-'?'selected':''}>تخصص غير محدد</option></select>
+    <select id="mp_ty" style="width:auto"><option value="">كل أنواع العملاء</option>${tys.has('متعامل')?`<option ${MAPS.ty==='متعامل'?'selected':''}>متعامل</option>`:''}${tys.has('غير متعامل')?`<option ${MAPS.ty==='غير متعامل'?'selected':''}>غير متعامل</option>`:''}${tys.has('-')?`<option value="-" ${MAPS.ty==='-'?'selected':''}>غير محدد</option>`:''}</select>
+    <select id="mp_kd" style="width:auto"><option value="">كل الأنشطة</option>${optL(kds,MAPS.kd||'')}${kdNone?`<option value="-" ${MAPS.kd==='-'?'selected':''}>نشاط غير محدد</option>`:''}</select><select id="mp_sp" style="width:auto"><option value="">كل التخصصات</option>${optL(sps,MAPS.sp||'')}${spNone?`<option value="-" ${MAPS.sp==='-'?'selected':''}>تخصص غير محدد</option>`:''}</select>
     <input id="mp_q" placeholder="بحث باسم العميل" value="${esc(MAPS.q)}" style="width:150px"><input type="date" id="mp_date" value="${MAPS.date}" style="width:auto">${MAPS.dsel?'<button class="l s" id="mp_dclr">✖ شيل فلتر التاريخ</button>':''}</div>
    ${adm?'':`<div class="row" style="margin-top:6px"><span><span style="color:${MCOL.g}">●</span> متعامل</span><span><span style="color:${MCOL.r}">●</span> غير متعامل</span><span><span style="color:${MCOL.u}">●</span> غير محدد</span><label style="margin:0"><input type="checkbox" id="mp_only" ${MAPS.only?'checked':''} style="width:auto"> خط سير اليوم بس</label><span class="grow"></span><span class="muted" id="mp_cnt"></span></div>`}<div class="row" style="margin-top:6px;${adm?'':'display:none'}"><label style="margin:0"><input type="checkbox" id="mp_g" ${MAPS.g?'checked':''} style="width:auto"> <span style="color:${MCOL.g}">●</span> متعامل / بيشتري (آخر ${G} يوم)</label>
     <label style="margin:0"><input type="checkbox" id="mp_y" ${MAPS.y?'checked':''} style="width:auto"> <span style="color:${MCOL.y}">●</span> وقف عن الشراء</label>
@@ -3342,11 +3358,6 @@ async function vMap(){
   const rep=MAPS.rep||'';
   const mine=c=>!rep||c.rep===rep||AR.get(plNorm(c.area||''))===rep;
   const q=plNorm(MAPS.q);
-  let sched=null;
-  if(MAPS.dsel){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
-    for(const r of (rep?[rep]:planRepUsers().map(u=>u.id))){ const pl=planOf(r,MAPS.date);
-      if(pl) (pl.list||[]).forEach(x=>x.cid&&sched.add(x.cid));
-      else { try{ (buildPlan(r,yy,mm-1).rows||[]).filter(g=>g.day===dd).forEach(g=>g.cus.forEach(c=>c.cid&&sched.add(c.cid))); }catch(e){} } } }
   const pts=[]; let noLoc=0;
   for(const c of S.custs.values()){ if(sched&&!sched.has(c.id)) continue; if((!sched&&!mine(c))||(MAPS.area&&(c.area||'').trim()!==MAPS.area)||(q&&!plNorm(c.name).includes(q))) continue;
     if(MAPS.ty&&(MAPS.ty==='-'?(c.ctype&&c.ctype!=='غير محدد'):c.ctype!==MAPS.ty)) continue;
