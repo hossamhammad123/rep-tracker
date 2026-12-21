@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="90">
+<meta name="build" content="91">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=90; let updSeen=0, updLast=0;
+const BUILD=91; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4153,7 +4153,7 @@ const MNN=['يناير','فبراير','مارس','أبريل','مايو','يو�
 const PLD={lag:2,lagIn:false,govLag:{},actDays:60,holidays:[],reps:{},classes:{'نشط':{v:2,gap:14},'غير نشط':{v:1,gap:30},'غير محدد':{v:1,gap:30},'متوقع':{v:2,gap:14}}};
 const PLT={'نشط':'متعامل','غير نشط':'غير متعامل','غير محدد':'غير محدد','متوقع':'متوقع'};
 function plCfg(){ const p=S.cfg.plan||{}, c={...PLD,...p}; c.off=Array.isArray(p.off)?p.off:(hrCfg().off||[0]); c.classes={...PLD.classes,...(p.classes||{})}; c.hol=[...new Set([...(c.holidays||[]),...(hrCfg().hol||[])])]; c.govLag=p.govLag||{}; c.reps=p.reps||{}; return c; }
-let plTab='plan', plRep='', plMonth=null, plAllMonth=null, PLsel={gov:'',rep:'',day:'',wk:'',q:'',act:false}, PLK={days:[],wks:[],v:'-'}, plLast=null;
+let plTab='plan', plRep='', plMonth=null, plAllMonth=null, PLsel={gov:'',area:'',rep:'',day:'',wk:'',q:'',act:false}, PLK={days:[],wks:[],v:'-'}, plLast=null;
 const PL={areas:[],cus:{},none:[]};
 const plNorm=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 const plGov=t=>String(t||'').replace(/^\s*محافظ[ةه]\s+/,'').replace(/\s+/g,' ').trim();
@@ -4291,14 +4291,14 @@ const plSetDays=(a,days)=>gridOf(a)?{wd:null,days,wk:plWkList(weeksOfA(a))}:{day
 function plSetWeeks(a,wk){const g=gridOf(a);if(!g)return{wk};if(!wk.length)return{wd:null,days:daysOfA(a),wk:[]};return{wd:Object.fromEntries(GW.map(w=>[w,!wk.includes(w)?[]:g[w].length?g[w]:daysOfA(a)]))}}
 const plSum=a=>{const g=gridOf(a);if(g)return GW.filter(w=>g[w].length).map(w=>`أسبوع ${w}: ${g[w].map(d=>WDN[d]).join('، ')}`).join(' | ')||'كل الأيام';const d=a.days||[],w=a.wk||[];return (d.length?'كل '+d.map(i=>WDN[i]).join(' و'):'أي يوم')+' · '+(w.length?'في أسبوع '+w.join(' و'):'كل أسابيع الشهر');};
 const plSched=a=>{const g=gridOf(a),off=plAreaOff(a);return `<div style="font-size:12px;font-weight:700;color:#14213D;margin-bottom:3px">📌 ${esc(plSum(a))}</div>`+(g?`${GW.map(w=>`<div><span class="pl-wl${g[w].length?' on':''}">أسبوع ${w}</span>${plDayBtns(g[w],off,'data-g="'+w+'"')}</div>`).join('')}<button type="button" class="l s" data-mode="same">نفس الأيام كل أسبوع</button>`:`<div style="font-size:12px" class="muted">أيام الزيارة (دوس لتحديد):</div>${plDayBtns(a.days||[],off)}<div><span class="pl-wl">الأسبوع</span>${plWkBtns(a.wk||[])} <button type="button" class="l s" data-mode="grid">يوم مختلف لكل أسبوع</button></div>`)};
-function plMatch(a){ const g=PLsel.gov,p=PLsel.rep,d=PLsel.day,w=+PLsel.wk,q=plNorm(PLsel.q);
-  return(!g||(a.gov||'')===g)&&(!p||(p==='-'?!plRepU(a.rep):a.rep===p))&&(!d||(d==='none'?!daysOfA(a).length:d==='some'?!!daysOfA(a).length:daysOfA(a).includes(+d)&&(!w||slotOk(a,w,+d))))&&(!w||[0,1,2,3,4,5,6].some(i=>slotOk(a,w,i)))&&(!q||plNorm(a.area+' '+(a.kw||'')).includes(q))&&(!PLsel.act||(PL.cus[a.id]||[]).some(c=>c.cls==='نشط')); }
+function plMatch(a){ const g=PLsel.gov,ar=PLsel.area,p=PLsel.rep,d=PLsel.day,w=+PLsel.wk,q=plNorm(PLsel.q);
+  return(!g||(a.gov||'')===g)&&(!ar||(a.area||'')===ar)&&(!p||(p==='-'?!plRepU(a.rep):a.rep===p))&&(!d||(d==='none'?!daysOfA(a).length:d==='some'?!!daysOfA(a).length:daysOfA(a).includes(+d)&&(!w||slotOk(a,w,+d))))&&(!w||[0,1,2,3,4,5,6].some(i=>slotOk(a,w,i)))&&(!q||plNorm(a.area+' '+(a.kw||'')).includes(q))&&(!PLsel.act||(PL.cus[a.id]||[]).some(c=>c.cls==='نشط')); }
 const plSorted=()=>PL.areas.slice().sort((a,b)=>(a.gov||'').localeCompare(b.gov||'','ar')||(Number(a.order)||0)-(Number(b.order)||0));
 function plAreasHtml(){
   const reps=planRepUsers(), govs=[...new Set(PL.areas.map(a=>a.gov||''))].filter(Boolean).sort((x,y)=>x.localeCompare(y,'ar'));
   const shown=plSorted().filter(plMatch); plShown=shown;
   const repOpts=id=>'<option value="">—</option>'+reps.map(r=>`<option value="${esc(r.id)}"${r.id===id?' selected':''}>${esc(r.name)}</option>`).join('');
-  const fOn=PLsel.gov||PLsel.rep||PLsel.day||PLsel.wk||PLsel.q||PLsel.act;
+  const fOn=PLsel.gov||PLsel.area||PLsel.rep||PLsel.day||PLsel.wk||PLsel.q||PLsel.act;
   const ncs=S.custs.size-PL.none.length, areaNames=new Set(PL.areas.map(a=>plNorm(a.area)));
   const missingN=[...new Set([...S.custs.values()].map(c=>(c.area||'').trim()).filter(x=>x&&!areaNames.has(plNorm(x))))].length;
   return `<div class="card"><div class="muted">لكل منطقة حدد المندوب وأيام الزيارة وأسابيعها وكام زيارة في الشهر (سيب الأيام أو الأسابيع فاضية لو أي يوم). رتّب المناطق جغرافيًا بالرقم (المتجاورة أرقام متتالية). لو المنطقة لسه مفيهاش عملاء اكتب العدد المتوقع.</div>
@@ -4306,11 +4306,13 @@ function plAreasHtml(){
    <div class="card"><b>تحديد مندوب لمحافظة كاملة</b><div class="row"><select id="pb_gov" style="width:auto">${govs.map(g=>`<option>${esc(g)}</option>`).join('')}</select><select id="pb_rep" style="width:auto">${repOpts('')}</select><label class="muted"><input type="checkbox" id="pb_only" checked style="width:auto"> المناطق اللي من غير مندوب بس</label><button class="o s" id="pb_go">تحديد</button></div></div>
    <div class="card"><b>فلتر وتطبيق على المناطق الظاهرة</b><div class="row">
     <select id="pf_gov" style="width:auto"><option value="">كل المحافظات</option>${govs.map(g=>`<option${PLsel.gov===g?' selected':''}>${esc(g)}</option>`).join('')}</select>
+    <select id="pf_area" style="width:auto"><option value="">كل المناطق</option>${[...new Set(PL.areas.filter(a=>!PLsel.gov||(a.gov||'')===PLsel.gov).map(a=>a.area||''))].filter(Boolean).sort((x,y)=>x.localeCompare(y,'ar')).map(g=>`<option${PLsel.area===g?' selected':''}>${esc(g)}</option>`).join('')}</select>
     <select id="pf_rep" style="width:auto"><option value="">كل المناديب</option><option value="-"${PLsel.rep==='-'?' selected':''}>من غير مندوب</option>${reps.map(r=>`<option value="${esc(r.id)}"${PLsel.rep===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select>
     <select id="pf_day" style="width:auto"><option value="">أي يوم</option><option value="none"${PLsel.day==='none'?' selected':''}>لسه مش محددة</option><option value="some"${PLsel.day==='some'?' selected':''}>محددة</option>${WDN.map((w,i)=>`<option value="${i}"${PLsel.day===String(i)?' selected':''}>${w}</option>`).join('')}</select>
     <select id="pf_wk" style="width:auto"><option value="">كل الأسابيع</option>${GW.map(w=>`<option value="${w}"${PLsel.wk===String(w)?' selected':''}>أسبوع ${w}</option>`).join('')}</select>
     <input id="pf_q" placeholder="بحث باسم المنطقة" value="${esc(PLsel.q)}" style="width:150px"><label class="muted"><input type="checkbox" id="pf_act" ${PLsel.act?'checked':''} style="width:auto"> فيها متعاملين بس</label><button class="l s" id="pf_clr">شيل الفلتر</button></div>
     <p class="muted">${fOn?`ظاهر ${shown.length} من ${PL.areas.length} منطقة`:`كل المناطق: ${PL.areas.length}`}</p>
+    <div class="row"><span>المندوب</span><select id="pk_rep" style="width:auto">${repOpts('')}</select><button class="o s" id="pk_repgo"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
     <div class="row"><span>الأيام</span><span>${plDayBtns(PLK.days,[],'data-kd')}</span><button class="o s" id="pk_days"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
     <div class="row"><span>الأسابيع</span><span>${plWkBtns(PLK.wks,'data-kw')}</span><button class="o s" id="pk_wks"${fOn&&shown.length?'':' disabled'}>طبّق</button><button class="l s" id="pk_alt"${fOn&&shown.length>1?'':' disabled'}>قسّمهم أسبوع وأسبوع</button></div>
     <div class="row"><span>زيارات في الشهر</span><select id="pk_v" style="width:auto"><option value="-">اختار</option>${visOptsP('-')}</select><button class="o s" id="pk_vgo"${fOn&&shown.length?'':' disabled'}>طبّق</button></div>
@@ -4470,11 +4472,12 @@ function plWireAreas(){
     const m={}, ord={}; PL.areas.forEach(a=>ord[a.gov||'']=Math.max(ord[a.gov||'']||0,+a.order||0));
     Object.values(cnt).sort((x,y)=>x.gov.localeCompare(y.gov,'ar')||y.n-x.n).forEach((x,i)=>{ const id='a'+Date.now().toString(36)+i.toString(36); ord[x.gov]=(ord[x.gov]||0)+1; m[id]={gov:x.gov,area:x.area,order:ord[x.gov],rep:'',expected:0,kw:''}; });
     try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتعملت '+Object.keys(m).length+' منطقة'); }catch(e){err(e)} });
-  [['#pf_gov','gov'],['#pf_rep','rep'],['#pf_day','day'],['#pf_wk','wk']].forEach(([s,k])=>q(s,e=>e.onchange=()=>{PLsel[k]=e.value;R();}));
-  q('#pf_q',e=>e.onchange=()=>{PLsel.q=e.value;R();}); q('#pf_act',e=>e.onchange=()=>{PLsel.act=e.checked;R();}); q('#pf_clr',b=>b.onclick=()=>{PLsel={gov:'',rep:'',day:'',wk:'',q:'',act:false};R();});
+  [['#pf_gov','gov'],['#pf_area','area'],['#pf_rep','rep'],['#pf_day','day'],['#pf_wk','wk']].forEach(([s,k])=>q(s,e=>e.onchange=()=>{PLsel[k]=e.value;if(k==='gov')PLsel.area='';R();}));
+  q('#pf_q',e=>e.onchange=()=>{PLsel.q=e.value;R();}); q('#pf_act',e=>e.onchange=()=>{PLsel.act=e.checked;R();}); q('#pf_clr',b=>b.onclick=()=>{PLsel={gov:'',area:'',rep:'',day:'',wk:'',q:'',act:false};R();});
   document.querySelectorAll('[data-kd]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d,i=PLK.days.indexOf(d);i<0?PLK.days.push(d):PLK.days.splice(i,1);R();});
   document.querySelectorAll('[data-kw]').forEach(b=>b.onclick=()=>{const d=+b.dataset.w,i=PLK.wks.indexOf(d);i<0?PLK.wks.push(d):PLK.wks.splice(i,1);R();});
   const bulk=async of=>{ const m={}; plShown.forEach(a=>{m[a.id]=of(a)}); if(!plShown.length) return; try{ await setDoc(doc(db,'settings','areas'),{m},{merge:true}); toast('اتحفظ التغيير لـ '+plShown.length+' منطقة'); }catch(e){err(e)} };
+  q('#pk_repgo',b=>b.onclick=()=>{const r=document.querySelector('#pk_rep').value; if(!r) return toast('اختار المندوب'); bulk(()=>({rep:r}));});
   q('#pk_days',b=>b.onclick=()=>{const d=PLK.days.slice().sort(); bulk(a=>plSetDays(a,d));});
   q('#pk_wks',b=>b.onclick=()=>{const w=PLK.wks.slice().sort(); bulk(a=>plSetWeeks(a,w));});
   q('#pk_vgo',b=>b.onclick=()=>{const v=document.querySelector('#pk_v').value; if(v==='-') return toast('اختار عدد الزيارات'); bulk(()=>({v:visValP(v)}));});
