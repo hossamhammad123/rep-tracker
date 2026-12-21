@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="95">
+<meta name="build" content="96">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=95; let updSeen=0, updLast=0;
+const BUILD=96; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -3329,7 +3329,7 @@ async function vMap(){
   if(MAPS.dsel){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
     for(const r of (MAPS.rep?[MAPS.rep]:planRepUsers().map(u=>u.id))){ const pl=planOf(r,MAPS.date);
       if(pl) (pl.list||[]).forEach(x=>x.cid&&sched.add(x.cid));
-      else { try{ (buildPlan(r,yy,mm-1).rows||[]).filter(g=>g.day===dd).forEach(g=>g.cus.forEach(c=>c.cid&&sched.add(c.cid))); }catch(e){} } } }
+      { try{ (buildPlan(r,yy,mm-1).rows||[]).filter(g=>g.day===dd).forEach(g=>g.cus.forEach(c=>c.cid&&sched.add(c.cid))); }catch(e){} } } }
   const uniq=(l,f)=>[...new Set(l.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const tyOf=c=>!c.ctype||c.ctype==='غير محدد'?'-':c.ctype;
   const U1=[...S.custs.values()].filter(c=>sched?sched.has(c.id):(!MAPS.rep||c.rep===MAPS.rep||AR.get(plNorm(c.area||''))===MAPS.rep));
@@ -3364,9 +3364,9 @@ async function vMap(){
     if(MAPS.gov&&(c.gov||'').trim()!==MAPS.gov) continue;
     if(MAPS.kd&&(MAPS.kd==='-'?c.kind:c.kind!==MAPS.kd)) continue; if(MAPS.sp&&(MAPS.sp==='-'?c.spec:c.spec!==MAPS.sp)) continue;
     const ll=parseLL(c.loc); if(!ll){noLoc++;continue;}
-    if(MAPS.only) continue;
+    if(MAPS.only&&!sched) continue;
     const l=lb[c.id]; let k; if(adm){ k=c.ctype==='متعامل'?'g':(!l?'r':(dayDiff(l,t)<=G?'g':'y')); if(!MAPS[k]) continue; } else { if(c.lastVisit===t) continue; k=ctK(c); } pts.push({c,ll,k,l}); }
-  $('#mp_cnt').textContent=`${pts.length} عميل ${sched?'مجدول زيارته يوم '+MAPS.date:'على الخريطة'}${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
+  $('#mp_cnt').textContent=`${pts.length} عميل ${sched?'مجدول زيارته يوم '+MAPS.date+(sched.size&&sched.size!==pts.length?' (من '+sched.size+' في الخطة)':''):'على الخريطة'}${noLoc?` · ${noLoc} من غير لوكيشن`:''}`;
   // route of the day
   const rr=rep||(P.role==='rep'?ME:''); let plan=rr?planOf(rr,MAPS.date):null, prevPlan=false;
   if(rr&&!plan&&adm){ try{ const [yy,mm]=MAPS.date.split('-').map(Number), dd=fromIso(MAPS.date), Pn=buildPlan(rr,yy,mm-1), list=(Pn.rows||[]).filter(r=>r.day===dd).flatMap(r=>r.cus.filter(c=>c.cid).map(c=>({cid:c.cid,name:c.name,area:r.a.area,phone:c.phone||''}))); if(list.length){ plan={list}; prevPlan=true; } }catch(e){} }
