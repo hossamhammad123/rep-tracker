@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="62">
+<meta name="build" content="63">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=62; let updSeen=0, updLast=0;
+const BUILD=63; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -954,7 +954,7 @@ function csvParse(t){ const rows=[]; let r=[], f='', q=false; t=t.replace(/^\uFE
 function localPhone(p){ let d=String(p||'').replace(/\D/g,''); if(d.startsWith('0020')) d=d.slice(2); if(d.startsWith('20')&&d.length===12) d='0'+d.slice(2); return d; }
 function custImport(){
   openM(`<div class="row"><b class="grow">📥 استيراد عملاء من ملف</b><button class="l s" onclick="closeM()">✕</button></div>
-   <p class="muted">ملف CSV (UTF-8) فيه الأعمدة: <b>name, phone</b> وبعدها اختياري: gov, area, kind, spec, rep, last. العميل اللي رقمه متسجل قبل كده بيتخطى.</p>
+   <p class="muted">ملف CSV (UTF-8) فيه الأعمدة: <b>name, phone</b> وبعدها اختياري: gov, area, addr, kind, spec, cars, ctype, rep, last, loc, reason, phone2, notes. العميل اللي رقمه متسجل قبل كده بيتخطى.</p>
    <input type="file" id="ci_f" accept=".csv,text/csv"><div id="ci_p" class="muted" style="margin:8px 0"></div><button class="o" id="ci_go" disabled>📥 استورد</button>`);
   let rows=[];
   $('#ci_f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const R=csvParse(await f.text()); if(R.length<2) return toast('الملف فاضي'); const H=R[0].map(x=>x.trim().toLowerCase()), ix=k=>H.indexOf(k);
@@ -963,7 +963,9 @@ function custImport(){
     rows=[]; let dup=0, bad=0;
     for(const r of R.slice(1)){ const g=k=>ix(k)>=0?(r[ix(k)]||'').trim():''; const name=g('name'), ph=localPhone(g('phone')), np=normPhone(ph);
       if(!name){ bad++; continue; } if(np&&(have.has(np)||seen.has(np))){ dup++; continue; } if(np) seen.add(np);
-      const rp=g('rep'); rows.push({name,phone:ph,area:g('area'),gov:g('gov'),kind:g('kind'),spec:g('spec'),repName:rp,rep:byName.get(rp)||'',tier:'w',createdAt:Date.now(),createdBy:ME,imported:true}); }
+      const rp=g('rep'); let lc=g('loc'); const m=lc.match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/); if(m&&!/^http/.test(lc)) lc='https://www.google.com/maps?q='+m[1]+','+m[2];
+      const o={name,phone:ph,area:g('area'),gov:g('gov'),kind:g('kind'),spec:g('spec'),repName:rp,rep:byName.get(rp)||'',tier:'w',createdAt:Date.now(),createdBy:ME,imported:true};
+      for(const [k,v] of [['addr',g('addr')],['cars',g('cars')],['ctype',g('ctype')],['lastVisit',g('last')],['loc',lc],['reason',g('reason')],['phone2',g('phone2')],['notes',g('notes')]]) if(v) o[k]=v; rows.push(o); }
     $('#ci_p').innerHTML=`جاهز للاستيراد: <b>${rows.length}</b> عميل جديد · متسجل قبل كده: ${dup} · من غير اسم: ${bad}`; $('#ci_go').disabled=!rows.length; };
   $('#ci_go').onclick=async()=>{ if(!rows.length) return; $('#ci_go').disabled=true; let n=0;
     try{ for(let i=0;i<rows.length;i+=400){ const b=writeBatch(db); for(const d of rows.slice(i,i+400)) b.set(doc(collection(db,'customers')),d); await b.commit(); n+=Math.min(400,rows.length-i); $('#ci_p').textContent='اتسجل '+n+' من '+rows.length+'...'; }
@@ -1002,6 +1004,7 @@ function custView(id){
     const tops=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,8);
     openM(`<div class="row"><b class="grow" style="font-size:18px">${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
+     ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',c.ctype],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة',c.lastVisit],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
      ${tops.length?`<b>أكتر أصناف بياخدها</b><div class="muted">${tops.map(([n,q])=>`${esc(n)} (${q})`).join('، ')}</div>`:''}
