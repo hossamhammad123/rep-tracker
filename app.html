@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="79">
+<meta name="build" content="80">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -66,6 +66,7 @@ main{padding:12px;max-width:1100px;margin:auto}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chip{padding:5px 11px;border-radius:20px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700;cursor:pointer}
 .chip.on{background:var(--n);color:#fff}
+button.chip{color:var(--n)}button.chip.on{color:#fff}
 .pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;background:#EEF;color:var(--n)}
 .muted{color:var(--g);font-size:13px}
 table{width:100%;border-collapse:collapse}
@@ -178,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=79; let updSeen=0, updLast=0;
+const BUILD=80; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
