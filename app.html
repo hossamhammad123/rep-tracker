@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="100">
+<meta name="build" content="101">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=100; let updSeen=0, updLast=0;
+const BUILD=101; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -1046,15 +1046,18 @@ function custForm(id,after,preName=''){
     try{ let nid=id; if(id) await updateDoc(doc(db,'customers',id),{...d,updatedAt:Date.now()}); else { const r=await addDoc(collection(db,'customers'),{...d,createdAt:Date.now(),createdBy:ME}); nid=r.id; }
       closeM(); toast('اتحفظ'); after&&after(nid); }catch(e){err(e)} };
 }
-function custSched(cid){ const t=today(), out=new Map(), add=(d,r,pin)=>{ const k=d+'|'+r; if(!out.has(k)||pin) out.set(k,{d,r,pin}); };
-  for(const p of S.plans.values()) if(p.date>=t&&(p.list||[]).some(x=>x.cid===cid)) add(p.date,p.rep,true);
-  try{ plPrep(); const [y,m]=t.split('-').map(Number);
-    for(const u of planRepUsers()) for(const mo of [m-1,m]){ const yy=mo>11?y+1:y, mm=mo%12; const rows=buildPlan(u.id,yy,mm).rows||[];
-      rows.forEach(g=>{ if(g.cus.some(c=>c.cid===cid)){ const d=isoN(g.day); if(d>=t) add(d,u.id,false); } }); } }catch(e){}
-  return [...out.values()].sort((a,b)=>a.d<b.d?-1:1); }
+function custSched(cid){ const t=today(), out=[];
+  for(const p of S.plans.values()) if(p.date>=t&&(p.list||[]).some(x=>x.cid===cid)) out.push({d:p.date,r:p.rep,sent:!!p.sent});
+  return out.sort((a,b)=>a.d<b.d?-1:1); }
 function schedHtml(c){ const L=custSched(c.id); const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const own=c.rep?uname(c.rep):(c.repName||'');
-  return `<div class="card" style="margin-top:6px"><b>📅 الزيارات المجدولة</b>${own?`<div class="muted">المندوب المسؤول: ${esc(own)}</div>`:''}`+(L.length?`<div style="line-height:1.9">${L.slice(0,8).map(x=>{ const dt=fromIso(x.d); return `${esc(x.d)} · ${WD[wday(dt)]||''} · ${esc(uname(x.r))}${x.pin?'':' <span class="muted">(مقترحة)</span>'}`; }).join('<br>')}</div>`:'<div class="muted">مفيش زيارة مجدولة جاية</div>')+`</div>`; }
+  const vl=(c.vlog||[]).filter(v=>!v.old), lv=vl[vl.length-1]||(c.vlog||[])[(c.vlog||[]).length-1];
+  const nm=r=>((VRES.find(x=>x[0]===r)||[])[1]||'');
+  let last='';
+  if(lv){ const tm=lv.ts?new Date(lv.ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'}):''; 
+    last=`<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><b>🕒 آخر زيارة</b><div style="line-height:1.9">${esc(lv.d||c.lastVisit||'قديم')}${tm?' · '+tm:''}${lv.by?' · المندوب: <b>'+esc(uname(lv.by))+'</b>':''}<br>الحالة: <b>${esc(nm(lv.r)||'—')}</b>${lv.rs?'<br>سبب عدم الشراء: <span style="color:#C0392B">⛔ '+esc(lv.rs)+'</span>':''}${lv.n?'<div class="muted">'+esc(lv.n)+'</div>':''}</div></div>`; }
+  else if(c.lastVisit||c.reason) last=`<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:6px"><b>🕒 آخر زيارة</b><div style="line-height:1.9">${esc(c.lastVisit||'—')}${c.repName?' · المندوب: <b>'+esc(c.repName)+'</b>':''}${c.reason?'<br>سبب عدم الشراء: <span style="color:#C0392B">⛔ '+esc(c.reason)+'</span>':''}</div></div>`;
+  return `<div class="card" style="margin-top:6px"><b>📅 الزيارات المجدولة</b>${own?`<div class="muted">المندوب المسؤول: ${esc(own)}</div>`:''}`+(L.length?`<div style="line-height:1.9">${L.slice(0,8).map(x=>`${esc(x.d)} · ${WD[wday(fromIso(x.d))]||''} · ${esc(uname(x.r))}`).join('<br>')}</div>`:'<div class="muted">مفيش زيارة مجدولة (متثبتة) جاية</div>')+last+`</div>`; }
 function custView(id){
   const draw=()=>{ const c=S.custs.get(id); if(!c){closeM();return;}
     const os=[...S.orders.values()].filter(o=>o.customerId===id).sort((a,b)=>b.createdAt-a.createdAt);
