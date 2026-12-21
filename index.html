@@ -193,7 +193,7 @@ async function updateRoute(){
   if(!me)return;const stops=PTS.filter(p=>p.lat!=null&&p.status==='pending');
   const key=stops.map(p=>p.id+p.status).join(',');
   if(rBusy||(key===rKey&&Date.now()-rAt<180000))return;rBusy=true;
-  try{route=stops.length?await getRoute([{lat:me.lat,lng:me.lng}].concat(stops)):null;lyRoute.clearLayers();etaById={};
+  try{{const W0=[{lat:me.lat,lng:me.lng}].concat(stops);try{route=stops.length?((await getRoute(W0))||straightRt(W0)):null}catch(e){route=stops.length?straightRt(W0):null}}lyRoute.clearLayers();etaById={};
     if(route){route.segs.forEach(s=>{L.polyline(s.pts,{color:'#fff',weight:9,opacity:.9}).addTo(lyRoute);L.polyline(s.pts,{color:CC[s.c]||CC.unknown,weight:6}).addTo(lyRoute)});let t=Date.now();route.legs.forEach((d,i)=>{t+=d*1000;if(stops[i])etaById[stops[i].id]=t;t+=STOP*60000})}
   }finally{rBusy=false;rAt=Date.now();rKey=key}
   render(false);
