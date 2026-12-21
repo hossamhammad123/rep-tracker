@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="75">
+<meta name="build" content="76">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=75; let updSeen=0, updLast=0;
+const BUILD=76; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -4347,10 +4347,25 @@ function visitRec(cid){
   draw.n=''; draw();
 }
 window.visitRec=visitRec;
+const MM={obj:null};
 function myPlanCard(){
-  const p=S.plans.get(ME+'_'+today()); const trk=trkOf(ME);
-  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${p.list.length})`:''}</b><button class="t s" onclick="go('map')">🗺️ خط سيري على الخريطة</button>${trk?`<a class="t s" href="index.html?k=${encodeURIComponent(trk)}" target="_blank" style="text-decoration:none">🗺️ افتح خط السير</a>`:''}</div>
-   ${p&&p.list.length?`<table>${p.list.map((x,k)=>`<tr><td>${k+1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.area)}</span></td><td>${x.phone?`<a class="chip" href="tel:${esc(x.phone)}">☎️</a>`:''}${(()=>{const c=S.custs.get(x.cid)||{}; const dn=c.lastVisit===today(); return `<button class="${dn?'l':'o'} s" onclick="visitRec('${x.cid}')">${dn?'✓ اتزارت':'📝 زيارة'}</button>`+(c.reason?`<div class="muted" style="color:#C0392B">⛔ ${esc(c.reason)}</div>`:'');})()}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
+  const p=S.plans.get(ME+'_'+today()); const n=(p?.list||[]).length, dn=(p?.list||[]).filter(x=>(S.custs.get(x.cid)||{}).lastVisit===today()).length;
+  setTimeout(miniMap,60);
+  return `<div class="card"><div class="row"><b class="grow">🗓️ زيارات النهارده${p?` (${dn}/${n})`:''}</b><button class="t s" onclick="go('map')">🗺️ كبّر الخريطة</button></div>
+   ${n?'<div id="mm_box" style="height:230px;border-radius:12px;background:#e8eef2;margin-top:8px;position:relative;z-index:0;isolation:isolate"></div><p class="muted" style="margin:4px 0 0">دوس على أي نقطة لتسجيل الزيارة</p>':'<p class="muted">مفيش زيارات متخططة النهارده.</p>'}</div>`;
+}
+async function miniMap(){
+  const box=$('#mm_box'); if(!box) return; const p=S.plans.get(ME+'_'+today()); if(!p) return;
+  const ok=await loadLeaflet(); const b2=$('#mm_box'); if(!ok||!window.L||!b2) return;
+  if(MM.obj){ try{MM.obj.remove()}catch(e){} MM.obj=null; }
+  const route=[]; for(const x of p.list||[]){ const c=S.custs.get(x.cid)||{}, ll=parseLL(c.loc); if(ll) route.push({...x,...ll,done:c.lastVisit===today()}); }
+  if(!route.length){ b2.innerHTML='<div class="center muted" style="padding:30px">مفيش لوكيشن للعملاء دول</div>'; return; }
+  const map=MM.obj=L.map(b2,{preferCanvas:true,zoomControl:false}).setView([route[0].lat,route[0].lng],12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OSM'}).addTo(map);
+  const ord=route.length>1?routeOrder(route):route;
+  if(ord.length>1) L.polyline(ord.map(x=>[x.lat,x.lng]),{color:'#14213D',weight:3,opacity:.8,dashArray:'6 6'}).addTo(map);
+  ord.forEach((x,k)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div style="background:${x.done?'#1E8E5A':'#14213D'};color:#fff;border:2px solid #C9A227;border-radius:50%;width:26px;height:26px;line-height:22px;text-align:center;font-weight:700">${x.done?'✓':k+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).on('click',()=>visitRec(x.cid)));
+  map.fitBounds(ord.map(x=>[x.lat,x.lng]),{padding:[24,24],maxZoom:15});
 }
 
 </script>
