@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="57">
+<meta name="build" content="58">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,7 +178,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=57; let updSeen=0, updLast=0;
+const BUILD=58; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -307,7 +307,7 @@ function startData(){
   if(isA()){ S.cexp=new Map(); S.csch=new Map(); unsubs.push(onSnapshot(collection(db,'cexp'),mapL('cexp','cexp'),()=>{})); unsubs.push(onSnapshot(collection(db,'csch'),mapL('csch','csch'),()=>{})); }
   unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>S.cnt[d.id]=+d.data().n||0);refresh('cnt')},()=>{}));
   setTimeout(promoNotify,8000); pushInit(); locGuard();
-  startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
+  startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(pushDaily,12000); setInterval(pushDaily,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
@@ -1038,6 +1038,22 @@ function dueCard(L){
     <td><button class="t s" data-dcol="${esc(x.o.customerId)}">💵 حصّل</button></td></tr>`).join('')}</table></div>`;
 }
 let colNoteT=0;
+async function pushDaily(){
+  try{
+    if(!isA()||!P||!ME) return; const h=new Date().getHours(); if(h<8||h>=21) return;
+    const t=today(); if(S.cfg.pushjob?.day===t||localStorage.getItem('pjob_'+t)) return;
+    if(!S.users.size||!S.orders.size&&!S.tasks.size) return;
+    localStorage.setItem('pjob_'+t,'1');
+    await setDoc(doc(db,'settings','pushjob'),{day:t,ts:Date.now(),by:ME});
+    let n=0;
+    for(const u of S.users.values()){ if(u.active===false||u.id===ME) continue;
+      const L=duesFor(u.id); if(L.length){ const late=L.filter(x=>x.late>0).length, tot=L.reduce((a,x)=>a+x.a,0);
+        await pushTo([u.id],{t:'📅 تحصيلات مستحقة عليك',b:L.length+' تحصيل بإجمالي '+money(tot)+(late?'، منهم '+late+' متأخر':''),g:'dues',u:'me',k:'dues',ttl:43200}); n++; }
+      const T=[...S.tasks.values()].filter(x=>(x.to||[]).includes(u.id)&&taskOver(x));
+      if(T.length){ await pushTo([u.id],{t:'⏰ مهام متأخرة',b:T.length===1?T[0].title:T.length+' مهام متأخرة، أولها: '+T[0].title,g:'tkover',u:'tasks',k:'task',ttl:43200}); n++; } }
+    log('إشعارات تذكير يومية','',n+' إشعار');
+  }catch(e){ console.warn('pushDaily',e); }
+}
 function colRemind(){
   if(!P||!ME) return; const L=duesFor(ME); if(!L.length) return;
   const k='colNote_'+ME+'_'+today(); if(localStorage.getItem(k)) return; localStorage.setItem(k,'1');
@@ -3689,8 +3705,10 @@ function pushPanel(force){
    ${mine.length?`<table>${mine.map(([id,s])=>`<tr><td>${esc(s.d||'جهاز')}${id===window._pushId?' <span class="pill">الجهاز ده</span>':''}</td><td class="muted">${fmtD(s.ts)}</td><td><button class="l s" data-pdel="${id}">شيل</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش أجهزة لسه.</p>'}
    ${isA()?`<hr><b>إعدادات المدير</b><label>رابط وسيط الإرسال</label><div class="row"><input id="pp_relay" class="grow" dir="ltr" value="${esc(c.relay||'')}" placeholder="https://script.google.com/macros/s/.../exec"><button class="o s" id="pp_save">حفظ</button></div>
      <p class="muted">${c.pub?'مفاتيح الإرسال جاهزة ✅':'مفاتيح الإرسال لسه متعملتش'} · ${c.relay?'الوسيط متسجل ✅':'الوسيط لسه متسجلش'}</p>
-     <table><tr><th>الموظف</th><th>أجهزة عليها إشعارات</th></tr>${[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>`<tr><td>${esc(u.name)}</td><td>${cnt(u.id)||'<span class="muted">لسه مفعّلش</span>'}</td></tr>`).join('')}</table>`:''}`);
+     <p class="muted">تذكير التحصيل والمهام المتأخرة بيتبعت تلقائي مرة في اليوم (بين 8 صباحًا و9 مساءً) أول ما أي مدير يفتح التطبيق. ${S.cfg.pushjob?.day?'آخر مرة: '+esc(S.cfg.pushjob.day):'لسه ما اتبعتش'}</p>
+     <table><tr><th>الموظف</th><th>الأجهزة</th><th>آخر تسجيل</th><th></th></tr>${[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>{const sb=Object.values((S.push.get(u.id)||{}).subs||{}),last=Math.max(0,...sb.map(x=>x.ts||0));return `<tr><td>${esc(u.name)}</td><td>${sb.length||'<span style="color:var(--r)">مش مفعّل</span>'}</td><td class="muted">${last?fmtD(last):'-'}</td><td>${sb.length&&u.id!==ME?`<button class="l s" data-ptest="${esc(u.id)}">🔔 جرّب</button>`:''}</td></tr>`;}).join('')}</table>`:''}`);
   window._mRefresh=pushPanel;
+  document.querySelectorAll('[data-ptest]').forEach(b=>b.onclick=async()=>{ const r=await pushTo([b.dataset.ptest],{t:'🔔 إشعار تجريبي',b:'من '+uname(ME)+': لو وصلك الإشعار ده يبقى كله تمام',g:'ptest',u:'me',k:'test'}); toast(r.sent?'اتبعت لـ '+r.sent+' جهاز':'مفيش جهاز وصلتله',4000); });
   if($('#pp_on')) $('#pp_on').onclick=async()=>{ const r=await pushSub(true); pushToastState(r); pushPanel(); };
   if($('#pp_in')) $('#pp_in').onclick=pushInstall;
   const sset=(k,v)=>{ try{ localStorage.setItem(k,v); return true; }catch(e){ toast('مقدرتش أحفظ على الجهاز ده',4000); return false; } };
