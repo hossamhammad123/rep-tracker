@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="117">
+<meta name="build" content="118">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=117;
+const BUILD=118;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -4533,6 +4533,25 @@ function plAllHtml(){
    <div class="card"><b>مقارنة المناديب</b><table class="plx"><tr><th>المندوب</th><th>مناطق</th><th>أيام شغل</th><th>زيارات</th><th>قدرة</th><th>استخدام</th><th>بلا مكان</th></tr>${Ps.map(x=>`<tr><td>${esc(x.u.name)}</td><td>${PL.areas.filter(a=>a.rep===x.u.id).length}</td><td>${x.P.W}</td><td>${x.P.total}</td><td>${x.P.capT}</td><td>${x.P.capT?Math.round(x.P.total/x.P.capT*100):0}%</td><td>${x.P.miss?`<span class="pl-r">${x.P.miss}</span>`:'0'}</td></tr>`).join('')}</table></div>
    ${Ps.map(x=>`<details class="card pl-det"><summary><b>${esc(x.u.name)}</b> · ${x.P.total} زيارة</summary><table class="plx"><tr><th>اليوم</th><th>المناطق</th><th>زيارات</th><th>التوصيل</th></tr>${(()=>{const by={};x.P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));return Object.keys(by).map(Number).sort((a,b)=>a-b).map(d=>`<tr><td>${WDN[wday(d)]} ${shortD(d)}</td><td>${esc(by[d].map(g=>g.a.area+' ('+g.n+')').join('، '))}</td><td>${by[d].reduce((t,g)=>t+g.n,0)}</td><td>${esc(delLinesG(by[d]).join(' | '))}</td></tr>`).join('')})()}</table></details>`).join('')}`;
 }
+function plApprHtml(){
+  const t=today(), by={};
+  for(const p of S.plans.values()){ if(!p.appr||String(p.date)<t) continue; (by[p.rep]=by[p.rep]||[]).push(p); }
+  const reps=Object.keys(by).sort((a,b)=>uname(a).localeCompare(uname(b)));
+  const nm=ls=>(ls||[]).filter(x=>!(S.custs.get(x.cid)||{}).hold);
+  const totD=reps.reduce((s0,r)=>s0+by[r].length,0), totV=reps.reduce((s0,r)=>s0+by[r].reduce((q,p)=>q+nm(p.list).length,0),0);
+  const clsT={act:'متعامل',inact:'غير نشط',new:'جديد'};
+  const head=`<div class="card"><div class="row">${[[reps.length,'مندوب عنده خطة معتمدة'],[totD,'يوم معتمد جاي'],[totV,'زيارة معتمدة']].map(([n,l])=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:22px">${n}</b><br><span class="muted">${l}</span></div>`).join('')}</div>
+    <p class="muted">بيعرض الأيام المعتمدة من النهارده ولقدّام بس (الأيام اللي فاتت مش ظاهرة). عشان تعتمد خطة مندوب ادخل على تاب الخطة واضغط "اعتمد".</p></div>`;
+  if(!reps.length) return head+'<div class="card center">مفيش خطط معتمدة جاية. اعتمد خطة مندوب من تاب 🗓️ الخطة.</div>';
+  return head+reps.map(r=>{ const L=by[r].sort((a,b)=>String(a.date).localeCompare(String(b.date))), v=L.reduce((q,p)=>q+nm(p.list).length,0), nx=L[0];
+    const sent=L.filter(p=>p.sent).length, ap=L[0].appr||{};
+    return `<details class="card pl-det" ${reps.length===1?'open':''}><summary><b>${esc(uname(r))}</b> · ${L.length} يوم · ${v} زيارة · مبعوت لخط السير ${sent}/${L.length}${nx?` · أقرب يوم ${WDN[new Date(nx.date+'T12:00:00').getDay()]} ${esc(String(nx.date).slice(5))}`:''}</summary>
+      <p class="muted">اعتمدها ${esc(uname(ap.by||''))} ${ap.ts?'· '+esc(new Date(ap.ts).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'})):''}</p>
+      ${L.map(p=>{ const ls=nm(p.list), areas=[...new Set(ls.map(x=>x.area).filter(Boolean))]; const dn=new Date(p.date+'T12:00:00').getDay();
+        return `<details style="margin:4px 0;border-top:1px solid var(--line);padding-top:4px"><summary>${WDN[dn]} ${esc(String(p.date))} · ${ls.length} زيارة · ${esc(areas.join('، ')||'—')} ${p.sent?'<span class="pill">✅ مبعوتة</span>':'<span class="pill">لسه ما اتبعتتش</span>'}</summary>
+          <div style="overflow-x:auto"><table class="plx"><tr><th>#</th><th>العميل</th><th>المنطقة</th><th>التليفون</th><th>النوع</th><th>الحالة</th></tr>${ls.map((x,i)=>{ const c=S.custs.get(x.cid)||{}; const done=c.lastVisit===p.date; return `<tr><td>${i+1}</td><td><a href="#" data-pcv="${esc(x.cid)}">${esc(x.name||c.name||'')}</a></td><td>${esc(x.area||c.area||'')}</td><td>${esc(x.phone||c.phone||'')}</td><td>${esc(clsT[x.cls]||'')}</td><td>${done?'✅ اتزار':(p.date<t?'لم تتم':'مستني')}</td></tr>`; }).join('')}</table></div></details>`; }).join('')}
+    </details>`; }).join('');
+}
 function plPrintHtml(P,rep,mm){
   const by={};P.rows.forEach(g=>(by[g.day]=by[g.day]||[]).push(g));
   let rowsH='';for(let d=P.first;d<=P.last;d++){ if(!P.isWork(d)){rowsH+=`<tr class="o"><td>${WDN[wday(d)]} ${shortD(d)}</td><td colspan="4">${esc(P.offDay(d))}</td></tr>`;continue}
@@ -4622,9 +4641,9 @@ function vPlan(){
   if(rep0) plRep=ME; else if(!plRep||!S.users.get(plRep)) plRep=(reps[0]||{}).id||'';
   if(!isA()&&['areas','reps','set'].includes(plTab)) plTab='plan';
   if(rep0&&plTab==='all') plTab='plan';
-  const tabs=[['plan','🗓️ الخطة']]; if(adm||rep0) tabs.push(['perf','📊 الأداء']); if(adm&&!rep0) tabs.push(['all','📋 الخطة الكلية']); if(isA()) tabs.push(['areas','📍 المناطق'],['reps','👤 المناديب'],['set','⚙️ الإعدادات']);
+  const tabs=[['plan','🗓️ الخطة']]; if(adm||rep0) tabs.push(['perf','📊 الأداء']); if(adm&&!rep0) tabs.push(['all','📋 الخطة الكلية'],['appd','✅ الخطط المعتمدة']); if(isA()) tabs.push(['areas','📍 المناطق'],['reps','👤 المناديب'],['set','⚙️ الإعدادات']);
   let body='';
-  if(plTab==='areas') body=plAreasHtml(); else if(plTab==='reps') body=plRepsHtml(); else if(plTab==='set') body=plSetHtml(); else if(plTab==='all') body=plAllHtml(); else if(plTab==='perf') body=perfHead(rep0,reps);
+  if(plTab==='areas') body=plAreasHtml(); else if(plTab==='reps') body=plRepsHtml(); else if(plTab==='set') body=plSetHtml(); else if(plTab==='all') body=plAllHtml(); else if(plTab==='appd') body=plApprHtml(); else if(plTab==='perf') body=perfHead(rep0,reps);
   else{
     const [y,m]=plMonth.split('-').map(Number), Pn=plLast=buildPlan(plRep,y,m-1), o=plParts(Pn), rep=plRepU(plRep);
     body=apprCard(plRep,plMonth,rep0)+`<div class="card"><div class="row">${rep0?'':`<select id="pl_rep" style="width:auto">${reps.map(u=>`<option value="${esc(u.id)}" ${plRep===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select>`}<input type="month" id="pl_m" value="${plMonth}" style="width:auto"><span class="grow"></span><button class="l s" id="pl_prn">🖨️ طباعة</button></div></div>
@@ -4641,6 +4660,7 @@ function plWire(){
   document.querySelectorAll('[data-pt]').forEach(c=>c.onclick=()=>{plTab=c.dataset.pt;vPlan();});
   q('#pl_rep',e=>e.onchange=()=>{plRep=e.value;vPlan();}); q('#pl_m',e=>e.onchange=()=>{plMonth=e.value||plMonth;vPlan();}); q('#pg_m',e=>e.onchange=()=>{plAllMonth=e.value||plMonth;vPlan();});
   document.querySelectorAll('.pl-chip').forEach(c=>c.onclick=()=>c.classList.toggle('open'));
+  document.querySelectorAll('[data-pcv]').forEach(a=>a.onclick=e=>{ e.preventDefault(); custView(a.dataset.pcv); });
   document.querySelectorAll('.pl-det[data-a]').forEach(d=>d.ontoggle=()=>{d.open?plOpenA.add(d.dataset.a):plOpenA.delete(d.dataset.a)});
   document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>plPin(plRep,+b.dataset.pin));
   q('#pl_prn',b=>b.onclick=()=>{ const rep=plRepU(plRep); if(!rep||!plLast) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة'); w.document.write(plPrintHtml(plLast,rep,plMonth)); w.document.close(); });
