@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="115">
+<meta name="build" content="116">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -149,7 +149,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 #callUI.min .phone{display:none}#callUI.min #cEnd2{display:inline-block!important}
 
 .recbar{align-items:center}.recdot{width:12px;height:12px;border-radius:50%;background:var(--r);animation:recb 1s infinite}
-@keyframes recb{50%{opacity:.2}}
+@keyframes recb{50%{opacity:.2}}@keyframes emp{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.7);opacity:0}}
 #chPops{position:fixed;left:14px;bottom:14px;z-index:95;display:flex;flex-direction:column;gap:8px;width:340px;max-width:calc(100vw - 28px)}
 @media(max-width:900px){#chPops{bottom:calc(72px + env(safe-area-inset-bottom))}#toast{bottom:calc(76px + env(safe-area-inset-bottom))}}
 .chpop{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-right:5px solid var(--o);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(20,33,61,.22);cursor:pointer;animation:popin .25s ease-out;transition:opacity .4s,transform .4s}
@@ -179,7 +179,9 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=115; let updSeen=0, updLast=0;
+const BUILD=116;
+const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
+const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -2521,8 +2523,8 @@ function startChatData(){
   { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>25000){ lastBeat=Date.now(); setDoc(doc(db,'chatReads',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
     document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat();
-    let lastGl=0; const glPing=()=>{ if(document.visibilityState!=='visible'||!navigator.geolocation||Date.now()-lastGl<55000) return; lastGl=Date.now();
-      navigator.geolocation.getCurrentPosition(p=>{ const la=+p.coords.latitude.toFixed(6), ln=+p.coords.longitude.toFixed(6), ac=Math.round(p.coords.accuracy||0); setDoc(doc(db,'chatReads',ME),{gl:{la,ln,ac,ts:Date.now()}},{merge:true}).catch(()=>{}); trailPt(la,ln,ac); },e=>{ lastGl=Date.now()-40000; setDoc(doc(db,'chatReads',ME),{gle:{c:e.code||0,ts:Date.now()}},{merge:true}).catch(()=>{}); },{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
+    let lastGl=0; const glPing=()=>{ if(document.visibilityState!=='visible'||!navigator.geolocation||Date.now()-lastGl<55000||devOff()) return; lastGl=Date.now();
+      navigator.geolocation.getCurrentPosition(p=>{ const la=+p.coords.latitude.toFixed(6), ln=+p.coords.longitude.toFixed(6), ac=Math.round(p.coords.accuracy||0); setDoc(doc(db,'chatReads',ME),{gl:{la,ln,ac,ts:Date.now(),d:DEV},gls:{[DEV]:{la,ln,ac,ts:Date.now(),dn:devLabel()}}},{merge:true}).catch(()=>{}); trailPt(la,ln,ac); },e=>{ lastGl=Date.now()-40000; setDoc(doc(db,'chatReads',ME),{gle:{c:e.code||0,ts:Date.now()}},{merge:true}).catch(()=>{}); },{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
     setInterval(glPing,30000); document.addEventListener('visibilitychange',glPing); window.addEventListener('focus',glPing); setTimeout(glPing,1500); window.__glPing=glPing; }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
@@ -3385,14 +3387,16 @@ function mpSide(c,ll,k,l,rr,AR){
 let EM={t:null,t2:null,obj:null,mk:{},sel:'',fit:true,date:'',tl:[]};
 async function vEmap(){
   const ago=ts=>{ const m=Math.round((Date.now()-ts)/60000); return m<1?'الآن':m<60?'من '+m+' د':m<1440?'من '+Math.round(m/60)+' س':'من '+Math.round(m/1440)+' يوم'; };
-  const posOf=e=>{ let b=null; const g=(S.rd||{})[e]?.gl; if(g&&g.la) b={la:g.la,ln:g.ln,ts:g.ts,ac:g.ac,src:'التطبيق'};
+  const offOf=e=>((S.users.get(e)||{}).offDev||{});
+  const devsOf=e=>{ const o=offOf(e), gs=(S.rd||{})[e]?.gls||{}; return Object.entries(gs).filter(([k,v])=>v&&v.la&&!o[k]&&Date.now()-(+v.ts||0)<864e5).map(([k,v])=>({k,...v})).sort((a,b)=>b.ts-a.ts); };
+  const posOf=e=>{ let b=null; const ds=devsOf(e), g0=(S.rd||{})[e]?.gl, g=ds.length?ds[0]:((g0&&!(offOf(e)[g0.d])&&!(S.rd||{})[e]?.gls)?g0:null); if(g&&g.la) b={la:g.la,ln:g.ln,ts:g.ts,ac:g.ac,src:'التطبيق'+(g.dn?' · '+g.dn:'')};
     const trk=S.pay.get(e)?.trk, t=trk&&(S.trkR||{})[trk]; if(t&&t.lat&&(!b||(+t.ts||0)>b.ts)) b={la:t.lat,ln:t.lng,ts:+t.ts||0,ac:t.acc,src:'التتبع',spd:t.spd};
     return b; };
   const draw=async()=>{
     const users=[...S.users.values()].filter(u=>u.active!==false);
     const rows=users.map(u=>({u,p:posOf(u.id),on:(Date.now()-(+((S.rd||{})[u.id]?.pr)||0))<120000})).sort((a,b)=>((b.p?.ts)||0)-((a.p?.ts)||0));
     const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':Date.now()-p.ts<900000?'#d97706':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span><br><span class="muted">${r.p?ago(r.p.ts)+' · '+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
+    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><span class="muted">${r.p?ago(r.p.ts)+' · '+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
     $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
@@ -3400,11 +3404,14 @@ async function vEmap(){
     const map=EM.obj, pts=[];
     for(const k of Object.keys(EM.mk)) if(!rows.some(r=>r.u.id===k&&r.p)){ try{map.removeLayer(EM.mk[k])}catch(e){} delete EM.mk[k]; }
     for(const r of rows){ if(!r.p) continue; const nm=(r.u.name||r.u.id).split(' ').slice(0,2).join(' '), c=col(r.p);
-      const ic=L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);text-align:center"><div style="background:${c};color:#fff;padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006">${esc(nm)}</div><div style="width:0;height:0;border:6px solid transparent;border-top-color:${c};margin:0 auto"></div></div>`,iconSize:[0,0]});
+      const ini=(r.u.name||r.u.id||'?').trim().charAt(0), live=Date.now()-r.p.ts<180000;
+      const ic=L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);text-align:center;position:relative"><div style="position:relative;width:42px;height:42px;margin:0 auto"><div style="${live?'position:absolute;inset:-6px;border-radius:50%;background:'+c+'33;animation:emp 1.8s ease-out infinite;':''}"></div><div style="position:relative;width:42px;height:42px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${c};border:3px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-size:17px">${esc(ini)}</span></div></div><div style="margin-top:4px;background:#fff;color:#222;border:2px solid ${c};padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0005;display:inline-block">${esc(nm)}</div></div>`,iconSize:[0,0]});
       const tip=`<b>${esc(r.u.name||r.u.id)}</b><br>${ago(r.p.ts)} · ${r.p.src}${r.p.ac?' · دقة '+r.p.ac+' م':''}`;
       if(EM.mk[r.u.id]){ EM.mk[r.u.id].setLatLng([r.p.la,r.p.ln]).setIcon(ic).setPopupContent(tip); } else { EM.mk[r.u.id]=L.marker([r.p.la,r.p.ln],{icon:ic}).addTo(map).bindPopup(tip); }
       pts.push([r.p.la,r.p.ln]); }
     if(EM.fit&&pts.length){ EM.fit=false; try{ map.fitBounds(pts,{padding:[40,40],maxZoom:14}); }catch(e){} }
+    document.querySelectorAll('[data-dvx]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const [u,k]=b.dataset.dvx.split('|'); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟'; return; }
+      try{ await updateDoc(doc(db,'users',u),{['offDev.'+k]:true}); log('مسح جهاز موظف',uname(u)+' · '+k); toast('اتمسح الجهاز، ومش هيبعت لوكيشن تاني'); draw(); }catch(x){ err(x); } });
     document.querySelectorAll('[data-em]').forEach(d=>d.onclick=()=>{ EM.sel=d.dataset.em; const m=EM.mk[EM.sel]; if(m&&(EM.date||today())===today()){ map.setView(m.getLatLng(),15); m.openPopup(); } emTrail(true); });
     if(EM.sel) emTrail(false);
   };
@@ -4714,7 +4721,7 @@ async function planDay(id){
 }
 const VISIT_M=100;
 let TR_LAST=null;
-function trailPt(la,ln,ac){ try{ const d=today(), a=S.att.get(ME+'_'+d); if(!a||!a.ci||a.co||ac>150) return;
+function trailPt(la,ln,ac){ if(devOff()) return; try{ const d=today(), a=S.att.get(ME+'_'+d); if(!a||!a.ci||a.co||ac>150) return;
   const now=Date.now(); if(TR_LAST&&TR_LAST.d===d){ const mv=distM(TR_LAST.la,TR_LAST.ln,la,ln); if(mv<30&&now-TR_LAST.t<300000) return; }
   TR_LAST={la,ln,t:now,d};
   setDoc(doc(db,'trail',ME+'_'+d),{by:ME,date:d,pts:arrayUnion({a:la,o:ln,t:now,c:ac})},{merge:true}).catch(()=>{}); }catch(e){} }
@@ -4858,7 +4865,7 @@ async function selfLocStart(force){
   if(force&&SL.w!=null){ try{navigator.geolocation.clearWatch(SL.w)}catch(e){} SL.w=null; SL.err=null; if(!SL.last) st.textContent='⏳ بحدد مكانك...'; }
   if(SL.w==null){ let first=!SL.last;
     SL.w=navigator.geolocation.watchPosition(p=>{ SL.err=null; SL.last={la:p.coords.latitude,ln:p.coords.longitude,ac:Math.round(p.coords.accuracy||0),ts:Date.now()}; selfLocPaint(first); first=false;
-      if(Date.now()-(SL.send||0)>45000){ SL.send=Date.now(); setDoc(doc(db,'chatReads',ME),{gl:{la:+SL.last.la.toFixed(6),ln:+SL.last.ln.toFixed(6),ac:SL.last.ac,ts:Date.now()}},{merge:true}).catch(()=>{}); } },selfLocErr,{enableHighAccuracy:true,timeout:25000,maximumAge:5000}); }
+      if(Date.now()-(SL.send||0)>45000&&!devOff()){ SL.send=Date.now(); const g={la:+SL.last.la.toFixed(6),ln:+SL.last.ln.toFixed(6),ac:SL.last.ac,ts:Date.now()}; setDoc(doc(db,'chatReads',ME),{gl:{...g,d:DEV},gls:{[DEV]:{...g,dn:devLabel()}}},{merge:true}).catch(()=>{}); } },selfLocErr,{enableHighAccuracy:true,timeout:25000,maximumAge:5000}); }
   const re=$('#sl_re'); if(re) re.onclick=()=>{ SL.send=0; selfLocStart(true); };
 }
 function myPlanCard(){
