@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="89">
+<meta name="build" content="90">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=89; let updSeen=0, updLast=0;
+const BUILD=90; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -804,7 +804,7 @@ function vItems(){
    <div class="row" style="margin-top:6px"><select id="icat" style="width:auto"><option value="">كل الأنواع</option>${cats.map(c=>`<option ${c===icat?'selected':''}>${esc(c)}</option>`).join('')}</select>
    <select id="ibr" style="width:auto"><option value="">كل الماركات</option>${brands.map(c=>`<option ${c===ibrand?'selected':''}>${esc(c)}</option>`).join('')}</select>
    <label style="margin:0"><input type="checkbox" id="ilow" ${ilow?'checked':''} style="width:auto"> محتاج طلب (تحت حد الطلب)</label><span class="grow"></span>
-   ${isA()?'<button class="t" id="inew">+ صنف جديد</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
+   ${isA()?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
    <p class="muted" id="icount"></p><div id="il"></div>`;
   const list=()=>{ const q=iq.trim().toLowerCase(), tk=q?q.split(/\s+/):[];
     return all.filter(i=>(!icat||i.cat===icat)&&(!ibrand||i.brand===ibrand)&&(!ilow||lowOf(i))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
@@ -816,7 +816,7 @@ function vItems(){
     document.querySelectorAll('[data-it]').forEach(r=>r.onclick=()=>itemForm(r.dataset.it)); };
   $('#iq2').oninput=e=>{iq=e.target.value;draw()}; $('#icat').onchange=e=>{icat=e.target.value;draw()}; $('#ibr').onchange=e=>{ibrand=e.target.value;draw()}; $('#ilow').onchange=e=>{ilow=e.target.checked;draw()};
   $('#iscan').onclick=()=>scanBarcode(code=>{ const hit=all.find(i=>i.barcode===code); if(hit) itemForm(hit.id); else { iq=code; $('#iq2').value=code; draw(); toast('مفيش صنف بالباركود ده'+(isA()?'، ممكن تضيفه':'')); } });
-  if($('#inew')) $('#inew').onclick=()=>itemForm(null);
+  if($('#inew')) $('#inew').onclick=()=>itemForm(null); if($('#iimp')) $('#iimp').onclick=itemImport;
   $('#iprint').onclick=()=>printStock(list());
   draw();
 }
@@ -945,6 +945,26 @@ async function itemForm(id){
     }catch(e){err(e)}
   }
   draw();
+}
+function itemImport(){
+  openM(`<div class="row"><b class="grow">📥 استيراد أصناف من ملف</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">ملف CSV (UTF-8) الأعمدة: <b>cat, brand, code, make, model</b> وبعدها اختياري: from, to, pricew (جملة), pricer (قطاعي), cost (تكلفة), qty. الصنف المتسجل قبل كده (نفس النوع والماركة والكود أو الموديل) بيتخطى. الكمية الافتراضية 0.</p>
+   <input type="file" id="ii_f" accept=".csv,text/csv"><div id="ii_p" class="muted" style="margin:8px 0"></div><button class="o" id="ii_go" disabled>📥 استورد</button>`);
+  let rows=[];
+  const nk=x=>(x||'').toString().trim().toLowerCase().replace(/\s+/g,' ');
+  const key=d=>d.code?nk(d.cat)+'|'+nk(d.brand)+'|'+nk(d.code)+'|'+nk((d.cars[0]||{}).model):nk(d.cat)+'|'+nk(d.brand)+'|'+nk((d.cars[0]||{}).make)+'|'+nk((d.cars[0]||{}).model);
+  $('#ii_f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const R=csvParse(await f.text()); if(R.length<2) return toast('الملف فاضي'); const H=R[0].map(x=>x.trim().toLowerCase()), ix=k=>H.indexOf(k);
+    if(ix('cat')<0||ix('brand')<0) return toast('لازم يكون فيه عمودين cat و brand في أول سطر',5000);
+    const have=new Set([...S.items.values()].map(key)), seen=new Set(); rows=[]; let dup=0, bad=0;
+    for(const r of R.slice(1)){ const g=k=>ix(k)>=0?(r[ix(k)]||'').trim():''; const make=g('make'), model=g('model'), code=g('code');
+      if(!g('cat')||!(code||model||make)){ bad++; continue; }
+      const d={name:'',autoName:true,cat:g('cat'),brand:g('brand'),code,oems:[],barcode:'',cars:(make||model)?[{make,model,from:g('from')?+g('from'):'',to:g('to')?+g('to'):''}]:[],qty:+g('qty')||0,reorder:0,shelf:'',unit:'قطعة',priceW:+g('pricew')||0,priceR:+g('pricer')||0,supplier:'',desc:'',sup:'',web:true,thumb:'',photoCount:0,active:true,createdAt:Date.now(),createdBy:ME,updatedAt:Date.now(),updatedBy:ME,imported:true};
+      d.name=autoName(d); const k=key(d); if(have.has(k)||seen.has(k)){ dup++; continue; } seen.add(k); d._cost=+g('cost')||0; rows.push(d); }
+    const np=rows.filter(d=>!d.priceW&&!d.priceR).length;
+    $('#ii_p').innerHTML=`جاهز: <b>${rows.length}</b> صنف جديد · متسجل قبل كده: ${dup} · ناقص بيانات: ${bad} · من غير سعر: ${np}`; $('#ii_go').disabled=!rows.length; };
+  $('#ii_go').onclick=async()=>{ if(!rows.length) return; $('#ii_go').disabled=true; let n=0;
+    try{ for(let i=0;i<rows.length;i+=150){ const b=writeBatch(db); for(const d of rows.slice(i,i+150)){ const c=d._cost; const o={...d}; delete o._cost; const ref=doc(collection(db,'items')); b.set(ref,o); b.set(doc(db,'itemCosts',ref.id),{cost:c||0}); } await b.commit(); n+=Math.min(150,rows.length-i); $('#ii_p').textContent='اتسجل '+n+' من '+rows.length+'...'; }
+      log('استيراد أصناف','',n+' صنف'); closeM(); toast('✅ اتضاف '+n+' صنف',6000); }catch(e){ err(e); $('#ii_p').textContent='وقف عند '+n+' صنف بسبب خطأ'; $('#ii_go').disabled=false; } };
 }
 function printStock(l){
   const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة');
