@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="116">
+<meta name="build" content="117">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=116;
+const BUILD=117;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3395,8 +3395,12 @@ async function vEmap(){
   const draw=async()=>{
     const users=[...S.users.values()].filter(u=>u.active!==false);
     const rows=users.map(u=>({u,p:posOf(u.id),on:(Date.now()-(+((S.rd||{})[u.id]?.pr)||0))<120000})).sort((a,b)=>((b.p?.ts)||0)-((a.p?.ts)||0));
-    const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':Date.now()-p.ts<900000?'#d97706':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><span class="muted">${r.p?ago(r.p.ts)+' · '+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
+    const tmS=ts=>{ const d=new Date(ts), t=d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); return dayKey(d)===today()?t+' (النهارده)':d.toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'})+' '+t; };
+    const seenOf=r=>Math.max(+(r.p?.ts)||0,+((S.rd||{})[r.u.id]?.pr)||0);
+    const isLive=r=>!!r.p&&Date.now()-r.p.ts<180000;
+    const stTxt=r=>isLive(r)?'🟢 لايف دلوقتي في الموقع ده':(r.on?'🟠 التطبيق مفتوح بس الموقع مش بيتحدث':(seenOf(r)?'⚫ أوفلاين · آخر ظهور '+tmS(seenOf(r)):'⚫ أوفلاين · لسه ما فتحش التطبيق'));
+    const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':'#9AA0A6';
+    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(S.rd[r.u.id]?.gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(S.rd[r.u.id]?.pr?'آخر ظهور '+ago(S.rd[r.u.id].pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
     $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
@@ -3404,9 +3408,9 @@ async function vEmap(){
     const map=EM.obj, pts=[];
     for(const k of Object.keys(EM.mk)) if(!rows.some(r=>r.u.id===k&&r.p)){ try{map.removeLayer(EM.mk[k])}catch(e){} delete EM.mk[k]; }
     for(const r of rows){ if(!r.p) continue; const nm=(r.u.name||r.u.id).split(' ').slice(0,2).join(' '), c=col(r.p);
-      const ini=(r.u.name||r.u.id||'?').trim().charAt(0), live=Date.now()-r.p.ts<180000;
-      const ic=L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);text-align:center;position:relative"><div style="position:relative;width:42px;height:42px;margin:0 auto"><div style="${live?'position:absolute;inset:-6px;border-radius:50%;background:'+c+'33;animation:emp 1.8s ease-out infinite;':''}"></div><div style="position:relative;width:42px;height:42px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${c};border:3px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-size:17px">${esc(ini)}</span></div></div><div style="margin-top:4px;background:#fff;color:#222;border:2px solid ${c};padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0005;display:inline-block">${esc(nm)}</div></div>`,iconSize:[0,0]});
-      const tip=`<b>${esc(r.u.name||r.u.id)}</b><br>${ago(r.p.ts)} · ${r.p.src}${r.p.ac?' · دقة '+r.p.ac+' م':''}`;
+      const ini=(r.u.name||r.u.id||'?').trim().charAt(0), live=isLive(r);
+      const ic=L.divIcon({className:'',html:`<div style="transform:translate(-50%,-100%);text-align:center;position:relative"><div style="position:relative;width:42px;height:42px;margin:0 auto"><div style="${live?'position:absolute;inset:-6px;border-radius:50%;background:'+c+'33;animation:emp 1.8s ease-out infinite;':''}"></div><div style="position:relative;width:42px;height:42px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${c};border:3px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-size:17px">${esc(ini)}</span></div></div><div style="margin-top:4px;background:#fff;color:#222;border:2px solid ${c};padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0005;display:inline-block">${esc(nm)}</div><div style="font-size:11px;font-weight:700;color:${live?'#16a34a':'#555'};background:#fffd;border-radius:8px;padding:0 5px;margin-top:2px;display:inline-block;white-space:nowrap">${live?'🟢 لايف':'⚫ أوفلاين '+new Date(seenOf(r)).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</div></div>`,iconSize:[0,0]});
+      const tip=`<b>${esc(r.u.name||r.u.id)}</b><br>${stTxt(r)}<br>${isLive(r)?'':'آخر موقع '+ago(r.p.ts)+' · '}${r.p.src}${r.p.ac?' · دقة '+r.p.ac+' م':''}`;
       if(EM.mk[r.u.id]){ EM.mk[r.u.id].setLatLng([r.p.la,r.p.ln]).setIcon(ic).setPopupContent(tip); } else { EM.mk[r.u.id]=L.marker([r.p.la,r.p.ln],{icon:ic}).addTo(map).bindPopup(tip); }
       pts.push([r.p.la,r.p.ln]); }
     if(EM.fit&&pts.length){ EM.fit=false; try{ map.fitBounds(pts,{padding:[40,40],maxZoom:14}); }catch(e){} }
@@ -3418,7 +3422,7 @@ async function vEmap(){
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🛰️ خريطة الموظفين (لايف)</b><span class="muted" id="em_cnt"></span></div>
     <div class="row" style="margin:4px 0"><label style="margin:0">📅 تاريخ حركة الموظف</label><input type="date" id="em_date" value="${EM.date||today()}" style="width:auto"><span class="muted" id="em_hint">اختار موظف من القايمة عشان يظهر مساره</span></div>
     <div id="em_info" class="card" style="display:none;margin:6px 0"></div>
-    <div class="muted" style="margin:4px 0">الموقع بيتحدث كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#d97706">●</span> أقل من 15 د · <span style="color:#9AA0A6">●</span> أقدم</div>
+    <div class="muted" style="margin:4px 0">الموقع بيتحدث كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#9AA0A6">●</span> أوفلاين (بيظهر آخر ظهور وآخر موقع معروف)</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><div id="em_box" style="flex:3;min-width:280px;height:62vh;border-radius:10px;overflow:hidden"></div><div id="em_list" style="flex:1;min-width:200px;max-height:62vh;overflow:auto"></div></div></div>`;
   const emTrail=async(fit)=>{ const u=EM.sel; if(!u||!EM.obj) return; const date=EM.date||today(), info=$('#em_info'); if(!info) return;
     const key=u+'|'+date; if(!fit&&EM.tk===key&&date!==today()) return;
