@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="148">
+<meta name="build" content="149">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=148;
+const BUILD=149;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -582,22 +582,25 @@ window.supOpen=id=>{ closeM(); if(S.sups.get(id)) supView(id); };
 const supTag=c=>c&&c.supId?' <span class="pill" style="background:#14213D;color:#fff;font-size:11px">🏭 مورد</span>':'';
 
 /* --- print several invoices together: one PDF file, or straight to the printer --- */
-let bpF={k:'open',cid:'',from:'',to:''}, bpOff=new Set();
-const BPK=[['open','الفواتير المفتوحة (لسه ماتحصلتش)'],['sold','المباعة (اتسلمت للعميل)'],['due','اللي عليها متبقي'],['all','كل الفواتير (غير الملغية)'],['est','عروض الأسعار']];
-function bulkList(){ const F=bpF; return [...S.orders.values()].filter(o=>{ if(F.cid&&o.customerId!==F.cid) return false; const d=dayKey(o.createdAt||0); if(F.from&&d<F.from) return false; if(F.to&&d>F.to) return false;
+let bpF={k:'open',cid:'',from:'',to:'',rep:''}, bpOff=new Set();
+const BP_PRE=['new','confirmed','notready','supply','arrived','ready','sorted'];
+const BPK=[['open','الفواتير المفتوحة (لسه ماتحصلتش)'],['pre','لسه قبل «خرجت للتوصيل» (بتتجهز / جاهزة / اتفرزت)'],['out','خرجت للتوصيل'],['sold','المباعة (اتسلمت للعميل)'],['due','اللي عليها متبقي'],['all','كل الفواتير (غير الملغية)'],['est','عروض الأسعار']];
+function bulkList(){ const F=bpF; return [...S.orders.values()].filter(o=>{ if(F.cid&&o.customerId!==F.cid) return false; if(F.rep&&(o.rep||o.createdBy)!==F.rep&&o.driver!==F.rep) return false; const d=dayKey(o.createdAt||0); if(F.from&&d<F.from) return false; if(F.to&&d>F.to) return false;
     if(F.k==='est') return o.type==='estimate'; if(o.type!=='invoice'||o.status==='cancelled') return false;
+    if(F.k==='pre') return BP_PRE.includes(o.status); if(F.k==='out') return o.status==='out';
     return F.k==='open'?o.status!=='collected':F.k==='sold'?isDelivered(o):F.k==='due'?(isDelivered(o)&&dueOf(o)>0.009):true; }).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)); }
-function bulkPrint(pre){ window._mRefresh=null; if(pre){ bpF={k:'open',cid:'',from:'',to:'',...pre}; bpOff=new Set(); } const F=bpF, t=today(), c=F.cid&&S.custs.get(F.cid), all=bulkList(), l=all.filter(o=>!bpOff.has(o.id)), tot=r2(l.reduce((a,o)=>a+(+o.total||0)-retOf(o),0)), due=r2(l.reduce((a,o)=>a+(o.type==='invoice'?Math.max(0,dueOf(o)):0),0));
+function bulkPrint(pre){ window._mRefresh=null; if(pre){ bpF={k:'open',cid:'',from:'',to:'',rep:'',...pre}; bpOff=new Set(); } const F=bpF, t=today(), c=F.cid&&S.custs.get(F.cid), all=bulkList(), l=all.filter(o=>!bpOff.has(o.id)), tot=r2(l.reduce((a,o)=>a+(+o.total||0)-retOf(o),0)), due=r2(l.reduce((a,o)=>a+(o.type==='invoice'?Math.max(0,dueOf(o)):0),0));
   openM(`<div class="row"><b class="grow" style="font-size:17px">🖨️ طباعة مجموعة فواتير</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>أنهي فواتير</label><select id="bp_k">${BPK.map(([k,v])=>`<option value="${k}" ${F.k===k?'selected':''}>${v}</option>`).join('')}</select>
    <label>العميل</label>${c?`<div class="row"><b class="grow">${esc(c.name)} <span class="muted">${esc(c.phone||'')}</span></b><button class="l s" id="bp_cx">كل العملاء</button></div>`:`<input id="bp_q" placeholder="كل العملاء، أو اكتب اسم عميل أو تليفونه"><div class="res" id="bp_res"></div>`}
+   <label>المندوب (البائع أو اللي بيوصّل)</label><select id="bp_r"><option value="">كل المناديب</option>${bpReps().map(([e,n])=>`<option value="${esc(e)}" ${F.rep===e?'selected':''}>${esc(n)}</option>`).join('')}</select>
    <div class="row" style="margin-top:6px"><div class="grow"><label>من تاريخ</label><input type="date" id="bp_f" value="${F.from}"></div><div class="grow"><label>إلى تاريخ</label><input type="date" id="bp_t" value="${F.to}"></div></div>
    <div class="row" style="margin-top:6px"><button class="l s" data-bpp="${t}|${t}">النهارده</button><button class="l s" data-bpp="${t.slice(0,8)}01|${t}">الشهر ده</button><button class="l s" data-bpp="|">كل الفترة</button></div>
    <div class="card" style="margin-top:8px"><div class="row"><b class="grow">${l.length} ${F.k==='est'?'عرض سعر':'فاتورة'} · ${money(tot)}${F.k!=='est'&&due>0.009?` · المتبقي ${money(due)}`:''}</b>${all.length?`<button class="l s" id="bp_all">الكل</button><button class="l s" id="bp_none">ولا واحدة</button>`:''}</div>
     <div style="max-height:230px;overflow:auto;margin-top:4px">${all.slice(0,300).map(o=>`<label style="display:flex;gap:6px;align-items:center;margin:0;padding:4px 0;border-top:1px solid #eee;font-weight:400"><input type="checkbox" data-bp="${o.id}" style="width:auto" ${bpOff.has(o.id)?'':'checked'}><span class="grow">${ordLbl(o)} · ${esc(o.customerName||'')} <span class="muted">${fmtD(o.createdAt).split('،')[0]}${o.type==='invoice'?' · '+(ST[o.status]||''):''}</span></span><b class="num">${money((+o.total||0)-retOf(o))}</b></label>`).join('')||'<p class="muted center">مفيش فواتير بالاختيارات دي.</p>'}${all.length>300?'<p class="muted">بيظهر أول 300. ضيّق الفترة أو اختار عميل.</p>':''}</div></div>
    <div class="row" style="margin-top:10px"><button class="o" id="bp_pdf" ${l.length?'':'disabled'}>📄 ملف PDF واحد (${l.length})</button><button class="t" id="bp_prn" ${l.length?'':'disabled'}>🖨️ طباعة على طول</button></div>
    <div class="muted" id="bp_msg" style="margin-top:6px">${l.length>40?'العدد كبير: "طباعة على طول" أسرع، وتقدر تختار منها "حفظ PDF".':'كل فاتورة في صفحة لوحدها، مرتبين من الأقدم للأحدث.'}</div>`);
-  $('#bp_k').onchange=e=>{ bpF.k=e.target.value; bpOff=new Set(); bulkPrint(); }; $('#bp_f').onchange=e=>{ bpF.from=e.target.value; bulkPrint(); }; $('#bp_t').onchange=e=>{ bpF.to=e.target.value; bulkPrint(); };
+  $('#bp_k').onchange=e=>{ bpF.k=e.target.value; bpOff=new Set(); bulkPrint(); }; $('#bp_r').onchange=e=>{ bpF.rep=e.target.value; bpOff=new Set(); bulkPrint(); }; $('#bp_f').onchange=e=>{ bpF.from=e.target.value; bulkPrint(); }; $('#bp_t').onchange=e=>{ bpF.to=e.target.value; bulkPrint(); };
   document.querySelectorAll('[data-bpp]').forEach(b=>b.onclick=()=>{ [bpF.from,bpF.to]=b.dataset.bpp.split('|'); bulkPrint(); });
   if($('#bp_cx')) $('#bp_cx').onclick=()=>{ bpF.cid=''; bpOff=new Set(); bulkPrint(); };
   if($('#bp_q')) $('#bp_q').oninput=()=>{ const q=$('#bp_q').value.trim(); $('#bp_res').innerHTML=q?searchCusts(q,8).map(x=>`<div data-bpc="${x.id}"><b>${esc(x.name)}</b> <span class="muted">${esc(x.phone||'')} · ${esc(x.area||'')}</span></div>`).join(''):''; document.querySelectorAll('[data-bpc]').forEach(d=>d.onclick=()=>{ bpF.cid=d.dataset.bpc; bpOff=new Set(); bulkPrint(); }); };
@@ -605,7 +608,8 @@ function bulkPrint(pre){ window._mRefresh=null; if(pre){ bpF={k:'open',cid:'',fr
   if($('#bp_all')) $('#bp_all').onclick=()=>{ bpOff=new Set(); bulkPrint(); }; if($('#bp_none')) $('#bp_none').onclick=()=>{ bpOff=new Set(all.map(o=>o.id)); bulkPrint(); };
   $('#bp_pdf').onclick=()=>bulkPDF(l); $('#bp_prn').onclick=()=>bulkPrn(l); }
 window.bulkPrint=bulkPrint;
-const bulkName=l=>{ const c=bpF.cid&&S.custs.get(bpF.cid); return `${bpF.k==='est'?'عروض-أسعار':'فواتير'}-${l.length}${c?'-'+String(c.name).replace(/[\\/:*?"<>|\s]+/g,'-').slice(0,30):''}-${today()}.pdf`; };
+function bpReps(){ const m=new Map(); for(const o of S.orders.values()){ if(o.type!=='invoice'&&o.type!=='estimate') continue; for(const e of [o.rep||o.createdBy,o.driver]) if(e&&e!=='web'&&!m.has(e)) m.set(e,uname(e)); } if(bpF.rep&&!m.has(bpF.rep)) m.set(bpF.rep,uname(bpF.rep)); return [...m.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ar')); }
+const bulkName=l=>{ const c=bpF.cid&&S.custs.get(bpF.cid), cl=x=>String(x).replace(/[\\/:*?"<>|\s]+/g,'-').slice(0,30); return `${bpF.k==='est'?'عروض-أسعار':bpF.k==='out'?'فواتير-خرجت-للتوصيل':bpF.k==='pre'?'فواتير-قبل-التوصيل':'فواتير'}-${l.length}${c?'-'+cl(c.name):''}${bpF.rep?'-'+cl(uname(bpF.rep)):''}-${today()}.pdf`; };
 /* each invoice is drawn on its own (so a long list still works on a phone) and added to the same file */
 async function bulkPDF(l){ if(!l.length) return; if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "طباعة على طول"',5000);
   const b=$('#bp_pdf'), m=$('#bp_msg'), pr=$('#bp_prn'); if(b) b.disabled=true; if(pr) pr.disabled=true; const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(w);
@@ -620,7 +624,7 @@ async function bulkPDF(l){ if(!l.length) return; if(typeof html2pdf==='undefined
 function bulkPrn(l){ if(!l.length) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000);
   let css=''; for(const sh of document.styleSheets){ let r; try{ r=sh.cssRules; }catch(e){ continue; } for(const x of r||[]) if(x.selectorText&&x.selectorText.includes('.inv')) css+=x.cssText; }
   w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(bulkName(l).replace('.pdf',''))}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A5;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif}table{width:100%;border-collapse:collapse}td,th{text-align:right}${css}.inv{margin:0 auto;page-break-after:always;break-after:page}.inv:last-child{page-break-after:auto;break-after:auto}</style></head><body>${l.map(invHTML).join('')}<script>window.onload=()=>setTimeout(()=>print(),700)<\/script></body></html>`); w.document.close(); window._bpLast={n:l.length,print:true}; log('طباعة مجموعة فواتير','',l.length+' فاتورة'); }
-window.ordFilterK=()=>ordFilter==='est'?'est':['delivered','collected'].includes(ordFilter)?'sold':ordFilter==='all'?'all':'open';
+window.ordFilterK=()=>ordFilter==='est'?'est':['delivered','collected'].includes(ordFilter)?'sold':ordFilter==='all'?'all':ordFilter==='out'?'out':BP_PRE.includes(ordFilter)?'pre':'open';
 
 /* ---------------- ORDERS LIST ---------------- */
 function orderCards(list){
@@ -635,7 +639,7 @@ function orderCards(list){
 function bindOrderCards(){document.querySelectorAll('[data-o]').forEach(c=>c.onclick=()=>openOrder(c.dataset.o));}
 function vOrders(){
   const fl=[['open','المفتوحة'],['vip','🚨 VIP'],['late','⛔ متأخرة عن ميعادها'],['est','عروض الأسعار'],...Object.entries(ST),['all','الكل']];
-  $('#main').innerHTML=`<div class="row"><input id="oq" class="grow" placeholder="بحث برقم الفاتورة أو اسم العميل أو التليفون"><button class="l s" onclick="bulkPrint({k:ordFilterK()})">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
+  $('#main').innerHTML=`<div class="row"><input id="oq" class="grow" placeholder="بحث برقم الفاتورة أو اسم العميل أو التليفون"><button class="l s" onclick="bulkPrint({k:ordFilterK(),rep:window.ordRepK?ordRepK():''})">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
   <div class="chips">${fl.map(([k,l])=>`<span class="chip ${ordFilter===k?'on':''}" data-k="${k}">${l}</span>`).join('')}</div>
   <div class="row" style="margin-bottom:6px"><div class="grow"><label>رص حسب</label><select id="ogrp"><option value="status">الحالة</option><option value="rep">البائع</option><option value="area">المنطقة</option><option value="">من غير تجميع</option></select></div>
    <div class="grow"><label>البائع</label><select id="orep"><option value="">الكل</option>${[...new Set([...S.orders.values()].map(o=>o.rep||o.createdBy).filter(Boolean))].map(e=>[e,uname(e)]).sort((a,b)=>a[1].localeCompare(b[1],'ar')).map(([e,n])=>`<option value="${esc(e)}" ${ordRep===e?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
@@ -653,7 +657,7 @@ function vOrders(){
     const keys=[...g.keys()].sort((a,b)=>a==='~vip'?-1:b==='~vip'?1:ordGrp==='status'?SO.indexOf(a)-SO.indexOf(b):g.get(b)[0].createdAt-g.get(a)[0].createdAt);
     $('#ol').innerHTML=keys.map(k=>{const L=g.get(k), tot=L.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0); return `<div class="row" style="margin:12px 0 4px;border-bottom:2px solid var(--o);padding-bottom:3px"><b class="grow">${esc(lab(k))}</b><span class="pill">${L.length}</span><span class="muted num">${money(tot)}</span></div>${orderCards(L)}`;}).join('')||'<p class="muted">مفيش طلبيات.</p>';
     bindOrderCards();};
-  $('#ogrp').value=ordGrp; $('#ogrp').onchange=e=>{ordGrp=e.target.value;draw();}; $('#orep').onchange=e=>{ordRep=e.target.value;draw();}; $('#oarea').onchange=e=>{ordArea=e.target.value;draw();};
+  $('#ogrp').value=ordGrp; $('#ogrp').onchange=e=>{ordGrp=e.target.value;draw();}; $('#orep').onchange=e=>{ordRep=e.target.value;draw();}; window.ordRepK=()=>ordRep; $('#oarea').onchange=e=>{ordArea=e.target.value;draw();};
   $('#oq').oninput=draw; document.querySelectorAll('[data-k]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.k;vOrders()}); draw();
 }
 
