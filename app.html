@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="133">
+<meta name="build" content="134">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=133;
+const BUILD=134;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -313,7 +313,7 @@ function startData(){
   if(isA()) unsubs.push(onSnapshot(query(collection(db,'notifs'),where('k','==','msg')),mapL('notifs','ntSent'),()=>{}));
   setTimeout(ntPrune,25000);
   if(!isA()){ S.cexpMine=new Map(); unsubs.push(onSnapshot(query(collection(db,'cexp'),where('by','==',ME)),mapL('cexp','cexpMine'),()=>{})); }
-  if(isA()){ S.cexp=new Map(); S.csch=new Map(); unsubs.push(onSnapshot(collection(db,'cexp'),mapL('cexp','cexp'),()=>{})); unsubs.push(onSnapshot(collection(db,'csch'),mapL('csch','csch'),()=>{})); }
+  if(isA()){ S.cexp=new Map(); S.csch=new Map(); unsubs.push(onSnapshot(collection(db,'cexp'),mapL('cexp','cexp'),()=>{})); unsubs.push(onSnapshot(collection(db,'csch'),mapL('csch','csch'),()=>{})); S.fin=new Map(); unsubs.push(onSnapshot(collection(db,'fin'),s=>{ s.docChanges().forEach(c=>c.type==='removed'?S.fin.delete(c.doc.id):S.fin.set(c.doc.id,c.doc.data())); S.finOk=true; S.finErr=false; refresh('fin'); },()=>{ S.finErr=true; })); }
   unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>S.cnt[d.id]=+d.data().n||0);refresh('cnt')},()=>{}));
   setTimeout(promoNotify,8000); pushInit(); locGuard();
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(pushDaily,12000); setInterval(cdTick,1000); setInterval(pushDaily,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
@@ -352,11 +352,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',fin:'🏛️ الوضع المالي',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['tele','new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['tele','new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','fin','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','fin','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[roleKey(P)]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -389,7 +389,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -2113,6 +2113,104 @@ function trCover(){ const t=today(), B=trBalances(), liquid=r2(trAccs().reduce((
    ${be?`<div class="card"><b>⚖️ نقطة التعادل للمصروفات الثابتة</b><p>المصروفات (من غير الموردين) لحد ${esc(end)}: ${money(fixed)}. بهامش ربح ${(mg*100).toFixed(1)}% (آخر 90 يوم) محتاجين مبيعات حوالي <b>${money(be)}</b> عشان الربح الإجمالي يغطيها.</p></div>`:''}
    <div class="card"><b>الدفعات القادمة</b>${tbl(ob.slice(),'var(--r)')}${late.length?`<b>🔴 متأخرة</b>${tbl(late.slice(),'var(--r)')}`:''}</div>
    <div class="card"><b>التحصيلات المجدولة</b>${tbl(co.slice(),'var(--t)')}${coLate.length?`<b>⚠️ متأخرة (${money(coLT)}) ومش محسوبة فوق</b>${tbl(coLate.slice(),'var(--r)')}`:''}</div>`; }
+/* ---------------- v134: company financial position (admin). Collection fin: admin only (rules). fin/assets {l:[{id,n,cat,v,d,note}]}, fin/hist {d:{'YYYY-MM-DD':{n,i,r,a,c,s,p,x,ts}}} ---------------- */
+let finCmp='30', finBusy=0; const finOp=new Set();
+const FIN_C={inv:'#257de0',rec:'#f47230',ast:'#00b894',cash:'#f2a600'}, FIN_LINE='#1F9E8F';
+const ACAT=['معدات وماكينات','سيارات ووسائل نقل','أثاث وتجهيزات','أجهزة وكمبيوتر','عقارات','أخرى'];
+const finAssets=()=>S.fin?.get('assets')?.l||[];
+const finHist=()=>S.fin?.get('hist')?.d||{};
+function finCalc(){ const t=today(), ym=t.slice(0,7);
+  let inv=0, invN=0, noCost=0, noInv=0; const byCat={};
+  for(const i of S.items.values()){ const q=+i.qty||0, c=S.costs?.get(i.id), rn=+i.recvNoInv||0; if(rn>0) noInv+=rn*(+c?.lastCost||+c?.cost||0); if(q<=0) continue; invN++; const k=+c?.cost||0; if(!k){ noCost++; continue; } inv+=q*k; const g=i.cat||'بدون مجموعة'; byCat[g]=(byCat[g]||0)+q*k; }
+  const bal=new Map(); let chq=0, transit=0; for(const c of S.custs.values()) if(+c.opening) bal.set(c.id,+c.opening);
+  for(const o of S.orders.values()){ for(const p of o.pays||[]) if(p.chq?.st==='pending') chq+=+p.a||0; const id=o.customerId; if(!id) continue; let b=bal.get(id)||0; if(liveInv(o)){ const v=(+o.total||0)-retOf(o); if(isDelivered(o)) b+=v; else if(o.stockOut) transit+=v; } bal.set(id,b-paidOf(o)); }
+  let recBal=0, cred=0; const debt=[]; for(const [id,b] of bal){ if(b>0.009){ recBal+=b; debt.push([id,b]); } else if(b<-0.009) cred-=b; } debt.sort((a,b)=>b[1]-a[1]);
+  const AL=finAssets(), ast=AL.reduce((a,x)=>a+(+x.v||0),0);
+  const B=trBalances(), accs=trAccs().map(a=>({n:a.name,v:r2(B[a.id]||0)})), liquid=accs.reduce((s,x)=>s+x.v,0), staff=[...S.users.values()].filter(u=>u.role!=='admin').map(u=>({n:u.name||u.id,v:r2(treasury(u.id).bal)})).filter(x=>Math.abs(x.v)>0.009), staffT=staff.reduce((s,x)=>s+x.v,0);
+  let pay=0, pre=0, sched=0; const SR=[];
+  for(const s of S.sups.values()){ const b=r2(supBal(s)); if(Math.abs(b)<0.01) continue; let sc=0; if(b>0){ for(const x of S.csch?.values()||[]) if(x.supId===s.id&&x.active&&x.due) sc+=(x.freq!=='once'&&!x.end)?Infinity:csOcc(x,'2000-01-01',x.end||x.due).length*(+x.a||0); sc=Math.min(b,sc); pay+=b; sched+=sc; } else pre-=b; SR.push({n:s.name,b,sc}); }
+  SR.sort((a,b)=>b.b-a.b);
+  let accr=0, salPaid=0; const PR=[]; try{ for(const r of hrRows(ym)){ const n=Math.max(0,+r.net||0); if(n>0.009){ accr+=n; PR.push({n:r.name,v:r2(n),d:r.dPaid}); } } }catch(e){}
+  try{ for(const x of allExp(ym+'-01',t,false)) if(x.cat==='مرتبات وعمولات') salPaid+=x.a; }catch(e){}
+  const sal=Math.max(0,accr-salPaid), rec=recBal+chq+transit, cash=liquid+staffT, sup=pay-pre+noInv, plus=inv+rec+ast+cash, minus=sup+sal+cred;
+  return {t,inv:r2(inv),invN,noCost,byCat,rec:r2(rec),recBal:r2(recBal),chq:r2(chq),transit:r2(transit),debt,cred:r2(cred),ast:r2(ast),AL,cash:r2(cash),accs,liquid:r2(liquid),staff,staffT:r2(staffT),sup:r2(sup),pay:r2(pay),pre:r2(pre),sched:r2(sched),noInv:r2(noInv),SR,sal:r2(sal),accr:r2(accr),salPaid:r2(salPaid),PR,plus:r2(plus),minus:r2(minus),net:r2(plus-minus)}; }
+/* one reading a day, kept so the indicator can compare. Written only by an admin's open app. */
+async function finSave(F,minAge){ if(!isA()||!S.finOk||finBusy) return false; const h=finHist()[F.t]; if(h&&(Math.abs((+h.n||0)-F.net)<1||Date.now()-(+h.ts||0)<minAge)) return false;
+  finBusy=1; try{ await setDoc(doc(db,'fin','hist'),{d:{[F.t]:{n:F.net,i:F.inv,r:F.rec,a:F.ast,c:F.cash,s:F.sup,p:F.sal,x:F.cred,ts:Date.now()}}},{merge:true}); return true; }catch(e){ return false; } finally{ finBusy=0; } }
+function finTick(){ if(!isA()||!S.finOk||performance.now()<45000||!S.items.size||!S.users.size||!S.cexp) return; try{ finSave(finCalc(),2*3600e3); }catch(e){} }
+function finBase(H,t,cmp){ const ds=Object.keys(H).filter(d=>d<t).sort(); if(!ds.length) return null; const tgt=cmp==='first'?ds[0]:cmp==='som'?t.slice(0,8)+'01':addDays(t,-(+cmp||30)); let d=ds.filter(x=>x<=tgt).pop(); const exact=!!d; if(!d) d=ds[0]; return {d,h:H[d],exact}; }
+const finK=v=>{ const a=Math.abs(v), s=v<0?'-':''; return a>=1e6?s+(+(a/1e6).toFixed(2))+'M':a>=1e4?s+Math.round(a/1e3)+'K':a>=1e3?s+(+(a/1e3).toFixed(1))+'K':s+Math.round(a); };
+const finDelta=(cur,prev,upGood)=>{ if(prev===undefined||prev===null) return ''; const d=r2(cur-(+prev||0)); if(Math.abs(d)<0.5) return '<span class="muted" style="font-size:12px">➖ ثابت</span>'; const good=(d>0)===upGood; return `<span style="font-size:12px;font-weight:700;color:${good?'var(--t)':'var(--r)'}">${d>0?'▲ زاد':'▼ قل'} ${num(Math.abs(d))}</span>`; };
+/* trend of the net position: one series, so no legend; the table under it is the table view */
+function finChart(P){ if(P.length<2) return '<p class="muted center" style="margin:18px 0">الرسم هيبان لما يبقى فيه قراءتين على الأقل. كل يوم الأبلكيشن بيسجل قراءة.</p>';
+  const W=Math.max(300,Math.min(680,($('#main')?.clientWidth||680)-48)), Hh=W<480?200:230, x0=W<480?44:56, x1=W-(W<480?58:74), y0=16, y1=Hh-30, vs=P.map(p=>p.n); finChart.g={W,x0,x1}; let mn=Math.min(...vs), mx=Math.max(...vs); if(mx-mn<1){ mx+=Math.max(1,Math.abs(mx)*0.05); mn-=Math.max(1,Math.abs(mn)*0.05); }
+  const raw=(mx-mn)/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), step=[1,2,2.5,5,10].map(k=>k*mag).find(s=>s>=raw)||raw, lo=Math.floor(mn/step)*step, hi=Math.ceil(mx/step)*step, big=Math.max(Math.abs(lo),Math.abs(hi));
+  const fm=v=>big>=1e6?(+(v/1e6).toFixed(step<1e5?2:1))+'M':big>=1e4?(step<1000?+(v/1e3).toFixed(1):Math.round(v/1e3))+'K':num(Math.round(v));
+  const span=Math.max(1,dayDiff(P[0].d,P[P.length-1].d)), X=p=>x0+(x1-x0)*dayDiff(P[0].d,p.d)/span, Y=v=>y1-(y1-y0)*(v-lo)/(hi-lo||1), pts=P.map(p=>[X(p),Y(p.n)]), path=pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' '), L=pts[pts.length-1], dm=d=>d.slice(8)+'/'+d.slice(5,7); finChart.pts=pts;
+  let g=''; for(let v=lo; v<=hi+step/2; v+=step) g+=`<line x1="${x0}" x2="${x1}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#E4E0D5" stroke-width="1"/><text x="${x0-8}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#7A7F8C">${fm(v)}</text>`;
+  const zero=lo<0&&hi>0?`<line x1="${x0}" x2="${x1}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#7A7F8C" stroke-width="1.5" stroke-dasharray="6 4"/>`:'';
+  const xt=[P[0],...(P.length>4?[P[Math.floor(P.length/2)]]:[]),P[P.length-1]].map((p,i,a)=>`<text x="${X(p).toFixed(1)}" y="${Hh-10}" text-anchor="${i===0?'start':i===a.length-1?'end':'middle'}" font-size="11" fill="#7A7F8C">${dm(p.d)}</text>`).join('');
+  return `<div id="finCh" dir="ltr" style="position:relative"><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="صافي الوضع المالي مع الوقت">${g}${zero}
+    <path d="${path} L${L[0].toFixed(1)} ${y1} L${pts[0][0].toFixed(1)} ${y1} Z" fill="${FIN_LINE}" opacity="0.1"/><path d="${path}" fill="none" stroke="${FIN_LINE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line id="finCx" y1="${y0}" y2="${y1}" stroke="#7A7F8C" stroke-width="1" style="display:none"/><circle id="finCd" r="4" fill="${FIN_LINE}" stroke="#fff" stroke-width="2" style="display:none"/>
+    <circle cx="${L[0].toFixed(1)}" cy="${L[1].toFixed(1)}" r="4" fill="${FIN_LINE}" stroke="#fff" stroke-width="2"/><text x="${(L[0]+9).toFixed(1)}" y="${(L[1]+4).toFixed(1)}" font-size="12" font-weight="700" fill="#14213D">${Math.abs(P[P.length-1].n)>=1e4?finK(P[P.length-1].n):num(Math.round(P[P.length-1].n))}</text>${xt}
+    <rect id="finHit" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="transparent" tabindex="0" style="outline:none"/></svg>
+    <div id="finTip" style="display:none;position:absolute;top:0;pointer-events:none;background:#14213D;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;direction:rtl"><b style="display:block;font-size:14px"></b><span></span></div></div>`; }
+function finChartBind(P){ const box=$('#finCh'); if(!box||P.length<2) return; const hit=$('#finHit'), svg=box.querySelector('svg'), tip=$('#finTip'), cx=$('#finCx'), cd=$('#finCd'), {W,x0,x1}=finChart.g, span=Math.max(1,dayDiff(P[0].d,P[P.length-1].d)); let cur=P.length-1;
+  const pathY=i=>finChart.pts[i];
+  const show=i=>{ cur=Math.max(0,Math.min(P.length-1,i)); const [x,y]=pathY(cur), r=svg.getBoundingClientRect(), k=r.width/W; cx.setAttribute('x1',x); cx.setAttribute('x2',x); cx.style.display=''; cd.setAttribute('cx',x); cd.setAttribute('cy',y); cd.style.display='';
+    tip.querySelector('b').textContent=money(P[cur].n); tip.querySelector('span').textContent=P[cur].d; tip.style.display='block'; const tw=tip.offsetWidth; tip.style.left=Math.max(0,Math.min(r.width-tw,x*k-tw/2))+'px'; tip.style.top=Math.max(0,y*k-52)+'px'; };
+  const hide=()=>{ tip.style.display='none'; cx.style.display='none'; cd.style.display='none'; };
+  hit.onpointermove=e=>{ const r=svg.getBoundingClientRect(), px=(e.clientX-r.left)/r.width*W, day=(px-x0)/(x1-x0)*span; let b=0, bd=1e9; P.forEach((p,i)=>{ const d=Math.abs(dayDiff(P[0].d,p.d)-day); if(d<bd){ bd=d; b=i; } }); show(b); };
+  hit.onpointerleave=hide; hit.onblur=hide; hit.onfocus=()=>show(cur); hit.onkeydown=e=>{ if(e.key==='ArrowRight'){ show(cur+1); e.preventDefault(); } else if(e.key==='ArrowLeft'){ show(cur-1); e.preventDefault(); } }; }
+function vFin(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
+  if(S.finErr){ $('#main').innerHTML='<div class="card warn">صفحة الوضع المالي مش قادرة تقرا بياناتها من قاعدة البيانات. جرّب تقفل الأبلكيشن وتفتحه تاني.</div>'; return; }
+  const F=finCalc(), H=finHist(), base=finBase(H,F.t,finCmp), b=base?.h, d=base?r2(F.net-(+b.n||0)):null, pct=base&&Math.abs(+b.n)>0.5?d/Math.abs(+b.n)*100:null, st=d===null?'none':(pct!==null?Math.abs(pct)<0.5:Math.abs(d)<1)?'flat':d>0?'up':'down';
+  const P=[...Object.keys(H).filter(x=>x<F.t).sort().slice(-180).map(x=>({d:x,n:+H[x].n||0})),{d:F.t,n:F.net}];
+  const CH=[['1','أمس'],['7','من أسبوع'],['30','من شهر'],['som','أول الشهر'],['first','أول قراءة']];
+  const ST={up:['📈','نمو','var(--t)','#E6F6F3'],down:['📉','ضعف','var(--r)','#FBEAEA'],flat:['➖','ثابت','#7A7F8C','#F1EFE8'],none:['🆕','أول قراءة','#7A7F8C','#F1EFE8']}[st];
+  const parts=[['inv','📦 قيمة المخزون',F.inv,b?.i],['rec','👥 المبالغ الآجلة على العملاء',F.rec,b?.r],['ast','🏢 قيمة الأصول',F.ast,b?.a],['cash','💰 المبالغ بالخزينة',F.cash,b?.c]];
+  const neg=[['sup','🏭 مديونيات الموردين',F.sup,b?.s],['sal','🧑‍💼 المرتبات حتى تاريخه',F.sal,b?.p],...(F.cred>0.009?[['cred','↩️ أرصدة دائنة لعملاء',F.cred,b?.x]]:[])];
+  let drv=''; if(base&&st!=='flat'){ const C=[...parts.map(x=>[x[1],r2(x[2]-(+x[3]||0)),1]),...neg.map(x=>[x[1],r2(x[2]-(+x[3]||0)),-1])].sort((a,c)=>Math.abs(c[1])-Math.abs(a[1]))[0]; if(C&&Math.abs(C[1])>=1) drv=`أكبر تغيير: ${C[0].replace(/^\S+\s/,'')} ${C[1]>0?'زاد':'قل'} بـ ${money(Math.abs(C[1]))}.`; }
+  const Q=F.cash+F.rec, cov=F.minus>0.5?Q/F.minus:null, covS=cov===null?['✅','مفيش التزامات']:cov>=1.5?['✅','مريحة']:cov>=1?['⚠️','على الحد']:['🔴','مش مغطية'];
+  const tb=(rows,h)=>rows.length?`<table style="margin-top:6px">${h?`<tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="num"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`:'', ln=(l,v,s)=>`<div class="row" style="padding:3px 0"><span class="grow">${l}</span><b class="num">${s||''}${money(v)}</b></div>`, lk=(r,l)=>`<button class="l s noprint" data-fgo="${r}" style="margin-top:6px">${l}</button>`;
+  const cats=Object.entries(F.byCat).sort((a,c)=>c[1]-a[1]);
+  const det={
+   inv:`${tb(cats.slice(0,12).map(([k,v])=>[esc(k),money(v)]),['المجموعة','القيمة بالتكلفة'])}${cats.length>12?`<p class="muted">و ${cats.length-12} مجموعة تانية بـ ${money(cats.slice(12).reduce((a,x)=>a+x[1],0))}.</p>`:''}<p class="muted">${F.invN} صنف ليه رصيد. القيمة = الكمية × تكلفة الشراء.${F.noCost?` <b style="color:var(--r)">⚠️ ${F.noCost} صنف ليه رصيد ومالوش تكلفة، فمش محسوب.</b>`:''}</p>${lk('items','📦 افتح الأصناف')}`,
+   rec:`${ln('أرصدة العملاء (زي كشوف الحساب)',F.recBal)}${F.chq?ln('شيكات تحت التحصيل',F.chq):''}${F.transit?ln('طلبيات خرجت ولسه ماتسلمتش',F.transit):''}${tb(F.debt.slice(0,10).map(([id,v])=>[esc(S.custs.get(id)?.name||'عميل ممسوح'),money(v)]),['أكبر المديونيات','الرصيد'])}${F.debt.length>10?`<p class="muted">و ${F.debt.length-10} عميل تاني عليهم ${money(F.debt.slice(10).reduce((a,x)=>a+x[1],0))}.</p>`:''}${lk('stmt','📑 كشوف الحساب')}`,
+   ast:`${F.AL.length?`<table style="margin-top:6px"><tr><th>الأصل</th><th>النوع</th><th>القيمة</th><th class="noprint"></th></tr>${F.AL.map(a=>`<tr><td><b>${esc(a.n)}</b>${a.d?`<div class="muted">اشترى ${esc(a.d)}</div>`:''}${a.note?`<div class="muted">${esc(a.note)}</div>`:''}</td><td>${esc(a.cat||'')}</td><td class="num">${money(a.v)}</td><td class="noprint"><button class="l s" data-fa="${esc(a.id)}">✏️</button></td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش أصول متسجلة. سجّل العربيات والمعدات والأثاث والأجهزة بقيمتها الحالية.</p>'}<button class="o s noprint" id="finAdd" style="margin-top:6px">➕ أصل جديد</button>`,
+   cash:`${F.accs.map(a=>ln(esc(a.n),a.v)).join('')}${F.staff.length?`<b style="display:block;margin-top:6px">نقدية مع الموظفين (عهد وتحصيلات لسه ماتسلمتش)</b>${F.staff.map(a=>ln(esc(a.n),a.v)).join('')}`:''}${lk('tre','💰 افتح الخزينة')}`,
+   sup:`${ln('مستحق للموردين',F.pay)}<div class="muted" style="padding:0 0 4px">منها مجدول في المدفوعات ${money(F.sched)} · غير مجدول ${money(r2(F.pay-F.sched))}</div>${F.pre?ln('مقدمات مدفوعة لموردين',F.pre,'− '):''}${F.noInv?ln('بضاعة اتستلمت ولسه مافيش فاتورة مورد (تقديري)',F.noInv,'+ '):''}${tb(F.SR.slice(0,15).map(x=>[esc(x.n),money(x.b),x.b>0?money(x.sc):'—']),['المورد','الرصيد','مجدول'])}${lk('purch','🏭 افتح المشتريات')}`,
+   sal:`${ln('المستحق من أول الشهر لحد النهارده',F.accr)}${F.salPaid?ln('اتسجل مدفوع الشهر ده (مرتبات وعمولات)',F.salPaid,'− '):''}${tb(F.PR.map(x=>[esc(x.n),(x.d??'')+' يوم',money(x.v)]),['الموظف','أيام مدفوعة','المستحق'])}<p class="muted">من الحضور والعمولات والخصومات لحد النهارده، زي كشف المرتبات.</p>${lk('hr','🧑‍💼 افتح الموارد البشرية')}`,
+   cred:`<p class="muted">عملاء دافعين أكتر من اللي عليهم، فالفرق ده حق ليهم عند الشركة.</p>` };
+  const row=([k,l,v,pv],sign)=>`<details data-fk="${k}" ${finOp.has(k)?'open':''} style="border-top:1px solid var(--line)"><summary style="cursor:pointer;padding:10px 2px;display:flex;align-items:center;gap:8px;list-style:none"><span style="width:10px;height:10px;border-radius:3px;flex:none;background:${FIN_C[k]||'transparent'}"></span><span class="grow"><b>${l}</b><div>${finDelta(v,pv,sign>0)}</div></span><b class="num" style="font-size:17px;white-space:nowrap;${sign<0?'color:var(--r)':''}">${sign<0?'− ':'+ '}${money(v)}</b><span class="muted noprint">▾</span></summary><div style="padding:0 2px 12px">${det[k]}</div></details>`;
+  const seg=parts.filter(x=>x[2]>0), segT=seg.reduce((a,x)=>a+x[2],0);
+  const tbl=P.slice().reverse().slice(0,60).map((p,i,a)=>{ const pv=a[i+1]; return [p.d+(p.d===F.t?' (دلوقتي)':''),money(p.n),pv?finDelta(p.n,pv.n,true):'—']; });
+  $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:8px;flex-wrap:wrap;gap:6px"><b class="grow" style="font-size:18px">🏛️ الوضع المالي للشركة</b><button class="l s" id="finNow">🔄 سجّل قراءة دلوقتي</button><button class="l s" onclick="print()">🖨️ طباعة</button></div>
+   <div class="card" style="text-align:center;padding:18px 12px"><div class="muted">صافي الوضع المالي · ${F.t}</div><div class="num" id="finNet" style="font-size:clamp(34px,9vw,54px);font-weight:800;line-height:1.2;color:${F.net<0?'var(--r)':'var(--n)'}">${money(F.net)}</div>
+    <div id="finSt" style="display:inline-block;margin-top:6px;padding:5px 14px;border-radius:20px;font-weight:800;background:${ST[3]};color:${ST[2]}">${ST[0]} ${ST[1]}${st==='up'||st==='down'?` ${pct!==null?(d>0?'+':'−')+Math.abs(pct).toFixed(1)+'%':''}`:''}</div>
+    <p style="margin:8px 0 0" id="finMsg">${st==='none'?'دي أول قراءة. المؤشر هيبدأ يقارن من بكرة، وكل يوم بتتسجل قراءة جديدة.':`الصافي ${st==='flat'?'تقريبا زي ما هو':(d>0?'زاد ':'قل ')+'<b>'+money(Math.abs(d))+'</b>'} عن قراءة ${base.d}${base.exact?'':' (أقدم قراءة متاحة)'}. ${drv}`}</p>
+    <div class="row noprint" style="justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="muted">قارن بـ</span>${CH.map(([k,l])=>`<button class="${finCmp===k?'t':'l'} s" data-fcm="${k}">${l}</button>`).join('')}</div></div>
+   <div class="kpis"><div class="kpi"><span>إجمالي ما تملكه الشركة</span><b class="num">${money(F.plus)}</b>${finDelta(F.plus,b?r2((+b.i||0)+(+b.r||0)+(+b.a||0)+(+b.c||0)):undefined,true)}</div><div class="kpi"><span>إجمالي الالتزامات</span><b class="num">${money(F.minus)}</b>${finDelta(F.minus,b?r2((+b.s||0)+(+b.p||0)+(+b.x||0)):undefined,false)}</div><div class="kpi"><span>تغطية الالتزامات</span><b class="num">${cov===null?'—':'× '+cov.toFixed(1)}</b><span>${covS[0]} ${covS[1]}${cov===null?'':' · الخزينة ومستحقات العملاء قصاد كل جنيه التزامات'}</span></div></div>
+   <div class="card"><b>🧮 الحساب</b>${segT>0?`<div style="display:flex;gap:2px;height:8px;margin:10px 0 4px" dir="rtl">${seg.map(x=>`<div title="${x[1].replace(/^\S+\s/,'')}: ${money(x[2])}" style="flex:${x[2]} 1 0;min-width:3px;border-radius:4px;background:${FIN_C[x[0]]}"></div>`).join('')}</div>`:''}
+    ${parts.map(x=>row(x,1)).join('')}${neg.map(x=>row(x,-1)).join('')}
+    <div class="row" style="border-top:2px solid var(--n);padding:12px 2px 2px"><b class="grow" style="font-size:17px">= صافي الوضع المالي</b><b class="num" style="font-size:20px;color:${F.net<0?'var(--r)':'var(--t)'}">${money(F.net)}</b></div></div>
+   <div class="card"><b>📈 المؤشر مع الوقت</b><div class="muted">صافي الوضع المالي، قراءة لكل يوم.</div>${finChart(P)}<details data-fk="tbl" ${finOp.has('tbl')?'open':''} style="margin-top:6px"><summary style="cursor:pointer"><b>📋 جدول القراءات (${P.length})</b></summary>${tb(tbl,['اليوم','الصافي','التغيير'])}</details></div>
+   <p class="muted">القراءة بتتسجل لما المدير يكون فاتح الأبلكيشن. المخزون محسوب بتكلفة الشراء، ومديونيات الموردين كلها محسوبة سواء مجدولة أو لأ.</p>`;
+  document.querySelectorAll('[data-fk]').forEach(x=>x.ontoggle=()=>{ x.open?finOp.add(x.dataset.fk):finOp.delete(x.dataset.fk); });
+  document.querySelectorAll('[data-fcm]').forEach(x=>x.onclick=()=>{ finCmp=x.dataset.fcm; vFin(); });
+  document.querySelectorAll('[data-fgo]').forEach(x=>x.onclick=()=>go(x.dataset.fgo));
+  document.querySelectorAll('[data-fa]').forEach(x=>x.onclick=()=>finAstForm(x.dataset.fa)); if($('#finAdd')) $('#finAdd').onclick=()=>finAstForm();
+  $('#finNow').onclick=async()=>{ const ok=await finSave(finCalc(),0); toast(ok?'القراءة اتسجلت':'القراءة متسجلة ومفيش تغيير'); };
+  finChartBind(P);
+  if(performance.now()>20000) finSave(F,600e3); else { clearTimeout(vFin.t); vFin.t=setTimeout(()=>{ if(route==='fin') finSave(finCalc(),600e3); },20500-performance.now()); } }
+function finAstForm(id){ const L=finAssets(), a=id?L.find(x=>x.id===id):null, v=a||{n:'',cat:ACAT[0],v:'',d:'',note:''};
+  openM(`<h3>${a?'✏️ تعديل أصل':'➕ أصل جديد'}</h3><label>اسم الأصل</label><input id="fa_n" value="${esc(v.n)}" placeholder="مثلا: عربية نقل، رفوف المخزن، لابتوب"><label>النوع</label><select id="fa_c">${[...new Set([...ACAT,v.cat].filter(Boolean))].map(c=>`<option ${c===v.cat?'selected':''}>${esc(c)}</option>`).join('')}</select><label>القيمة الحالية (ج.م)</label><input id="fa_v" type="number" min="0" step="1" value="${v.v}"><label>تاريخ الشراء (اختياري)</label><input id="fa_d" type="date" value="${esc(v.d||'')}" max="${today()}"><label>ملاحظة</label><input id="fa_o" value="${esc(v.note||'')}">
+   <div class="row" style="margin-top:10px"><button class="t grow" id="fa_s">حفظ</button>${a?'<button class="r" id="fa_x">حذف</button>':''}<button class="l" onclick="closeM()">إلغاء</button></div>`);
+  const put=async(NL,msg,act,ref,det)=>{ try{ await setDoc(doc(db,'fin','assets'),{l:NL,ts:Date.now(),by:ME}); log(act,ref,det); closeM(); toast(msg); }catch(e){ err(e); } };
+  $('#fa_s').onclick=()=>{ const n=$('#fa_n').value.trim(), val=+$('#fa_v').value||0; if(!n) return toast('اكتب اسم الأصل'); if(val<=0) return toast('اكتب القيمة الحالية'); const r={id:a?.id||('a'+Date.now().toString(36)),n,cat:$('#fa_c').value,v:val,d:$('#fa_d').value||'',note:$('#fa_o').value.trim(),ts:Date.now(),by:ME}; $('#fa_s').disabled=true; put(a?L.map(x=>x.id===a.id?r:x):[...L,r],'اتحفظ',a?'تعديل أصل':'أصل جديد',n,money(val)); };
+  if(a) $('#fa_x').onclick=()=>{ const x=$('#fa_x'); if(!x.dataset.sure){ x.dataset.sure=1; x.textContent='متأكد؟ دوس تاني'; return; } put(L.filter(y=>y.id!==a.id),'اتمسح','مسح أصل',a.n,money(a.v)); }; }
+setTimeout(finTick,50000); setInterval(finTick,30*60000);
 function vTre(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   const T=[['acc','🏦 الأرصدة'],['led','📒 الحركات'],['cov','🧮 مساعد التغطية']];
   $('#main').innerHTML=`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${T.map(([k,l])=>`<button class="${trTab===k?'t':'l'} s" data-trt="${k}">${l}</button>`).join('')}<span class="grow"></span><button class="l s" onclick="print()">🖨️ طباعة</button></div>${trTab==='acc'?trAccView():trTab==='led'?trLedger():trCover()}`;
@@ -3075,7 +3173,7 @@ function empDocDel(e,x,step){ const r=document.querySelector(`[data-edrow="${x.s
   const y=r.querySelector('[data-edyes]'); setTimeout(()=>{ y.disabled=false; },900); r.querySelector('[data-edno]').onclick=()=>empDocsDraw(e);
   y.onclick=async()=>{ if(step===1) return empDocDel(e,x,2); y.disabled=true; try{ const bt=writeBatch(db); bt.delete(doc(db,'empDocs',x.id)); for(let i=0;i<x.n;i++) bt.delete(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); await bt.commit(); log('مسح مستند موظف',uname(e),l+' · '+x.name); toast('الملف اتمسح'); }catch(z){ err(z); } empDocsDraw(e); }; }
 async function backupNow(full){
-  const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele'];
+  const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele','fin'];
   if(full) cols.push('empDocs','itemPhotos','custPhotos','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
   for(const c of cols){ try{ const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
