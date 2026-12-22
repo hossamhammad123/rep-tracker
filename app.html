@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="141">
+<meta name="build" content="142">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=141;
+const BUILD=142;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2944,7 +2944,8 @@ function carGrid(){ const box=$('#carGrid'); if(!box) return; const q=arNorm(car
   for(const mk of new Set(f.filter(r=>r.m.ph).map(r=>r.M.mk))) carThLoad(mk);
   box.innerHTML=f.slice(0,200).map(r=>{ const th=r.m.ph?(carTh[r.M.mk]||{})[r.k]:'';
     return `<div class="card" style="padding:10px;margin:0"><div data-cph="${esc(r.k)}" style="aspect-ratio:1;border-radius:10px;overflow:hidden;background:#F2F4F7;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center">${th?`<img src="${th}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:r.m.ph?'<span class="muted">⏳</span>':'<span class="muted">📷<br>ارفع صورة</span>'}</div>
-     <div style="margin-top:6px"><b>${esc(carSiteName(r.m))}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${esc(r.m.n)}</span></div>
+     <div style="margin-top:6px"><b>${esc(carSiteName(r.m))}</b>${r.m.yc?' <span title="مربوط بقسم على الموقع">🔗</span>':''}<br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${esc(r.m.n)}</span></div>
+     ${r.m.web!=null&&siteCfg().on&&(!r.m.ycAt||(r.m.upd||0)>r.m.ycAt)?'<div style="color:#B25E00;font-size:12px">🕓 لسه ماتنقلش للموقع</div>':''}
      <div class="muted">🌐 ${r.web} صنف هيظهر${r.all>r.web?` من ${r.all}`:''}</div>
      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><button class="s ${r.m.web===true?'t':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|1">${r.m.web===true?'✅ ':''}يظهر</button><button class="s ${r.m.web===false?'r':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|0">${r.m.web===false?'🚫 ':''}مخفي</button>
       <button class="l s" style="min-width:0;padding:6px 2px" data-cit="${esc(r.k)}">📦 الأصناف</button><button class="l s" style="min-width:0;padding:6px 2px" data-cnm="${esc(r.k)}">✏️ الاسم</button></div></div>`; }).join('')||'<div class="card center" style="grid-column:1/-1">مفيش موديلات بالاختيار ده.</div>';
@@ -2957,11 +2958,11 @@ function carGrid(){ const box=$('#carGrid'); if(!box) return; const q=arNorm(car
       if(nv===true){ const its=carItems(F.M.mk,F.m.n).filter(i=>i.web!==false).length; if(!F.m.ph) toast('اتحدد يظهر، بس الموديل ده لسه من غير صورة',4500); else if(!its) toast('اتحدد يظهر، بس مفيش أصناف هتظهر جواه لسه',4500); }
       vCars(); } else b.disabled=false; }); }
 function vCars(){ if(!isA()){ $('#main').innerHTML='<div class="card center">الصفحة دي للمدير بس.</div>'; return; }
-  const R=carRows(), L=carList(), site=S.cfg.site||{}, c={on:R.filter(r=>r.m.web===true).length,off:R.filter(r=>r.m.web===false).length,none:R.filter(r=>r.m.web==null).length,noph:R.filter(r=>!r.m.ph).length};
+  const R=carRows(), L=carList(), c={on:R.filter(r=>r.m.web===true).length,off:R.filter(r=>r.m.web===false).length,none:R.filter(r=>r.m.web==null).length,noph:R.filter(r=>!r.m.ph).length};
   const foc=document.activeElement&&document.activeElement.id==='cf_q', pos=foc?document.activeElement.selectionStart:0;
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🚗 موديلات العربيات على الموقع</b><span class="muted">${R.length} موديل</span></div>
    <p class="muted">ارفع صورة لكل موديل وحدد يظهر على ${esc(CO.site)} ولا لا. الموديل بيظهر على الموقع بنفس اسمه العربي المكتوب هنا، وجواه الأصناف المتوافقة معاه المتعلّم عليها "يظهر على الموقع".</p>
-   ${site.on?`<div class="ok">🔗 الربط مع الموقع شغال${site.at?' · آخر تحديث '+fmtD(site.at):''}.</div>`:'<div class="warn">🔌 الربط مع الموقع لسه ماتفعّلش. اللي بتعمله هنا بيتحفظ في التطبيق، وهيتنقل للموقع أول ما الربط يشتغل.</div>'}
+   <div id="siteBox"></div>
    <div class="row"><div class="grow"><label>الماركة</label><select id="cf_mk"><option value="">كل الماركات</option>${L.map(M=>`<option value="${esc(M.mk)}" ${carF.mk===M.mk?'selected':''}>${esc(M.ar||M.mk)} (${(M.models||[]).length})</option>`).join('')}</select></div><div class="grow"><label>بحث</label><input id="cf_q" value="${esc(carF.q)}" placeholder="اسم الموديل عربي أو إنجليزي"></div></div>
    <div class="chips" style="margin-top:6px">${[['','الكل ('+R.length+')'],['on','يظهر ('+c.on+')'],['off','مخفي ('+c.off+')'],['none','لسه ماتحددش ('+c.none+')'],['noph','من غير صورة ('+c.noph+')']].map(([k,l])=>`<span class="chip ${carF.st===k?'on':''}" data-cst="${k}">${l}</span>`).join('')}</div>
    <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button></div></div>
@@ -2971,7 +2972,181 @@ function vCars(){ if(!isA()){ $('#main').innerHTML='<div class="card center">ا�
   document.querySelectorAll('[data-cst]').forEach(ch=>ch.onclick=()=>{ carF.st=ch.dataset.cst; vCars(); });
   $('#car_addm').onclick=async()=>{ if(!carF.mk) return toast('اختار الماركة الأول'); if(await addCarName(carF.mk)) vCars(); };
   $('#car_addk').onclick=async()=>{ const n=await addCarName(''); if(n){ carF.mk=n; vCars(); } };
-  carGrid(); }
+  carGrid(); siteBox(); siteCheck(); }
+
+/* ===== v142: link the car models page to the website (the YouCan store behind egyfilter.com) through the relay ===== */
+const SITE_CID='cl_FI2G7hgZQfh1PbknhlSJrJwvimE';   // public id of the partner app "egy-filter-sync" (it appears in the approval link), not a secret
+const siteCfg=()=>S.cfg.site||{};
+const siteRelay=()=>siteCfg().relay||pushCfg().relay||'';
+const siteBack=()=>new URL('yc.html',location.href.split(/[?#]/)[0]).href;   // the small page YouCan returns to after the approval
+let siteSt=null, siteStAt=0, siteD=null, sitePick={}, siteTick={}, siteOpt={ren:true,rem:true,vis:true}, siteStop=false;
+const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.'};
+async function siteCall(op,body){ const url=siteRelay(); if(!url) throw new Error('رابط الوسيط مش متسجل. سجّله من 🔔 فوق > إعدادات المدير.');
+  const u=auth.currentUser, tok=u&&u.getIdToken?await u.getIdToken():(window.__siteTok||'');
+  let j; try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op,tok,...(body||{})})}); j=await r.json(); }catch(e){ throw new Error('ماعرفتش أوصل للوسيط. اتأكد من النت وجرّب تاني.'); }
+  if(j&&j.err){ const e=new Error(SITE_ERR[j.err]||('خطأ من الوسيط: '+j.err+(j.msg?' ('+j.msg+')':''))); e.code=j.err; throw e; }
+  if(!j||j.ok===undefined){ const e=new Error(SITE_ERR.op); e.code='op'; throw e; }
+  return j; }
+const siteMsg=r=>{ const b=r.body||{}; let d=''; const er=b.errors||b.fields||(b.meta&&b.meta.fields)||b.detail; if(er&&typeof er==='object') d=Object.entries(er).slice(0,3).map(([k,v])=>k+': '+(Array.isArray(v)?v[0]:typeof v==='object'?JSON.stringify(v):v)).join(' · ');
+  return 'كود '+r.code+(typeof b==='string'?' '+b.slice(0,120):b.message?' '+String(b.message).slice(0,140):'')+(d?' ('+d.slice(0,220)+')':''); };
+async function siteCheck(force){ if(!isA()||!siteRelay()) return; if(!force&&siteSt&&Date.now()-siteStAt<5*60000) return;
+  try{ siteSt=await siteCall('status'); }catch(e){ siteSt={err:e.message,code:e.code}; } siteStAt=Date.now();
+  try{ localStorage.setItem('siteChk',String(Date.now())); }catch(e){}
+  if(!siteSt.err&&!!siteSt.linked!==!!siteCfg().on){ try{ await setDoc(doc(db,'settings','site'),{on:!!siteSt.linked,chk:Date.now()},{merge:true}); }catch(e){} }
+  if(route==='cars') siteBox(); }
+function siteKeep(){ if(!isA()||!siteCfg().on||!siteRelay()) return; let last=0; try{ last=+localStorage.getItem('siteChk')||0; }catch(e){} if(Date.now()-last<20*3600000) return; siteCheck(true); }   // keeps the store token renewed while the manager uses the app
+setTimeout(siteKeep,45000); setInterval(siteKeep,6*3600000);
+function siteBox(){ const b=$('#siteBox'); if(!b) return; const st=siteSt, c=siteCfg();
+  if(!siteRelay()){ b.innerHTML='<div class="warn">🔌 الربط مع الموقع محتاج رابط الوسيط. سجّله من 🔔 فوق > إعدادات المدير.</div>'; return; }
+  if(!st){ b.innerHTML='<div class="muted" style="margin:6px 0">⏳ بتأكد من حالة الربط مع الموقع...</div>'; return; }
+  if(st.err){ b.innerHTML=`<div class="warn">⚠️ ${esc(st.err)} <button class="l s" id="st_re">جرّب تاني</button></div>`; $('#st_re').onclick=()=>{ siteSt=null; siteBox(); siteCheck(true); }; return; }
+  if(st.linked){ b.innerHTML=`<div class="ok">🔗 الموقع مربوط بالتطبيق${c.at?' · آخر تحديث للموقع '+fmtD(c.at):' · لسه ماتحدّثش من هنا'}.<div class="row" style="margin-top:6px"><button class="o" id="st_sync">🔄 راجع وحدّث الموقع</button><button class="l s" id="st_un">افصل الربط</button></div></div>`;
+    $('#st_sync').onclick=()=>siteReview(true);
+    $('#st_un').onclick=async e=>{ const t=e.target; if(t.dataset.sure!=='1'){ t.dataset.sure='1'; t.textContent='متأكد؟ دوس تاني'; return; } t.disabled=true; try{ await siteCall('unlink'); log('فصل ربط الموقع','',''); toast('اتفصل الربط. الموقع زي ما هو.'); }catch(x){ err(x); } siteSt=null; siteBox(); siteCheck(true); }; return; }
+  b.innerHTML=`<div class="warn"><b>🔌 الموقع لسه مش مربوط بالتطبيق.</b> اللي بتعمله هنا بيتحفظ في التطبيق، ومش هيظهر على ${esc(CO.site)} غير بعد الربط والتحديث.<div class="row" style="margin-top:6px"><button class="o" id="st_link">🔗 اربط الموقع</button></div></div>`;
+  $('#st_link').onclick=()=>siteLinkForm(); }
+function siteLinkForm(again){ const st=siteSt||{}, need=again||!st.setup; window._mRefresh=null;
+  openM(`<div class="row"><b class="grow">🔗 ربط التطبيق بموقع ${esc(CO.site)}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <div id="sl_a">${need?`<p><b>1.</b> افتح <a href="https://partners.youcan.shop/dashboard" target="_blank" rel="noopener">YouCan Partners</a>، ومن Apps افتح <b dir="ltr">egy-filter-sync</b>، وبعدين تبويب <b dir="ltr">OAuth</b>. دوس علامة النسخ اللي جنب <b dir="ltr">Client secret</b>.</p>
+     <p><b>2.</b> الصقه هنا. بيتحفظ عند الوسيط بس، ومابيتسجلش في التطبيق ولا بيظهر لحد.</p>
+     <label>Client secret</label><input id="sl_sec" type="password" dir="ltr" autocomplete="off" placeholder="الصق هنا">
+     <label>Client ID</label><input id="sl_cid" dir="ltr" value="${esc(SITE_CID)}">`:`<p>بيانات الربط محفوظة عند الوسيط. دوس التالي عشان تفتح صفحة الموافقة.</p>`}
+     <div class="row" style="margin-top:10px"><button class="o" id="sl_next">التالي</button>${need?'':'<button class="l s" id="sl_chg">غيّر بيانات الربط</button>'}</div></div>
+   <div id="sl_b" style="display:none"><p><b>${need?'3':'1'}.</b> افتح صفحة الموافقة ودوس موافق. لازم تكون داخل على لوحة متجرك في YouCan في نفس المتصفح.</p>
+     <div class="row"><a class="btn o" id="sl_go" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;padding:10px 14px;border-radius:10px;background:var(--o);color:#fff;font-weight:700">افتح صفحة الموافقة</a><button class="l s" id="sl_cp">انسخ الرابط</button></div>
+     <p style="margin-top:10px"><b>${need?'4':'2'}.</b> لما تشوف رسالة "تم ربط الموقع"، ارجع هنا ودوس:</p>
+     <div class="row"><button class="t" id="sl_chk">اتأكد من الربط</button></div><div id="sl_msg" class="muted" style="margin-top:6px"></div></div>`);
+  if($('#sl_chg')) $('#sl_chg').onclick=()=>siteLinkForm(true);
+  $('#sl_next').onclick=async e=>{ const t=e.target; let body=null;
+    if(need){ const sec=$('#sl_sec').value.trim(), cid=$('#sl_cid').value.trim(); if(!cid) return toast('اكتب الـ Client ID'); if(!sec&&!st.setup) return toast('الصق الـ Client secret'); body={cid,sec,red:siteBack(),relay:siteRelay()}; }
+    t.disabled=true; try{ const j=need?await siteCall('setup',body):await siteCall('authUrl',{relay:siteRelay()}); if(need&&$('#sl_sec')) $('#sl_sec').value=''; $('#sl_go').href=j.url; $('#sl_a').style.display='none'; $('#sl_b').style.display='';
+      $('#sl_cp').onclick=async()=>{ try{ await navigator.clipboard.writeText(j.url); toast('اتنسخ الرابط'); }catch(x){ prompt('انسخ الرابط:',j.url); } }; }catch(x){ err(x); t.disabled=false; } };
+  $('#sl_chk').onclick=async e=>{ const t=e.target; t.disabled=true; $('#sl_msg').textContent='بتأكد...'; siteSt=null; await siteCheck(true); t.disabled=false;
+    if(siteSt&&siteSt.linked){ log('ربط الموقع بالتطبيق','',''); closeM(); toast('✅ الموقع اتربط بالتطبيق',4000); if(route==='cars') vCars(); } else if($('#sl_msg')) $('#sl_msg').textContent=siteSt&&siteSt.err?siteSt.err:'لسه مش مربوط. افتح صفحة الموافقة ودوس موافق الأول.'; }; }
+/* ---- reading the store and working out what would change ---- */
+const sN=s=>arNorm(s).replace(/[^a-z0-9\u0600-\u06FF]+/g,' ').trim();
+const sKey=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]+/g,'');
+const sArr=x=>Array.isArray(x)?x:(x&&Array.isArray(x.data)?x.data:null);
+const siteCatSlim=x=>({id:x.id,name:x.name||'',slug:x.slug||'',img:x.image||'',show:!!x.show_on_collection,pid:x.parent_id||(x.parent&&!Array.isArray(x.parent)&&x.parent.id)||'',desc:x.description||'',mt:(x.meta&&x.meta.title)||'',md:(x.meta&&x.meta.description)||'',url:x.public_url||''});
+const siteProdSlim=x=>{ const v=sArr(x.variants), cs=sArr(x.categories); return {id:x.id,name:x.name||'',vis:!!x.visibility,skus:[x.sku,...(v||[]).map(y=>y&&y.sku)].filter(Boolean).map(String),cats:cs?cs.map(y=>y&&y.id).filter(Boolean):null,url:x.public_url||''}; };
+async function siteLoad(){ const [c,p]=await Promise.all([siteCall('all',{p:'/categories?limit=100'}),siteCall('all',{p:'/products?include=variants,categories&limit=50',lite:1})]);
+  if(!c.ok) throw new Error('ماعرفتش أقرا أقسام الموقع كلها ('+(c.bad?c.bad+' صفحة وقعت':siteMsg(c))+').'); if(!p.ok) throw new Error('ماعرفتش أقرا منتجات الموقع كلها ('+(p.bad?p.bad+' صفحة وقعت':siteMsg(p))+').');
+  siteD={cats:(c.data||[]).map(siteCatSlim),prods:(p.data||[]).map(siteProdSlim),ts:Date.now()}; return siteD; }
+function siteGuess(cand,m){ const a=sN(m.ar||''), e=sN(m.n||''); let best=null, bs=0;
+  for(const c of cand){ const n=sN(c.name); let s=0; if(a&&n.startsWith(a+' ')) s=3; else if(e&&n.startsWith(e+' ')) s=2.5; else if(a&&a.length>2&&n.includes(a)) s=2; else if(e&&e.length>2&&n.includes(e)) s=2; else { const at=a.split(' ').filter(x=>x.length>1); if(at.length>1&&at.every(t=>n.includes(t))) s=1.5; }
+    if(s>bs){ bs=s; best=c; } } return best; }
+const siteSlug=(txt,D)=>{ let s=String(txt).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); if(!s) return ''; const has=x=>D.cats.some(c=>c.slug===x); if(!has(s)) return s; for(let i=2;i<60;i++) if(!has(s+'-'+i)) return s+'-'+i; return ''; };
+function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.filter(c=>!c.pid), kids=id=>D.cats.filter(c=>c.pid===id);
+  const sku=new Map(); for(const p of D.prods) for(const s of p.skus){ const k=sKey(s); if(k&&!sku.has(k)) sku.set(k,p); }
+  const rows=[], makes=[], taken=new Map(), miss=new Map(); let same=0;
+  for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length) continue;
+    const mkK='mk:'+M.mk, pk=sitePick[mkK]; let mc=null, how='';
+    if(pk&&pk!=='new'&&byId.get(pk)&&!byId.get(pk).pid){ mc=byId.get(pk); how='pick'; } else if(pk!=='new'){ if(M.yc&&byId.get(M.yc)){ mc=byId.get(M.yc); how='saved'; } else { mc=top.find(c=>[M.ar,M.mk].some(x=>x&&sN(x)===sN(c.name)))||null; how=mc?'name':''; } }
+    const mk={M,mc,key:mkK,how,opts:top}; if(how!=='saved'&&how!=='name') makes.push(mk);
+    for(const m of ms){ const k=carKey(M.mk,m.n), nm=carSiteName(m), want=m.web===true, cand=mc?kids(mc.id):[], pk2=sitePick[k];
+      let cat=null, isNew=false, sure=true;
+      if(pk2==='new') isNew=true; else if(pk2&&byId.get(pk2)) cat=byId.get(pk2); else if(m.yc&&byId.get(m.yc)) cat=byId.get(m.yc);
+      else { cat=cand.find(c=>sN(c.name)===sN(nm))||null; if(!cat){ const g=siteGuess(cand,m); if(g){ cat=g; sure=false; } else { isNew=true; sure=!cand.length; } } }
+      if(isNew&&!want&&pk2!=='new') continue;   // nothing on the site to hide
+      const r={k,M,m,nm,want,mk,cat,isNew,sure,cand,ren:null,img:false,show:null,adds:[],rems:[],shows:[],hides:[],miss:[],only:0,dup:false};
+      if(cat){ if(taken.has(cat.id)){ r.dup=true; } else taken.set(cat.id,k); }
+      if(isNew&&!want){ r.noop=true; r.work=true; r.on=false; rows.push(r); continue; }
+      if(isNew){ r.img=!!m.ph; } else { if(siteOpt.ren&&cat.name!==nm) r.ren={from:cat.name,to:nm}; if(m.ph&&(m.ycPh!==m.ph||!cat.img)) r.img=true; if(cat.show!==want) r.show=want; }
+      const inCat=new Set(cat?D.prods.filter(p=>p.cats&&p.cats.includes(cat.id)).map(p=>p.id):[]), seen=new Set();
+      for(const it of carItems(M.mk,m.n)){ const p=sku.get(sKey(it.code)); if(!p){ if(it.web!==false){ r.miss.push(it); miss.set(it.id,it); } continue; } seen.add(p.id);
+        if(it.web!==false){ if(!inCat.has(p.id)) r.adds.push(p); if(siteOpt.vis&&!p.vis) r.shows.push(p); }
+        else { if(siteOpt.rem&&inCat.has(p.id)) r.rems.push(p); if(siteOpt.vis&&p.vis) r.hides.push(p); } }
+      r.only=[...inCat].filter(id=>!seen.has(id)).length;
+      r.work=r.isNew||!!r.ren||r.img||r.show!==null||r.adds.length>0||r.rems.length>0||r.shows.length>0||r.hides.length>0||(!!cat&&m.yc!==cat.id);
+      if(!r.work){ same++; continue; }
+      r.on=r.dup?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
+  return {rows,makes,same,miss:[...miss.values()],noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
+function siteTags(r){ const t=[]; const g=(c,x)=>t.push(`<span class="pill" style="background:${c};margin:1px 0 1px 4px;display:inline-block">${x}</span>`);
+  if(r.noop){ g('#F2F4F7','الموديل مخفي ومالوش قسم على الموقع، مفيش حاجة تتعمل'); return t.join(''); }
+  if(r.dup) g('#FDE8E8','⚠️ القسم ده متربط بموديل تاني');
+  if(r.isNew) g('#E6F6F3','➕ قسم جديد'+(r.mk.mc?'':' تحت ماركة جديدة')); if(r.ren) g('#FFF4E5','✏️ الاسم: '+esc(r.ren.from)+' ← '+esc(r.ren.to)); if(r.img) g('#EAF2FF','🖼️ الصورة');
+  if(r.show===true) g('#E6F6F3','👁️ القسم يظهر'); if(r.show===false) g('#FDE8E8','🚫 القسم يتخفي');
+  if(r.adds.length) g('#E6F6F3','+'+r.adds.length+' صنف يدخل القسم'); if(r.rems.length) g('#FDE8E8','−'+r.rems.length+' صنف يخرج من القسم');
+  if(r.shows.length) g('#E6F6F3','👁️ '+r.shows.length+' صنف يظهر'); if(r.hides.length) g('#FDE8E8','🚫 '+r.hides.length+' صنف يتخفي');
+  if(r.miss.length) g('#F2F4F7','ℹ️ '+r.miss.length+' صنف مش على الموقع'); if(r.only) g('#F2F4F7','ℹ️ '+r.only+' منتج في القسم مش في التطبيق');
+  if(!t.length) g('#F2F4F7','🔗 ربط بس');
+  return t.join(''); }
+async function siteReview(reload){ window._mRefresh=null;
+  if(reload||!siteD){ openM(`<div class="center" style="padding:30px"><div style="font-size:34px">⏳</div><b>بقرا الأقسام والمنتجات من ${esc(CO.site)}...</b><p class="muted">ممكن ياخد لحد دقيقة.</p></div>`);
+    try{ await siteLoad(); }catch(e){ openM(`<div class="row"><b class="grow">🔄 تحديث الموقع</b><button class="l s" onclick="closeM()">✕</button></div><div class="warn">⚠️ ${esc(e.message)}</div>`); if(e.code==='nolink'){ siteSt=null; siteCheck(true); } return; } }
+  const D=siteD, P0=sitePlan(D), on=P0.rows.filter(r=>r.on), opt=(id,k,l)=>`<label style="display:flex;gap:6px;align-items:center;margin:4px 0;font-weight:400"><input type="checkbox" id="${id}" ${siteOpt[k]?'checked':''} style="width:auto">${l}</label>`;
+  const sel=r=>r.mk.mc||r.cand.length?`<select data-spk="${esc(r.k)}" style="min-width:150px"><option value="new" ${r.isNew?'selected':''}>➕ قسم جديد</option>${r.cand.map(c=>`<option value="${esc(c.id)}" ${r.cat&&r.cat.id===c.id?'selected':''}>${esc(c.name)}${c.show?'':' (مخفي)'}</option>`).join('')}</select>${r.sure?'':'<br><span style="color:#B25E00;font-size:12px">⚠️ راجع الاختيار ده</span>'}`:'<span class="muted">قسم جديد</span>';
+  openM(`<div class="row"><b class="grow">🔄 مراجعة قبل تحديث ${esc(CO.site)}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">الموقع عليه دلوقتي ${D.cats.length} قسم و ${D.prods.length} منتج. اللي تحت هو اللي هيتغير لما تدوس "نفّذ". مفيش حاجة بتتمسح من الموقع، والموديلات اللي مش محدد لها يظهر أو مخفي مش بتتلمس.</p>
+   ${P0.noCats?'<div class="warn">⚠️ ماعرفتش أقرا المنتجات تبع أنهي أقسام، فمش هغيّر أقسام المنتجات في المرة دي.</div>':''}
+   <div class="card" style="margin:6px 0;padding:8px 10px">${opt('so_ren','ren','غيّر اسم القسم على الموقع ليبقى زي اسم الموديل هنا')}${opt('so_rem','rem','خرّج من قسم الموديل الأصناف اللي متشال من عليها علامة "يظهر"')}${opt('so_vis','vis','ظهّر أو اخفي الصنف نفسه على الموقع حسب علامة "يظهر"')}</div>
+   ${P0.makes.map(x=>`<div class="warn">ماركة <b>${esc(x.M.ar||x.M.mk)}</b>${x.how==='pick'?' مربوطة بقسم':' مش لاقيها على الموقع'}: <select data-spk="${esc(x.key)}"><option value="new" ${x.mc?'':'selected'}>➕ اعملها قسم جديد</option>${x.opts.map(c=>`<option value="${esc(c.id)}" ${x.mc&&x.mc.id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`).join('')}
+   ${P0.rows.length?`<div style="overflow:auto;max-height:46vh"><table><tr><th style="width:34px"></th><th>الموديل</th><th>القسم على الموقع</th><th>اللي هيتعمل</th></tr>${P0.rows.map(r=>`<tr><td><input type="checkbox" data-stk="${esc(r.k)}" ${r.on?'checked':''} ${r.dup||r.noop?'disabled':''} style="width:auto"></td><td><b>${esc(r.nm)}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${r.want?'يظهر':'مخفي'}</span></td><td>${sel(r)}</td><td>${siteTags(r)}</td></tr>`).join('')}</table></div>`:'<div class="ok">✅ مفيش تغييرات. الموقع مطابق للتطبيق في الموديلات المحددة.</div>'}
+   <p class="muted">${P0.same?`موديلات مطابقة ومفيهاش تغيير: ${P0.same}. `:''}${P0.miss.length?`أصناف متعلّم عليها "يظهر" ومش موجودة على الموقع: ${P0.miss.length}. <a href="#" id="sr_miss">اعرضها</a>`:''}</p><div id="sr_missL"></div>
+   <div class="row" style="margin-top:8px"><button class="o" id="sr_go" ${on.length?'':'disabled'}>✅ نفّذ على الموقع (${on.length} موديل)</button>${P0.rows.length?'<button class="l s" id="sr_all">علّم الكل</button><button class="l s" id="sr_none">شيل العلامات</button>':''}<button class="l s" id="sr_re">🔄 اقرا الموقع تاني</button></div>`);
+  const re=()=>siteReview(false);
+  [['so_ren','ren'],['so_rem','rem'],['so_vis','vis']].forEach(([id,k])=>{ $('#'+id).onchange=e=>{ siteOpt[k]=e.target.checked; re(); }; });
+  document.querySelectorAll('[data-spk]').forEach(s=>s.onchange=()=>{ sitePick[s.dataset.spk]=s.value; if(!s.dataset.spk.startsWith('mk:')) siteTick[s.dataset.spk]=true; re(); });
+  document.querySelectorAll('[data-stk]').forEach(c=>c.onchange=()=>{ siteTick[c.dataset.stk]=c.checked; re(); });
+  if($('#sr_all')) $('#sr_all').onclick=()=>{ P0.rows.forEach(r=>{ if(!r.dup&&!r.noop) siteTick[r.k]=true; }); re(); };
+  if($('#sr_none')) $('#sr_none').onclick=()=>{ P0.rows.forEach(r=>{ siteTick[r.k]=false; }); re(); };
+  if($('#sr_miss')) $('#sr_miss').onclick=e=>{ e.preventDefault(); $('#sr_missL').innerHTML=`<div class="card" style="padding:8px 10px;max-height:160px;overflow:auto">${P0.miss.slice(0,300).map(i=>`${esc(i.code||'بدون كود')} · ${esc(i.name)}`).join('<br>')}</div>`; };
+  $('#sr_re').onclick=()=>siteReview(true);
+  $('#sr_go').onclick=e=>{ const t=e.target; if(t.dataset.sure!=='1'){ t.dataset.sure='1'; t.textContent='متأكد؟ ده هيغيّر الموقع. دوس تاني'; return; } siteApply(P0); }; }
+/* ---- writing to the store ---- */
+async function carPatchMany(ps){ if(!ps.length) return true; const list=JSON.parse(JSON.stringify(carList()));
+  for(const x of ps){ const M=list.find(y=>y.mk===x.mk); if(!M) continue; const t=x.n==null?M:(M.models||[]).find(y=>y.n===x.n); if(!t) continue; Object.assign(t,x.patch); for(const k of Object.keys(t)) if(t[k]==null) delete t[k]; }
+  try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME}); S.cfg.cars={...(S.cfg.cars||{}),list}; return true; }catch(e){ err(e); return false; } }
+async function siteCat(cat,o){   // create (cat null) or update one category; o: {name, slug, parent, show, img: base64 jpeg}
+  const f={name:o.name};
+  if(cat){ f.slug=cat.slug; if(cat.pid) f.parent_id=cat.pid; if(cat.desc) f.description=cat.desc; } else { if(o.slug) f.slug=o.slug; if(o.parent) f.parent_id=o.parent; }
+  let r;
+  if(o.img){ const ff={...f,show_on_collection:o.show?1:0}, files={image:{b64:o.img,mime:'image/jpeg',name:(f.slug||'model')+'.jpg'}};
+    if(cat){ r=await siteCall('yc',{m:'POST',p:'/categories/'+encodeURIComponent(cat.id),f:{...ff,_method:'PUT'},files}); if(!r.ok&&(r.code===404||r.code===405)) r=await siteCall('yc',{m:'PUT',p:'/categories/'+encodeURIComponent(cat.id),f:ff,files}); }
+    else r=await siteCall('yc',{m:'POST',p:'/categories',f:ff,files}); }
+  else { const j={...f,show_on_collection:!!o.show}; r=cat?await siteCall('yc',{m:'PUT',p:'/categories/'+encodeURIComponent(cat.id),j}):await siteCall('yc',{m:'POST',p:'/categories',j}); }
+  if(!r.ok) throw new Error(siteMsg(r));
+  const b=(r.body&&r.body.data&&r.body.data.id?r.body.data:r.body)||{};
+  if(cat&&b&&typeof b==='object'){ const lost=[]; if(cat.pid&&'parent_id' in b&&(b.parent_id||'')!==cat.pid) lost.push('الماركة اللي تحتها'); if(cat.desc&&'description' in b&&!b.description) lost.push('الوصف'); if(b.meta&&typeof b.meta==='object'){ if(cat.mt&&!b.meta.title) lost.push('عنوان البحث'); if(cat.md&&!b.meta.description) lost.push('وصف البحث'); } if(cat.img&&!o.img&&'image' in b&&!b.image) lost.push('الصورة');
+    if(lost.length){ try{ await siteCall('yc',{m:'PUT',p:'/categories/'+encodeURIComponent(cat.id),j:{name:o.name,slug:cat.slug,...(cat.pid?{parent_id:cat.pid}:{}),description:cat.desc,meta:{title:cat.mt,description:cat.md},show_on_collection:!!o.show}}); }catch(e){}
+      const e=new Error('التحديث شال من قسم "'+cat.name+'": '+lost.join('، ')+'. وقفت وحاولت أرجّعها. راجع القسم ده على الموقع.'); e.stop=true; throw e; } }
+  if(!cat&&!b.id) throw new Error('الموقع ماردش برقم القسم الجديد');
+  return b; }
+async function siteApply(P0){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.dup&&!r.noop); if(!rows.length) return toast('مفيش موديلات متعلّم عليها');
+  const res={cats:0,made:0,prods:0,fail:[]}, patches=[], mkId={}, PC=new Map(), pc=p=>{ if(!PC.has(p.id)) PC.set(p.id,{p,add:new Set(),rem:new Set(),vis:null}); return PC.get(p.id); };
+  siteStop=false; let done=0, stopMsg='';
+  const show=t=>{ if($('#sa_t')) $('#sa_t').textContent=t; if($('#sa_n')) $('#sa_n').textContent=done+' من '+rows.length+' موديل'; };
+  openM(`<div class="center" style="padding:26px"><div style="font-size:34px">⏳</div><b>بحدّث ${esc(CO.site)}</b><p id="sa_n" class="muted"></p><p id="sa_t"></p><p class="muted">ماتقفلش الصفحة لحد ما يخلص.</p><button class="l s" id="sa_stop">وقّف</button></div>`);
+  $('#sa_stop').onclick=e=>{ siteStop=true; e.target.disabled=true; e.target.textContent='هيقف بعد الخطوة دي'; };
+  for(const r of rows){ if(siteStop) break; const lab=(r.M.ar||r.M.mk)+' '+r.nm; show(lab);
+    try{ let pid=r.mk.mc?r.mk.mc.id:mkId[r.M.mk];
+      if(!pid){ const j=await siteCat(null,{name:r.M.ar||r.M.mk,slug:siteSlug(r.M.mk,D),show:true}); pid=mkId[r.M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); patches.push({mk:r.M.mk,patch:{yc:j.id}}); res.made++; }
+      else if(r.M.yc!==pid&&!patches.some(x=>x.mk===r.M.mk&&x.n==null)) patches.push({mk:r.M.mk,patch:{yc:pid}});
+      let img=''; if(r.img){ const s=await getDoc(doc(db,'itemPhotos','car_'+r.k)), d=s.exists()?(s.data().list||[])[0]:''; img=d&&d.includes(',')?d.split(',')[1]:''; if(!img) throw new Error('صورة الموديل مش موجودة في التطبيق. ارفعها تاني.'); }
+      let cid;
+      if(r.isNew){ const j=await siteCat(null,{name:r.nm,slug:siteSlug(r.M.mk+'-'+r.m.n,D),parent:pid,show:r.want,img}); cid=j.id; D.cats.push(siteCatSlim({...j,parent_id:j.parent_id||pid})); res.made++; }
+      else { cid=r.cat.id; if(r.ren||r.img||r.show!==null){ const j=await siteCat(r.cat,{name:r.ren?r.nm:r.cat.name,show:r.show!==null?r.show:r.cat.show,img}); Object.assign(r.cat,{name:r.ren?r.nm:r.cat.name,show:r.show!==null?r.show:r.cat.show,img:(j&&j.image)||r.cat.img||(img?'1':'')}); } }
+      patches.push({mk:r.M.mk,n:r.m.n,patch:{yc:cid,ycAt:Date.now(),...(r.m.ph&&(r.img||r.m.ycPh===r.m.ph)?{ycPh:r.m.ph}:{})}}); res.cats++;
+      r.adds.forEach(p=>pc(p).add.add(cid)); r.rems.forEach(p=>pc(p).rem.add(cid)); r.shows.forEach(p=>{ pc(p).vis=true; }); r.hides.forEach(p=>{ const x=pc(p); if(x.vis!==true) x.vis=false; });
+    }catch(e){ res.fail.push(lab+': '+e.message); if(e.stop||e.code==='nolink'||e.code==='cap'||e.code==='auth'){ siteStop=true; stopMsg=e.message; } }
+    done++; }
+  if(!stopMsg){ let i=0; const L=[...PC.values()];
+    for(const x of L){ if(siteStop) break; i++; if($('#sa_n')) $('#sa_n').textContent='الأصناف: '+i+' من '+L.length; show(x.p.name);
+      const body={}; if(x.add.size||x.rem.size){ if(x.p.cats==null){ res.fail.push(x.p.name+': أقسام المنتج مش مقروءة، ماغيرتش أقسامه'); } else { const cs=[...new Set([...x.p.cats,...x.add])].filter(c=>!x.rem.has(c)); if(cs.length!==x.p.cats.length||cs.some(c=>!x.p.cats.includes(c))) body.categories=cs; } }
+      if(x.vis!==null&&x.vis!==x.p.vis) body.visibility=x.vis;
+      if(!Object.keys(body).length) continue;
+      try{ const r=await siteCall('yc',{m:'POST',p:'/products/update/'+encodeURIComponent(x.p.id),j:body}); if(!r.ok) throw new Error(siteMsg(r)); if(body.categories) x.p.cats=body.categories; if('visibility' in body) x.p.vis=body.visibility; res.prods++; }
+      catch(e){ res.fail.push(x.p.name+': '+e.message); if(e.code==='nolink'||e.code==='cap'||e.code==='auth'){ siteStop=true; stopMsg=e.message; } } } }
+  await carPatchMany(patches);
+  try{ await setDoc(doc(db,'settings','site'),{on:true,at:Date.now(),last:{ts:Date.now(),by:ME,cats:res.cats,prods:res.prods,fail:res.fail.length}},{merge:true}); }catch(e){}
+  log('تحديث الموقع من التطبيق','',`${res.cats} موديل · ${res.prods} صنف${res.fail.length?' · '+res.fail.length+' مشكلة':''}`);
+  siteTick={}; sitePick={};
+  openM(`<div class="row"><b class="grow">${res.fail.length?'⚠️ التحديث خلص وفيه مشاكل':'✅ الموقع اتحدّث'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p>اتحدّث ${res.cats} موديل${res.made?` (منهم ${res.made} قسم جديد)`:''} و ${res.prods} صنف على ${esc(CO.site)}.${siteStop&&!stopMsg?' انت وقّفته قبل ما يكمل.':''}</p>
+   ${stopMsg?`<div class="warn">وقف قبل ما يكمل: ${esc(stopMsg)}</div>`:''}
+   ${res.fail.length?`<div class="warn" style="max-height:200px;overflow:auto"><b>اللي ماتمش (${res.fail.length}):</b><br>${res.fail.slice(0,60).map(esc).join('<br>')}</div>`:''}
+   <div class="row" style="margin-top:8px"><a href="https://${esc(CO.site)}" target="_blank" rel="noopener" class="muted">افتح الموقع</a><button class="l s" id="sa_re">🔄 راجع تاني</button></div>`);
+  $('#sa_re').onclick=()=>siteReview(true); if(route==='cars') vCars(); }
 
 /* ---------------- SETTINGS ---------------- */
 function vSettings(){
