@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="144">
+<meta name="build" content="145">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=144;
+const BUILD=145;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1180,7 +1180,7 @@ function itemUsage(id){ const r=[]; const has=ls=>(ls||[]).some(l=>l.itemId===id
 async function itemForm(id){
   const blank={name:'',autoName:true,cat:'',brand:'',code:'',oems:[],barcode:'',cars:[],qty:0,reorder:0,shelf:'',unit:'قطعة',priceW:0,priceR:0,supplier:'',desc:'',web:true,sup:''};
   const i=id?{...blank,...S.items.get(id)}:blank; const c=id?(S.costs.get(id)||{}):{};
-  const F={...i,cars:(i.cars||[]).map(x=>({...x})),oems:[...(i.oems||[])],cost:c.cost||0,photos:[]};
+  const F={...i,cars:(i.cars||[]).map(x=>({...x})),oems:[...(i.oems||[])],sups2:[...(i.sups2||[])],cost:c.cost||0,photos:[]};
   if(id){ try{ const ps=await getDoc(doc(db,'itemPhotos',id)); F.photos=ps.exists()?(ps.data().list||[]):[]; }catch(e){} }
   const edit=isA(), qtyOnly=!edit&&can('warehouse');
   const all=[...S.items.values()];
@@ -1188,7 +1188,7 @@ async function itemForm(id){
   const dis=edit?'':'disabled';
   const draw=()=>{
     openM(`<div class="row"><b class="grow" style="font-size:18px">${id?(edit?'تعديل صنف':'صنف'):'صنف جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
-    ${dl('dl_cat',[...CATS,...all.map(x=>x.cat)])}${dl('dl_brand',all.map(x=>x.brand))}${dl('dl_make',all.flatMap(x=>(x.cars||[]).map(y=>y.make)))}${dl('dl_model',all.flatMap(x=>(x.cars||[]).map(y=>y.model)))}${dl('dl_sup',all.map(x=>x.supplier))}${dl('dl_unit',UNITS)}
+    ${dl('dl_cat',[...CATS,...all.map(x=>x.cat)])}${dl('dl_brand',all.map(x=>x.brand))}${dl('dl_make',all.flatMap(x=>(x.cars||[]).map(y=>y.make)))}${dl('dl_model',all.flatMap(x=>(x.cars||[]).map(y=>y.model)))}${dl('dl_sup',[...all.map(x=>x.supplier),...[...S.sups.values()].map(x=>x.name)])}${dl('dl_unit',UNITS)}
     <div class="card"><b>1. التعريف</b>
       <div class="row"><div class="grow"><label>النوع / المجموعة</label><input id="f_cat" list="dl_cat" value="${esc(F.cat)}" ${dis}></div><div class="grow"><label>الماركة</label><input id="f_brand" list="dl_brand" value="${esc(F.brand)}" ${dis}></div></div>
       <label>اسم الصنف ${edit?`<label style="display:inline;margin-right:8px"><input type="checkbox" id="f_auto" style="width:auto" ${F.autoName?'checked':''}> تلقائي</label>`:''}</label><input id="f_name" value="${esc(F.name)}" ${dis||(F.autoName?'readonly':'')}>
@@ -1204,8 +1204,8 @@ async function itemForm(id){
     </div>
     <div class="card"><b>3. الأسعار</b>
       <div class="row"><div class="grow"><label>سعر الجملة المقترح</label><input id="f_priceW" type="number" value="${+F.priceW||0}" ${dis}></div><div class="grow"><label>سعر القطاعي المقترح</label><input id="f_priceR" type="number" value="${+F.priceR||0}" ${dis}></div></div>
-      ${isA()?`<div class="row"><div class="grow"><label>التكلفة (المدير بس)</label><input id="f_cost" type="number" value="${+F.cost||0}"></div><div class="grow"><label>المورد الأساسي</label><input id="f_supplier" list="dl_sup" value="${esc(F.supplier)}"></div></div><div id="margin" class="muted"></div>`
-        :`<label>المورد الأساسي</label><input value="${esc(F.supplier)}" disabled>`}
+      ${isA()?`<div class="row"><div class="grow"><label>التكلفة (المدير بس)</label><input id="f_cost" type="number" value="${+F.cost||0}"></div><div class="grow"><label>المورد الأساسي</label><input id="f_supplier" list="dl_sup" value="${esc(F.supplier)}"></div></div><div id="margin" class="muted"></div><label>موردين تانيين عندهم نفس الصنف</label>${F.sups2.length?`<div class="row" style="flex-wrap:wrap;gap:6px">${F.sups2.map((x,k)=>`<span class="pill">${esc(x)} <a href="javascript:void 0" data-xs2="${k}" style="color:var(--r)">✕</a></span>`).join('')}</div>`:''}<div class="row"><input id="f_s2" list="dl_sup" class="grow" placeholder="اسم مورد تاني بيبيع نفس الصنف"><button class="l s" id="f_s2add">➕ ضيف</button></div>`
+        :`<label>المورد الأساسي</label><input value="${esc(F.supplier)}" disabled>${F.sups2.length?`<div class="muted">موردين تانيين: ${esc(F.sups2.join('، '))}</div>`:''}`}
     </div>
     <div class="card"><b>4. المخزن</b>
       <div class="row"><div class="grow"><label>الكمية</label><input id="f_qty" type="number" value="${+F.qty||0}" ${edit||qtyOnly?'':'disabled'}></div><div class="grow"><label>حد إعادة الطلب</label><input id="f_reorder" type="number" value="${+F.reorder||0}" ${dis}></div></div>
@@ -1240,6 +1240,8 @@ async function itemForm(id){
     ['f_cost','f_priceW','f_priceR'].forEach(k=>$('#'+k)&&($('#'+k).oninput=mg)); mg();
     if($('#addoem')){ const add=()=>{ grab(); const v=$('#f_oem').value.trim(); if(v&&!F.oems.includes(v)) F.oems.push(v); draw(); setTimeout(()=>$('#f_oem')?.focus(),0); }; $('#addoem').onclick=add; $('#f_oem').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}}; }
     document.querySelectorAll('[data-xo]').forEach(a=>a.onclick=()=>{grab();F.oems.splice(+a.dataset.xo,1);draw();});
+    if($('#f_s2add')){ const a2=()=>{ grab(); const v=$('#f_s2').value.trim(); if(!v) return; if(v===(F.supplier||'').trim()) return toast('ده المورد الأساسي'); if(!F.sups2.includes(v)) F.sups2.push(v); draw(); }; $('#f_s2add').onclick=a2; $('#f_s2').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); a2(); } }; }
+    document.querySelectorAll('[data-xs2]').forEach(b=>b.onclick=()=>{ grab(); F.sups2.splice(+b.dataset.xs2,1); draw(); });
     if($('#addcar')) $('#addcar').onclick=()=>{grab();F.cars.push({make:'',model:'',from:'',to:''});draw();};
     document.querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{grab();F.cars.splice(+b.dataset.xc,1);draw();upName();});
     document.querySelectorAll('[data-xp]').forEach(b=>b.onclick=()=>{grab();F.photos.splice(+b.dataset.xp,1);draw();});
@@ -1261,7 +1263,7 @@ async function itemForm(id){
       const cars=F.cars.filter(x=>x.make||x.model).map(x=>({make:x.make||'',model:x.model||'',from:x.from?+x.from:'',to:x.to?+x.to:''}));
       let thumb=''; if(F.photos[0]){ const b=await (await fetch(F.photos[0])).blob(); thumb=await resizeImg(b,160,.7); }
       const d={name:F.name,autoName:!!F.autoName,cat:(F.cat||'').trim(),brand:(F.brand||'').trim(),code:(F.code||'').trim(),oems:F.oems,barcode:(F.barcode||'').trim(),cars,
-        qty:+F.qty||0,reorder:+F.reorder||0,shelf:(F.shelf||'').trim(),unit:(F.unit||'').trim()||'قطعة',priceW:+F.priceW||0,priceR:+F.priceR||0,supplier:(F.supplier||'').trim(),
+        qty:+F.qty||0,reorder:+F.reorder||0,shelf:(F.shelf||'').trim(),unit:(F.unit||'').trim()||'قطعة',priceW:+F.priceW||0,priceR:+F.priceR||0,supplier:(F.supplier||'').trim(),sups2:[...new Set(F.sups2.map(x=>String(x).trim()).filter(x=>x&&x!==(F.supplier||'').trim()))],
         desc:F.desc||'',sup:F.sup||'',web:F.web!==false,thumb,photoCount:F.photos.length,phSig:F.photos.map(x=>x.length).join('.'),active:true,updatedAt:Date.now(),updatedBy:ME};
       if(!id){ d.createdAt=Date.now(); d.createdBy=ME; }
       const ref=id?doc(db,'items',id):doc(collection(db,'items'));
@@ -1760,7 +1762,7 @@ function pNew(){
   $('#pd_q').oninput=()=>{ $('#pd_res').innerHTML=searchItems($('#pd_q').value).map(i=>`<div data-pi="${i.id}"><b>${esc(i.name)}</b> <span class="muted">${esc(i.code||'')} · رصيد ${+i.qty||0} · تكلفة ${money(S.costs.get(i.id)?.cost)}</span></div>`).join('');
     document.querySelectorAll('[data-pi]').forEach(d=>d.onclick=()=>{add(d.dataset.pi);$('#pd_q').value='';$('#pd_res').innerHTML='';}); };
   $('#pd_cat').onclick=()=>catalog({add:id=>add(id),count:id=>pdraft.lines.find(l=>l.itemId===id)?.qty||0,price:i=>+S.costs.get(i.id)?.cost||0,pl:'تكلفة',done:()=>drawL()});
-  $('#pd_short').onclick=()=>{ const s=S.sups.get(pdraft.supplierId); if(!s) return toast('اختار المورد'); const l=shortages().filter(x=>(x.i?.supplier||'')===s.name); if(!l.length) return toast('مفيش نواقص للمورد ده'); l.forEach(x=>add(x.id,x.need)); };
+  $('#pd_short').onclick=()=>{ const s=S.sups.get(pdraft.supplierId); if(!s) return toast('اختار المورد'); const l=shortages().filter(x=>supOfSh(x)===s.name); if(!l.length) return toast('مفيش نواقص للمورد ده'); l.forEach(x=>add(x.id,x.need)); };
   function drawL(){ $('#pd_lines').innerHTML=pdraft.lines.length?`<table><tr><th>الصنف</th><th style="width:70px">الكمية</th><th style="width:95px">تكلفة الوحدة</th><th>الإجمالي</th><th></th></tr>${pdraft.lines.map((l,k)=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code)}</span>${+S.items.get(l.itemId)?.recvNoInv>0?`<br><span class="pill" style="background:#E6F6F3">وصل منه ${S.items.get(l.itemId).recvNoInv} قبل كده من التوريد، مش هيتزاد تاني</span>`:''}</td><td><input type="number" min="1" value="${l.qty}" data-pq="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.cost}" data-pc="${k}"></td><td class="num">${money(l.qty*l.cost)}</td><td><button class="l s" data-px="${k}">✕</button></td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
     document.querySelectorAll('[data-pq]').forEach(e=>e.onchange=()=>{pdraft.lines[e.dataset.pq].qty=Math.max(1,+e.value||1);drawL()});
     document.querySelectorAll('[data-pc]').forEach(e=>e.onchange=()=>{pdraft.lines[e.dataset.pc].cost=+e.value||0;drawL()});
@@ -1965,6 +1967,25 @@ function purEdit(id){ const p0=S.purch.get(id); if(!purEditable(p0)) return toas
       const f=ch?flipWaiting(b,newQty):0;
       try{ await b.commit(); log('تعديل فاتورة شراء #'+p.no,p.supplierName,money(p.total)+' ← '+money(total)); toast('اتعدلت الفاتورة'+(f?` و${f} فاتورة بقت "وصلت المخزن"`:''),4000); purView(id); }catch(x){ e.target.disabled=false; err(x); } }; };
   draw(); }
+
+
+/* ===== v145: buy an item from another supplier: alternative suppliers on the item, and a supplier choice per shortage on the supply page ===== */
+let supPick=(()=>{ try{ return JSON.parse(localStorage.getItem('supPick')||'{}')||{}; }catch(e){ return {}; } })();   // itemId -> supplier name chosen for the next purchase order (this device)
+const supPickSave=()=>{ try{ localStorage.setItem('supPick',JSON.stringify(supPick)); }catch(e){} };
+const supPickDel=ids=>{ ids.forEach(id=>delete supPick[id]); supPickSave(); };
+const supMain=i=>String(i&&i.supplier||'').trim();
+const supOfSh=s=>supPick[s.id]||supMain(s.i)||'بدون مورد';
+function supSel(s){ const main=supMain(s.i), alt=(s.i?.sups2||[]).filter(x=>x&&x!==main), cur=supOfSh(s), names=[...S.sups.values()].map(x=>x.name).filter(n=>n&&n!==main&&!alt.includes(n)).sort((a,b)=>a.localeCompare(b,'ar'));
+  const o=(v,t)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`;
+  return `<select data-ssw="${esc(s.id)}" style="width:auto;max-width:160px;padding:2px 4px;font-size:12px">${main?o(main,main+' (الأساسي)'):o('بدون مورد','بدون مورد')}${alt.map(x=>o(x,x+' (بديل)')).join('')}${names.length?`<optgroup label="مورد تاني">${names.map(n=>o(n,n)).join('')}</optgroup>`:''}${cur!==(main||'بدون مورد')&&!alt.includes(cur)&&!names.includes(cur)?o(cur,cur):''}</select>${supPick[s.id]?`<div class="muted" style="font-size:11px">الأساسي: ${esc(main||'—')}</div>`:''}`; }
+async function supPickSet(ids,v){ const rem=[];
+  for(const id of ids){ const it=S.items.get(id); if(!it) continue; const main=supMain(it); if(!v||v===main||v==='بدون مورد') delete supPick[id]; else { supPick[id]=v; if(!(it.sups2||[]).includes(v)) rem.push(it); } }
+  supPickSave();
+  if(isA()&&rem.length){ try{ const b=writeBatch(db); rem.forEach(it=>b.update(doc(db,'items',it.id),{sups2:[...(it.sups2||[]),v]})); await b.commit(); toast(rem.length===1?`"${v}" اتسجل مورد بديل للصنف ده`:`"${v}" اتسجل مورد بديل لـ ${rem.length} صنف`,3500); }catch(e){} }
+  vSupply(); }
+function supSwBind(groups){ document.querySelectorAll('[data-ssw]').forEach(sl=>sl.onchange=()=>supPickSet([sl.dataset.ssw],sl.value));
+  document.querySelectorAll('[data-sall]').forEach(sl=>sl.onchange=()=>{ const ids=groups[+sl.dataset.sall]||[]; if(sl.value) supPickSet(ids,sl.value); }); }
+const supAllSel=(si,sup)=>{ const names=[...S.sups.values()].map(x=>x.name).filter(n=>n&&n!==sup).sort((a,b)=>a.localeCompare(b,'ar')); return names.length?`<select data-sall="${si}" style="width:auto;max-width:170px;padding:2px 4px;font-size:12px"><option value="">↔️ اطلبهم كلهم من مورد تاني</option>${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''; };
 
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
@@ -5493,7 +5514,7 @@ async function poCreate(sup,rows,flip){ // rows: [{id,q}]; adds to the supplier'
 }
 function vSupply(){
   const cov=poCover(), shVip=s=>s.refs.some(vipOpen)?1:0, sh=shortages().map(s=>({...s,left:s.need-(cov[s.id]||0)})).filter(s=>s.left>0).sort((a,b)=>shVip(b)-shVip(a));
-  const g={}; for(const s of sh){ const sup=s.i?.supplier||'بدون مورد', br=s.i?.brand||'—'; ((g[sup]=g[sup]||{})[br]=g[sup][br]||[]).push(s); }
+  const g={}; for(const s of sh){ const sup=supOfSh(s), br=s.i?.brand||'—'; ((g[sup]=g[sup]||{})[br]=g[sup][br]||[]).push(s); }
   const sups=Object.keys(g), open=poOpenList(), done=[...S.pos.values()].filter(p=>p.st!=='open').sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,15);
   const refsH=s=>s.refs.slice().sort(vipCmp).map(o=>`<a data-o="${o.id}" style="cursor:pointer;color:${vipOpen(o)?'#b00020;font-weight:800':'var(--t)'}">${vipOpen(o)?'🚨':''}#${o.no}</a>`).join(' ');
   const prog=p=>{ const q=(p.lines||[]).reduce((a,l)=>a+(+l.qty||0),0), gq=(p.lines||[]).reduce((a,l)=>a+Math.min(+l.got||0,+l.qty||0),0); return {q,gq,pc:q?Math.round(gq/q*100):0}; };
@@ -5502,9 +5523,9 @@ function vSupply(){
   $('#main').innerHTML=`<div class="chips"><span class="chip on">🟠 نواقص محتاجة أمر شراء (${sh.length})</span><span class="chip" onclick="document.getElementById('poSec').scrollIntoView()">🧾 أوامر شراء مفتوحة (${open.length})</span><span class="grow"></span><button class="o s" id="poNew">+ أمر شراء جديد</button></div>
   ${supTodayBox()}${sh.some(shVip)?`<div class="card" style="border:2px solid #b00020;background:#FFF5F5"><b style="color:#b00020">🚨 فيه ${sh.filter(shVip).length} صنف ناقص لفواتير VIP</b><div class="muted">اطلبهم الأول وبأي تكلفة: الفواتير دي لازم توصل النهارده أو بكرة. متعلّمين بالأحمر وأول القايمة.</div></div>`:''}
   <div class="card"><b>🟠 نواقص الفواتير اللي لسه ملهاش أمر شراء</b><p class="muted">المطلوب في الفواتير المفتوحة ناقص الموجود في المخزن وناقص اللي في أوامر شراء مفتوحة، مجمّع حسب المورد ثم الماركة.</p></div>
-  ${sups.length?sups.map((sup,si)=>`<div class="card"><div class="row"><b class="grow">🏭 ${esc(sup)}</b><button class="l s" data-spdf="${si}">📄 PDF</button><button class="l s" data-swa="${si}">💬 واتساب للمورد</button><button class="t s" data-spo="${si}">🧾 اعمل أمر شراء</button></div>
-    ${Object.entries(g[sup]).map(([br,list])=>`<div style="margin-top:6px"><b class="muted">${esc(br)}</b><table><tr><th>الصنف</th><th>الكود</th><th>الناقص</th><th>الفواتير</th></tr>
-      ${list.map(s=>`<tr style="${shVip(s)?'background:#FFF5F5':''}"><td>${shVip(s)?'<span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span> ':''}${esc(s.i?.name||'?')}</td><td>${esc(s.i?.code||'')}</td><td><b>${s.left}</b> ${esc(s.i?.unit||'')}</td><td>${refsH(s)}</td></tr>`).join('')}</table></div>`).join('')}</div>`).join(''):'<div class="card center">مفيش نواقص محتاجة أمر شراء 👍</div>'}
+  ${sups.length?sups.map((sup,si)=>`<div class="card"><div class="row"><b class="grow">🏭 ${esc(sup)}</b><button class="l s" data-spdf="${si}">📄 PDF</button><button class="l s" data-swa="${si}">💬 واتساب للمورد</button>${supAllSel(si,sup)}<button class="t s" data-spo="${si}">🧾 اعمل أمر شراء</button></div>
+    ${Object.entries(g[sup]).map(([br,list])=>`<div style="margin-top:6px"><b class="muted">${esc(br)}</b><table><tr><th>الصنف</th><th>الكود</th><th>الناقص</th><th>الفواتير</th><th>نطلبه من</th></tr>
+      ${list.map(s=>`<tr style="${shVip(s)?'background:#FFF5F5':''}"><td>${shVip(s)?'<span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span> ':''}${esc(s.i?.name||'?')}</td><td>${esc(s.i?.code||'')}</td><td><b>${s.left}</b> ${esc(s.i?.unit||'')}</td><td>${refsH(s)}</td><td>${supSel(s)}</td></tr>`).join('')}</table></div>`).join('')}</div>`).join(''):'<div class="card center">مفيش نواقص محتاجة أمر شراء 👍</div>'}
   <div id="poSec" class="card" style="border:2px solid var(--t)"><b>🧾 أوامر الشراء المفتوحة</b><p class="muted">افتح الأمر عشان تستلم اللي وصل (كله أو جزء)، أو تضيف بنود تانية من الكتالوج. الأمر بيفضل مفتوح لحد ما يتستلم كله.</p></div>
   ${open.length?open.map(poCard).join(''):'<div class="card center muted">مفيش أوامر شراء مفتوحة.</div>'}
   ${done.length?`<div class="card"><b>آخر الأوامر المقفولة</b></div>${done.map(poCard).join('')}`:''}`;
@@ -5515,7 +5536,8 @@ function vSupply(){
     window.open(`https://wa.me/${p||''}?text=${encodeURIComponent(txt(sup))}`,'_blank'); if(!p) toast('المورد ملوش رقم، اختار الشات بنفسك'); });
   document.querySelectorAll('[data-spdf]').forEach(b=>b.onclick=()=>{ const sup=sups[+b.dataset.spdf]; supplyPDF(sup,lines(sup)); });
   document.querySelectorAll('[data-spo]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const sup=sups[+b.dataset.spo], L=lines(sup); const os=new Map(); for(const s of L) for(const o of s.refs) os.set(o.id,o);
-    try{ const id=await poCreate(sup,L.map(s=>({id:s.id,q:s.left})),[...os.values()]); toast('اتعمل أمر الشراء'); poView(id); }catch(e){ b.disabled=false; err(e); } });
+    try{ const id=await poCreate(sup,L.map(s=>({id:s.id,q:s.left})),[...os.values()]); supPickDel(L.map(s=>s.id)); toast('اتعمل أمر الشراء'); poView(id); }catch(e){ b.disabled=false; err(e); } });
+  supSwBind(sups.map(sup=>Object.values(g[sup]).flat().map(x=>x.id)));
   document.querySelectorAll('[data-po]').forEach(c=>c.onclick=()=>poView(c.dataset.po));
   $('#poNew').onclick=()=>{ const ss=[...S.sups.values()].sort((a,b)=>a.name.localeCompare(b.name));
     openM(`<div class="row"><b class="grow">أمر شراء جديد</b><button class="l s" onclick="closeM()">✕</button></div><label>المورد</label>
