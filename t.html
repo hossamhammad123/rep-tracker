@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#14213D">
+<title>EGY FILTER | طلبك</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--t:#0F8A7A;--d:#14213D;--r:#C0392B;--o:#E67E22;--g:#F28C28}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,Tahoma,Arial,sans-serif;background:#F4F6F8;color:#1d2433;font-size:15px}
+header{background:var(--d);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+header .lg{font-weight:800;font-size:19px;letter-spacing:.5px}header .lg i{color:var(--g);font-style:normal}
+header .sub{opacity:.85;font-size:12px}
+.wrap{max-width:720px;margin:0 auto;padding:8px 10px 30px}
+.card{background:#fff;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.card h3{margin:0 0 6px;font-size:17px}
+#map,#lmap{height:44vh;min-height:250px;border-radius:12px;background:#e9eef2}
+#lmap{height:38vh;min-height:220px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;color:inherit}
+.bt{background:var(--t);color:#fff}.bl{background:#EEF2F5}.bo{background:#FFF1E0;color:#a65300}.bd{background:var(--d);color:#fff}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+.muted{color:#6b7480;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{border:1px solid #d5dbe1;background:#fff;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:14px}
+.chip.on{background:var(--t);border-color:var(--t);color:#fff}
+.pill{display:inline-block;border-radius:20px;padding:3px 10px;font-size:12px;background:#E6F6F3;color:#08795f}
+.big{font-size:18px;font-weight:800}
+.msgs{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto;margin:8px 0}
+.m{max-width:85%;border-radius:10px;padding:6px 9px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.mc{align-self:flex-end;background:#DCF8C6}.ms{align-self:flex-start;background:#F1F3F5}.mx{align-self:center;background:#FFF8E6;font-size:12px}
+.m small{display:block;color:#667;font-size:11px}
+input,textarea{font:inherit;border:1px solid #d5dbe1;border-radius:10px;padding:9px;width:100%}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14213D;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;font-size:14px;max-width:90%}
+#invBox{overflow:auto;background:#eef1f4;border-radius:10px;padding:6px}#invZ{width:max-content;margin:0 auto}
+.inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#14213D;font-size:11px;direction:rtl;margin:0 auto}
+.inv .hd{display:flex;justify-content:space-between;border-bottom:3px solid #F28C28;padding-bottom:6px;margin-bottom:6px}
+.inv table{width:100%;border-collapse:collapse}
+.inv table td,.inv table th{font-size:10.5px;padding:4px;border-bottom:1px solid #ddd;text-align:right}
+.inv .tot td{font-weight:700;font-size:12px}
+.inv .ft{margin-top:10px;font-size:10px;color:#555;border-top:1px solid #ddd;padding-top:6px;text-align:center}
+.drv{display:flex;align-items:center;gap:10px}.drv .av{width:46px;height:46px;border-radius:50%;background:#E6F6F3;display:flex;align-items:center;justify-content:center;font-size:24px}
+</style></head>
+<body>
+<header><div class="grow"><div class="lg">EGY <i>FILTER</i></div><div class="sub">فلاتر موثوقة من مصدر مضمون</div></div><div id="hNo" class="sub"></div></header>
+<div class="wrap">
+ <div id="load" class="card">بيحمّل...</div>
+ <div id="main" class="hide">
+  <div class="card" id="stCard"></div>
+  <div class="card hide" id="apCard"></div>
+  <div class="card hide" id="mapCard"><div id="map"></div><div id="mapInfo" class="muted" style="margin-top:6px"></div></div>
+  <div class="card hide" id="drvCard"></div>
+  <div class="card hide" id="locCard"></div>
+  <div class="card hide" id="chatCard"><h3>💬 كلّمنا</h3><div class="muted" id="chatSub"></div><div class="msgs" id="msgs"></div>
+   <div class="row"><input id="tx" class="grow" maxlength="500" placeholder="اكتب رسالتك"><button class="btn bt" id="send">إرسال</button></div></div>
+  <div class="card" id="invCard"><div class="row"><h3 class="grow">📄 الفاتورة</h3><button class="btn bd" id="pdfBtn">⬇️ نزّل PDF</button></div><div id="invBox"></div></div>
+  <div class="muted" style="text-align:center;margin-top:12px" id="foot"></div>
+ </div>
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { initializeFirestore, doc, collection, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
+const db=initializeFirestore(app,{});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
+const money=n=>num(n)+' ج.م';
+const toast=(t,ms)=>{ const e=document.createElement('div'); e.className='toast'; e.textContent=t; document.body.appendChild(e); setTimeout(()=>e.remove(),ms||3000); };
+const P=new URLSearchParams(location.search), K=(P.get('k')||'').replace(/[^A-Za-z0-9]/g,''), WANT_PDF=P.get('pdf')==='1';
+const dayLbl=d=>{ try{ return new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric',timeZone:'Africa/Cairo'}); }catch(e){ return d; } };
+const tm=ts=>new Date(+ts||0).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:'Africa/Cairo'});
+const ago=ts=>{ const m=Math.max(0,Math.round((Date.now()-(+ts||0))/6e4)); return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:`من ${Math.floor(m/60)} ساعة و${m%60} دقيقة`; };
+let D=null, M=[], inv='', map=null, mk={}, fitDone=false, lmap=null, lmk=null, pick=null, apSel={d:'',s:''}, pdfDone=false;
+function clean(html){ const t=document.createElement('template'); t.innerHTML=String(html||''); t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,input,button').forEach(e=>e.remove());
+  t.content.querySelectorAll('*').forEach(e=>{ [...e.attributes].forEach(a=>{ const n=a.name.toLowerCase(), v=String(a.value||'').trim().toLowerCase(); if(n.startsWith('on')||((n==='href'||n==='src'||n==='xlink:href')&&(v.startsWith('javascript:')||(n==='src'&&!v.startsWith('data:image/')&&!v.startsWith('https://'))))) e.removeAttribute(a.name); }); });
+  return t.innerHTML; }
+const live=()=>D&&D.st==='live'&&D.ost==='out'&&Date.now()<(+D.exp||0);
+const apptNow=()=>{ const c=M.filter(x=>x.k==='appt'&&x.f==='c').slice(-1)[0]; const s=D&&D.appt; if(c&&(!s||!s.ts||(+c.ts||0)>=(+s.ts||0))) return {d:c.d,s:c.s,by:'c'}; return s&&s.d?{d:s.d,s:s.s,by:'s'}:null; };
+async function sendMsg(o){ try{ const m={f:'c',ts:Date.now(),n:String(D&&D.cn||'').slice(0,60),...o}, r=doc(collection(db,'track',K,'msgs')), b=writeBatch(db); b.set(r,m); b.set(doc(db,'tin',r.id),{...m,t:K}); await b.commit(); return true; }catch(e){ toast('ماقدرناش نبعت دلوقتي، جرّب تاني'); return false; } }
+function loadLeaflet(){ return new Promise(res=>{ if(window.L) return res(true); const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
+const pin=(e,c)=>window.L.divIcon({className:'',html:`<div style="font-size:30px;line-height:30px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">${e}</div>`,iconSize:[30,30],iconAnchor:[15,28]});
+function stText(){ const o=D.ost, why={time:'خلص وقت المتابعة',arrive:'المندوب وصل عندك',co:'المندوب خلّص يومه',deliv:'طلبك اتسلم',cancel:'الطلب اتلغى',stop:'المتابعة وقفت'}[D.why]||'المتابعة وقفت';
+  if(o==='cancelled') return ['❌','الطلب اتلغى','لو فيه أي استفسار كلمنا.'];
+  if(o==='delivered'||o==='collected') return ['✅','طلبك اتسلم','شكراً لتعاملك مع EGY FILTER.'];
+  if(o==='out') return live()?['🛵','طلبك في الطريق ليك','تابع مكان المندوب على الخريطة لحد ما يوصلك.']:['📍',why,'تقدر تكلمنا من هنا لو محتاج حاجة.'];
+  if(o==='ready'||o==='sorted') return ['✅','طلبك جاهز','اختار اليوم والوقت اللي يناسبك للتوصيل.'];
+  return ['⏳','طلبك بيتجهز','هنبلغك أول ما يجهز.']; }
+function draw(){ if(!D) return; $('#load').classList.add('hide'); $('#main').classList.remove('hide'); $('#hNo').textContent='طلب رقم '+D.no;
+  const [ic,tt,sub]=stText(), ap=apptNow();
+  $('#stCard').innerHTML=`<div class="row"><div style="font-size:40px">${ic}</div><div class="grow"><div class="big">${esc(tt)}</div><div class="muted">${esc(sub)}</div></div></div><div class="muted" style="margin-top:6px">أهلاً ${esc(D.cn||'')} · طلب رقم ${esc(D.no)} · الإجمالي ${money(D.tot)}${+D.rem>0.009?` · المطلوب ${money(D.rem)}`:''}</div>${ap&&!['delivered','collected','cancelled'].includes(D.ost)?`<div style="margin-top:8px"><span class="pill">📅 ميعاد التوصيل: ${esc(dayLbl(ap.d))} · ${esc(ap.s)}</span></div>`:''}`;
+  // appointment
+  const canAp=D.ost==='ready'||D.ost==='sorted'; $('#apCard').classList.toggle('hide',!canAp);
+  if(canAp){ if(!apSel.d&&ap){ apSel.d=ap.d; apSel.s=ap.s; } const td=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}), days=(D.days||[]).filter(d=>d>=td), slots=D.slots||[];
+    $('#apCard').innerHTML=`<h3>📅 ${ap?'غيّر ميعاد التوصيل':'اختار ميعاد التوصيل'}</h3><div class="muted">اليوم</div><div class="chips">${days.map(d=>`<span class="chip ${apSel.d===d?'on':''}" data-ad="${esc(d)}">${esc(dayLbl(d))}</span>`).join('')||'<span class="muted">كلمنا نحدد الميعاد سوا</span>'}</div>
+     <div class="muted">الوقت</div><div class="chips">${slots.map(s=>`<span class="chip ${apSel.s===s?'on':''}" data-as="${esc(s)}">${esc(s)}</span>`).join('')}</div>
+     <button class="btn bt" id="apOk" style="width:100%;margin-top:6px" ${apSel.d&&apSel.s?'':'disabled'}>${ap?'✅ غيّر الميعاد':'✅ أكّد الميعاد'}</button>`;
+    document.querySelectorAll('[data-ad]').forEach(c=>c.onclick=()=>{ apSel.d=c.dataset.ad; draw(); }); document.querySelectorAll('[data-as]').forEach(c=>c.onclick=()=>{ apSel.s=c.dataset.as; draw(); });
+    $('#apOk').onclick=async e=>{ if(!apSel.d||!apSel.s) return; e.target.disabled=true; if(await sendMsg({k:'appt',d:apSel.d,s:apSel.s,tx:''})) toast('✅ اتسجل الميعاد: '+dayLbl(apSel.d)+' · '+apSel.s,4000); else e.target.disabled=false; }; }
+  // live map + driver
+  const lv=live(); $('#mapCard').classList.toggle('hide',!lv); $('#drvCard').classList.toggle('hide',D.ost!=='out'||!D.dn);
+  if(D.ost==='out'&&D.dn){ const ph=String(D.dp||'').replace(/[^0-9]/g,''), wa=ph.startsWith('0')?'2'+ph:ph;
+    $('#drvCard').innerHTML=`<div class="drv"><div class="av">🛵</div><div class="grow"><b>${esc(D.dn)}</b><div class="muted">المندوب اللي جايلك${lv?` · المتابعة شغالة لحد ${tm(D.exp)}`:''}</div></div></div>${ph?`<div class="row" style="margin-top:8px"><a class="btn bt grow" href="tel:${esc(ph)}">📞 اتصل بالمندوب</a><a class="btn bl grow" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a></div>`:''}`; }
+  if(lv) drawMap(); else if(map){ try{ map.remove(); }catch(e){} map=null; mk={}; fitDone=false; }
+  // location fix
+  const canLoc=!['delivered','collected','cancelled'].includes(D.ost)&&Date.now()<(+D.chatTill||0); $('#locCard').classList.toggle('hide',!canLoc);
+  if(canLoc&&!$('#lmap')){ const sent=M.filter(x=>x.k==='loc'&&x.f==='c').slice(-1)[0];
+    $('#locCard').innerHTML=`<div class="row"><div class="grow"><b>📍 مكانك مظبوط؟</b><div class="muted">${sent?`بعتّ مكانك ${ago(sent.ts)}. تقدر تبعته تاني لو اتغير.`:'لو المندوب محتاج مكانك بالظبط، ابعته من هنا.'}</div></div><button class="btn bo" id="locOpen">📍 ابعت مكاني الصح</button></div><div id="locPane"></div>`;
+    $('#locOpen').onclick=openLoc; }
+  // chat
+  const canChat=Date.now()<(+D.chatTill||0); $('#chatCard').classList.toggle('hide',!canChat&&!M.some(x=>x.tx));
+  $('#chatSub').textContent=D.ost==='out'&&D.dn?`رسايلك بتوصل للمندوب ${D.dn} والإدارة.`:'رسايلك بتوصل لخدمة العملاء.'; drawMsgs(); $('#send').disabled=!canChat; $('#tx').disabled=!canChat;
+  // invoice
+  if(D.inv!==inv){ inv=D.inv||''; $('#invBox').innerHTML=inv?'<div id="invZ">'+clean(inv)+'</div>':'<p class="muted">الفاتورة مش متاحة.</p>'; fitInv(); }
+  $('#foot').innerHTML=`${esc(D.co?.n||'EGY FILTER')} · واتساب ${esc(D.co?.p||'')} · <a href="https://${esc(D.co?.s||'egyfilter.com')}" target="_blank" rel="noopener">${esc(D.co?.s||'egyfilter.com')}</a>`;
+  if(WANT_PDF&&!pdfDone&&inv){ pdfDone=true; setTimeout(()=>{ $('#invCard').scrollIntoView({behavior:'smooth'}); getPdf(); },600); } }
+async function drawMap(){ if(!(await loadLeaflet())||!$('#map')) return; const L=window.L;
+  if(!map){ map=L.map('map',{zoomControl:true}).setView([30.05,31.25],11); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map); }
+  const dst=M.filter(x=>x.k==='loc'&&x.f==='c').slice(-1)[0]||D.dest, pts=[];
+  if(dst&&isFinite(+dst.la)){ const ll=[+dst.la,+dst.ln]; pts.push(ll); if(!mk.d) mk.d=L.marker(ll,{icon:pin('🏠')}).addTo(map).bindPopup('مكانك'); else mk.d.setLatLng(ll); }
+  if(D.loc&&isFinite(+D.loc.la)){ const ll=[+D.loc.la,+D.loc.ln]; pts.push(ll); if(!mk.r) mk.r=L.marker(ll,{icon:pin('🛵')}).addTo(map).bindPopup('المندوب'); else mk.r.setLatLng(ll); }
+  if(pts.length&&!fitDone){ fitDone=true; pts.length>1?map.fitBounds(pts,{padding:[40,40],maxZoom:16}):map.setView(pts[0],15); }
+  const old=D.loc?Date.now()-(+D.loc.ts||0):0;
+  $('#mapInfo').innerHTML=D.loc?`🛵 آخر مكان للمندوب ${ago(D.loc.ts)}${old>3*6e4?' · <b style="color:#a65300">ممكن يكون في مكان مافيهوش نت، ده آخر مكان معروف</b>':''}`:'⏳ مستنيين أول تحديث لمكان المندوب...';
+  setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} },200); }
+function drawMsgs(){ const b=$('#msgs'); if(!b) return; const L=M.filter(x=>x.tx||x.k);
+  b.innerHTML=L.length?L.map(x=>x.k==='appt'?`<div class="m mx">📅 حددت ميعاد التوصيل: ${esc(dayLbl(x.d))} · ${esc(x.s)}</div>`:x.k==='loc'?`<div class="m mx">📍 بعتّ مكانك ${esc(ago(x.ts))}</div>`:`<div class="m ${x.f==='c'?'mc':'ms'}"><small>${x.f==='c'?'إنت':x.f==='d'?'🛵 '+esc(x.n||'المندوب'):'🏢 '+esc(x.n||'خدمة العملاء')} · ${esc(tm(x.ts))}</small>${esc(x.tx)}</div>`).join(''):'<div class="muted">لو عندك سؤال أو ملاحظة للمندوب اكتبها هنا.</div>';
+  b.scrollTop=b.scrollHeight; }
+async function openLoc(){ const pane=$('#locPane'); pane.innerHTML=`<div id="lmap" style="margin-top:8px"></div><div class="muted" style="margin:6px 0">دوس على مكانك على الخريطة، أو استخدم مكانك الحالي.</div><div class="row"><button class="btn bl grow" id="lGps">🎯 مكاني الحالي</button><button class="btn bt grow" id="lSend" disabled>📤 ابعت المكان</button></div>`;
+  if(!(await loadLeaflet())) { pane.innerHTML='<p class="muted">الخريطة مش راضية تفتح. جرّب تاني.</p>'; return; } const L=window.L; const st=D.dest&&isFinite(+D.dest.la)?[+D.dest.la,+D.dest.ln]:[30.05,31.25];
+  lmap=L.map('lmap').setView(st,D.dest?16:11); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(lmap);
+  const setP=(la,ln)=>{ pick={la:+(+la).toFixed(6),ln:+(+ln).toFixed(6)}; if(!lmk) lmk=L.marker([pick.la,pick.ln],{icon:pin('📍'),draggable:true}).addTo(lmap).on('dragend',e=>{ const p=e.target.getLatLng(); setP(p.lat,p.lng); }); else lmk.setLatLng([pick.la,pick.ln]); $('#lSend').disabled=false; };
+  lmap.on('click',e=>setP(e.latlng.lat,e.latlng.lng));
+  $('#lGps').onclick=()=>{ if(!navigator.geolocation) return toast('الموبايل مش بيدعم تحديد المكان'); $('#lGps').textContent='بيحدد...'; navigator.geolocation.getCurrentPosition(p=>{ $('#lGps').textContent='🎯 مكاني الحالي'; setP(p.coords.latitude,p.coords.longitude); lmap.setView([pick.la,pick.ln],17); },e=>{ $('#lGps').textContent='🎯 مكاني الحالي'; toast(e.code===1?'لازم تسمح بالموقع للمتصفح':'ماقدرناش نحدد مكانك، دوس على الخريطة'); },{enableHighAccuracy:true,timeout:15000,maximumAge:0}); };
+  $('#lSend').onclick=async e=>{ if(!pick) return; e.target.disabled=true; if(await sendMsg({k:'loc',la:pick.la,ln:pick.ln,tx:''})){ toast('✅ المكان اتبعت للمندوب',3500); try{ lmap.remove(); }catch(x){} lmap=null; lmk=null; pick=null; $('#locCard').innerHTML=''; draw(); } else e.target.disabled=false; };
+  setTimeout(()=>{ try{ lmap.invalidateSize(); }catch(e){} },200); }
+function fitInv(){ const z=$('#invZ'), el=$('#invBox .inv'); if(!z||!el) return; z.style.zoom=''; const w=el.offsetWidth, bw=$('#invBox').clientWidth-12; z.style.zoom=w>bw&&bw>0?String(Math.max(.4,bw/w)):''; }
+window.addEventListener('resize',fitInv);
+async function getPdf(){ const el=$('#invBox .inv'); if(!el) return toast('الفاتورة مش متاحة'); const b=$('#pdfBtn'); b.disabled=true; b.textContent='بيجهز...';
+  try{ if(!window.html2pdf) await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+    await window.html2pdf().set({margin:0,filename:`فاتورة-${D.no}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}}).from(el).save(); }
+  catch(e){ toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }
+$('#pdfBtn').onclick=getPdf;
+$('#send').onclick=async()=>{ const tx=$('#tx').value.trim(); if(!tx) return; $('#send').disabled=true; if(await sendMsg({tx:tx.slice(0,500)})) $('#tx').value=''; $('#send').disabled=false; };
+$('#tx').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#send').click(); } };
+if(!K||K.length<12){ $('#load').textContent='اللينك ده مش كامل. افتحه تاني من رسالة الواتساب.'; }
+else{
+  onSnapshot(doc(db,'track',K),s=>{ if(!s.exists()){ $('#load').textContent='اللينك ده مش صحيح أو انتهى. كلمنا على واتساب 01141127461.'; $('#load').classList.remove('hide'); $('#main').classList.add('hide'); return; } D=s.data(); draw(); },e=>{ $('#load').textContent='مش قادرين نوصل دلوقتي. اتأكد من النت وجرّب تاني.'; });
+  onSnapshot(collection(db,'track',K,'msgs'),s=>{ const arr=[]; s.forEach(d=>arr.push({id:d.id,...d.data()})); M=arr.sort((a,b)=>(+a.ts||0)-(+b.ts||0)); if(D) draw(); },()=>{});
+  setInterval(()=>{ if(D&&document.visibilityState==='visible') draw(); },30000);
+}
+</script></body></html>
