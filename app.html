@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="131">
+<meta name="build" content="132">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=131;
+const BUILD=132;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -584,7 +584,7 @@ async function saveDraft(){
       const no=await nextNo(draft.type==='estimate'?'est':'inv');
       const now=Date.now();
       Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))]});
-      const ref=await addDoc(collection(db,'orders'),data); if(draft.type==='invoice') promoCount([],data.lines);
+      const ref=await addDoc(collection(db,'orders'),data); if(draft.type==='invoice') promoCount([],data.lines); setTimeout(ctTick,2500);
       if(!can('admin','sales')) pushTo(pushOffice(),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order',i:ref.id});
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
       toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); draft=null; go('orders'); openOrder(ref.id);
@@ -754,7 +754,7 @@ async function convertEst(o){
   try{ const c=S.custs.get(o.customerId); let hold=false;
     if(c&&+c.creditLimit>0){ const und=[...S.orders.values()].filter(x=>x.customerId===c.id&&liveInv(x)&&!isDelivered(x)).reduce((a,x)=>a+(+x.total||0),0); if(custBalance(c.id)+und+(+o.total||0)>+c.creditLimit) hold=true; }
     const no=await nextNo('inv'); const now=Date.now();
-    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now,approvedBy:ME,approvedAt:now,declined:false,creditHold:hold&&!isA()});
+    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now,approvedBy:ME,approvedAt:now,declined:false,creditHold:hold&&!isA()}); setTimeout(ctTick,2500);
     promoCount([],o.lines); log('اعتماد عرض سعر من العميل وتحويله لفاتورة','inv '+no,'عرض Q'+o.no); toast('اتعتمد وخد فاتورة رقم '+no); closeM(); openOrder(o.id); }catch(e){err(e)}
 }
 async function declineEst(o){ try{ await updateDoc(doc(db,'orders',o.id),{declined:true,declinedBy:ME,declinedAt:Date.now()}); log('رفض عميل لعرض سعر','est '+o.no,o.customerName); toast('اتسجل إن العميل رفض'); }catch(e){err(e)} }
@@ -1071,13 +1071,13 @@ function custForm(id,after,preName=''){
   openM(`<div class="row"><b class="grow">${id?'تعديل عميل':'عميل جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>الاسم</label><input id="c_name" value="${esc(c.name)}"><label>التليفون (واتساب)</label><input id="c_phone" value="${esc(c.phone)}" inputmode="tel">
    <div class="row"><div class="grow"><label>المنطقة</label><input id="c_area" value="${esc(c.area)}"></div><div class="grow"><label>نوع السعر</label><select id="c_tier"><option value="w">جملة</option><option value="r">قطاعي</option></select></div></div>
-   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div><label>نوع العميل</label><select id="c_ctype"><option value="">غير محدد</option><option>متعامل</option><option>غير متعامل</option></select><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
+   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div><label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
-  $('#c_tier').value=c.tier||'w'; $('#c_ctype').value=(c.ctype==='غير محدد'?'':c.ctype)||'';
+  $('#c_tier').value=c.tier||'w';
   $('#csave').onclick=async()=>{ const g=k=>$('#c_'+k)?.value??'';
-    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:g('ctype'),reason:g('reason').trim(),kind:g('kind'),spec:g('spec')};
+    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec')};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custs.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}". دوس حفظ تاني لو متأكد`,4000);}
@@ -1106,7 +1106,7 @@ function custView(id){
     openM(`<div class="row"><b class="grow" style="font-size:18px">${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div id="cph" class="card" style="margin-top:6px"><div class="row"><b class="grow">📷 صورة العميل</b><button class="l s" id="cph_add">${c.hasPh?'🔄 غيّر الصورة':'➕ أضف صورة'}</button><input type="file" id="cph_f" accept="image/*" capture="environment" style="display:none"></div><div id="cph_img" class="muted" style="margin-top:6px">${c.hasPh?'⏳ بحمّل الصورة...':'مفيش صورة لسه'}</div></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
-     ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',c.ctype],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
      <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button></div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
@@ -3705,7 +3705,7 @@ async function vMap(){
   plPrep(); const t=today(), adm=can('admin','sales'), reps=planRepUsers();
   if(!adm) MAPS.rep=ME; else if(!MAPS.rep&&P.role!=='rep') MAPS.rep=MAPS.rep||'';
   MAPS.date=MAPS.date||t; if(!adm&&MAPS.onlyInit===undefined){ MAPS.onlyInit=1; MAPS.only=true; }
-  const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||60;
+  const lb=lastBuyMap(), AR=mapAreaRep(), G=+plCfg().actDays||90;
   let sched=null;
   if(MAPS.dsel||(!adm&&MAPS.only)){ sched=new Set(); const dd=fromIso(MAPS.date), [yy,mm]=MAPS.date.split('-').map(Number);
     for(const r of (MAPS.rep?[MAPS.rep]:planRepUsers().map(u=>u.id))){ const pl=planOf(r,MAPS.date);
@@ -4571,7 +4571,7 @@ function vTrack(){
 /* ---------- visit planner (port of the standalone planner: areas, weeks/days grid, delivery lag, classes, capacity) ---------- */
 const WDN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'], WDS=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const MNN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const PLD={lag:2,lagIn:false,govLag:{},actDays:60,holidays:[],reps:{},classes:{'نشط':{v:2,gap:14},'غير نشط':{v:1,gap:30},'غير محدد':{v:1,gap:30},'متوقع':{v:2,gap:14}}};
+const PLD={lag:2,lagIn:false,govLag:{},actDays:90,holidays:[],reps:{},classes:{'نشط':{v:2,gap:14},'غير نشط':{v:1,gap:30},'غير محدد':{v:1,gap:30},'متوقع':{v:2,gap:14}}};
 const PLT={'نشط':'متعامل','غير نشط':'غير متعامل','غير محدد':'غير محدد','متوقع':'متوقع'};
 function plCfg(){ const p=S.cfg.plan||{}, c={...PLD,...p}; c.off=Array.isArray(p.off)?p.off:(hrCfg().off||[0]); c.classes={...PLD.classes,...(p.classes||{})}; c.hol=[...new Set([...(c.holidays||[]),...(hrCfg().hol||[])])]; c.govLag=p.govLag||{}; c.reps=p.reps||{}; return c; }
 let plTab='plan', plRep='', plMonth=null, plAllMonth=null, PLsel={gov:'',area:'',rep:'',day:'',wk:'',q:'',act:false}, PLK={days:[],wks:[],v:'-'}, plLast=null;
@@ -4584,6 +4584,25 @@ const shortD=n=>{const d=new Date(n*DAYMS);return d.getUTCDate()+' '+MNN[d.getUT
 const fullD=n=>{const d=new Date(n*DAYMS);return d.getUTCDate()+' '+MNN[d.getUTCMonth()]+' '+d.getUTCFullYear()};
 function lastBuyMap(){ const m={}; for(const o of S.orders.values()) if(liveInv(o)&&o.customerId){ const d=dayKey(o.createdAt); if(d>(m[o.customerId]||'')) m[o.customerId]=d; } return m; }
 const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+/* v132: customer type is automatic, no manual change. An invoice makes the customer متعامل and restarts the count (customers.ctSince = invoice day).
+   متعامل with no invoice for ctDays() (settings/plan.actDays, 90) becomes غير متعامل. Customers keep the type they had on CT_START and count from that day.
+   ctSince lives on the customer, so the count does not depend on how many orders this app has loaded. */
+const CT_START='2026-12-22', ctDays=()=>Math.max(1,+plCfg().actDays||90), ctFrom=c=>{ const a=c?.ctSince||''; return a>CT_START?a:CT_START; };
+const ctLeft=c=>c?.ctype==='متعامل'?ctDays()-dayDiff(ctFrom(c),today()):null;
+function ctTxt(c){ const t=c?.ctype&&c.ctype!=='غير محدد'?c.ctype:''; if(t==='متعامل') return `✅ متعامل · ${c.ctSince?'آخر فاتورة '+c.ctSince:'العد من '+CT_START} · باقي ${Math.max(0,ctLeft(c))} يوم ويتحول غير متعامل لو ماتعملوش فاتورة`; return (t?'⛔ '+t:'غير محدد')+' · يتحول متعامل مع أول فاتورة'; }
+let ctBusy=0, ctMig=0;
+async function ctTick(){ if(!P||!ME||ctBusy||!S.custs.size) return; const t=today(); if(t<CT_START) return; ctBusy=1;
+  try{ const office=can('admin','sales'), up=new Map(), D=ctDays();
+    if(isA()&&!ctMig&&Object.keys(S.cfg).length){ ctMig=1; const p=S.cfg.plan||{}; if(!p.ad90) plPut(+p.actDays===90?{ad90:1}:{actDays:90,ad90:1}); }
+    for(const o of S.orders.values()){ if(!liveInv(o)||!o.customerId||(!office&&o.createdBy!==ME)) continue; const d=dayKey(Math.max(+o.convertedAt||0,+o.createdAt||0)); if(d<CT_START||d>t) continue;
+      const c=S.custs.get(o.customerId); if(c&&d>(up.get(c.id)?.ctSince||c.ctSince||'')) up.set(c.id,{ctSince:d,...(c.ctype==='متعامل'?{}:{ctype:'متعامل',ctAt:Date.now(),ctBy:'auto',ctWhy:'inv'})}); }
+    if(office) for(const c of S.custs.values()) if(c.ctype==='متعامل'&&!up.has(c.id)&&dayDiff(ctFrom(c),t)>=D) up.set(c.id,{ctype:'غير متعامل',ctAt:Date.now(),ctBy:'auto',ctWhy:'days'});
+    if(!up.size) return; await new Promise(r=>setTimeout(r,400+Math.random()*3500));
+    const L=[...up].filter(([id,u])=>{ const c=S.custs.get(id); return c&&(u.ctSince?u.ctSince>(c.ctSince||''):c.ctype==='متعامل'); });
+    for(let i=0;i<L.length;i+=300){ const b=writeBatch(db); L.slice(i,i+300).forEach(([id,u])=>b.update(doc(db,'customers',id),u)); await b.commit(); }
+    const a=L.filter(x=>x[1].ctWhy==='inv').length, n=L.filter(x=>x[1].ctWhy==='days').length; if(a||n) log('نوع العميل تلقائي',[a?a+' بقى متعامل بفاتورة':'',n?n+' بقى غير متعامل بعد '+D+' يوم':''].filter(Boolean).join(' · '));
+  }catch(e){ console.warn('ctTick',e); } finally{ ctBusy=0; } }
+setInterval(ctTick,60000); setTimeout(ctTick,25000);
 function plPrep(){
   const m=(S.cfg.areas&&S.cfg.areas.m)||{}; PL.areas=Object.entries(m).map(([id,a])=>({id,...a}));
   const idx=new Map(); PL.areas.forEach(a=>{const k=plNorm(a.area); if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(a);});
@@ -4779,8 +4798,8 @@ function plSetHtml(){
    <div class="card"><b>ميعاد التوصيل لكل محافظة</b><table class="plx"><tr><th>المحافظة</th><th>عدد الأيام</th><th>التوصيل</th><th></th></tr>${Object.entries(c.govLag).map(([k,l])=>lr(k,k,l)).join('')}${lr('',Object.keys(c.govLag).length?'باقي المحافظات':'كل المحافظات',{d:c.lag,in:c.lagIn})}</table>
    <div class="row" style="margin-top:8px"><select id="ps_lg" style="width:auto">${govOpts.map(g=>`<option>${esc(g)}</option>`).join('')}</select><button class="l s" id="ps_lga">إضافة محافظة بميعاد مختلف</button></div><p class="muted">الأيام من يوم الزيارة. "بعد المدة": لو الميعاد وقع في إجازة بيتأجل لأول يوم شغل. "خلال المدة": آخر ميعاد، ولو وقع في إجازة بيتقدّم لآخر يوم شغل قبلها.</p></div>
    <div class="card"><b>عدد الزيارات والفاصل لكل فئة عملاء</b><table class="plx"><tr><th>الفئة</th><th>زيارات في الشهر</th><th>أقل فاصل (يوم)</th></tr>${Object.entries(c.classes).map(([k,v])=>`<tr data-k="${esc(k)}"><td>${esc(tlabP(k))}${k==='متوقع'?' <span class="muted">(للمناطق اللي مفيهاش عملاء)</span>':''}</td><td><input data-cf="v" type="number" min="1" value="${esc(v.v)}" style="width:70px"></td><td><input data-cf="gap" type="number" min="0" value="${esc(v.gap)}" style="width:70px"></td></tr>`).join('')}</table>
-   <div class="row" style="margin-top:6px"><span>العميل يعتبر متعامل لو اشترى في آخر</span><input id="ps_ad" type="number" min="1" value="${esc(c.actDays)}" style="width:70px"><span>يوم (من فواتير التطبيق)</span><button class="l s" id="ps_adg">حفظ</button></div>
-   <p class="muted">متعامل = اشترى في المدة دي، غير متعامل = اشترى قبلها، غير محدد = عميل مفيش له فاتورة. لو المنطقة ليها عدد أو أسابيع محددة من تاب المناطق، اختيار المنطقة هو اللي بيمشي.</p></div>
+   <div class="row" style="margin-top:6px"><span>العميل يتحول لغير متعامل لو ماتعملوش فاتورة خلال</span><input id="ps_ad" type="number" min="1" value="${esc(c.actDays)}" style="width:70px"><span>يوم (من فواتير التطبيق)</span><button class="l s" id="ps_adg">حفظ</button></div>
+   <p class="muted">نوع العميل بيتحدد لوحده: أي فاتورة تخلي العميل متعامل وتبدأ العد من تاريخها، ولو عدّت المدة دي من غير فاتورة يتحول غير متعامل. مفيش تغيير يدوي. في خطة الزيارات: متعامل = اشترى في المدة دي، غير متعامل = اشترى قبلها، غير محدد = عميل مفيش له فاتورة. لو المنطقة ليها عدد أو أسابيع محددة من تاب المناطق، اختيار المنطقة هو اللي بيمشي.</p></div>
    <div class="card"><b>إجازات رسمية</b><div class="row"><input type="date" id="ps_hd" style="width:auto"><button class="l s" id="ps_ha">إضافة</button></div><p>${(c.holidays||[]).map(h=>`<button class="l s" data-h="${esc(h)}">${esc(h)} ×</button>`).join(' ')||'<span class="muted">مفيش إجازات رسمية هنا.</span>'}</p></div>`;
 }
 function plAllHtml(){
@@ -5037,7 +5056,7 @@ function plWireSet(){
   document.querySelectorAll('[data-g] [data-del]').forEach(b=>b.onclick=()=>{ const g={...plCfg().govLag}; delete g[b.closest('tr').dataset.g]; plPut({govLag:g}); });
   q('#ps_lga',b=>b.onclick=()=>{ const g=$('#ps_lg').value; if(!g) return; const c=plCfg(); plPut({govLag:{...c.govLag,[g]:{d:+c.lag||0,in:!!c.lagIn}}}); });
   document.querySelectorAll('[data-cf]').forEach(e=>e.onchange=()=>{ const k=e.closest('tr').dataset.k, cl=JSON.parse(JSON.stringify(plCfg().classes)); cl[k][e.dataset.cf]=+e.value||0; plPut({classes:cl}); });
-  q('#ps_adg',b=>b.onclick=()=>plPut({actDays:+$('#ps_ad').value||60}).then(()=>toast('اتحفظت')));
+  q('#ps_adg',b=>b.onclick=()=>plPut({actDays:+$('#ps_ad').value||90,ad90:1}).then(()=>toast('اتحفظت')));
   q('#ps_ha',b=>b.onclick=()=>{ const v=$('#ps_hd').value; if(!v) return; plPut({holidays:[...new Set([...(plCfg().holidays||[]),v])].sort()}); });
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>plPut({holidays:(plCfg().holidays||[]).filter(h=>h!==b.dataset.h)}));
 }
@@ -5126,7 +5145,7 @@ function visitRec(cid){
    ${vHist(c)}
    ${P?.role==='rep'?'':`<label>نوع التواصل <span style="color:var(--r)">*</span></label><div>${[['v','🚗 زيارة فعلية'],['cc','📞 تواصل بالتليفون']].map(x=>`<button type="button" class="chip ${ch===x[0]?'on':''}" data-vch="${x[0]}" style="margin:3px;padding:9px 16px;font-size:15px">${x[1]}</button>`).join('')}</div>`}
    <label>نتيجة التواصل</label><div>${VRES.map(x=>`<button type="button" class="chip ${res===x[0]?'on':''}" data-res="${x[0]}" style="margin:3px">${x[1]}</button>`).join('')}</div>
-   <label>نوع العميل</label><div>${['متعامل','غير متعامل'].map(t=>`<button type="button" class="chip ${ty===t?'on':''}" data-ty="${t}" style="margin:3px;padding:9px 20px;font-size:15px">${t==='متعامل'?'✅ ':'⛔ '}${t}</button>`).join('')}</div>
+   <p class="muted" style="margin:8px 0 2px">نوع العميل: <b>${esc(c.ctype||'غير محدد')}</b> (بيتحدد لوحده من الفواتير)</p>
    <label>سبب عدم الشراء <span style="color:var(--r)">*</span></label><div>${chips(RS,(rs&&(RS.includes(rs)?rs:'تاني (اكتبه)')),'data-rs')}</div>
    <input id="vr_rt" placeholder="اكتب السبب" value="${RS.includes(rs)?'':esc(rs)}" style="${rs&&!RS.includes(rs)?'':'display:none'}">
    <label>ملاحظات (اختياري)</label><textarea id="vr_note" rows="2" placeholder="اتكلمنا في إيه، ميعاد الزيارة الجاية..."></textarea>
@@ -5141,7 +5160,6 @@ function visitRec(cid){
     let r2=rs.trim(); if($('#vr_rt').style.display!=='none') r2=$('#vr_rt').value.trim();
     if(!ch) return toast('اختار: زيارة فعلية ولا تواصل بالتليفون');
     if(!res) return toast('اختار نتيجة التواصل');
-    if(!ty) return toast('اختار متعامل أو غير متعامل');
     if(!r2) return toast('لازم تكتب أو تختار سبب عدم الشراء');
     const n=$('#vr_note').value.trim(), t=today();
     if(res==='issue'&&n.length<3) return toast('اكتب المشكلة في الملاحظات عشان المدير يتواصل معاه');
@@ -5155,7 +5173,7 @@ function visitRec(cid){
       else if(geo&&!ll) geo.nl=1; }
     const old=(!(c.vlog||[]).length&&c.reason)?[{d:c.lastVisit||'',r:'nosale',rs:c.reason,old:1}]:[];
     const vlog=[...old,...(c.vlog||[]),{d:t,ch,r:res,n:n.slice(0,200),rs:r2,by:ME,ts:Date.now(),...(geo?{g:geo}:{})}].slice(-15);
-    const u={[ch==='cc'?'lastCall':'lastVisit']:t,vlog,ctype:ty,reason:r2.startsWith('اشترى')?'':r2}; if(n) u.vnote=n;
+    const u={[ch==='cc'?'lastCall':'lastVisit']:t,vlog,reason:r2.startsWith('اشترى')?'':r2}; if(n) u.vnote=n;
     if(HOLDK[res]){ u.hold={k:res,by:ME,ts:Date.now(),note:n.slice(0,300)}; }
     try{ await updateDoc(doc(db,'customers',cid),u); log(ch==='cc'?'تواصل تليفون مع عميل':'زيارة عميل',c.name,((VRES.find(x=>x[0]===res)||[])[1]||'')+' · '+r2+(n?' · '+n:'')); toast(HOLDK[res]?'اتسجلت ✓ والعميل راح لقايمة "تحتاج أكشن" والمدير هيتواصل':(ch==='cc'?'اتسجل التواصل ✓':'اتسجلت الزيارة ✓')); if(HOLDK[res]){ pushTo(pushOffice(),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[res]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+cid,u:'actc',k:'hold'}); } closeM(); if(typeof render==='function') render(); }catch(e){err(e)}
    };
@@ -5303,7 +5321,7 @@ async function teDone(r){ const T=teMine(); if(!T?.cur) return; const c=S.custs.
   const hold=T.st==='hold'?teSplit(T).on:0, call={c:T.cur.c,s:T.cur.s,a:T.cur.a||0,e:T.cur.e||now,h:Math.round((T.cur.h||0)+hold),r,...(n?{n}:{}),...(rs&&r==='nosale'?{rs}:{}),...(T.cur.wa?{wa:T.cur.wa}:{}),...(T.cur.ph?{ph:T.cur.ph}:{}),...(T.cur.nm?{nm:T.cur.nm}:{}),...(T.cur.ap?{ap:1}:{}),...(teMobOf(T)?.o?{mb:1}:{})};
   const u={}; if(!noa&&c){ const vr={sold:'sold',quote:'post',fu:'post',nosale:'nosale',dnc:'nosale'}[r]||r, note=[r==='quote'?'طلب عرض سعر':r==='fu'?`فولو أب ${teF.d}${teF.h?' '+t12(teF.h):''}`:r==='dnc'?'مش عايز مكالمات':'',n].filter(Boolean).join(' · ');
     const why=r==='nosale'?rs:HOLDK[r]||(r==='sold'?'اشترى / مفيش مشكلة':''); u.vlog=[...(c.vlog||[]),{d:today(),ch:'cc',r:vr,n:note.slice(0,200),rs:why,by:ME,ts:now}].slice(-15); if(r!=='wrong') u.lastCall=today();
-    if(r==='nosale') u.reason=rs; if(r==='sold'){ u.reason=''; u.ctype='متعامل'; } if(n) u.vnote=n; if(HOLDK[r]) u.hold={k:r,by:ME,ts:now,note:n}; if(r==='dnc') u.tdnc={by:ME,ts:now};
+    if(r==='nosale') u.reason=rs; if(r==='sold'){ u.reason=''; } if(n) u.vnote=n; if(HOLDK[r]) u.hold={k:r,by:ME,ts:now,note:n}; if(r==='dnc') u.tdnc={by:ME,ts:now};
     if(r==='fu') u.tfu={d:teF.d,h:teF.h||'',n:n.slice(0,120),by:ME}; else if(c.tfu) u.tfu=deleteField(); }
   const after=teF.after; teF={}; const p=teSet(after==='break'?'break':after==='off'?'off':'ready',{cur:null,calls:[...(T.calls||[]),call]}); if(!after) teAuto();
   await p; if(Object.keys(u).length) try{ await updateDoc(doc(db,'customers',call.c),u); if(HOLDK[r]) pushTo(pushOffice(),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[r]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+call.c,u:'actc',k:'hold'}); }catch(e){ err(e); } }
