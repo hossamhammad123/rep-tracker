@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="149">
+<meta name="build" content="150">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=149;
+const BUILD=150;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2257,6 +2257,13 @@ async function supCustSync(){ if(SCS.busy||!ME||!isA()||!S.sups||!S.sups.size||!
   }catch(e){ console.warn(e); } SCS.busy=false; }
 setInterval(supCustSync,30000); setTimeout(supCustSync,6000);
 
+
+/* ===== v150: every website order is VIP. Orders taken in before v150 that are still open get it once (per device, admin/sales) ===== */
+function webVipOnce(){ try{ if(!ME||!can('admin','sales')||!S.orders||!S.orders.size||localStorage.getItem('webVip150')) return; localStorage.setItem('webVip150','1'); let n=0;
+  for(const o of S.orders.values()){ if(o.src!=='web'||o.vip||o.vipOff||!['estimate','invoice'].includes(o.type)||['delivered','collected','cancelled'].includes(o.status)||o.declined) continue;
+    updateDoc(doc(db,'orders',o.id),{vip:{d:1,by:'web',ts:Date.now(),auto:'web'}}).catch(()=>{}); n++; }
+  if(n) log('طلبات الموقع المفتوحة بقت VIP','',n+' طلب'); }catch(e){} }
+setTimeout(webVipOnce,9000);
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -4126,11 +4133,11 @@ async function ycImport(o,force){ const id=String((o&&o.id)||''); if(!id) return
     if(!c) tx.set(cref,{name:cname,phone:info.phone||'',area:info.city||info.region||'',tier:'r',addr:d.place,loc:'',ctype:'غير متعامل',reason:'',kind:'',spec:'',src:'web',createdAt:now,createdBy:WEB});
     tx.set(eref,{n:no}); ids[id]=now; tx.set(sref,{n:Object.keys(ids).length,ids});
     tx.set(oref,{type:'estimate',customerId:c?c.id:cref.id,customerName:cname,phone:(c&&c.phone)||info.phone||'',area:(c&&c.area)||info.city||info.region||'',lines:d.lines,discount:d.discount,discType:'amt',discVal:d.discount,discPct:d.gross?Math.round(d.discount/d.gross*1000)/10:0,total:d.total,pay:'cash',note:d.note,rep:WEB,
-      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
+      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',vip:{d:1,by:WEB,ts:now,auto:'web'},yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
     return {no,cname,newC:!c}; });
   if(out){ log('طلب من الموقع دخل عرض سعر','est '+out.no,(d.ref?'#'+d.ref+' · ':'')+out.cname+' · '+money(d.total));
-    pushTo(pushOffice(),{t:'🛒 طلب جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
-    toast(`🛒 طلب جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} }
+    pushTo(pushOffice(),{t:'🛒🚨 طلب VIP جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
+    toast(`🛒🚨 طلب VIP جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} }
   return out; }
 let ycBusy=false, ycLast=null;
 const ycCanPoll=()=>!!P&&can('admin','sales')&&!!siteCfg().on&&!!siteCfg().ordFrom&&!siteCfg().ordOff&&!!siteRelay()&&((S._ld||0)&15)===15;
