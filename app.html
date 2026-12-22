@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="139">
+<meta name="build" content="140">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=139;
+const BUILD=140;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -536,23 +536,114 @@ function drawLines(){
 /* credit schedule in the order form: last row = total - the others */
 const addDays=(d,n)=>{const x=new Date((d||today())+'T12:00:00'); x.setDate(x.getDate()+n); return x.toLocaleDateString('en-CA');};
 function instRows(){ const tot=draftTotal(), r=(draft.inst||[]).map(x=>({d:x.d,a:Math.round((+x.a||0)*100)/100})); if(r.length){ const others=r.slice(0,-1).reduce((s,x)=>s+x.a,0); r[r.length-1].a=Math.round((tot-others)*100)/100; } return r; }
+/* ===== v140: credit plan limits + day-off / official holiday warnings with alternatives ===== */
+const CR0={on:true,maxN:3,maxGap:7,minDown:0};
+function crCfg(){ const c={...CR0,...(S.cfg.credit||{})}; c.maxN=Math.max(1,Math.round(+c.maxN||CR0.maxN)); c.maxGap=Math.max(1,Math.round(+c.maxGap||CR0.maxGap)); c.minDown=Math.min(100,Math.max(0,+c.minDown||0)); return c; }
+const crLim=()=>{ const c=crCfg(); return c.on!==false&&!isA()?c:null; };   // the limits bind everyone except the manager
+const crGap=()=>{ const c=crCfg(); return c.on!==false?c.maxGap:30; };
+function holAll(){ return new Set([...(hrCfg().hol||[]),...((S.cfg.plan||{}).holidays||[])]); }
+const holNm=ds=>(hrCfg().holN||{})[ds]||'';
+const dwTxt=ds=>DWN[new Date(ds+'T12:00:00').getDay()];
+function offWhy(ds){ if(!ds) return ''; const dow=new Date(ds+'T12:00:00').getDay(); if(holAll().has(ds)) return 'إجازة رسمية'+(holNm(ds)?' ('+holNm(ds)+')':''); if((hrCfg().off||[]).includes(dow)) return 'إجازة أسبوعية ('+DWN[dow]+')'; return ''; }
+const wdPrev=ds=>{ let x=addDays(ds,-1), i=0; while(offWhy(x)&&i++<30) x=addDays(x,-1); return x; };
+const wdNext=ds=>{ let x=addDays(ds,1), i=0; while(offWhy(x)&&i++<30) x=addDays(x,1); return x; };
+const wdOn=ds=>offWhy(ds)?wdNext(ds):ds;
+function holBlocks(a,b){ const out=[]; for(const d of [...holAll()].filter(d=>d>a&&d<b).sort()){ const L=out[out.length-1]; if(L&&dayDiff(L.to,d)<=1){ L.to=d; L.n++; if(!L.name) L.name=holNm(d); } else out.push({from:d,to:d,n:1,name:holNm(d)}); } return out; }
+const instBase=()=>draft.id?(dayKey(S.orders.get(draft.id)?.createdAt||Date.now())):today();
+/* rows [{d,a,down}] in table order; base = invoice day. Returns limit violations, due dates on a day off, and official holidays that fall between two payments. */
+function crCheck(rows,base){ const C=crCfg(), adm=isA(), hasD=!!rows[0]?.down, sched=rows.length-(hasD?1:0), tot=rows.reduce((s,x)=>s+(+x.a||0),0), viol=[], off=[], mid=[];
+  const lb=x=>x.down?'الدفعة المقدمة':'دفعة رقم '+(x.k+1);
+  const R=rows.map((x,k)=>({...x,k})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d)||a.k-b.k);
+  if(C.on!==false){
+    if(sched>C.maxN) viol.push(`أقصى عدد للدفعات المجدولة بعد المقدمة ${C.maxN} (المكتوب ${sched}).`);
+    if(hasD&&C.minDown>0&&tot>0&&(+rows[0].a||0)<tot*C.minDown/100-0.009) viol.push(`أقل دفعة مقدمة ${C.minDown}% من الفاتورة، يعني ${money(Math.ceil(tot*C.minDown)/100)}.`); }
+  R.forEach((x,i)=>{ const prev=i?R[i-1].d:base, next=R[i+1]?.d||'', last=wdOn(addDays(prev,C.maxGap)), gap=dayDiff(prev,x.d), from=i?lb(R[i-1]):'تاريخ الفاتورة';
+    if(C.on!==false&&x.d>last) viol.push(`بين ${from} و${lb(x)} ${gap} يوم، والحد ${C.maxGap} أيام. آخر ميعاد مسموح ${dwTxt(last)} ${dTxt(last)}.`);
+    const fits=d=>d&&(!next||d<next)&&(adm||C.on===false||d<=last);
+    const why=offWhy(x.d);
+    if(why){ const p=wdPrev(x.d), n=wdNext(x.d), alts=[]; if(i?p>prev:p>=base) alts.push({d:p,t:'يوم الشغل اللي قبله'}); if(fits(n)) alts.push({d:n,t:'يوم الشغل اللي بعده'}); off.push({k:x.k,d:x.d,lbl:lb(x),why,alts}); }
+    const B=holBlocks(prev,x.d).filter(b=>!(why&&holAll().has(x.d)&&dayDiff(b.to,x.d)<=1));   // the holiday the due date itself sits in is already reported above
+    if(B.length){ const nH=B.reduce((s,b)=>s+b.n,0), bf=wdPrev(B[0].from), af=wdOn(addDays(x.d,nH)), alts=[]; if(i?bf>prev:bf>=base) alts.push({d:bf,t:'قبل الإجازة'}); if(!why&&af!==x.d&&fits(af)) alts.push({d:af,t:'بعدها بعدد أيام الإجازة'});
+      mid.push({k:x.k,alts,txt:`بين ${from} و${lb(x)} فيه إجازة رسمية: ${B.map(b=>(b.from===b.to?dTxt(b.from):'من '+dTxt(b.from)+' لـ '+dTxt(b.to))+(b.name?' ('+b.name+')':'')).join('، ')}. ممكن العميل يكون قافل والتحصيل يتأخر.`}); }
+  });
+  return {viol,off,mid}; }
+function crWarnHtml(A){ const lim=crLim(), btn=(k,a)=>`<button class="l s" data-ialt="${k}|${a.d}">${esc(a.t)}: ${dwTxt(a.d)} ${dTxt(a.d)}</button>`;
+  return [...A.viol.map(v=>`<div class="warn" style="background:#FDECEA;border-color:#F1B0AA;color:#8E1B12">⛔ ${esc(v)}${lim?'':' <span class="muted">المدير مسموح له يتخطى الحد.</span>'}</div>`),
+    ...A.off.map(x=>`<div class="warn">⚠️ ${esc(x.lbl)} يوم ${dwTxt(x.d)} ${dTxt(x.d)} وده ${esc(x.why)}. ${x.alts.length?'البدائل المناسبة:':'مفيش يوم شغل مناسب جنبه، غيّر التاريخ.'}<div class="row" style="margin-top:4px">${x.alts.map(a=>btn(x.k,a)).join('')}</div></div>`),
+    ...A.mid.map(x=>`<div class="warn">📅 ${esc(x.txt)}${x.alts.length?`<div class="row" style="margin-top:4px"><span class="muted">البدائل:</span>${x.alts.map(a=>btn(x.k,a)).join('')}</div>`:''}</div>`)].join(''); }
+function crRuleTxt(){ const C=crCfg(); return C.on===false?'':`حدود خطة السداد: مقدمة + ${C.maxN} دفعات بحد أقصى، وأقصى مدة بين كل دفعة واللي بعدها ${C.maxGap} أيام${C.minDown?`، وأقل مقدمة ${C.minDown}%`:''}.${isA()?' المدير مفيش عليه حد.':''}`; }
+function instWarn(){ const w=$('#iwarn'); if(!w) return; const hasD=!!draft.inst[0]?.down; w.innerHTML=crWarnHtml(crCheck(instRows().map((x,k)=>({...x,down:hasD&&k===0})),instBase()));
+  w.querySelectorAll('[data-ialt]').forEach(b=>b.onclick=()=>{ const [k,d]=b.dataset.ialt.split('|'); if(draft.inst[+k]){ draft.inst[+k].d=d; drawInst(); } }); }
 function drawInst(){
   const box=$('#dinst'); if(!box) return;
   if(draft.pay!=='credit'){ box.innerHTML=''; return; }
-  if(!(draft.inst||[]).length) draft.inst=[{d:today(),a:0,down:true},{d:addDays(today(),30),a:0}];
-  const r=instRows(), bad=r.length&&r[r.length-1].a<0;
-  box.innerHTML=`<div class="card" style="background:#FFFBEA;margin-top:8px"><b>📅 البيع الآجل: الدفعة المقدمة ومواعيد باقي الدفعات</b>${draft.inst[0]?.down?'<div class="muted">لازم تحدد الدفعة المقدمة (الصف الأول) وتاريخ كل دفعة باقية. آخر دفعة بتتحسب لوحدها.</div>':''}
-   <table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th></th></tr>${r.map((x,k)=>`<tr><td>${k+1}${draft.inst[0]?.down&&k===0?'<br><b style="color:var(--o)">مقدمة</b>':''}</td><td><input type="date" value="${x.d||''}" data-id="${k}"></td><td>${k===r.length-1?`<b class="num" style="color:${bad?'var(--r)':'inherit'}">${money(x.a)}</b><br><span class="muted">الباقي</span>`:`<input type="number" min="0" step="0.5" value="${x.a}" data-ia="${k}">`}</td><td>${(draft.inst[0]?.down?(k>0&&r.length>2):r.length>1)?`<button class="l s" data-ix="${k}">✕</button>`:''}</td></tr>`).join('')}</table>
-   ${bad?'<div class="warn">مجموع الدفعات أكبر من إجمالي الفاتورة.</div>':''}
+  if(!(draft.inst||[]).length) draft.inst=[{d:today(),a:0,down:true},{d:addDays(today(),crGap()),a:0}];
+  const r=instRows(), bad=r.length&&r[r.length-1].a<0, hasD=!!draft.inst[0]?.down, sched=r.length-(hasD?1:0), lim=crLim(), rule=crRuleTxt();
+  box.innerHTML=`<div class="card" style="background:#FFFBEA;margin-top:8px"><b>📅 البيع الآجل: الدفعة المقدمة ومواعيد باقي الدفعات</b>${hasD?'<div class="muted">لازم تحدد الدفعة المقدمة (الصف الأول) وتاريخ كل دفعة باقية. آخر دفعة بتتحسب لوحدها.</div>':''}${rule?`<div class="muted">🔒 ${esc(rule)}</div>`:''}
+   <table><tr><th>#</th><th>التاريخ</th><th>المبلغ</th><th></th></tr>${r.map((x,k)=>`<tr><td>${k+1}${hasD&&k===0?'<br><b style="color:var(--o)">مقدمة</b>':''}</td><td><input type="date" value="${x.d||''}" data-id="${k}"></td><td>${k===r.length-1?`<b class="num" style="color:${bad?'var(--r)':'inherit'}">${money(x.a)}</b><br><span class="muted">الباقي</span>`:`<input type="number" min="0" step="0.5" value="${x.a}" data-ia="${k}">`}</td><td>${(hasD?(k>0&&r.length>2):r.length>1)?`<button class="l s" data-ix="${k}">✕</button>`:''}</td></tr>`).join('')}</table>
+   ${bad?'<div class="warn">مجموع الدفعات أكبر من إجمالي الفاتورة.</div>':''}<div id="iwarn"></div>
    <div class="row" style="margin-top:6px"><button class="l s" id="iadd">+ ميعاد</button>
-    <span class="muted">أو قسّم على</span><input id="isn" type="number" min="1" value="${r.length}" style="width:60px"><span class="muted">دفعات كل</span><input id="isg" type="number" min="1" value="30" style="width:60px"><span class="muted">يوم</span><button class="l s" id="isplit">وزّع</button></div></div>`;
-  box.querySelectorAll('[data-id]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.id].d=e.value;});
+    <span class="muted">أو قسّم على</span><input id="isn" type="number" min="1" ${lim?`max="${lim.maxN}"`:''} value="${Math.max(1,lim?Math.min(sched,lim.maxN):sched)}" style="width:60px"><span class="muted">دفعات كل</span><input id="isg" type="number" min="1" ${lim?`max="${lim.maxGap}"`:''} value="${crGap()}" style="width:60px"><span class="muted">يوم</span><button class="l s" id="isplit">وزّع</button></div></div>`;
+  box.querySelectorAll('[data-id]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.id].d=e.value;instWarn();});
   box.querySelectorAll('[data-ia]').forEach(e=>e.onchange=()=>{draft.inst[+e.dataset.ia].a=Math.max(0,+e.value||0);drawInst();});
   box.querySelectorAll('[data-ix]').forEach(e=>e.onclick=()=>{draft.inst.splice(+e.dataset.ix,1);drawInst();});
-  $('#iadd').onclick=()=>{ const r=instRows(); const last=r[r.length-1]; if(last) draft.inst[r.length-1].a=Math.max(0,Math.round(last.a/2*100)/100); draft.inst.push({d:addDays(last?.d,30),a:0}); drawInst(); };
-  $('#isplit').onclick=()=>{ const hasD=!!draft.inst[0]?.down, dn=hasD?(+draft.inst[0].a||0):0, n=Math.max(1,+$('#isn').value||1), g=Math.max(1,+$('#isg').value||30), tot=draftTotal()-dn, base=Math.floor(tot/n*100)/100, d0=hasD?(draft.inst[0].d||today()):(draft.inst[0]?.d||addDays(today(),g));
+  $('#iadd').onclick=()=>{ if(lim&&sched>=lim.maxN) return toast(`أقصى عدد ${lim.maxN} دفعات بعد المقدمة. لو محتاج أكتر اطلب من المدير.`,5000); const r=instRows(); const last=r[r.length-1]; if(last) draft.inst[r.length-1].a=Math.max(0,Math.round(last.a/2*100)/100); draft.inst.push({d:addDays(last?.d,crGap()),a:0}); drawInst(); };
+  $('#isplit').onclick=()=>{ let n=Math.max(1,+$('#isn').value||1), g=Math.max(1,+$('#isg').value||crGap()); if(lim&&(n>lim.maxN||g>lim.maxGap)){ n=Math.min(n,lim.maxN); g=Math.min(g,lim.maxGap); toast(`الحد ${lim.maxN} دفعات كل ${lim.maxGap} أيام، فاتوزعت على كده.`,5000); }
+    const dn=hasD?(+draft.inst[0].a||0):0, tot=draftTotal()-dn, base=Math.floor(tot/n*100)/100, d0=hasD?(draft.inst[0].d||today()):(draft.inst[0]?.d||addDays(today(),g));
     const rows=[...Array(n)].map((_,k)=>({d:addDays(d0,(hasD?k+1:k)*g),a:base})); draft.inst=hasD?[draft.inst[0],...rows]:rows; drawInst(); };
+  instWarn();
 }
+/* settings card: limits of the credit payment plan */
+function crCard(){ const C=crCfg();
+  return `<div class="card"><b>📅 حدود خطة السداد الآجل</b><p class="muted">بتمنع الموظف يحفظ فاتورة آجل بخطة أطول من الحد. المدير مفيش عليه حد. الدفعة المقدمة لازمة في كل فاتورة آجل.</p>
+   <label style="margin:0 0 6px"><input type="checkbox" id="cr_on" style="width:auto" ${C.on!==false?'checked':''}> الحدود شغالة</label>
+   <div class="row"><div class="grow"><label>أقصى عدد دفعات بعد المقدمة</label><input type="number" id="cr_n" min="1" step="1" value="${C.maxN}"></div><div class="grow"><label>أقصى أيام بين كل دفعة واللي بعدها</label><input type="number" id="cr_g" min="1" step="1" value="${C.maxGap}"></div><div class="grow"><label>أقل مقدمة % (0 = من غير حد)</label><input type="number" id="cr_d" min="0" max="100" step="1" value="${C.minDown}"></div></div>
+   <p class="muted">لو آخر يوم مسموح طلع إجازة، الميعاد بيتقبل في أول يوم شغل بعده. تنبيه الإجازات بيشتغل من أيام الإجازة الأسبوعية والإجازات الرسمية المتسجلة في الموارد البشرية (⚙️ القواعد).</p>
+   <button class="t s" id="crSave" style="margin-top:6px">💾 حفظ</button></div>`; }
+function crBind(){ if(!$('#crSave')) return; $('#crSave').onclick=async()=>{ const o={on:$('#cr_on').checked,maxN:Math.max(1,Math.round(+$('#cr_n').value||CR0.maxN)),maxGap:Math.max(1,Math.round(+$('#cr_g').value||CR0.maxGap)),minDown:Math.min(100,Math.max(0,+$('#cr_d').value||0))};
+  try{ await setDoc(doc(db,'settings','credit'),{...o,ts:Date.now(),by:ME}); log('تعديل حدود خطة السداد','',`${o.on?'شغالة':'موقوفة'} · ${o.maxN} دفعات · ${o.maxGap} يوم · مقدمة ${o.minDown}%`); toast('اتحفظ'); }catch(e){err(e)} }; }
+/* official holidays editor inside the HR rules form: ranges with a name */
+const HOLFIX=[['01-07','عيد الميلاد المجيد'],['01-25','عيد الشرطة وثورة 25 يناير'],['04-25','عيد تحرير سيناء'],['05-01','عيد العمال'],['06-30','ثورة 30 يونيو'],['07-23','ثورة 23 يوليو'],['10-06','عيد القوات المسلحة']];
+let holSt={l:[],n:{}};
+function holEd(H){ holSt={l:[...(H.hol||[])],n:{...(H.holN||{})}};
+  const draw=()=>{ const cut=addDays(today(),-90), L=[...new Set(holSt.l)].sort(), old=L.filter(d=>d<cut).length, G=[];
+    for(const d of L.filter(d=>d>=cut)){ const g=G[G.length-1], nm=holSt.n[d]||''; if(g&&dayDiff(g.to,d)===1&&g.nm===nm) g.to=d; else G.push({from:d,to:d,nm}); }
+    $('#h_holL').innerHTML=(G.map(g=>`<span class="chip" style="cursor:default;display:inline-block;margin:2px">${g.from===g.to?dTxt(g.from):dTxt(g.from)+' لـ '+dTxt(g.to)}${g.nm?' · '+esc(g.nm):''} <b data-hx="${g.from}|${g.to}" style="cursor:pointer;color:var(--r)">✕</b></span>`).join('')||'<span class="muted">مفيش إجازات رسمية متسجلة.</span>')+(old?`<div class="muted">${old} تاريخ أقدم من 3 شهور محفوظين.</div>`:'');
+    document.querySelectorAll('[data-hx]').forEach(b=>b.onclick=()=>{ const [f,t]=b.dataset.hx.split('|'); holSt.l=holSt.l.filter(d=>d<f||d>t); draw(); }); };
+  const put=(f,t,nm)=>{ for(let d=f,i=0; d<=t&&i<60; d=addDays(d,1),i++){ if(!holSt.l.includes(d)) holSt.l.push(d); if(nm) holSt.n[d]=nm; } };
+  $('#h_hadd').onclick=()=>{ const f=$('#h_hf').value, t=$('#h_ht').value||f, nm=$('#h_hn').value.trim().slice(0,40); if(!f) return toast('اختار التاريخ'); if(t<f) return toast('تاريخ النهاية قبل البداية'); if(dayDiff(f,t)>30) return toast('المدة أطول من 30 يوم، راجع التواريخ'); put(f,t,nm); $('#h_hf').value=$('#h_ht').value=$('#h_hn').value=''; draw(); };
+  $('#h_hfix').onclick=()=>{ const y=+today().slice(0,4), t=today(); let n=0; for(const yy of [y,y+1]) for(const [md,nm] of HOLFIX){ const d=yy+'-'+md; if(d>=t&&!holSt.l.includes(d)){ put(d,d,nm); n++; } } draw(); toast(n?`اتضاف ${n} إجازة ثابتة. راجعهم ودوس حفظ.`:'الإجازات الثابتة متسجلة قبل كده',4000); };
+  draw(); }
+/* ===== v140: duplicate customers need real matching data, not the name alone ===== */
+function dupPhones(c){ const out=new Set(); for(const p of [c.phone,c.phone2]){ if(!p) continue; if(phoneOk(p)){ out.add(normPhone(p)); continue; } for(const m of String(p).match(/\+?\d[\d ]{8,}\d/g)||[]) if(phoneOk(m)) out.add(normPhone(m)); } return [...out]; }
+function dupPair(a,b){ const nk=x=>arNorm(x.name).replace(/\s/g,''), na=nk(a), nameSame=na.length>4&&na===nk(b), pa=dupPhones(a), pb=dupPhones(b), phoneSame=pa.some(p=>pb.includes(p)), phoneDiff=!!pa.length&&!!pb.length&&!phoneSame;
+  const la=parseLL(a.loc), lb=parseLL(b.loc), dist=la&&lb?distM(la.lat,la.lng,lb.lat,lb.lng):null, locNear=dist!=null&&dist<=150, locFar=dist!=null&&dist>1000;
+  const A=arNorm(a.area), B=arNorm(b.area), areaSame=!!A&&A===B, areaDiff=!!A&&!!B&&A!==B;
+  const ad=x=>arNorm(x).replace(/[^\u0621-\u064A0-9a-z]/g,''), da=ad(a.addr), dz=ad(b.addr), both=da.length>=6&&dz.length>=6, addrSame=both&&(da===dz||da.includes(dz)||dz.includes(da)), addrDiff=both&&!addrSame;
+  const same=[], diff=[]; (nameSame?same:diff).push('الاسم'); if(phoneSame) same.push('رقم التليفون'); if(phoneDiff) diff.push('رقم التليفون');
+  if(locNear) same.push(`اللوكيشن (${Math.round(dist)} متر بينهم)`); if(locFar) diff.push(`اللوكيشن (${(dist/1000).toFixed(1)} كم بينهم)`); if(areaSame) same.push('المنطقة'); if(areaDiff) diff.push('المنطقة'); if(addrSame) same.push('العنوان'); if(addrDiff) diff.push('العنوان');
+  let ok=false, weak=false;
+  if(phoneSame) ok=!locFar&&!(!nameSame&&areaDiff);
+  else if(nameSame){ const strong=locNear||addrSame; ok=strong?!locFar:(areaSame&&!phoneDiff&&!locFar); weak=ok&&!strong; }   // the name alone is never enough
+  return {ok,weak,same,diff}; }
+function dupSets(l){ const n=l.length, ok=[...Array(n)].map(()=>Array(n).fill(false)), par=[...Array(n).keys()], find=x=>par[x]===x?x:(par[x]=find(par[x]));
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) if(l[i].id!==l[j].id&&dupPair(l[i],l[j]).ok){ ok[i][j]=ok[j][i]=true; par[find(i)]=find(j); }
+  const comp={}, out=[]; for(let i=0;i<n;i++){ const f=find(i); (comp[f]=comp[f]||[]).push(i); }
+  for(const g of Object.values(comp)){ if(g.length<2) continue; if(g.every((i,a)=>g.slice(a+1).every(j=>ok[i][j]))) out.push(g.map(i=>l[i])); else for(let a=0;a<g.length;a++) for(let b=a+1;b<g.length;b++) if(ok[g[a]][g[b]]) out.push([l[g[a]],l[g[b]]]); }
+  return out; }
+function dupWhy(L){ let same=null, weak=false; const diff=new Set(); for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){ const V=dupPair(L[i],L[j]); same=same?same.filter(x=>V.same.some(y=>y.split(' (')[0]===x.split(' (')[0])):V.same.slice(); V.diff.forEach(x=>diff.add(x.split(' (')[0])); weak=weak||V.weak; } return {same:same||[],diff:[...diff],weak}; }
+function dupCmp(key,ids){ const L=ids.map(x=>S.custs.get(x)).filter(Boolean); if(L.length<2) return toast('واحد من العملاء دول اتمسح أو اتدمج قبل كده');
+  const cnt=c=>[...S.orders.values()].filter(o=>o.customerId===c.id).length, V=L.length===2?dupPair(L[0],L[1]):dupWhy(L);
+  const rows=[['الاسم',c=>esc(c.name)],['التليفون',c=>esc([c.phone,c.phone2].filter(Boolean).join(' / ')||'—')],['المنطقة',c=>esc([c.gov,c.area].filter(Boolean).join(' · ')||'—')],['العنوان',c=>esc(c.addr||'—')],['اللوكيشن',c=>c.loc?(/^https:\/\//.test(c.loc)?`<a href="${esc(c.loc)}" target="_blank" rel="noopener">افتح الخريطة</a>`:'موجود'):'—'],['النشاط',c=>esc([c.kind,c.spec].filter(Boolean).join(' · ')||'—')],['المندوب',c=>esc(c.rep?uname(c.rep):(c.repName||'—'))],['عدد الفواتير',c=>String(cnt(c))],['الرصيد',c=>money(custBalance(c.id))],['اتضاف',c=>c.createdAt?fmtD(c.createdAt):'—']];
+  openM(`<div class="row"><b class="grow">👥 مقارنة قبل الدمج</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">راجع البيانات. لو هما نفس العميل اختار اللي يفضل، وفواتير الباقي بتتنقل عليه وبيتمسحوا. الدمج مالوش رجوع.</p>
+   <div class="${V.weak?'warn':'ok'}">${V.weak?'تشابه محتمل بس. ':''}متطابق: ${esc(V.same.join('، ')||'—')}${V.diff.length?' · مختلف: '+esc(V.diff.join('، ')):''}</div>
+   <div style="overflow-x:auto"><table><tr><th></th>${L.map((c,k)=>`<th><label style="margin:0;white-space:nowrap"><input type="radio" name="dk" value="${esc(c.id)}" ${k===0?'checked':''} style="width:auto"> يفضل ده</label></th>`).join('')}</tr>
+   ${rows.map(([l,f])=>{ const v=L.map(f), d=l!=='اللوكيشن'&&new Set(v).size>1; return `<tr><td class="muted">${l}</td>${v.map(x=>`<td style="${d?'background:#FFF6E5':''}">${x}</td>`).join('')}</tr>`; }).join('')}</table></div>
+   <div class="row" style="margin-top:10px"><button class="o" id="dk_go">ادمجهم</button><button class="l" id="dk_no">مش نفس العميل</button></div>`);
+  $('#dk_no').onclick=async()=>{ try{ await setDoc(doc(db,'settings','ai'),{dis:{[key]:Date.now()}},{merge:true}); closeM(); toast('تمام، مش هقترح دمجهم تاني'); }catch(e){err(e)} };
+  $('#dk_go').onclick=async()=>{ const b=$('#dk_go'); if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ الدمج مالوش رجوع. دوس تاني'; return; } b.disabled=true; const keep=document.querySelector('input[name=dk]:checked')?.value||ids[0];
+    try{ await mergeCusts([keep,...ids.filter(x=>x!==keep)]); closeM(); }catch(e){ b.disabled=false; err(e); } }; }
 async function nextNo(kind){ return runTransaction(db, async tx=>{ const r=doc(db,'counters',kind); const s=await tx.get(r); const n=(s.exists()?s.data().n:0)+1; tx.set(r,{n}); return n; }); }
 async function saveDraft(){
   const c=S.custs.get(draft.customerId);
@@ -572,6 +663,10 @@ async function saveDraft(){
       if(hasD&&r.length<2) return btn.disabled=false, toast('ضيف ميعاد للدفعات الباقية');
       if(hasD&&!(r[r.length-1].a>0)) return btn.disabled=false, toast('الدفعات الباقية لازم يبقى ليها مبلغ، راجع المقدمة والمواعيد',4000);
       if(r[r.length-1].a<0) return btn.disabled=false, toast('مجموع الدفعات أكبر من إجمالي الفاتورة');
+      { const o0=draft.id&&S.orders.get(draft.id), same=!!o0&&(o0.inst||[]).map(x=>x.d).sort().join()===r.filter(x=>x.a>0.009).map(x=>x.d).sort().join();
+        const A=crCheck(r.map((x,k)=>({...x,down:hasD&&k===0})),instBase());
+        if(crLim()&&A.viol.length&&!same) return btn.disabled=false, toast(A.viol[0]+' لو محتاج غير كده اطلب من المدير.',7000);
+        if(A.off.length&&!same){ const sig=A.off.map(x=>x.d).join(','); if(draft._offOk!==sig){ draft._offOk=sig; return btn.disabled=false, toast(`${A.off[0].lbl} يوم ${dwTxt(A.off[0].d)} ${dTxt(A.off[0].d)} وده ${A.off[0].why}. اختار بديل من المقترحات، أو دوس حفظ تاني لو قاصد.`,7000); } } }
       if(hasD) r[0].down=true; data.inst=r.filter(x=>x.a>0.009).sort((a,b)=>a.d.localeCompare(b.d)); }
     // credit check (invoices only)
     let hold=false;
@@ -652,9 +747,9 @@ function openOrder(id){
     ${(o.pays||[]).length?`<div class="muted"><b>الدفعات:</b><br>${o.pays.map(payLabel).join('<br>')}</div>`:''}
     ${(o.returns||[]).length?`<div class="muted"><b>المرتجعات:</b><br>${o.returns.map(r=>`${money(r.total)} · ${r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join('، ')} · ${fmtD(r.ts)} · ${esc(uname(r.by))}`).join('<br>')}</div>`:''}
     ${live&&(o.pay==='credit'||inst.length)?`<div class="card" style="margin-top:8px"><b>مواعيد التحصيل (الأقساط)</b>
-      ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}${x.down?' <b style="color:var(--o)">(مقدمة)</b>':''}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
-      ${can('admin','sales')?`<div class="row"><div class="grow"><label>عدد الدفعات</label><input id="in_n" type="number" min="1" value="${inst.length||3}"></div><div class="grow"><label>أول ميعاد</label><input id="in_d" type="date" value="${inst[0]?.d||today()}"></div><div class="grow"><label>كل كام يوم</label><input id="in_g" type="number" min="1" value="30"></div></div>
-        <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button>`:''}</div>`:''}
+      ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}${x.down?' <b style="color:var(--o)">(مقدمة)</b>':''}${x.left>0.009&&offWhy(x.d)?` <span class="pill" title="${esc(offWhy(x.d))}">⚠️ إجازة</span>`:''}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
+      ${can('admin','sales')?`<div class="row"><div class="grow"><label>عدد الدفعات</label><input id="in_n" type="number" min="1" value="${inst.length||3}"></div><div class="grow"><label>أول ميعاد</label><input id="in_d" type="date" value="${inst[0]?.d||today()}"></div><div class="grow"><label>كل كام يوم</label><input id="in_g" type="number" min="1" value="${crGap()}"></div></div>${crRuleTxt()?`<div class="muted">🔒 ${esc(crRuleTxt())}</div>`:''}
+        <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button><div id="in_warn"></div>`:''}</div>`:''}
     <div class="row" style="margin-top:10px">
       <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
       ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
@@ -726,15 +821,18 @@ async function addPay(o){
   if(dueOf(tmp)<=0.009 && o.status==='delivered'){ upd.status='collected'; upd['stages.collected']={ts:Date.now(),by:ME}; }
   try{ await updateDoc(doc(db,'orders',o.id),upd); log('دفعة '+PAYM[m],'inv '+o.no,money(a)); toast('اتسجلت الدفعة'); }catch(e){err(e)}
 }
-async function makeInst(o){
-  const n=Math.max(1,+$('#in_n').value||1), d0=$('#in_d').value, g=Math.max(1,+$('#in_g').value||30); if(!d0) return toast('اختار أول ميعاد');
+async function makeInst(o,mode){
+  const lim=crLim(), n=Math.max(1,+$('#in_n').value||1), d0=$('#in_d').value, g=Math.max(1,+$('#in_g').value||crGap()); if(!d0) return toast('اختار أول ميعاد');
+  if(lim){ const ask=' لو محتاج غير كده اطلب من المدير.'; if(n>lim.maxN) return toast(`أقصى عدد للدفعات ${lim.maxN}.`+ask,6000); if(g>lim.maxGap) return toast(`أقصى مدة بين الدفعات ${lim.maxGap} أيام.`+ask,6000); const last=wdOn(addDays(today(),lim.maxGap)); if(d0>last) return toast(`أول ميعاد لازم يكون خلال ${lim.maxGap} أيام من النهارده، آخره ${dTxt(last)}.`+ask,7000); }
   const rem=dueOf(o); if(rem<=0) return toast('مفيش متبقي');
-  const base=Math.floor(rem/n*100)/100; const inst=[]; const paidBefore=paidOf(o)+retOf(o);
-  for(let k=0;k<n;k++){ const dt=new Date(d0+'T12:00:00'); dt.setDate(dt.getDate()+k*g); inst.push({d:dt.toLocaleDateString('en-CA'),a:k===n-1?Math.round((rem-base*(n-1))*100)/100:base}); }
+  let ds=[...Array(n)].map((_,k)=>addDays(d0,k*g)); const offs=ds.map((d,k)=>({d,k,why:offWhy(d)})).filter(x=>x.why), W=$('#in_warn');
+  if(offs.length&&!mode&&W){ W.innerHTML=`<div class="warn">⚠️ ${offs.map(x=>`دفعة ${x.k+1} يوم ${dwTxt(x.d)} ${dTxt(x.d)} وده ${esc(x.why)}`).join('، ')}. اختار:<div class="row" style="margin-top:4px"><button class="l s" data-im="prev">قدّمها ليوم الشغل اللي قبله</button><button class="l s" data-im="next">أخّرها ليوم الشغل اللي بعده</button><button class="l s" data-im="keep">سجّل زي ما هي</button></div></div>`; W.querySelectorAll('[data-im]').forEach(b=>b.onclick=()=>makeInst(o,b.dataset.im)); return; }
+  if(mode==='prev'||mode==='next'){ const out=[]; ds.forEach((d,k)=>{ let c=d; if(offWhy(d)){ c=mode==='prev'?wdPrev(d):wdNext(d); if(mode==='prev'&&(c<today()||(k&&c<=out[k-1]))) c=wdNext(d); } out.push(c); }); if(out.some((d,k)=>k&&d<=out[k-1])) return toast('المواعيد بعد التعديل دخلت في بعض، غيّر عدد الأيام',5000); ds=out; }
+  const base=Math.floor(rem/n*100)/100, inst=ds.map((d,k)=>({d,a:k===n-1?Math.round((rem-base*(n-1))*100)/100:base})), paidBefore=paidOf(o)+retOf(o);
   // keep already-paid amount as a covered first entry so cumulative coverage stays right
   if(paidBefore>0) inst.unshift({d:dayKey(o.createdAt),a:Math.round(paidBefore*100)/100});
-  try{ await updateDoc(doc(db,'orders',o.id),{inst}); log('مواعيد تحصيل','inv '+o.no,n+' دفعات'); toast('اتسجلت المواعيد'); }catch(e){err(e)}
-}
+  const B=ds.flatMap((d,k)=>holBlocks(k?ds[k-1]:today(),d));
+  try{ await updateDoc(doc(db,'orders',o.id),{inst}); log('مواعيد تحصيل','inv '+o.no,n+' دفعات'); toast(B.length?`اتسجلت المواعيد. خد بالك: فيه إجازة رسمية بين المواعيد (${B.map(b=>dTxt(b.from)+(b.name?' '+b.name:'')).join('، ')}).`:'اتسجلت المواعيد',B.length?7000:2200); }catch(e){err(e)} }
 function returnForm(o){
   const done={}; for(const r of o.returns||[]) for(const l of r.lines) done[l.itemId]=(done[l.itemId]||0)+l.qty;
   const ratio=(+o.total||0)/Math.max(0.01,(o.lines||[]).reduce((a,l)=>a+lineNet(l),0)); const up=l=>l.price*(1-(+l.disc||0)/100)*ratio; // unit net price incl. discounts
@@ -2634,7 +2732,10 @@ function hrForm(){
     <div class="row"><div class="grow"><label>إجازة السنة الأولى (يوم)</label><input type="number" id="h_l1" min="0" step="1" value="${H.lvY1}"></div><div class="grow"><label>من السنة التانية (يوم)</label><input type="number" id="h_l2" min="0" step="1" value="${H.lvY2}"></div><div class="grow"><label>بعد ${H.lvY3y} سنين خدمة (يوم)</label><input type="number" id="h_l3" min="0" step="1" value="${H.lvY3}"></div></div>
     <p class="muted">الأرقام دي من عقد العمل. رصيد السنة الأولى بيتحسب بنسبة المدة اللي اشتغلها الموظف بعد ما يكمّل مدة الاستحقاق.</p></div>
    <label>أيام الإجازة الأسبوعية</label><div class="chips">${DW.map((d,k)=>`<label class="chip" style="margin:0"><input type="checkbox" data-off="${k}" ${H.off.includes(k)?'checked':''} style="width:auto"> ${d}</label>`).join('')}</div>
-   <label>الإجازات الرسمية (تواريخ مفصولة بفاصلة، مثال 2027-01-07)</label><input id="h_hol" value="${esc((H.hol||[]).join(', '))}" dir="ltr">
+   <label>الإجازات الرسمية (أعياد ومناسبات)</label><div id="h_holL"></div>
+   <div class="row" style="align-items:flex-end"><div class="grow"><label>من يوم</label><input type="date" id="h_hf"></div><div class="grow"><label>لحد يوم (لو أكتر من يوم)</label><input type="date" id="h_ht"></div><div class="grow"><label>المناسبة</label><input id="h_hn" placeholder="مثلا عيد الفطر"></div><button class="l s" id="h_hadd">+ أضف</button></div>
+   <div class="row" style="margin-top:4px"><button class="l s" id="h_hfix">+ الإجازات الثابتة للسنة دي والجاية</button></div>
+   <p class="muted">الإجازة الرسمية بتتحسب في الحضور والمرتبات وخطة الزيارات وتنبيهات مواعيد السداد. الأعياد اللي تاريخها بيتغير (الفطر، الأضحى، رأس السنة الهجرية، المولد النبوي، شم النسيم) ضيفها بتاريخها لما تتحدد.</p>
    <label>خصم التأخير (الأعلى بيطبّق)</label><div id="h_tiers"></div><button class="l s" id="h_tadd">+ شريحة</button>
    <div class="row"><div class="grow"><label>غياب بدون إذن: خصم (يوم) عن كل يوم</label><input type="number" step="0.25" id="h_an" value="${H.absNo}"></div>
     <div class="grow"><label>غياب بإذن متوافق عليه: خصم (يوم)</label><input type="number" step="0.25" id="h_ap" value="${H.absPerm}"></div>
@@ -2645,9 +2746,9 @@ function hrForm(){
     document.querySelectorAll('[data-tm]').forEach(e=>e.onchange=()=>tiers[+e.dataset.tm].min=+e.value||0);
     document.querySelectorAll('[data-td]').forEach(e=>e.onchange=()=>tiers[+e.dataset.td].ded=+e.value||0);
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
-  drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();};
+  drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();}; holEd(H);
   $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
-      hol:$('#h_hol').value.split(/[,\s]+/).map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),upd:Date.now(),by:ME};
+      hol:[...new Set(holSt.l)].sort(),holN:Object.fromEntries(Object.entries(holSt.n).filter(([d,n])=>n&&holSt.l.includes(d))),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
 
@@ -2803,9 +2904,10 @@ function vSettings(){
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
    <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    ${discCard()}
+   ${crCard()}
    ${backupCard()}
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
-  $('#unew').onclick=()=>userForm(null); $('#audit').onclick=showAudit; discBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
+  $('#unew').onclick=()=>userForm(null); $('#audit').onclick=showAudit; discBind(); crBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
   $('#locsw').onclick=async()=>{ const off=!S.cfg.loc?.off; try{ await setDoc(doc(db,'settings','loc'),{off,ts:Date.now(),by:ME}); S.cfg.loc={off}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
@@ -4500,12 +4602,13 @@ function aiFind(){
       if(c>0&&u<c-0.009) add(`cost_${o.id}_${l.itemId}`,'rev','⚠️',`فاتورة #${o.no} (${o.customerName}): ${l.name} اتباع بـ ${money(u)} والتكلفة ${money(c)}`,[{t:'افتح الفاتورة',o:o.id}]);
       else if(+l.disc>=20) add(`ld_${o.id}_${l.itemId}`,'rev','🏷️',`فاتورة #${o.no} (${o.customerName}): خصم ${l.disc}% على ${l.name}`,[{t:'افتح الفاتورة',o:o.id}]); }
     if(o.discType!=='lines'&&+o.discPct>=15) add(`disc_${o.id}`,'rev','🏷️',`فاتورة #${o.no} (${o.customerName}): خصم إجمالي ${o.discPct}% (${money(o.discount)})`,[{t:'افتح الفاتورة',o:o.id}]); }
-  // duplicate customers
+  // duplicate customers: same phone, or same name backed by other matching data (v140)
   const cnt={}; for(const o of S.orders.values()) cnt[o.customerId]=(cnt[o.customerId]||0)+1;
-  const grp={}; for(const c of S.custs.values()){ const kn='n:'+arNorm(c.name).replace(/\s/g,''); if(kn.length>4) (grp[kn]=grp[kn]||[]).push(c); if(phoneOk(c.phone)){ const kp='p:'+normPhone(c.phone); (grp[kp]=grp[kp]||[]).push(c); } }
-  const seen=new Set(); for(const [k,l] of Object.entries(grp)){ if(l.length<2) continue; const ids=l.map(c=>c.id).sort(), key='dup_'+ids.join('_'); if(seen.has(key)) continue; seen.add(key);
-    const keep=l.slice().sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||(a.createdAt||0)-(b.createdAt||0))[0];
-    add(key,'rev','👥',`${l.map(c=>`"${c.name}"${c.phone?' ('+c.phone+')':''}`).join(' و ')} شكلهم نفس العميل (${k[0]==='p'?'نفس الرقم':'نفس الاسم'})`,[{t:`ادمجهم في "${keep.name}"`,merge:[keep.id,...ids.filter(x=>x!==keep.id)]}]); }
+  const grp={}; for(const c of S.custs.values()){ const kn='n:'+arNorm(c.name).replace(/\s/g,''); if(kn.length>4) (grp[kn]=grp[kn]||[]).push(c); for(const ph of dupPhones(c)) (grp['p:'+ph]=grp['p:'+ph]||[]).push(c); }
+  const seen=new Set(); for(const l0 of Object.values(grp)){ if(l0.length<2) continue;
+    for(const set of dupSets(l0.slice(0,60))){ const ids=set.map(c=>c.id).sort(), key='dup_'+ids.join('_'); if(seen.has(key)) continue; seen.add(key);
+      const keep=set.slice().sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||(a.createdAt||0)-(b.createdAt||0))[0], V=dupWhy(set);
+      add(key,'rev','👥',`${set.map(c=>`"${c.name}"${c.phone?' ('+c.phone+')':''}${c.area?' · '+c.area:''}`).join(' و ')}: ${V.weak?'محتمل يكونوا':'شكلهم'} نفس العميل. متطابق: ${V.same.join('، ')}${V.diff.length?'. مختلف: '+V.diff.join('، '):''}`,[{t:'قارن وادمج',cmp:[keep.id,...ids.filter(x=>x!==keep.id)]}]); } }
   for(const c of S.custs.values()) if(c.phone&&!phoneOk(c.phone)) add('ph_'+c.id+'_'+c.phone,'rev','📞',`رقم تليفون "${c.name}" شكله غلط: ${c.phone}`,[{t:'افتح العميل',c:c.id}]);
   // items
   const items=[...S.items.values()].filter(i=>i.active!==false), KW=['هوا','زيت','جاز','بنزين','تكييف','فرامل'];
@@ -4549,7 +4652,9 @@ async function aiAutoFix(){ if(aiBusy||!isA()) return; const todo=[];
     log('تصحيح تلقائي (المساعد)','',`${todo.length} عميل: تنسيق أرقام وأسماء`); }catch(e){} aiBusy=false; if(route==='ai') vAI(); }
 async function mergeCusts(ids){ const keep=S.custs.get(ids[0]), others=ids.slice(1).map(x=>S.custs.get(x)).filter(Boolean); if(!keep||!others.length) return;
   const os=[...S.orders.values()].filter(o=>others.some(c=>c.id===o.customerId)); if(os.length>400) return toast('عدد الفواتير كبير، كلّمني أدمجهم على مراحل');
-  const b=writeBatch(db), d={opening:r2((+keep.opening||0)+others.reduce((a,c)=>a+(+c.opening||0),0))}; for(const f of ['phone','area','addr','loc','rep']) if(!keep[f]){ const v=others.find(c=>c[f])?.[f]; if(v) d[f]=v; }
+  const b=writeBatch(db), d={opening:r2((+keep.opening||0)+others.reduce((a,c)=>a+(+c.opening||0),0))}; for(const f of ['phone','area','addr','loc','rep','gov','kind','spec']) if(!keep[f]){ const v=others.find(c=>c[f])?.[f]; if(v) d[f]=v; }
+  if(!keep.phone2){ const kp=dupPhones({phone:keep.phone||d.phone}), p2=others.flatMap(c=>[c.phone,c.phone2]).find(x=>x&&phoneOk(x)&&!kp.includes(normPhone(x))); if(p2) d.phone2=p2; }
+  for(const f of ['vlog','nlog']){ const ex=others.flatMap(c=>c[f]||[]); if(ex.length) d[f]=[...(keep[f]||[]),...ex].sort((x,y)=>(x.ts||0)-(y.ts||0)).slice(f==='vlog'?-VLOG_MAX:-20); }
   for(const o of os) b.update(doc(db,'orders',o.id),{customerId:keep.id,customerName:keep.name});
   b.update(doc(db,'customers',keep.id),d); for(const c of others) b.delete(doc(db,'customers',c.id)); await b.commit();
   log('دمج عملاء (المساعد)',keep.name,others.map(c=>c.name).join('، ')+` · ${os.length} فاتورة`); toast(`اتدمجوا في "${keep.name}" واتنقلت ${os.length} فاتورة`,4000); }
@@ -4717,7 +4822,7 @@ function aiAsk(q){ const n=arNorm(q); if(!n) return ''; const [f,t,lbl]=aiPeriod
 function vAI(){
   const F=isA()?aiFind():[], rev=F.filter(x=>x.sec==='rev'), sug=F.filter(x=>x.sec==='sug'), FU=followUps(can('admin','sales')?null:ME);
   if(!isA()&&aiTab!=='ask') aiTab=aiTab==='fu'?'fu':'fu'; if(isA()) setTimeout(aiAutoFix,300);
-  const card=x=>`<div class="card row" style="align-items:flex-start"><span style="font-size:20px">${x.ic}</span><span class="grow">${esc(x.txt)}</span>${x.acts.map((a,k)=>`<button class="${a.merge||a.po?'o':'l'} s" data-aia="${esc(x.key)}|${k}">${esc(a.t)}</button>`).join('')}<button class="l s" data-aid="${esc(x.key)}" title="تجاهل">تجاهل</button></div>`;
+  const card=x=>`<div class="card row" style="align-items:flex-start"><span style="font-size:20px">${x.ic}</span><span class="grow">${esc(x.txt)}</span>${x.acts.map((a,k)=>`<button class="${a.merge||a.po||a.cmp?'o':'l'} s" data-aia="${esc(x.key)}|${k}">${esc(a.t)}</button>`).join('')}<button class="l s" data-aid="${esc(x.key)}" title="تجاهل">تجاهل</button></div>`;
   const tabs=isA()?[['rev',`🔎 مراجعة (${rev.length})`],['sug',`💡 اقتراحات (${sug.length})`],['fu',`📞 متابعة العملاء (${FU.length})`],['ask','💬 اسأل المساعد']]:[['fu',`📞 متابعة العملاء (${FU.length})`],['ask','💬 اسأل المساعد']];
   const EX=['مبيعات الشهر ده','مبيعات النهارده','مين ماشتراش من شهرين؟','التحصيل الأسبوع ده','الدفعات المتأخرة','مديونية العملاء','أكتر صنف اتباع الشهر ده','أحسن عميل الشهر ده','الأصناف الناقصة','الفواتير الواقفة','الشيكات','عملاء جداد الشهر ده','المرتجعات الشهر ده','سعر فلتر هواء النترا',...(isA()?['الربح الشهر ده','العمولات','مستحقات الموردين']:[])];
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🤖 المساعد</b><span class="muted">${new Date().toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'})}</span></div>
@@ -4733,7 +4838,7 @@ function vAI(){
   document.querySelectorAll('[data-ait]').forEach(c=>c.onclick=()=>{aiTab=c.dataset.ait;vAI()});
   document.querySelectorAll('[data-aid]').forEach(b=>b.onclick=async()=>{ try{ await setDoc(doc(db,'settings','ai'),{dis:{[b.dataset.aid]:Date.now()}},{merge:true}); }catch(e){err(e)} });
   document.querySelectorAll('[data-aia]').forEach(b=>b.onclick=async()=>{ const [key,k]=b.dataset.aia.split('|'), a=F.find(x=>x.key===key)?.acts[+k]; if(!a) return;
-    if(a.o) return openOrder(a.o); if(a.c) return custView(a.c); if(a.i) return itemForm(a.i); if(a.go) return go(a.go);
+    if(a.o) return openOrder(a.o); if(a.c) return custView(a.c); if(a.i) return itemForm(a.i); if(a.go) return go(a.go); if(a.cmp) return dupCmp(key,a.cmp);
     if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ دوس تاني'; return; } b.disabled=true;
     try{ if(a.merge) await mergeCusts(a.merge); if(a.po){ const i=S.items.get(a.po.id); await poCreate(i?.supplier||'بدون مورد',[a.po],[]); toast('اتضاف لأمر شراء المورد: '+(i?.supplier||'بدون مورد')); } }catch(e){ b.disabled=false; err(e); } });
   document.querySelectorAll('[data-fuw]').forEach(b=>b.onclick=()=>{ const f=FU[+b.dataset.fuw]; window.open(`https://wa.me/${normPhone(f.c.phone)}?text=${encodeURIComponent(fuMsg(f))}`,'_blank'); });
