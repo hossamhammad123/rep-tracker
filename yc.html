@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>EGY FILTER</title>
+</head>
+<body style="font-family:system-ui,Arial,sans-serif;background:#F6F4EE;margin:0;padding:40px 16px;text-align:center;color:#14213D">
+<div style="max-width:460px;margin:auto;background:#fff;border-radius:14px;padding:28px;border:1px solid #E4E0D5">
+<div id="ic" style="font-size:46px">⏳</div>
+<h2 style="margin:10px 0">EGY FILTER</h2>
+<p id="msg" style="font-size:18px;line-height:1.7">بنكمّل ربط الموقع بالتطبيق...</p>
+</div>
+<script>
+/* Return page for the website link. YouCan sends the store owner here after he approves.
+   It hands the one-time code to the company relay, whose id travels in "state". Nothing is stored here. */
+(async function () {
+  var q = new URLSearchParams(location.search), st = q.get('state') || '', code = q.get('code') || '', er = q.get('error') || '';
+  var show = function (ok, t) { document.getElementById('ic').textContent = ok ? '✅' : '⚠️'; document.getElementById('msg').textContent = t; };
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  var id = st.split('.')[1] || '';
+  if (!/^[\w-]{20,200}$/.test(id) || (!code && !er)) return show(false, 'الصفحة دي بتتفتح لوحدها بعد الموافقة على الربط من YouCan. ارجع للتطبيق ودوس "اربط الموقع".');
+  try {
+    var r = await fetch('https://script.google.com/macros/s/' + id + '/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'cb', code: code, state: st, error: er }) });
+    var j = await r.json();
+    show(!!j.ok, j.msg || 'حصلت مشكلة في الربط. ارجع للتطبيق وجرّب تاني.');
+  } catch (e) { show(false, 'ماعرفتش أوصل للوسيط. اتأكد من النت وافتح صفحة الموافقة تاني من التطبيق.'); }
+})();
+</script>
+</body>
+</html>
