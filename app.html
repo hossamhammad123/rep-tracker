@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="150">
+<meta name="build" content="151">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=150;
+const BUILD=151;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -679,7 +679,7 @@ function vNew(){
    ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${ROLES[roleKey(u)]})</option>`).join('')}</select>`:''}
   </div>
   ${promoStrip()}
-  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button><button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
+  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
    <div id="lines" style="margin-top:8px"></div></div>
   <div class="card"><div class="row"><div class="grow"><label>طريقة الدفع</label><select id="dpay"><option value="cash">كاش</option><option value="credit">آجل</option>${c&&c.supId&&(custSup(c)||draft.pay==='sup')?'<option value="sup">🔁 مقاصة توريد (تتخصم من حساب المورد)</option>':''}</select></div>
    <div class="grow"><label>خصم إجمالي على الفاتورة</label><div class="row" style="flex-wrap:nowrap"><input id="ddisc" type="number" min="0" value="${+draft.discVal||0}"><select id="ddt" style="width:90px"><option value="amt">جنيه</option><option value="pct">%</option></select></div><div id="ddinfo" class="muted"></div></div></div>
@@ -699,10 +699,12 @@ function vNew(){
       document.querySelectorAll('[data-c]').forEach(d=>d.onclick=()=>{draft.customerId=d.dataset.c; repriceAll(); vNew();});};
     $('#cq').oninput=drawC; drawC(); $('#qadd').onclick=()=>custForm(null,id=>{draft.customerId=id;repriceAll();vNew();},$('#cq').value); }
   $('#iq').oninput=()=>{ const r=searchItems($('#iq').value);
-    $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)} · قطاعي ${money(i.priceR)} · ${stockHTML(i)}</span></div>`).join('');
+    const iqv=$('#iq').value.trim(); $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)} · قطاعي ${money(i.priceR)} · ${stockHTML(i)}</span></div>`).join('')+(isA()&&iqv&&!r.length?`<div data-inew="1">➕ <b>كوّد صنف جديد</b> <span class="muted">«${esc(iqv)}»</span></div>`:'');
+    document.querySelectorAll('[data-inew]').forEach(d=>d.onclick=()=>itemQuick(itemPreQ(iqv),nid=>{ addLine(nid); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); }));
     document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{addLine(d.dataset.i);$('#iq').value='';$('#ires').innerHTML='';$('#iq').focus();}); };
   $('#dsave').onclick=saveDraft;
   $('#catBtn').onclick=()=>catalog();
+  if($('#newItBtn')) $('#newItBtn').onclick=()=>itemQuick({},nid=>{ addLine(nid); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); });
   $('#scanBtn').onclick=()=>scanBarcode(code=>{ const i=[...S.items.values()].find(x=>x.barcode&&String(x.barcode)===String(code)); if(i){addLine(i.id);toast('اتضاف: '+i.name);} else toast('مفيش صنف بالباركود ده: '+code,3500); });
   document.querySelectorAll('[data-ui]').forEach(c=>c.onclick=()=>{addLine(c.dataset.ui);toast('اتضاف');});
   bindPromoStrip();
@@ -1184,9 +1186,9 @@ function itemUsage(id){ const r=[]; const has=ls=>(ls||[]).some(l=>l.itemId===id
   const sr=[...(S.sups?.values()||[])].filter(x=>(x.rets||[]).some(t=>has(t.lines))).length; if(sr) r.push('عليه مرتجع مورد');
   const pr=Object.values(S.cfg.promos?.m||{}).filter(p=>p.scope==='item'&&p.key===id).length; if(pr) r.push('عليه عرض');
   return r; }
-async function itemForm(id){
+async function itemForm(id,opt){ opt=opt||{};
   const blank={name:'',autoName:true,cat:'',brand:'',code:'',oems:[],barcode:'',cars:[],qty:0,reorder:0,shelf:'',unit:'قطعة',priceW:0,priceR:0,supplier:'',desc:'',web:true,sup:''};
-  const i=id?{...blank,...S.items.get(id)}:blank; const c=id?(S.costs.get(id)||{}):{};
+  const i=id?{...blank,...S.items.get(id)}:{...blank,...(opt.pre||{})}; const c=id?(S.costs.get(id)||{}):{};
   const F={...i,cars:(i.cars||[]).map(x=>({...x})),oems:[...(i.oems||[])],sups2:[...(i.sups2||[])],cost:c.cost||0,photos:[]};
   if(id){ try{ const ps=await getDoc(doc(db,'itemPhotos',id)); F.photos=ps.exists()?(ps.data().list||[]):[]; }catch(e){} }
   const edit=isA(), qtyOnly=!edit&&can('warehouse');
@@ -1225,6 +1227,7 @@ async function itemForm(id){
       <label>وصف للموقع</label><textarea id="f_desc" rows="3" ${dis}>${esc(F.desc)}</textarea>
       <label><input type="checkbox" id="f_web" style="width:auto" ${F.web!==false?'checked':''} ${dis}> يظهر على الموقع</label>
     </div>
+    ${id&&(i.cars||[]).some(x=>x.make)&&can('admin','sales','rep')?'<button class="l s" id="icm" style="margin:6px 0">👥 العملاء المتخصصين في عربيات الصنف ده</button>':''}
     ${edit||qtyOnly?`<div class="row"><button class="o" id="isave">💾 حفظ</button>${edit&&id?'<button class="r" id="idel">إخفاء الصنف</button><button class="r" id="idrop">🗑️ مسح نهائي</button>':''}</div>`:''}`);
     bind();
   };
@@ -1255,6 +1258,7 @@ async function itemForm(id){
     if($('#f_ph')) $('#f_ph').onchange=async e=>{ grab(); for(const f of [...e.target.files].slice(0,5-F.photos.length)){ try{F.photos.push(await resizeImg(f,900,.72));}catch(x){toast('مش قادر أقرا الصورة');} } draw(); };
     if($('#bscan')) $('#bscan').onclick=()=>{ grab(); scanBarcode(code=>{F.barcode=code; draw();}); };
     if($('#isave')) $('#isave').onclick=save;
+    if($('#icm')) $('#icm').onclick=()=>{ const it=S.items.get(id); if(it) cmCusts(cmFromItems([it]),{title:'عملاء عربيات '+it.name,msg:`السلام عليكم 👋\nمتوفر عندنا ${it.name}\nللطلب كلمنا واتساب ${CO.phone}`}); };
     if($('#idrop')) $('#idrop').onclick=async e=>{ const u=itemUsage(id); if(u.length) return toast('مينفعش تمسحه: '+u.join('، ')+'. استخدم "إخفاء الصنف" بدل المسح.',7000);
       if(!e.target.dataset.sure){ e.target.dataset.sure=1; e.target.textContent='متأكد؟ المسح نهائي. دوس تاني'; return; }
       try{ const b=writeBatch(db); b.delete(doc(db,'items',id)); b.delete(doc(db,'itemCosts',id)); b.delete(doc(db,'itemPhotos',id)); await b.commit(); log('مسح صنف',F.name||id); closeM(); toast('اتمسح الصنف'); }catch(x){ err(x); } };
@@ -1276,7 +1280,7 @@ async function itemForm(id){
       const ref=id?doc(db,'items',id):doc(collection(db,'items'));
       const size=F.photos.reduce((a,p)=>a+p.length,0); if(size>950000) return toast('الصور كبيرة، شيل صورة');
       const b=writeBatch(db); b.set(ref,d,{merge:true}); b.set(doc(db,'itemCosts',ref.id),{cost:+F.cost||0},{merge:true}); b.set(doc(db,'itemPhotos',ref.id),{list:F.photos}); await b.commit();
-      closeM(); toast('✅ اتحفظ الصنف');
+      closeM(); toast('✅ اتحفظ الصنف'); if(!id&&opt.after) opt.after(ref.id);
     }catch(e){err(e)}
   }
   draw();
@@ -1371,26 +1375,26 @@ function custImport(){
 }
 
 function vCusts(){
-  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option><option value="sup">🏭 موردين</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select><select id="crp" class="s"><option value="">كل المناديب</option><option value="-" ${crp==='-'?'selected':''}>بدون مندوب</option>${[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort().map(g=>`<option ${g===crp?'selected':''}>${esc(g)}</option>`).join('')}</select>${isA()?'<button class="l s" id="cimp">📥 استيراد</button><button class="l s" id="cphi">🖼️ استيراد الصور</button><button class="l s" id="cth">🔳 مصغّرات</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
-  const draw=()=>{ const l0=searchCusts(cq,1e9).filter(c=>(!cty||(cty==='sup'?!!c.supId:cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty))&&(!cgv||(c.gov||'').trim()===cgv)&&(!car||(c.area||'').trim()===car)&&(!ckd||(ckd==='-'?!c.kind:c.kind===ckd))&&(!csp||(csp==='-'?!c.spec:c.spec===csp))&&(!crp||(crp==='-'?!repOfC(c):repOfC(c)===crp))); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
-    $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px">`+l.map(c=>{const b=custBalance(c.id), rp=repOfC(c);return `<div class="card" data-cu="${c.id}" style="cursor:pointer;padding:0;overflow:hidden;margin:0">${c.th2?`<img src="${c.th2}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block">`:`<div style="width:100%;aspect-ratio:4/3;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:34px;color:#9aa5b1">${c.hasPh?'📷':'👤'}</div>`}<div style="padding:8px 10px;line-height:1.7"><b style="font-size:15px">${esc(c.name)}</b>${supTag(c)}<div class="muted" style="font-size:12px">${esc(c.phone||'')}</div><div class="muted" style="font-size:12px"><b style="color:#E67E22">${esc(c.area||'')}</b> · ${c.tier==='r'?'قطاعي':'جملة'}</div><div style="font-size:12px">🧑‍💼 ${rp?esc(rp):'<span class="muted">بدون مندوب</span>'}</div><div style="font-size:12px">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ غير محدد'}</div><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div></div>`}).join('')+'</div>';
+  $('#main').innerHTML=`<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option><option value="sup">🏭 موردين</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select><select id="crp" class="s"><option value="">كل المناديب</option><option value="-" ${crp==='-'?'selected':''}>بدون مندوب</option>${[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort().map(g=>`<option ${g===crp?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ccm" class="s"><option value="">🚗 كل العربيات</option>${cmMkOpts(cmkF)}</select>${cmkF?`<select id="ccmd" class="s">${cmMdSel(cmkF,cmdF)}</select>`:''}<button class="l s" id="ccmw">👥 عملاء عربية معينة</button>${isA()?'<button class="l s" id="cimp">📥 استيراد</button><button class="l s" id="cphi">🖼️ استيراد الصور</button><button class="l s" id="cth">🔳 مصغّرات</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  const draw=()=>{ const CMR=cmkF?cmTxtRx():null, l0=searchCusts(cq,1e9).filter(c=>(!cmkF||cmHit(c,[{mk:cmkF,n:cmdF}],CMR)>0)&&(!cty||(cty==='sup'?!!c.supId:cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty))&&(!cgv||(c.gov||'').trim()===cgv)&&(!car||(c.area||'').trim()===car)&&(!ckd||(ckd==='-'?!c.kind:c.kind===ckd))&&(!csp||(csp==='-'?!c.spec:c.spec===csp))&&(!crp||(crp==='-'?!repOfC(c):repOfC(c)===crp))); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
+    $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px">`+l.map(c=>{const b=custBalance(c.id), rp=repOfC(c);return `<div class="card" data-cu="${c.id}" style="cursor:pointer;padding:0;overflow:hidden;margin:0">${c.th2?`<img src="${c.th2}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block">`:`<div style="width:100%;aspect-ratio:4/3;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:34px;color:#9aa5b1">${c.hasPh?'📷':'👤'}</div>`}<div style="padding:8px 10px;line-height:1.7"><b style="font-size:15px">${esc(c.name)}</b>${supTag(c)}<div class="muted" style="font-size:12px">${esc(c.phone||'')}</div><div class="muted" style="font-size:12px"><b style="color:#E67E22">${esc(c.area||'')}</b> · ${c.tier==='r'?'قطاعي':'جملة'}</div>${cmodsOf(c).length?`<div style="font-size:12px">🚗 ${esc(cmTxt(c))}</div>`:''}<div style="font-size:12px">🧑‍💼 ${rp?esc(rp):'<span class="muted">بدون مندوب</span>'}</div><div style="font-size:12px">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ غير محدد'}</div><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div></div>`}).join('')+'</div>';
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
-  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#cgv').onchange=e=>{cgv=e.target.value;car='';vCusts()}; $('#car').onchange=e=>{car=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#crp').onchange=e=>{crp=e.target.value;draw()}; $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; if($('#cphi')) $('#cphi').onclick=photoImport; if($('#cth')) $('#cth').onclick=thumbFill; if(isA()&&!window.__thAuto&&[...S.custs.values()].some(c=>c.hasPh&&!c.th2)){ window.__thAuto=1; thumbFill(); } draw();
+  $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#cgv').onchange=e=>{cgv=e.target.value;car='';vCusts()}; $('#car').onchange=e=>{car=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#crp').onchange=e=>{crp=e.target.value;draw()}; $('#ccm').onchange=e=>{cmkF=e.target.value;cmdF='';vCusts()}; if($('#ccmd')) $('#ccmd').onchange=e=>{cmdF=e.target.value;draw()}; $('#ccmw').onclick=()=>cmCusts(cmkF?[{mk:cmkF,n:cmdF}]:[]); $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; if($('#cphi')) $('#cphi').onclick=photoImport; if($('#cth')) $('#cth').onclick=thumbFill; if(isA()&&!window.__thAuto&&[...S.custs.values()].some(c=>c.hasPh&&!c.th2)){ window.__thAuto=1; thumbFill(); } draw();
 }
 function custForm(id,after,preName=''){
-  const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''};
+  const c=id?S.custs.get(id):{name:preName,phone:'',area:'',tier:'w',creditLimit:0,opening:0,addr:'',loc:''}; const CM=cmodsOf(c).map(x=>({...x})); window._mRefresh=null;
   openM(`<div class="row"><b class="grow">${id?'تعديل عميل':'عميل جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>الاسم</label><input id="c_name" value="${esc(c.name)}"><label>التليفون (واتساب)</label><input id="c_phone" value="${esc(c.phone)}" inputmode="tel">
    <div class="row"><div class="grow"><label>المنطقة</label><input id="c_area" value="${esc(c.area)}"></div><div class="grow"><label>نوع السعر</label><select id="c_tier"><option value="w">جملة</option><option value="r">قطاعي</option></select></div></div>
-   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div><label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
+   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div>${cmFormBox(c)}<label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
    ${isA()?`<div class="row"><div class="grow"><label>🗓️ يوم تيلي سيلز (اختياري)</label><input type="date" id="c_tpd" min="${today()}"></div><div class="grow"><label>مسئول التواصل</label><select id="c_tpa">${tePlAgOpt(tePlDay.a)}</select></div></div>`:''}
    ${isA()&&S.sups.size?`<label>🏭 العميل ده مورد عندنا كمان (اختياري)</label><select id="c_sup"><option value="">لأ، عميل بس</option>${[...S.sups.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(s=>`<option value="${esc(s.id)}" ${c.supId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
-  $('#c_tier').value=c.tier||'w';
+  $('#c_tier').value=c.tier||'w'; cmFormBind(CM);
   $('#csave').onclick=async()=>{ const g=k=>$('#c_'+k)?.value??'';
-    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec')};
+    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec'),cmods:CM.map(x=>({mk:x.mk,n:x.n||''}))};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if($('#c_sup')){ const sv=$('#c_sup').value; if(sv){ const ot=supCust(sv); if(ot&&ot.id!==id) return toast('المورد ده مربوط بالعميل "'+ot.name+'"',5000); d.supId=sv; } else if(id&&c.supId) d.supId=deleteField(); }
     if(!d.name) return toast('اكتب اسم العميل');
@@ -1421,7 +1425,7 @@ function custView(id){
      ${c.supId?`<div class="card" style="margin-top:6px;background:#F1F7FF"><div class="row"><span class="grow">🏭 <b>العميل ده مورد عندنا</b>${supNm(c.supId)?' «'+esc(supNm(c.supId))+'»':''}${isA()&&S.sups.get(c.supId)?' · حسابه كمورد: '+balTxt(r2(supBal(S.sups.get(c.supId)))):''}<br><span class="muted">فواتير البيع ليه بتتسدد مقاصة من حسابه.</span></span>${isA()&&S.sups.get(c.supId)?`<button class="l s" onclick="supOpen('${esc(c.supId)}')">افتح حساب المورد</button>`:''}</div></div>`:''}
      <div id="cph" class="card" style="margin-top:6px"><div class="row"><b class="grow">📷 صورة العميل</b><button class="l s" id="cph_add">${c.hasPh?'🔄 غيّر الصورة':'➕ أضف صورة'}</button><input type="file" id="cph_f" accept="image/*" capture="environment" style="display:none"></div><div id="cph_img" class="muted" style="margin-top:6px">${c.hasPh?'⏳ بحمّل الصورة...':'مفيش صورة لسه'}</div></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
-     ${(c.gov||c.kind||c.spec||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     ${(c.gov||c.kind||c.spec||cmodsOf(c).length||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['🚗 متخصص في عربيات',cmTxt(c)],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
      <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button><button class="l s" onclick="bulkPrint({cid:'${c.id}',k:'all'})">🖨️ طباعة فواتيره</button>${isA()?`<button class="l s" onclick="closeM();tePlCust('${c.id}')">🗓️ يوم تيلي سيلز</button>`:''}</div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
@@ -2264,6 +2268,97 @@ function webVipOnce(){ try{ if(!ME||!can('admin','sales')||!S.orders||!S.orders.
     updateDoc(doc(db,'orders',o.id),{vip:{d:1,by:'web',ts:Date.now(),auto:'web'}}).catch(()=>{}); n++; }
   if(n) log('طلبات الموقع المفتوحة بقت VIP','',n+' طلب'); }catch(e){} }
 setTimeout(webVipOnce,9000);
+/* ---------------- customer car specialty (v151): customers.cmods [{mk,n}] n '' = all models of the make ---------------- */
+const CM_MAX=30;
+const cmodsOf=c=>(Array.isArray(c?.cmods)?c.cmods:[]).filter(x=>x&&x.mk);
+const cmMk=mk=>carList().find(y=>y.mk===mk);
+const cmName=x=>{ const M=cmMk(x.mk), m=x.n?(M?.models||[]).find(y=>y.n===x.n):null; return (M?.ar||x.mk)+' '+(x.n?(m?carSiteName(m):x.n):'(كل الموديلات)'); };
+const cmTxt=c=>cmodsOf(c).map(cmName).join('، ');
+/* old free text "أنواع العربيات" (from the visits sheet import) -> makes, used only when no list was chosen */
+function cmTxtRx(){ return carList().map(M=>{ const l=String(M.mk||'').toLowerCase(), a=String(M.ar||'').toLowerCase(); return {mk:M.mk,rx:l?new RegExp('(^|[^a-z0-9])'+l.replace(/[^a-z0-9 ]/g,'.')+'([^a-z0-9]|$)'):null,a:a.length>2?a:''}; }); }
+function cmTxtMakes(c,R){ const tx=' '+String(c.cars||'').toLowerCase()+' '; if(!tx.trim()) return []; return (R||cmTxtRx()).filter(r=>(r.rx&&r.rx.test(tx))||(r.a&&tx.includes(r.a))).map(r=>r.mk); }
+/* 2 = chosen from the list (same model, or whole make on either side), 1 = only the old text mentions the make, 0 = no */
+function cmHit(c,T,R){ const L=cmodsOf(c);
+  if(L.length){ for(const t of T) for(const x of L) if(x.mk===t.mk&&(!t.n||!x.n||x.n===t.n)) return 2; return 0; }
+  if(!c.cars) return 0; const mks=cmTxtMakes(c,R); return T.some(t=>mks.includes(t.mk))?1:0; }
+/* targets from items: every make+model they fit; many models of one make collapse to the whole make */
+function cmFromItems(items){ const by=new Map();
+  for(const i of items) for(const c of (i?.cars||[])){ if(!c.make) continue; const s=by.get(c.make)||new Set(); s.add(c.model||''); by.set(c.make,s); }
+  const out=[]; for(const [mk,s] of by){ if(s.has('')||s.size>6) out.push({mk,n:''}); else for(const n of s) out.push({mk,n}); }
+  return out.slice(0,60); }
+/* make + model pickers (shared by the customer form and the search window) */
+const cmMkOpts=sel=>carList().map(M=>`<option value="${esc(M.mk)}" ${M.mk===sel?'selected':''}>${esc(M.mk)}${M.ar&&M.ar!==M.mk?' · '+esc(M.ar):''}</option>`).join('');
+const cmMdOpts=mk=>`<option value="">كل موديلات الماركة</option>`+((cmMk(mk)?.models)||[]).map(m=>`<option value="${esc(m.n)}">${esc(m.n)}${m.ar&&m.ar!==m.n?' · '+esc(m.ar):''}</option>`).join('');
+function cmAdd(L,x){ if(!x.mk) return 'اختار الماركة';
+  if(L.some(y=>y.mk===x.mk&&!y.n)) return 'متسجل "كل موديلات" الماركة دي خلاص';
+  if(x.n&&L.some(y=>y.mk===x.mk&&y.n===x.n)) return 'الموديل ده متسجل';
+  if(!x.n){ for(let k=L.length-1;k>=0;k--) if(L[k].mk===x.mk) L.splice(k,1); }
+  if(L.length>=CM_MAX) return 'الحد '+CM_MAX+' اختيار';
+  L.push({mk:x.mk,n:x.n||''}); return ''; }
+/* block inside the customer form */
+function cmFormBox(c){ return `<div class="card" style="margin-top:8px;background:#F7F9FC"><b>🚗 متخصص في عربيات معينة (اختياري)</b><div class="muted" style="font-size:12px">اختار الماركة والموديل. "كل موديلات الماركة" لو شغال على الماركة كلها. ده اللي بيتدوّر بيه لما يبقى فيه عرض على عربية.</div>
+   <div id="c_cmL" style="margin:6px 0"></div>${c.cars?`<div class="muted" style="font-size:12px">مكتوب في بياناته القديمة: ${esc(c.cars)}</div>`:''}
+   <div class="row"><select id="c_cmk" class="grow"><option value="">الماركة</option>${cmMkOpts('')}</select><select id="c_cmd" class="grow"><option value="">كل موديلات الماركة</option></select><button type="button" class="l s" id="c_cma">➕ ضيف</button></div></div>`; }
+function cmFormBind(L){ const draw=()=>{ const b=$('#c_cmL'); if(!b) return; b.innerHTML=L.length?L.map((x,k)=>`<span class="chip on" style="margin:3px;background:#14213D">${esc(cmName(x))} <b data-cmx="${k}" style="cursor:pointer;margin-right:6px">✕</b></span>`).join(''):'<span class="muted">مش متحدد</span>';
+    b.querySelectorAll('[data-cmx]').forEach(e=>e.onclick=()=>{ L.splice(+e.dataset.cmx,1); draw(); }); };
+  const mk=$('#c_cmk'); if(!mk) return; mk.onchange=()=>{ $('#c_cmd').innerHTML=cmMdOpts(mk.value); };
+  $('#c_cma').onclick=()=>{ const w=cmAdd(L,{mk:mk.value,n:$('#c_cmd').value}); if(w) return toast(w,3500); draw(); };
+  draw(); }
+/* customers for a set of cars: list, WhatsApp one by one, copy numbers, Excel, telesales plan */
+const cmSentK='cmSent';
+const cmSent=()=>{ try{ const o=JSON.parse(localStorage.getItem(cmSentK)||'{}'), t=Date.now()-3*864e5; for(const k in o) if(o[k]<t) delete o[k]; return o; }catch(e){ return {}; } };
+function cmCusts(T0,opt={}){ window._mRefresh=null;
+  const T=(T0||[]).map(x=>({mk:x.mk,n:x.n||'',on:true}));
+  let gov='', ty='', onlyL=false, msg=opt.msg||'', q='', pmk='';
+  const R=cmTxtRx();
+  const calc=()=>{ const A=T.filter(t=>t.on); if(!A.length) return []; const qq=arNorm(q), out=[];
+    for(const c of S.custs.values()){ const h=cmHit(c,A,R); if(!h||(onlyL&&h<2)) continue;
+      if(gov&&(c.gov||'').trim()!==gov) continue; if(ty&&(ty==='-'?(c.ctype&&c.ctype!=='غير محدد'):c.ctype!==ty)) continue;
+      if(qq&&!arNorm([c.name,c.phone,c.area].join(' ')).includes(qq)) continue; out.push({c,h}); }
+    return out.sort((a,b)=>b.h-a.h||(a.c.area||'').localeCompare(b.c.area||'','ar')||a.c.name.localeCompare(b.c.name,'ar')); };
+  const waUrl=c=>{ const p=normPhone(c.phone); return p?`https://wa.me/${p}${msg.trim()?'?text='+encodeURIComponent(msg.trim()):''}`:''; };
+  const draw=()=>{ const L=calc(), sent=cmSent(), sh=L.slice(0,300), nL=L.filter(x=>x.h===2).length;
+    const govs=[...new Set([...S.custs.values()].map(c=>(c.gov||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    openM(`<div class="row"><b class="grow">👥 ${esc(opt.title||'العملاء المتخصصين في عربيات معينة')}</b><button class="l s" onclick="closeM()">✕</button></div>
+     <div style="margin:6px 0">${T.map((t,k)=>`<span class="chip ${t.on?'on':''}" data-cmt="${k}" style="margin:3px">${esc(cmName(t))}</span>`).join('')||'<span class="muted">اختار عربية تحت.</span>'}</div>
+     <div class="row"><select id="cm_mk" class="grow"><option value="">➕ ماركة</option>${cmMkOpts(pmk)}</select><select id="cm_md" class="grow">${pmk?cmMdOpts(pmk):'<option value="">كل موديلات الماركة</option>'}</select><button class="l s" id="cm_add">ضيف للبحث</button></div>
+     <div class="row" style="margin-top:6px"><input id="cm_q" class="grow" placeholder="بحث بالاسم أو المنطقة" value="${esc(q)}"><select id="cm_gv" class="s"><option value="">كل المحافظات</option>${govs.map(g=>`<option ${g===gov?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="cm_ty" class="s"><option value="">كل الأنواع</option>${['متعامل','غير متعامل'].map(x=>`<option ${x===ty?'selected':''}>${x}</option>`).join('')}<option value="-" ${ty==='-'?'selected':''}>غير محدد</option></select></div>
+     <label style="margin-top:4px"><input type="checkbox" id="cm_ol" style="width:auto" ${onlyL?'checked':''}> بس اللي متحدد لهم من القايمة (من غير المكتوب في البيانات القديمة)</label>
+     <label>رسالة الواتساب (بتتكتب لوحدها لما تدوس 💬)</label><textarea id="cm_msg" rows="2" placeholder="مثلا: عندنا عرض على فلاتر توسان">${esc(msg)}</textarea>
+     <div class="row" style="margin:6px 0"><b class="grow">${L.length} عميل${L.length?` <span class="muted">(${nL} متحدد لهم من القايمة${L.length-nL?' · '+(L.length-nL)+' من البيانات القديمة':''})</span>`:''}</b>${L.length?`<button class="l s" id="cm_cp">📋 انسخ الأرقام</button><button class="l s" id="cm_csv">⬇️ Excel</button>`:''}</div>
+     ${L.length&&isA()?`<div class="row" style="margin-bottom:6px"><span class="muted">🗓️ حطهم في خطة التيلي سيلز:</span><input type="date" id="cm_pd" min="${today()}" value="${today()}" class="s"><select id="cm_pa" class="s">${tePlAgOpt('')}</select><button class="l s" id="cm_pl">حط</button></div>`:''}
+     ${sh.length?`<table><tr><th>العميل</th><th>المنطقة</th><th>متخصص في</th><th></th></tr>${sh.map(({c,h})=>{ const w=waUrl(c);
+       return `<tr><td><b>${esc(c.name)}</b>${supTag(c)}<br><span class="muted">${esc(c.phone||'')}${c.ctype?' · '+esc(c.ctype):''}</span></td><td>${esc([c.gov,c.area].filter(Boolean).join(' · ')||'—')}</td><td style="font-size:12px">${h===2?esc(cmTxt(c)):`<span class="muted">📝 ${esc(c.cars||'')}</span>`}</td>
+        <td style="white-space:nowrap"><button class="l s" data-cmv="${esc(c.id)}">📂</button>${w?`<a href="${esc(w)}" target="_blank" data-cmw="${esc(c.id)}"><button class="${sent[c.id]?'l':'t'} s">${sent[c.id]?'✓ 💬':'💬'}</button></a><a href="tel:${esc(phoneLocal(c.phone))}"><button class="l s">📞</button></a>`:'<span class="muted">مفيش رقم</span>'}</td></tr>`; }).join('')}</table>${L.length>300?'<p class="muted">بيظهر أول 300. ضيّق بالمحافظة أو البحث، أو نزّل Excel فيه الكل.</p>':''}`:`<p class="muted center">${T.some(t=>t.on)?'مفيش عملاء متسجلين متخصصين في العربيات دي. حدد التخصص من ✏️ تعديل في ملف العميل.':'اختار عربية.'}</p>`}`);
+    document.querySelectorAll('[data-cmt]').forEach(e=>e.onclick=()=>{ const t=T[+e.dataset.cmt]; t.on=!t.on; draw(); });
+    $('#cm_mk').onchange=e=>{ pmk=e.target.value; $('#cm_md').innerHTML=pmk?cmMdOpts(pmk):'<option value="">كل موديلات الماركة</option>'; };
+    $('#cm_add').onclick=()=>{ const mk=$('#cm_mk').value, n=$('#cm_md').value; if(!mk) return toast('اختار الماركة'); const ex=T.find(t=>t.mk===mk&&t.n===n); if(ex) ex.on=true; else T.push({mk,n,on:true}); pmk=''; draw(); };
+    const qi=$('#cm_q'); qi.oninput=()=>{ q=qi.value; const p=qi.selectionStart; draw(); const n=$('#cm_q'); n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} };
+    $('#cm_gv').onchange=e=>{ gov=e.target.value; draw(); }; $('#cm_ty').onchange=e=>{ ty=e.target.value; draw(); }; $('#cm_ol').onchange=e=>{ onlyL=e.target.checked; draw(); };
+    $('#cm_msg').onchange=e=>{ msg=e.target.value; draw(); };
+    $('#cm_msg').oninput=e=>{ msg=e.target.value; document.querySelectorAll('[data-cmw]').forEach(a=>{ const c=S.custs.get(a.dataset.cmw); if(c) a.href=waUrl(c); }); };
+    document.querySelectorAll('[data-cmw]').forEach(a=>a.addEventListener('click',()=>{ const o=cmSent(); o[a.dataset.cmw]=Date.now(); try{ localStorage.setItem(cmSentK,JSON.stringify(o)); }catch(e){} const b=a.querySelector('button'); if(b){ b.className='l s'; b.textContent='✓ 💬'; } }));
+    document.querySelectorAll('[data-cmv]').forEach(b=>b.onclick=()=>custView(b.dataset.cmv));
+    if($('#cm_cp')) $('#cm_cp').onclick=async()=>{ const ps=[...new Set(L.map(x=>normPhone(x.c.phone)?phoneLocal(x.c.phone):'').filter(Boolean))]; try{ await navigator.clipboard.writeText(ps.join('\n')); toast('اتنسخ '+ps.length+' رقم'); }catch(e){ toast('ماقدرتش أنسخ'); } };
+    if($('#cm_csv')) $('#cm_csv').onclick=()=>{ const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+      const rows=[['الاسم','التليفون','المحافظة','المنطقة','متخصص في','النوع'],...L.map(({c,h})=>[c.name,normPhone(c.phone)?phoneLocal(c.phone):(c.phone||''),c.gov||'',c.area||'',h===2?cmTxt(c):(c.cars||''),c.ctype||''])];
+      const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`عملاء-عربيات-${today()}.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); };
+    if($('#cm_pl')) $('#cm_pl').onclick=async()=>{ const ds=$('#cm_pd').value, ag=$('#cm_pa').value; if(!ds||ds<today()) return toast('اختار يوم من النهارده ورايح'); if(!ag) return toast('اختار الموظف');
+      const ids=L.map(x=>x.c).filter(tePlOk).map(c=>c.id); if(!ids.length) return toast('مفيش حد فيهم ليه رقم صالح'); $('#cm_pl').disabled=true;
+      const n=await tePlAdd(ag,ds,ids); if(n){ log('خطة تيلي سيلز',T.filter(t=>t.on).map(cmName).join('، ').slice(0,200),ds+' · '+uname(ag)+' · '+n); toast(`اتضاف ${n} عميل ليوم ${ds} مع ${uname(ag)}`,5000); } else toast('كلهم موجودين في اليوم ده خلاص',4000); $('#cm_pl').disabled=false; };
+  };
+  draw(); }
+/* targets from a promo's items */
+const promoCars=p=>cmFromItems([...S.items.values()].filter(i=>i.active!==false&&promoHit(p,i)));
+function promoMsg(p){ const of=promoOfferTxt(p); return `السلام عليكم 👋\n🔥 عرض من ${CO.name}: ${p.name||promoScopeTxt(p)}${of!=='—'?' · '+of:''}${p.to?'\nالعرض لحد '+p.to:''}\nللطلب كلمنا واتساب ${CO.phone}`; }
+const cmMdSel=(mk,sel)=>`<option value="">كل موديلات ${esc(mk)}</option>`+((cmMk(mk)?.models)||[]).map(m=>`<option value="${esc(m.n)}" ${m.n===sel?'selected':''}>${esc(m.n)}${m.ar&&m.ar!==m.n?' · '+esc(m.ar):''}</option>`).join('');
+let cmkF='', cmdF='';
+/* ---------------- new item from the order page / catalog, admins only (v151) ---------------- */
+async function itemWait(id){ for(let k=0;k<50&&!S.items.has(id);k++) await new Promise(r=>setTimeout(r,100)); return S.items.has(id); }
+const itemPreQ=q=>{ const t=String(q||'').trim(); return !t?{}:(/\d/.test(t)&&!/\s/.test(t))?{code:t}:{name:t,autoName:false}; };
+function itemQuick(pre,cb){ if(!isA()) return toast('تكويد الأصناف للمديرين بس');
+  itemForm(null,{pre,after:async nid=>{ if(await itemWait(nid)){ log('تكويد صنف من الطلبية',S.items.get(nid)?.name||nid,''); cb(nid); } else toast('الصنف اتحفظ بس ماقدرتش أضيفه، ضيفه من البحث',4500); }}); }
+
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -3222,7 +3317,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
   const cats=[...new Set(items.map(i=>i.cat).filter(Boolean))].sort();
   const brands=[...new Set(items.filter(i=>!catF.cat||i.cat===catF.cat).map(i=>i.brand).filter(Boolean))].sort();
   const mks=[...new Set(items.flatMap(i=>(i.cars||[]).map(c=>c.make)).filter(Boolean))].sort(), mds=catF.mk?[...new Set(items.flatMap(i=>(i.cars||[]).filter(c=>c.make===catF.mk).map(c=>c.model)).filter(Boolean))].sort():[];
-  openM(`<div class="row"><b class="grow">📚 الكتالوج</b><button class="o s" id="catDone">✓ خلصت</button></div>
+  openM(`<div class="row"><b class="grow">📚 الكتالوج</b>${isA()&&!o.noNew?'<button class="l s" id="catNew">➕ صنف جديد</button>':''}<button class="o s" id="catDone">✓ خلصت</button></div>
    <input id="catq" placeholder="بحث: اسم، كود، OEM، موديل عربية" value="${esc(catF.q)}" style="margin-top:6px">
    <div class="chips"><span class="chip ${!catF.cat?'on':''}" data-cc="">كل الأنواع</span>${cats.map(c=>`<span class="chip ${catF.cat===c?'on':''}" data-cc="${esc(c)}">${esc(c)}</span>`).join('')}</div>
    ${brands.length>1?`<div class="chips"><span class="chip ${!catF.brand?'on':''}" data-cb="">كل الماركات</span>${brands.map(c=>`<span class="chip ${catF.brand===c?'on':''}" data-cb="${esc(c)}">${esc(c)}</span>`).join('')}</div>`:''}
@@ -3230,6 +3325,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
    ${mds.length?`<div class="chips"><span class="chip ${!catF.md?'on':''}" data-cd="">كل موديلات ${esc(catF.mk)}</span>${mds.map(c=>`<span class="chip ${catF.md===c?'on':''}" data-cd="${esc(c)}">${esc(c)}</span>`).join('')}</div>`:''}
    <div id="catl" class="cgrid"></div>`);
   $('#catDone').onclick=()=>{ closeM(); o.done&&o.done(); };
+  if($('#catNew')) $('#catNew').onclick=()=>{ const pre=itemPreQ(catF.q); if(catF.cat) pre.cat=catF.cat; if(catF.brand) pre.brand=catF.brand; if(catF.mk) pre.cars=[{make:catF.mk,model:catF.md||'',from:'',to:''}]; itemQuick(pre,nid=>{ cAdd(nid); catalog(o); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); }); };
   const draw=()=>{ let l=items.filter(i=>(!catF.cat||i.cat===catF.cat)&&(!catF.brand||i.brand===catF.brand)&&(!catF.mk||(i.cars||[]).some(c=>c.make===catF.mk&&(!catF.md||c.model===catF.md))));
     if(catF.q.trim()){ const tk=catF.q.trim().toLowerCase().split(/\s+/); l=l.filter(i=>{const t=itemText(i); return tk.every(k=>t.includes(k));}); }
     l.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
@@ -3603,10 +3699,11 @@ function carGrid(){ const box=$('#carGrid'); if(!box) return; const q=arNorm(car
      ${r.m.web!=null&&siteCfg().on&&(!r.m.ycAt||(r.m.upd||0)>r.m.ycAt)?'<div style="color:#B25E00;font-size:12px">🕓 لسه ماتنقلش للموقع</div>':''}
      <div class="muted">🌐 ${r.web} صنف هيظهر${r.all>r.web?` من ${r.all}`:''}</div>
      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><button class="s ${r.m.web===true?'t':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|1">${r.m.web===true?'✅ ':''}يظهر</button><button class="s ${r.m.web===false?'r':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|0">${r.m.web===false?'🚫 ':''}مخفي</button>
-      <button class="l s" style="min-width:0;padding:6px 2px" data-cit="${esc(r.k)}">📦 الأصناف</button><button class="l s" style="min-width:0;padding:6px 2px" data-cnm="${esc(r.k)}">✏️ البيانات</button></div></div>`; }).join('')||'<div class="card center" style="grid-column:1/-1">مفيش موديلات بالاختيار ده.</div>';
+      <button class="l s" style="min-width:0;padding:6px 2px" data-cit="${esc(r.k)}">📦 الأصناف</button><button class="l s" style="min-width:0;padding:6px 2px" data-cnm="${esc(r.k)}">✏️ البيانات</button><button class="l s" style="min-width:0;padding:6px 2px;grid-column:1/-1" data-ccu="${esc(r.k)}">👥 العملاء المتخصصين</button></div></div>`; }).join('')||'<div class="card center" style="grid-column:1/-1">مفيش موديلات بالاختيار ده.</div>';
   if(f.length>200) box.insertAdjacentHTML('beforeend',`<div class="muted" style="grid-column:1/-1">ظاهر أول 200 من ${f.length}. اختار ماركة أو ابحث.</div>`);
   box.querySelectorAll('[data-cph]').forEach(d=>d.onclick=()=>carPhotoView(d.dataset.cph));
   box.querySelectorAll('[data-cit]').forEach(b=>b.onclick=()=>carItemsView(b.dataset.cit));
+  box.querySelectorAll('[data-ccu]').forEach(b=>b.onclick=()=>{ const F=carFind(b.dataset.ccu); if(F) cmCusts([{mk:F.M.mk,n:F.m.n}],{title:'عملاء '+(F.M.ar||F.M.mk)+' '+carSiteName(F.m)}); });
   box.querySelectorAll('[data-cnm]').forEach(b=>b.onclick=()=>carNameForm(b.dataset.cnm));
   box.querySelectorAll('[data-cw]').forEach(b=>b.onclick=async()=>{ const [k,v]=b.dataset.cw.split('|'), F=carFind(k); if(!F) return; const want=v==='1', cur=F.m.web, nv=cur===want?null:want; b.disabled=true;
     if(await carPut(F.M.mk,F.m.n,{web:nv})){ log('ظهور موديل على الموقع',F.M.mk+' '+F.m.n,nv===true?'يظهر':nv===false?'مخفي':'من غير تحديد');
@@ -5600,7 +5697,7 @@ function vPromos(){
   const all=promoAll(), act=all.filter(p=>promoOn(p)), mine=act.filter(p=>promoFor(p,ME)); const list=isA()?(prTab==='all'?all:act):mine;
   const stateTxt=p=>p.on===false?'<span class="pill" style="background:#eee">موقوف</span>':p.from&&today()<p.from?'<span class="pill" style="background:#FFF3CD">لسه مبدأش</span>':p.to&&today()>p.to?'<span class="pill" style="background:#eee">خلص</span>':promoLeft(p)<=0?'<span class="pill" style="background:#FDE2E1">الكمية خلصت</span>':'<span class="pill" style="background:#E6F6F3">شغال</span>';
   const row=p=>{ const i=p.scope==='item'?S.items.get(p.key):null, left=promoLeft(p);
-    return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${esc(promoScopeTxt(p))}</span></td><td>${esc(p.from||'—')}<br>${esc(p.to||'مفتوح')}${cdSpan(p)?'<br>'+cdSpan(p):''}</td>
+    return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${esc(promoScopeTxt(p))}</span>${can('admin','sales')&&promoCars(p).length?`<br><button class="l s" data-prcm="${esc(p.id)}" style="margin-top:4px">👥 العملاء المتخصصين في عربياته</button>`:''}</td><td>${esc(p.from||'—')}<br>${esc(p.to||'مفتوح')}${cdSpan(p)?'<br>'+cdSpan(p):''}</td>
      <td>${left===Infinity?(i?'المخزن: '+Math.max(0,avOf(i)):'—'):`<b>${left}</b> من ${p.maxQty}`}</td><td class="num">${i?money(tierPrice(i)):'—'}</td><td class="num"><b style="color:var(--o)">${promoOfferTxt(p)}</b></td><td>${esc(promoIncTxt(p))}</td>
      <td>${isA()?`${stateTxt(p)}<br><span class="muted">${(p.who||[]).length?p.who.map(uname).map(esc).join('، '):'كل البياعين'}</span>`:(i&&can('admin','sales','rep')?`<button class="o s" data-pradd="${esc(i.id)}">➕ ضيفه لطلب</button>`:'')}</td>
      ${isA()?`<td><button class="l s" data-pred="${p.id}">✏️</button></td>`:''}</tr>`; };
@@ -5621,6 +5718,7 @@ function vPromos(){
   document.querySelectorAll('[data-prt]').forEach(c=>c.onclick=()=>{prTab=c.dataset.prt;vPromos()});
   if($('#prNew')) $('#prNew').onclick=()=>promoForm(null);
   document.querySelectorAll('[data-pred]').forEach(b=>b.onclick=()=>promoForm(b.dataset.pred));
+  document.querySelectorAll('[data-prcm]').forEach(b=>b.onclick=()=>{ const p=promoAll().find(x=>x.id===b.dataset.prcm); if(p) cmCusts(promoCars(p),{title:'عملاء عرض '+(p.name||promoScopeTxt(p)),msg:promoMsg(p)}); });
   document.querySelectorAll('[data-pradd]').forEach(b=>b.onclick=()=>{ if(!draft) draft=newDraft(); pendAdd=b.dataset.pradd; go('new'); });
 }
 function promoForm(id){
@@ -7268,6 +7366,7 @@ const teMkAr=mk=>carList().find(x=>x.mk===mk)?.ar||'';
 /* car makes this customer works on: his file text first, then what he really bought */
 function teCustMakes(c){ const tx=' '+[c.cars,c.spec,c.name,c.notes,c.kind].filter(Boolean).join(' ').toLowerCase()+' ', all=teMk(), out=new Set();
   const has=mk=>{ const l=mk.toLowerCase(), a=teMkAr(mk).toLowerCase(); return new RegExp('(^|[^a-z0-9])'+l.replace(/[^a-z0-9 ]/g,'.')+'([^a-z0-9]|$)').test(tx)||(a.length>2&&tx.includes(a)); };
+  for(const x of cmodsOf(c)) out.add(x.mk);
   for(const mk of all) if(has(mk)) out.add(mk);
   for(const [k,l] of Object.entries(TMAKES)) if(k.split('|').some(w=>tx.includes(w))) all.filter(mk=>l.includes(mk.toLowerCase())||l.includes(teMkAr(mk))).forEach(mk=>out.add(mk));
   const cnt={}; for(const x of custBuys(c.id).top.slice(0,15)) for(const cr of S.items.get(x.id)?.cars||[]) if(cr.make) cnt[cr.make]=(cnt[cr.make]||0)+x.q;
