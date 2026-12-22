@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="146">
+<meta name="build" content="147">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=146;
+const BUILD=147;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -423,7 +423,7 @@ function vHome(){
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
-  ${duHomeStrip()}${vipStrip()}
+  ${duHomeStrip()}${tcHomeStrip()||'<div id="tcHome"></div>'}${vipStrip()}
   <div class="card"><b>آخر الطلبيات</b><div id="last"></div></div>`;
   document.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.f;go('orders')});
   $('#last').innerHTML=orderCards([...S.orders.values()].filter(o=>!vipOpen(o)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8));
@@ -626,7 +626,7 @@ window.ordFilterK=()=>ordFilter==='est'?'est':['delivered','collected'].includes
 function orderCards(list){
   if(!list.length) return '<p class="muted">مفيش طلبيات.</p>';
   return list.map(o=>{const rem=dueOf(o);return `<div class="card" data-o="${o.id}" style="${lfCardSt(o)}">
-   ${lfTop(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
+   ${lfTop(o)}${apptPill(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
    <b class="num">${retOf(o)?`<s class="muted" style="font-weight:400">${money(o.total)}</s> ${money((+o.total||0)-retOf(o))}`:money(o.total)}</b></div>
    ${barHTML(o)}
    <div class="row muted"><span>${o.type==='invoice'?ST[o.status]:''}</span><span>${fmtD(o.createdAt)}</span>${o.rep?`<span>المندوب: ${esc(uname(o.rep))}</span>`:''}
@@ -948,6 +948,7 @@ function openOrder(id){
       ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}${x.down?' <b style="color:var(--o)">(مقدمة)</b>':''}${x.left>0.009&&offWhy(x.d)?` <span class="pill" title="${esc(offWhy(x.d))}">⚠️ إجازة</span>`:''}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
       ${can('admin','sales')?`<div class="row"><div class="grow"><label>عدد الدفعات</label><input id="in_n" type="number" min="1" value="${inst.length||3}"></div><div class="grow"><label>أول ميعاد</label><input id="in_d" type="date" value="${inst[0]?.d||today()}"></div><div class="grow"><label>كل كام يوم</label><input id="in_g" type="number" min="1" value="${crGap()}"></div></div>${crRuleTxt()?`<div class="muted">🔒 ${esc(crRuleTxt())}</div>`:''}
         <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button><div id="in_warn"></div>`:''}</div>`:''}
+    ${trkBox(o)}
     <div class="row" style="margin-top:10px">
       <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
       ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
@@ -984,14 +985,16 @@ async function advance(o,to,short){
       upd.driver=drv; upd.members=[...new Set([...(o.members||[]),drv])];
       const b=writeBatch(db);
       if(!o.stockOut){ for(const l of o.lines||[]) if(S.items.has(l.itemId)) b.update(doc(db,'items',l.itemId),{qty:increment(-l.qty)}); upd.stockOut=true; }
-      b.update(doc(db,'orders',o.id),upd); await b.commit(); dlvPoint(o,drv);
+      if(o.type==='invoice') trkOnOut(o,drv,b,upd);
+      b.update(doc(db,'orders',o.id),upd); await b.commit(); dlvPoint(o,drv); if(upd.trk) trkAfterOut({...o,...upd});
     }else{
       if(to==='delivered'){
         const f=$('#pv_ph')?.files?.[0]; upd.proof={name:($('#pv_name')?.value||'').trim(),ts:now,by:ME}; if(f) upd.proof.photo=await resizeImg(f,700,.6);
         let o2=o; if(o.pay==='sup'&&o.supId&&dueOf(o)>0.009){ upd.offs=[...(o.offs||[]),{a:r2(dueOf(o)),sup:o.supId,ts:now,by:ME,auto:1}]; o2={...o,offs:upd.offs}; upd.paid=paidOf(o2); }
         if(dueOf(o2)<=0.009){ upd.status='collected'; upd['stages.collected']={ts:now,by:ME}; }
       }
-      await updateDoc(doc(db,'orders',o.id),upd); if(to==='delivered') dlvDone(o); if(upd.offs) log('مقاصة توريد عند التسليم','inv '+o.no,money(offOf({offs:upd.offs})-offOf(o)));
+      if((to==='ready'||to==='sorted')&&o.type==='invoice') await trkOnReady(o,upd);
+      await updateDoc(doc(db,'orders',o.id),upd); if(to==='delivered') dlvDone(o); if(o.trk&&o.trk.st==='live'&&to!=='out') trkEnd({...o,...upd},to==='delivered'?'deliv':to==='cancelled'?'cancel':'stop'); if(upd.offs) log('مقاصة توريد عند التسليم','inv '+o.no,money(offOf({offs:upd.offs})-offOf(o)));
     }
     log('مرحلة: '+ST[upd.status],'inv '+o.no); toast('✅ '+ST[upd.status]);
     pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order',i:o.id});
@@ -1079,9 +1082,9 @@ function waText(o){
     delivered:`أهلاً ${o.customerName}، شكراً لتعاملك مع ${CO.name}. طلبك رقم ${o.no} اتسلم.`,
     collected:`أهلاً ${o.customerName}، شكراً لتعاملك مع ${CO.name}. فاتورة رقم ${o.no} مدفوعة بالكامل.`,
     cancelled:`أهلاً ${o.customerName}، طلبك رقم ${o.no} اتلغى.`}[o.type==='estimate'?'estimate':o.status]||'';
-  return `${head}${o.type==='invoice'&&rem>0.009&&o.status!=='cancelled'?(o.pay==='sup'?`\nالفاتورة دي هتتسدد مقاصة من حساب التوريد بيننا.`:`\nالمتبقي: ${money(rem)}.`):''}${o.type==='invoice'&&offOf(o)>0.009&&o.status!=='cancelled'?`\nاتسدد منها بتوريد (مقاصة من حسابكم): ${money(offOf(o))}.`:''}\n${CO.tag}\nhttps://${CO.site}`;
+  return `${head}${o.type==='invoice'&&rem>0.009&&o.status!=='cancelled'?(o.pay==='sup'?`\nالفاتورة دي هتتسدد مقاصة من حساب التوريد بيننا.`:`\nالمتبقي: ${money(rem)}.`):''}${o.type==='invoice'&&offOf(o)>0.009&&o.status!=='cancelled'?`\nاتسدد منها بتوريد (مقاصة من حسابكم): ${money(offOf(o))}.`:''}${trkWaLines(o)}\n${CO.tag}\nhttps://${CO.site}`;
 }
-function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العميل ملوش رقم تليفون'); window.open(`https://wa.me/${p}?text=${encodeURIComponent(waText(o))}`,'_blank'); }
+function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العميل ملوش رقم تليفون'); o=trkQuick(o); window.open(`https://wa.me/${p}?text=${encodeURIComponent(waText(o))}`,'_blank'); }
 function invHTML(o){
   const paid=paidOf(o), rem=dueOf(o), ret=retOf(o);
   return `<div class="inv"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
@@ -2117,6 +2120,123 @@ window.duGoCal=()=>{ cpTab='cal'; cpMon=''; cpDay=''; go('cpay'); };
 function duHomeStrip(){ if(!isA()) return ''; const L=duAll().filter(r=>r.left&&r.d<=today()); if(!L.length) return ''; const late=L.filter(r=>r.late), part=late.filter(r=>r.st==='part'), td=L.filter(r=>r.today), sm=l=>money(r2(l.reduce((a,r)=>a+r.left,0)));
   return `<div class="card ${late.some(r=>r.st==='none')?'pl-glow':late.length?'pl-glow-o':''}" id="duHome" style="border:2px solid ${late.length?'#E57373':'#E0C35A'};background:${late.length?'#FFF5F5':'#FFFBEA'};cursor:pointer" onclick="duGoCal()"><b>💳 دفعات الموردين</b><div style="margin-top:4px">${late.length?`🔴 ${late.length} دفعة ميعادها عدّى بـ ${sm(late)}${part.length?` (منها ${part.length} اتدفع جزء بس)`:''}`:''}${late.length&&td.length?'<br>':''}${td.length?`🟨 ${td.length} دفعة ميعادها النهارده بـ ${sm(td)}`:''}</div><div class="muted" style="font-size:12px">${[...new Set(L.map(r=>r.sn))].slice(0,5).map(esc).join('، ')} · دوس تفتح كاليندر المدفوعات</div></div>`; }
 
+
+/* ===== v147: customer link per invoice (track/{token}, public by unguessable token): pick delivery day and time when ready, live driver location when out (3 h / arrival / checkout / delivered), chat with driver and office, customer fixes his location, invoice PDF ===== */
+const TRK_H=3, TRK_R=150, TRK_URL='https://hossamhammad123.github.io/rep-tracker/t.html', TRK_SLOTS=['10 الصبح لـ 12 الضهر','12 الضهر لـ 3 العصر','3 العصر لـ 6 المغرب','6 لـ 9 بالليل'];
+const trkTok=()=>{ const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a=new Uint8Array(22); crypto.getRandomValues(a); return [...a].map(b=>A[b%A.length]).join(''); };
+const trkLink=(t,pdf)=>`${TRK_URL}?k=${t}${pdf?'&pdf=1':''}`;
+const trkLive=o=>!!(o&&o.trk&&o.trk.st==='live'&&o.status==='out'&&Date.now()<(+o.trk.exp||0));
+function trkDist(a,b){ const R=6371000, r=x=>x*Math.PI/180, dLa=r(b.la-a.la), dLn=r(b.ln-a.ln), h=Math.sin(dLa/2)**2+Math.cos(r(a.la))*Math.cos(r(b.la))*Math.sin(dLn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function trkDays(){ const out=[]; let d=today(); if(cairoMin(Date.now())>=17*60) d=addDays(d,1); for(let i=0;out.length<10&&i<40;i++,d=addDays(d,1)) if(!offWhy(d)) out.push(d); return out; }
+const apptTxt=a=>{ if(!a||!a.d) return ''; let w=a.d; try{ w=new Date(a.d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'}); }catch(e){} return w+(a.s?' · '+a.s:''); };
+const apptPill=o=>o&&o.appt&&o.appt.d&&!['delivered','collected','cancelled'].includes(o.status)?`<div style="margin:2px 0"><span class="pill" style="background:#E6F6F3;color:#08795f">📅 ${o.appt.src==='c'?'العميل حدد':'ميعاد'} التوصيل: ${esc(apptTxt(o.appt))}</span></div>`:'';
+const trkDrvPh=e=>{ const u=S.users.get(e)||{}; return normPhone(u.phone)?phoneLocal(u.phone):''; };
+function trkBase(o,t){ const now=Date.now(); let inv=''; try{ inv=invHTML(o); }catch(e){}
+  return {oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},ost:o.status,st:'wait',t0:now,chatTill:now+10*864e5,days:trkDays(),slots:TRK_SLOTS,inv,tot:+o.total||0,rem:r2(dueOf(o)),appt:o.appt&&o.appt.d?{d:o.appt.d,s:o.appt.s||'',ts:+o.appt.ts||0}:null,loc:null,dest:null,upd:now}; }
+function trkLiveData(o,drv){ const now=Date.now(), c=S.custs.get(o.customerId)||{}, ll=parseLL(c.loc); let inv=''; try{ inv=invHTML(o); }catch(e){}
+  return {st:'live',ost:'out',go:now,exp:now+TRK_H*36e5,chatTill:Math.max(now+864e5,(+o.trk?.chatTill||0)),dn:uname(drv),dp:trkDrvPh(drv),dest:ll?{la:+ll.lat,ln:+ll.lng}:null,loc:null,inv,rem:r2(dueOf(o)),why:null,upd:now}; }
+function trkOnOut(o,drv,b,upd){ try{ const o2={...o,...upd,status:'out',driver:drv}, L=trkLiveData(o2,drv);   // inside advance(out): same batch as the status change
+    if(o.trk&&o.trk.t){ b.set(doc(db,'track',o.trk.t),L,{merge:true}); upd.trk={...o.trk,st:'live',ost:'out',go:L.go,exp:L.exp,chatTill:L.chatTill,dest:L.dest,rem:L.rem}; }
+    else{ const t=trkTok(); b.set(doc(db,'track',t),{...trkBase(o2,t),...L}); upd.trk={t,ts:L.go,st:'live',ost:'out',go:L.go,exp:L.exp,chatTill:L.chatTill,dest:L.dest,rem:L.rem}; } }catch(e){ console.warn(e); } }
+async function trkOnReady(o,upd){ if(o.trk&&o.trk.t) return; try{ const t=trkTok(), o2={...o,...upd}, B=trkBase(o2,t); await setDoc(doc(db,'track',t),B); upd.trk={t,ts:B.t0,st:'wait',ost:o2.status,chatTill:B.chatTill,rem:B.rem}; }catch(e){ console.warn(e); } }
+function trkQuick(o){ // WhatsApp pressed for an invoice that has no link yet: make it now (not awaited, the write is queued) so the message carries it
+  if(!o||o.type!=='invoice'||(o.trk&&o.trk.t)||!['ready','sorted','out','delivered','collected'].includes(o.status)) return o;
+  const t=trkTok(), lv=o.status==='out'&&o.driver?trkLiveData(o,o.driver):null, B={...trkBase(o,t),...(lv||{})}, tr=lv?{t,ts:B.t0,st:'live',ost:'out',go:lv.go,exp:lv.exp,chatTill:lv.chatTill,dest:lv.dest,rem:B.rem}:{t,ts:B.t0,st:'wait',ost:o.status,chatTill:B.chatTill,rem:B.rem};
+  setDoc(doc(db,'track',t),B).catch(()=>{}); updateDoc(doc(db,'orders',o.id),{trk:tr}).catch(()=>{}); return {...o,trk:tr}; }
+function trkWaLines(o){ if(!o||o.type!=='invoice'||!o.trk||!o.trk.t) return ''; const t=o.trk.t, st=o.status;
+  if(st==='ready'||st==='sorted') return `\n📅 اختار اليوم والوقت اللي يناسبك للتوصيل من هنا:\n${trkLink(t)}\n📄 الفاتورة PDF:\n${trkLink(t,1)}`;
+  if(st==='out'){ const ph=trkDrvPh(o.driver); return `\n📍 تابع مكان المندوب لحظة بلحظة لحد ما يوصلك (اللينك شغال ${TRK_H} ساعات):\n${trkLink(t)}${o.driver?`\n🛵 المندوب: ${uname(o.driver)}${ph?' - '+ph:''}`:''}\n📄 الفاتورة PDF:\n${trkLink(t,1)}\nتقدر تكلم المندوب أو تبعت مكانك بالظبط من نفس اللينك.`; }
+  if(st==='delivered'||st==='collected') return `\n📄 الفاتورة PDF:\n${trkLink(t,1)}`; return ''; }
+/* --- end of tracking + keeping the public page in step with the invoice --- */
+const TK={last:{},ended:new Set(),synced:{},ack:(()=>{ try{ return JSON.parse(localStorage.getItem('trkAck')||'{}'); }catch(e){ return {}; } })(),busy:false,asking:false};
+const trkMine=()=>[...S.orders.values()].filter(o=>o.driver===ME&&trkLive(o));
+async function trkEnd(o,why){ const t=o&&o.trk&&o.trk.t; if(!t||TK.ended.has(t)) return; TK.ended.add(t); const now=Date.now();
+  try{ const b=writeBatch(db); b.set(doc(db,'track',t),{st:'end',why,endTs:now,loc:null,upd:now},{merge:true}); b.update(doc(db,'orders',o.id),{'trk.st':'end','trk.why':why,'trk.end':now}); await b.commit(); log('وقف تتبع المندوب للعميل','inv '+o.no,why); }catch(e){ TK.ended.delete(t); } }
+function trkSweep(){ const now=Date.now();
+  for(const o of S.orders.values()){ const T=o.trk; if(!T||!T.t||!(isA()||can('sales','warehouse')||o.driver===ME)) continue;
+    if(T.st==='live'){ if(o.status!=='out'){ trkEnd(o,['delivered','collected'].includes(o.status)?'deliv':o.status==='cancelled'?'cancel':'stop'); continue; } if(now>=(+T.exp||0)){ trkEnd(o,'time'); continue; } }
+    if(T.st==='wait'&&o.status==='out'&&o.driver&&!TK.synced[T.t+':live']){ TK.synced[T.t+':live']=1; const L=trkLiveData(o,o.driver); setDoc(doc(db,'track',T.t),L,{merge:true}).catch(()=>{}); updateDoc(doc(db,'orders',o.id),{trk:{...T,st:'live',ost:'out',go:L.go,exp:L.exp,chatTill:L.chatTill,dest:L.dest}}).catch(()=>{}); continue; }
+    const rem=r2(dueOf(o)), k=T.t+':'+o.status+':'+rem; if(now<(+T.chatTill||0)&&(T.ost!==o.status||(T.rem!=null&&T.rem!==rem))&&!TK.synced[k]){ TK.synced[k]=1; setDoc(doc(db,'track',T.t),{ost:o.status,rem,upd:now},{merge:true}).catch(()=>{}); updateDoc(doc(db,'orders',o.id),{'trk.ost':o.status,'trk.rem':rem}).catch(()=>{}); } } }
+function trkDest(o){ const m=(TC.m[o.trk.t]||[]).filter(x=>x.k==='loc'&&x.f==='c').slice(-1)[0]; if(m) return {la:+m.la,ln:+m.ln}; if(o.trk.dest) return o.trk.dest; const ll=parseLL((S.custs.get(o.customerId)||{}).loc); return ll?{la:+ll.lat,ln:+ll.lng}:null; }
+function trkTick(){ if(!ME||!S.orders) return; try{ trkSweep(); tcSync(); }catch(e){} const L=trkMine(); trkBar(L); if(!L.length) return;
+  const a=S.att&&S.att.get(ME+'_'+today()); if(a&&a.co){ L.forEach(o=>trkEnd(o,'co')); return; }
+  trkAckAsk(L); if(TK.busy||document.visibilityState!=='visible'||!navigator.geolocation||devOff()) return; TK.busy=true;
+  navigator.geolocation.getCurrentPosition(p=>{ TK.busy=false; if(!p||!p.coords||!isFinite(p.coords.latitude)||!isFinite(p.coords.longitude)) return; const g={la:+p.coords.latitude.toFixed(6),ln:+p.coords.longitude.toFixed(6),ac:Math.round(p.coords.accuracy||0),ts:Date.now()};
+    for(const o of L){ const t=o.trk.t, dst=trkDest(o); if(dst&&g.ac<=250&&trkDist(g,dst)<=TRK_R){ trkEnd(o,'arrive'); toast('📍 وصلت عند '+(o.customerName||'العميل')+'، التتبع وقف',4500); continue; }
+      const last=TK.last[t]; if(last&&g.ts-last.ts<55000&&trkDist(last,g)<25) continue; TK.last[t]=g; setDoc(doc(db,'track',t),{loc:g,upd:g.ts},{merge:true}).catch(()=>{}); } },
+   ()=>{ TK.busy=false; },{enableHighAccuracy:true,timeout:15000,maximumAge:10000}); }
+function trkBar(L){ let el=document.getElementById('trkBar'); if(!L.length){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='trkBar'; el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:60;background:#0F5F55;color:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:13px;direction:rtl;max-width:640px;margin:0 auto'; document.body.appendChild(el); }
+  el.innerHTML=L.map(o=>{ const left=Math.max(0,(+o.trk.exp||0)-Date.now()), h=Math.floor(left/36e5), m=Math.floor(left%36e5/6e4), un=tcUnread(o.trk.t);
+    return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:150px">📍 <b>${esc(o.customerName||'العميل')}</b> شايف مكانك دلوقتي ومتابعك · فاضل ${h?h+' س ':''}${m} د · خلي الأبلكيشن مفتوح</span><button class="l s" data-tcc="${esc(o.trk.t)}" style="background:#fff;color:#14213D">💬${un?' ('+un+')':''}</button><button class="l s" data-trka="${esc(o.id)}" style="background:#fff;color:#14213D">✅ وصلت</button></div>`; }).join('<hr style="border:0;border-top:1px solid rgba(255,255,255,.25);margin:6px 0">');
+  el.querySelectorAll('[data-trka]').forEach(b=>b.onclick=()=>{ const o=S.orders.get(b.dataset.trka); if(o){ trkEnd(o,'arrive'); toast('التتبع وقف، والعميل هيشوف إنك وصلت',3500); setTimeout(()=>trkBar(trkMine()),900); } }); }
+function trkAckAsk(L){ if(TK.asking) return; const o=L.find(x=>!TK.ack[x.trk.t]&&!x.trk.ack); if(!o) return; const md=$('#modal'); if(md&&md.style.display&&md.style.display!=='none') return;
+  TK.asking=true; window._mRefresh=null;
+  openM(`<div class="center" style="padding:12px"><div style="font-size:40px">📍</div><b style="font-size:18px">العميل شايف مكانك دلوقتي</b><p>${esc(o.customerName||'العميل')} وصله لينك بيتابع منه مكانك لحظة بلحظة لحد ما توصل (فاتورة #${o.no}).</p>
+   <p class="muted">خلي الأبلكيشن مفتوح والـ GPS شغال. المتابعة بتقف لوحدها لما توصل عنده، أو بعد ${TRK_H} ساعات، أو لما تسجل انصراف. العميل كمان يقدر يكلمك من نفس اللينك، ورسايله هتظهرلك هنا.</p>
+   <button class="t" id="tka_ok" style="width:100%">👍 تمام، فهمت</button></div>`);
+  $('#tka_ok').onclick=()=>{ TK.ack[o.trk.t]=Date.now(); try{ localStorage.setItem('trkAck',JSON.stringify(TK.ack)); }catch(e){} TK.asking=false; updateDoc(doc(db,'orders',o.id),{'trk.ack':Date.now()}).catch(()=>{}); setDoc(doc(db,'track',o.trk.t),{ack:Date.now()},{merge:true}).catch(()=>{}); closeM(); }; }
+function trkAfterOut(o){ if(!o||!o.trk) return; const drv=o.driver;
+  pushTo([drv],{t:'📍 العميل شايف مكانك دلوقتي',b:`${o.customerName||'العميل'} بيتابع مكانك لحد ما توصل (فاتورة #${o.no}). افتح الأبلكيشن وخليه مفتوح والـ GPS شغال.`,g:'trk'+o.id,u:'orders',k:'order',i:o.id});
+  setTimeout(()=>{ window._mRefresh=null; const ph=normPhone(o.phone);
+    openM(`<div class="center" style="padding:10px"><div style="font-size:36px">🛵📍</div><b style="font-size:17px">فاتورة #${o.no} خرجت للتوصيل مع ${esc(uname(drv))}</b><p class="muted">ابعت للعميل رسالة واتساب فيها لينك يتابع منه مكان المندوب لحظة بلحظة، ورقم المندوب، ولينك الفاتورة PDF. المندوب اتبلغ إن العميل شايف مكانه.</p>
+     <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${ph?'<button class="t" id="to_wa">💬 ابعت للعميل واتساب</button>':'<span class="muted">العميل ملوش رقم تليفون</span>'}<button class="l" data-trkcp="${esc(o.trk.t)}">📋 انسخ اللينك</button><button class="l" id="to_x">بعدين</button></div></div>`);
+    if($('#to_wa')) $('#to_wa').onclick=()=>{ openWA(o); closeM(); }; $('#to_x').onclick=()=>closeM(); },350);
+  setTimeout(tcSync,600); }
+function trkBox(o){ if(!o||o.type!=='invoice') return ''; const T=o.trk, office=isA()||can('sales','warehouse'), un=T&&T.t?tcUnread(T.t):0;
+  if(!T||!T.t) return o.appt&&o.appt.d?`<div class="card" style="margin:6px 0">${apptPill(o)}</div>`:'';
+  const live=trkLive(o), why={time:`خلص وقت المتابعة (${TRK_H} ساعات)`,arrive:'المندوب وصل عند العميل',co:'المندوب سجّل انصراف',deliv:'الفاتورة اتسلمت',cancel:'الفاتورة اتلغت',stop:'اتقفل يدوي'}[T.why]||'';
+  const head=live?'📍 العميل بيتابع مكان المندوب دلوقتي':T.st==='end'?`📍 متابعة المندوب وقفت${why?' · '+why:''}`:'🔗 لينك العميل جاهز (ميعاد التوصيل، الفاتورة، المحادثة)';
+  return `<div class="card" style="background:${live?'#E6F6F3':'#F4F6F8'};margin:6px 0"><div class="row" style="flex-wrap:wrap;gap:6px"><b class="grow">${head}</b>${live?(T.ack?'<span class="pill" style="background:#fff">المندوب شاف التنبيه ✓</span>':'<span class="pill" style="background:#FFF1B8">المندوب لسه ماشافش التنبيه</span>'):''}</div>${apptPill(o)}
+   <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="l s" data-tcc="${esc(T.t)}">💬 محادثة العميل${un?' ('+un+' جديدة)':''}</button><button class="l s" data-trkcp="${esc(T.t)}">📋 انسخ لينك العميل</button>${office&&['ready','sorted','arrived'].includes(o.status)?`<button class="l s" data-trkap="${esc(o.id)}">📅 ${o.appt?'غيّر':'حدد'} الميعاد</button>`:''}${live&&office?`<button class="l s" data-trkx="${esc(o.id)}">⏹️ وقّف المتابعة</button>`:''}</div></div>`; }
+function trkApForm(id){ const o=S.orders.get(id); if(!o) return; const days=trkDays(), a=o.appt||{}; window._mRefresh=null;
+  openM(`<h3>📅 ميعاد توصيل فاتورة #${o.no}</h3><label>اليوم</label><select id="ta_d">${[...new Set([a.d,...days].filter(Boolean))].map(d=>`<option value="${d}" ${a.d===d?'selected':''}>${esc(apptTxt({d}))}</option>`).join('')}</select><label>الوقت</label><select id="ta_s">${TRK_SLOTS.map(s=>`<option ${a.s===s?'selected':''}>${esc(s)}</option>`).join('')}</select>
+   <div class="row" style="margin-top:10px"><button class="t grow" id="ta_ok">💾 حفظ</button>${o.appt?'<button class="r" id="ta_x">شيل الميعاد</button>':''}<button class="l" id="ta_c">رجوع</button></div>`);
+  const put=async ap=>{ try{ await updateDoc(doc(db,'orders',id),{appt:ap?ap:deleteField()}); if(o.trk&&o.trk.t) setDoc(doc(db,'track',o.trk.t),{appt:ap?{d:ap.d,s:ap.s,ts:ap.ts}:null},{merge:true}).catch(()=>{}); log(ap?'ميعاد توصيل':'شيل ميعاد التوصيل','inv '+o.no,ap?apptTxt(ap):''); openOrder(id); }catch(e){ err(e); } };
+  $('#ta_ok').onclick=()=>put({d:$('#ta_d').value,s:$('#ta_s').value,ts:Date.now(),src:'s',by:ME}); if($('#ta_x')) $('#ta_x').onclick=()=>put(null); $('#ta_c').onclick=()=>openOrder(id); }
+/* --- customer messages: every message is written twice (track/{t}/msgs for the customer's page, tin/{id} for staff). Staff devices keep ONE listener on tin (last 10 days) --- */
+const TC={sub:null,m:{},open:'',first:true,ids:new Set(),seen:(()=>{ try{ return JSON.parse(localStorage.getItem('tcSeen')||'{}'); }catch(e){ return {}; } })(),done:{}};
+const tcOrder=t=>[...S.orders.values()].find(o=>o.trk&&o.trk.t===t);
+const tcUnread=t=>{ const s=+TC.seen[t]||0; return (TC.m[t]||[]).filter(x=>x.f==='c'&&(+x.ts||0)>s).length; };
+function tcSync(){ if(TC.sub||!ME||!S.orders||!S.users.get(ME)) return; if(!(isA()||can('sales','warehouse','delivery'))&&![...S.orders.values()].some(o=>o.trk&&o.trk.t)) return;
+  TC.sub=onSnapshot(query(collection(db,'tin'),where('ts','>=',Date.now()-10*864e5)),s=>{ const by={}, nw=[];
+    s.forEach(d=>{ const x={id:d.id,...d.data()}; if(!x.t) return; (by[x.t]=by[x.t]||[]).push(x); if(!TC.first&&!TC.ids.has(d.id)&&x.f==='c') nw.push(x); TC.ids.add(d.id); });
+    for(const t in by) by[t].sort((a,b)=>(+a.ts||0)-(+b.ts||0)); TC.m=by;
+    const mine=nw.filter(x=>tcOrder(x.t)&&TC.open!==x.t&&(+x.ts||0)>(+TC.seen[x.t]||0));
+    if(mine.length){ const x=mine[mine.length-1], o=tcOrder(x.t); try{ sndPlay(); }catch(e){} toast(`💬 ${o?.customerName||'العميل'}: ${x.k==='loc'?'بعت مكانه بالظبط 📍':x.k==='appt'?'حدد ميعاد التوصيل 📅 '+apptTxt(x):String(x.tx||'').slice(0,70)}`,6000); }
+    for(const t in by) tcApply(t); TC.first=false; if(TC.open) tcMsgs(); tcRefresh(); },()=>{}); }
+function tcApply(t){ const o=tcOrder(t); if(!o) return; const L=TC.m[t]||[], can2=isA()||can('sales','warehouse')||o.driver===ME;
+  const ap=L.filter(x=>x.k==='appt'&&x.f==='c'&&x.d).slice(-1)[0];
+  if(ap&&can2&&(!o.appt||o.appt.mid!==ap.id)&&(!o.appt||(+o.appt.ts||0)<=(+ap.ts||0))&&!TC.done['a'+ap.id]){ TC.done['a'+ap.id]=1; const A={d:String(ap.d).slice(0,10),s:String(ap.s||'').slice(0,40),ts:+ap.ts||Date.now(),src:'c',mid:ap.id};
+    updateDoc(doc(db,'orders',o.id),{appt:A}).then(()=>log('العميل حدد ميعاد التوصيل من اللينك','inv '+o.no,apptTxt(A))).catch(()=>{}); }
+  const lc=L.filter(x=>x.k==='loc'&&x.f==='c'&&isFinite(+x.la)&&isFinite(+x.ln)).slice(-1)[0];
+  if(lc&&can2&&!TC.done['l'+lc.id]&&(o.trk.lmid!==lc.id)){ TC.done['l'+lc.id]=1; const ll=`${(+lc.la).toFixed(6)},${(+lc.ln).toFixed(6)}`, c=S.custs.get(o.customerId), dest={la:+lc.la,ln:+lc.ln};
+    updateDoc(doc(db,'orders',o.id),{'trk.dest':dest,'trk.lmid':lc.id}).catch(()=>{}); setDoc(doc(db,'track',t),{dest},{merge:true}).catch(()=>{});
+    if(o.customerId&&(!c||c.loc!==ll)) updateDoc(doc(db,'customers',o.customerId),{loc:ll,locPrev:c?.loc||'',locSrc:{k:'link',inv:o.no,ts:+lc.ts||Date.now()}}).then(()=>log('العميل عدّل لوكيشنه من اللينك',o.customerName||'',ll)).catch(()=>{}); } }
+function tcChat(t){ const o=tcOrder(t); if(!o) return toast('المحادثة دي مش متاحة دلوقتي'); TC.open=t; window._mRefresh=null;
+  const canW=o.driver===ME||isA()||can('sales','warehouse'), open=Date.now()<(+o.trk.chatTill||0);
+  openM(`<div class="row"><b class="grow">💬 ${esc(o.customerName||'العميل')} · فاتورة #${o.no}</b><button class="l s" id="tc_x">✕</button></div><div class="muted" style="font-size:12px">العميل بيكتب من اللينك اللي وصله على الواتساب. ${o.driver?'المندوب '+esc(uname(o.driver))+' و':''}الإدارة شايفين المحادثة.</div>
+   <div id="tc_box" style="max-height:52vh;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px"></div>
+   ${canW&&open?`<div class="row"><input id="tc_in" class="grow" maxlength="500" placeholder="اكتب رد للعميل"><button class="t" id="tc_s">إرسال</button></div>`:open?'':'<p class="muted">المحادثة اتقفلت.</p>'}`);
+  tcMsgs(); $('#tc_x').onclick=()=>{ TC.open=''; closeM(); };
+  if($('#tc_s')){ const send=async()=>{ const tx=$('#tc_in').value.trim(); if(!tx) return; $('#tc_in').value=''; const d=o.driver===ME; try{ const M={f:d?'d':'m',tx:tx.slice(0,500),ts:Date.now(),n:d?(S.users.get(ME)?.name||uname(ME)):'خدمة العملاء'}, r=doc(collection(db,'track',t,'msgs')), b=writeBatch(db); b.set(r,M); b.set(doc(db,'tin',r.id),{...M,t}); await b.commit(); }catch(e){ err(e); } };
+    $('#tc_s').onclick=send; $('#tc_in').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } }; setTimeout(()=>$('#tc_in')?.focus(),60); } }
+function tcMsgs(){ const t=TC.open, o=tcOrder(t), bx=$('#tc_box'); if(!t||!o||!bx) return; const L=TC.m[t]||[];
+  const who=x=>x.f==='c'?(x.n||o.customerName||'العميل'):x.f==='d'?'🛵 '+(x.n||'المندوب'):'🏢 '+(x.n||'خدمة العملاء');
+  bx.innerHTML=L.length?L.map(x=>`<div style="align-self:${x.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${x.k?'#FFF8E6':x.f==='c'?'#F1F3F5':x.f==='d'?'#DCF8C6':'#E3EEFF'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;word-break:break-word"><div style="font-size:11px;color:#667">${esc(who(x))} · ${fmtD(x.ts)}</div>${x.k==='loc'?`📍 بعت مكانه بالظبط: <a href="https://www.google.com/maps?q=${+x.la},${+x.ln}" target="_blank" rel="noopener">افتح على الخريطة</a>`:x.k==='appt'?`📅 حدد ميعاد التوصيل: <b>${esc(apptTxt(x))}</b>`:esc(x.tx||'')}</div>`).join(''):'<p class="muted">لسه مفيش رسايل.</p>';
+  bx.scrollTop=bx.scrollHeight; TC.seen[t]=Math.max(+TC.seen[t]||0,...L.map(x=>+x.ts||0),0); try{ localStorage.setItem('tcSeen',JSON.stringify(TC.seen)); }catch(e){} tcRefresh(); }
+function tcRefresh(){ try{ if($('#chList')&&route==='chat'){ $('#chList').innerHTML=chatListHTML(); bindChatList(); } }catch(e){} try{ trkBar(trkMine()); }catch(e){} const h=$('#tcHome'); if(h) h.outerHTML=tcHomeStrip()||'<div id="tcHome"></div>'; }
+function tcListHTML(){ const L=[...S.orders.values()].filter(o=>o.trk&&o.trk.t&&(TC.m[o.trk.t]||[]).length).sort((a,b)=>((TC.m[b.trk.t]||[]).slice(-1)[0]?.ts||0)-((TC.m[a.trk.t]||[]).slice(-1)[0]?.ts||0)); if(!L.length) return '';
+  return `<div class="muted" style="padding:6px 10px 2px;font-size:12px">🛵 محادثات العملاء من لينك الفاتورة</div>`+L.map(o=>{ const t=o.trk.t, m=(TC.m[t]||[]).slice(-1)[0], un=tcUnread(t); return `<div class="chi" data-tcc="${esc(t)}" style="cursor:pointer"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">💬 ${esc(o.customerName||'عميل')} · #${o.no}</b>${un?`<span style="background:#25D366;color:#fff;border-radius:10px;padding:0 7px;font-size:12px">${un}</span>`:''}</div><div class="muted" style="font-size:12px">${m?esc(m.k==='loc'?'📍 بعت مكانه':m.k==='appt'?'📅 حدد ميعاد: '+apptTxt(m):String(m.tx||'').slice(0,50)):''} · ${trkLive(o)?'📍 المتابعة شغالة':esc(ST[o.status]||'')}${o.driver?' · '+esc(uname(o.driver)):''}</div></div>`; }).join(''); }
+function tcHomeStrip(){ if(!(isA()||can('sales','warehouse'))) return ''; const L=Object.keys(TC.m).map(t=>({t,n:tcUnread(t),o:tcOrder(t)})).filter(x=>x.n&&x.o); if(!L.length) return '';
+  return `<div class="card" id="tcHome" style="border:2px solid #25D366;background:#F0FFF5;cursor:pointer" data-tcc="${esc(L[0].t)}"><b>💬 ${L.reduce((a,x)=>a+x.n,0)} رسالة جديدة من عملاء على لينك الفاتورة</b><div class="muted" style="font-size:12px">${L.slice(0,4).map(x=>esc(x.o.customerName||'')+' #'+x.o.no).join('، ')} · دوس تفتح</div></div>`; }
+document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-tcc],[data-trkcp],[data-trkx],[data-trkap]'); if(!a) return; e.preventDefault(); e.stopPropagation();
+  if(a.dataset.tcc) tcChat(a.dataset.tcc);
+  else if(a.dataset.trkcp){ const u=trkLink(a.dataset.trkcp); try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ لينك العميل')).catch(()=>toast(u,9000)); }catch(x){ toast(u,9000); } }
+  else if(a.dataset.trkap) trkApForm(a.dataset.trkap);
+  else if(a.dataset.trkx){ if(a.dataset.sure!=='1'){ a.dataset.sure='1'; a.textContent='متأكد؟ دوس تاني'; return; } const o=S.orders.get(a.dataset.trkx); if(o){ trkEnd(o,'stop'); toast('المتابعة وقفت'); } } },true);
+setInterval(trkTick,20000); setTimeout(trkTick,4000);
+
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -2353,6 +2473,7 @@ async function checkOut(why,ot){ const m=earlyNow(); if(m&&typeof why!=='string'
       pushTo(pushAdmins(),{t:'🚪 '+uname(ME)+' انصرف بدري ومستني موافقتك',b:'قبل ميعاده بـ '+fmtMin(m)+(why&&why!=='-'?' · '+why:''),g:'req',u:'team',k:'req',s:'lv'}); }
     else if(typeof ot==='string'){ const bt=writeBatch(db); bt.update(doc(db,'attendance',ME+'_'+d),{co}); bt.set(doc(db,'leaves',oid),{by:ME,type:'ot',from:d,to:d,end,reason:ot==='-'?'':ot,status:'pending',ts:co.ts}); await bt.commit(); }
     else await updateDoc(doc(db,'attendance',ME+'_'+d),{co});
+    try{ trkMine().forEach(o=>trkEnd(o,'co')); }catch(e){}
     if(oNow&&(typeof ot==='string'||oReq?.status==='pending')) pushTo(pushAdmins(),{t:'⏱️ '+uname(ME)+' خلّص أوفر تايم ومستني موافقتك',b:fmtMin(oNow.m||oNow.raw)+(oReq?.reason?' · '+oReq.reason:typeof ot==='string'&&ot!=='-'?' · '+ot:''),g:'req',u:'team',k:'req',s:'lv'});
     log(m?'انصراف بدري':'انصراف',d,(m?'قبل الميعاد بـ '+fmtMin(m)+' ':'')+(loc?'':'من غير موقع')); if(typeof why==='string') closeM(); toast(m||typeof ot==='string'?'اتسجل انصرافك، والطلب راح للمدير':'👋 اتسجل انصرافك',4000); refresh(); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🔴 تسجيل انصراف';} } }
 const lvDays=l=>l.type==='half'?0.5:(l.type==='perm'||l.type==='early'||l.type==='ot')?0:Math.max(1,Math.round((new Date(l.to||l.from)-new Date(l.from))/864e5)+1);
@@ -4374,8 +4495,8 @@ function chatListHTML(){
   const q=($('#chQ')?.value||'').trim().toLowerCase();
   if(q) list=list.filter(c=>(chatTitle(c)+' '+(c.members||[]).map(uname).join(' ')).toLowerCase().includes(q));
   list.sort((a,b)=>(b.last?.ts||b.ts||0)-(a.last?.ts||a.ts||0));
-  if(!list.length) return '<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>';
-  return callBanner()+list.map(c=>{const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
+  if(!list.length) return tcListHTML()+'<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>';
+  return callBanner()+tcListHTML()+list.map(c=>{const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
     <div class="chav">${esc(chatIcon(c))}</div>
     <div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(chatTitle(c))}</b><span class="muted" style="font-size:11px">${shortT(c.last?.ts||c.ts)}</span></div>
     <div class="row" style="flex-wrap:nowrap">${lc?`<span class="grow" style="color:#E5483B;font-weight:700">${lc.video?'📹':'📞'} في مكالمة دلوقتي</span>`:`<span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lastPreview(c))}</span>`}${u?'<span class="chbad">●</span>':''}</div></div></div>`}).join('');
