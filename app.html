@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="158">
+<meta name="build" content="159">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=158;
+const BUILD=159;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1417,7 +1417,7 @@ function custForm(id,after,preName=''){
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custs.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}". دوس حفظ تاني لو متأكد`,4000);}
     try{ let nid=id; if(id) await updateDoc(doc(db,'customers',id),{...d,updatedAt:Date.now()}); else { const r=await addDoc(collection(db,'customers'),{...d,createdAt:Date.now(),createdBy:ME}); nid=r.id; }
-      const tpd=$('#c_tpd')?.value||'', tpa=$('#c_tpa')?.value||''; closeM(); toast('اتحفظ'); if(tpd&&tpa&&isA()){ if(tpd<today()) toast('اتحفظ، بس يوم التيلي سيلز عدّى فماتحددش',4000); else if(!tePlOk({...(c||{}),...d})) toast('اتحفظ، بس رقمه مش صح فماتحطش في خطة التيلي سيلز',4000); else if(await tePlAdd(tpa,tpd,[nid])){ tePlDay.a=tpa; log('خطة تيلي سيلز',d.name,tpd+' · '+uname(tpa)); toast(`اتحفظ، واتحدد يوم ${tpd} مع ${uname(tpa)}`,4000); } } after&&after(nid); }catch(e){err(e)} };
+      const tpd=$('#c_tpd')?.value||'', tpa=$('#c_tpa')?.value||''; closeM(); toast('اتحفظ'); if(!id&&nid) setTimeout(()=>ncbToast(nid),1500); if(tpd&&tpa&&isA()){ if(tpd<today()) toast('اتحفظ، بس يوم التيلي سيلز عدّى فماتحددش',4000); else if(!tePlOk({...(c||{}),...d})) toast('اتحفظ، بس رقمه مش صح فماتحطش في خطة التيلي سيلز',4000); else if(await tePlAdd(tpa,tpd,[nid])){ tePlDay.a=tpa; log('خطة تيلي سيلز',d.name,tpd+' · '+uname(tpa)); toast(`اتحفظ، واتحدد يوم ${tpd} مع ${uname(tpa)}`,4000); } } after&&after(nid); }catch(e){err(e)} };
 }
 function custSched(cid){ const t=today(), out=[];
   for(const p of S.plans.values()) if(p.date>=t&&(p.list||[]).some(x=>x.cid===cid)) out.push({d:p.date,r:p.rep,sent:!!p.sent});
@@ -1626,9 +1626,9 @@ function incomeOf(e,month){
   const manEgp=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
   const comm0=Math.round(collE*rate/100*100)/100, CA=commAdj(e,month), retC=Math.min(comm0,CA.ded), comm=r2(comm0-retC);
   const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
-  const PE=promoEarn(e,month), OT=otStats(e,month);
-  const net=r2(base+comm+PE.tot+OT.egp-attEgp-manEgp-lnEgp), rest=sal>0?r2(sal*(DC.full-DC.paid)/30):r2(dr*(DC.full-DC.paid));
-  return {comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,dr,net};
+  const PE=promoEarn(e,month), OT=otStats(e,month), NB=ncbList(e,month);
+  const net=r2(base+comm+PE.tot+OT.egp+NB.tot-attEgp-manEgp-lnEgp), rest=sal>0?r2(sal*(DC.full-DC.paid)/30):r2(dr*(DC.full-DC.paid));
+  return {comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,NB,nb:NB.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,dr,net};
 }
 function incomeCard(I,e,full){
   return `<div class="card"><b>💰 ${e===ME?'دخلي':'الدخل'} الشهر ده</b>
@@ -1637,6 +1637,7 @@ function incomeCard(I,e,full){
    ${I.retC>0.009?`<tr><td>↩️ خصم عمولة مرتجعات اتصرفت عمولتها (${(I.retRows||[]).map(x=>'#'+x.no).join('، ')||'مرحّل من شهور فاتت'})</td><td class="num" style="color:var(--r)">− ${money(I.retC)}</td></tr>`:''}${I.retOut>0.009?`<tr><td class="muted">باقي عمولة مرتجعات هيتخصم من عمولة الشهور الجاية</td><td class="num muted">${money(I.retOut)}</td></tr>`:''}
    ${I.OT.m||I.OT.pend?`<tr><td>⏱️ أوفر تايم (${fmtMin(I.OT.m)} في ${I.OT.n} يوم)${I.OT.pend?` <span class="muted">+ ${I.OT.pend} مستني الموافقة</span>`:''}</td><td class="num" style="color:var(--t)">+ ${money(I.ot)}</td></tr>`:''}
    ${I.promo>0.009?`<tr><td>حوافز ومكافآت العروض</td><td class="num" style="color:var(--t)">+ ${money(I.promo)}</td></tr>`:''}
+   ${I.NB&&(I.NB.n||I.NB.rate)?`<tr><td>🌟 مكافأة تكويد عملاء جداد (${I.NB.n} عميل${I.NB.rate?` · ${money(I.NB.rate)} للعميل`:''})${I.NB.n?`<br><span class="muted">${I.NB.rows.slice(0,6).map(x=>'<bdi>'+esc(x.c.name)+'</bdi>').join('، ')}${I.NB.n>6?` و${I.NB.n-6} كمان`:''}</span>`:''}</td><td class="num" style="color:var(--t)">+ ${money(I.NB.tot)}</td></tr>`:''}
    ${I.lostComm>0.009?`<tr><td class="muted">عمولة ضاعت بسبب تأخير التحصيل</td><td class="num muted">${money(I.lostComm)}</td></tr>`:''}
    <tr><td>خصم الغياب والتأخير (${r2(I.attDays-I.lvDed)} يوم · غياب ${I.abs} · تأخير ${I.late}${I.early?` · انصراف بدري ${I.early}`:''})</td><td class="num" style="color:var(--r)">− ${money(I.attEgp-I.lvEgp)}</td></tr>
    ${(I.lvRows||[]).map(x=>`<tr><td>🏖️ إجازة ${esc(x.d)} <span class="muted">(${esc(x.lab)})</span></td><td class="num" style="color:${x.ded>0?'var(--r)':'inherit'}">${x.ded>0?'− '+money(x.ded*I.dr)+' <span class="muted">نظير الإجازة</span>':'0'}</td></tr>`).join('')}
@@ -2603,7 +2604,7 @@ function fvNew(){ window._mRefresh=null; const t=today(), p=S.plans.get(ME+'_'+t
       found:{by:ME,ts:now,d:t,area,...(p?{pid:p.id}:{}),...(G?{g:G}:{})}};
     try{ const r=await addDoc(collection(db,'customers'),d); log('عميل جديد من الزيارة',name,area);
       pushTo(pushOffice(),{t:'🌟 عميل جديد من الزيارة',b:`${uname(ME)} سجّل "${name}" في منطقة ${area}`,g:'fv',u:'custs',k:'cust',i:r.id});
-      window._mRefresh=null; openM(`<div class="center" style="padding:10px"><div style="font-size:42px">🌟</div><b>برافو! "${esc(name)}" اتسجل عميل جديد باسمك.</b><p class="muted">المدير شايفه دلوقتي. سجّل نتيجة الزيارة عشان تتحسبلك.</p>
+      window._mRefresh=null; openM(`<div class="center" style="padding:10px"><div style="font-size:42px">🌟</div><b>برافو! "${esc(name)}" اتسجل عميل جديد باسمك.</b>${(v=>v?`<p style="color:var(--t);margin:6px 0"><b>🌟 +${money(v)} مكافأة عميل جديد اتضافت لدخلك</b></p>`:'')(tePhone(d)?ncbRate(ME,today()):0)}<p class="muted">المدير شايفه دلوقتي. سجّل نتيجة الزيارة عشان تتحسبلك.</p>
         <div class="row" style="justify-content:center"><button class="o" id="fv_v">📝 سجّل نتيجة الزيارة</button><button class="l" onclick="closeM()">تمام</button></div></div>`);
       $('#fv_v').onclick=()=>{ let n=0; const w=()=>{ if(S.custs.has(r.id)) return visitRec(r.id); if(++n<25) setTimeout(w,200); }; w(); };
     }catch(e){ busy=false; if($('#fv_save')) $('#fv_save').disabled=false; err(e); } };
@@ -2909,6 +2910,64 @@ function purPoHint(){ const bx=$('#pd_po'); if(!bx||!pdraft) return; const plan=
   bx.innerHTML=`<label style="display:flex;gap:8px;align-items:flex-start;background:#FFF8E6;border-radius:10px;padding:8px;margin:8px 0 0;color:var(--n);font-size:14px"><input type="checkbox" id="pd_poa" ${on?'checked':''} style="width:auto;margin-top:5px"><span>📦 الأصناف دي كانت مستنية في أمر شراء مفتوح من نفس المورد (${plan.map(x=>'PO-'+x.p.no).join('، ')}): ${plan.flatMap(x=>x.got.map(g=>`<bdi>${esc(S.items.get(g.itemId)?.name||'')}</bdi> ×${g.q}`)).join('، ')}. اخصمها من اللي تحت التوريد في الأمر.</span></label>`;
   $('#pd_poa').onchange=e=>{ pdraft.poAuto=e.target.checked; }; }
 
+/* ================= v159: bonus for coding a new customer (Hossam, Dec 23 12:38 AM) =================
+   The manager sets an amount per employee, from a start day: pay/{e}.ncb = {v, h:[{d,v}]}. Every customer the employee registers himself
+   from that day counts once in his monthly income (paid with the salary). Never listed: imports, website and supplier customers.
+   Listed but not paid: no valid phone, a phone an older customer already has, a customer flagged as wrong number or not in the field. */
+const NCB_HOLD=['wrong','nofield'];
+function ncbH(e){ const n=(S.pay.get(e)||{}).ncb; return n&&Array.isArray(n.h)?n.h.filter(x=>x&&x.d).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0):[]; }
+function ncbRate(e,day){ let v=0; for(const x of ncbH(e)) if(x.d<=day) v=+x.v||0; return v; }
+const ncbNow=e=>ncbRate(e,today());
+let ncbIx=null, ncbIxT=0, ncbIxN=-1;
+/* phone -> the first customer that had it */
+function ncbIndex(force){ if(!force&&ncbIx&&ncbIxN===S.custs.size&&Date.now()-ncbIxT<5000) return ncbIx; const m=new Map();
+  for(const c of S.custs.values()){ const p=tePhone(c); if(!p) continue; const k=m.get(p), ts=+c.createdAt||0; if(!k||ts<k.ts||(ts===k.ts&&String(c.id)<String(k.id))) m.set(p,{id:c.id,ts}); }
+  ncbIx=m; ncbIxT=Date.now(); ncbIxN=S.custs.size; return m; }
+const ncbHand=c=>!c.imported&&c.src!=='web'&&c.src!=='sup'&&!c.supId;
+function ncbWhy(c,idx){ if(c.hold&&NCB_HOLD.includes(c.hold.k)) return HOLDK[c.hold.k]; const p=tePhone(c); if(!p) return 'من غير رقم تليفون صح';
+  const k=(idx||ncbIndex()).get(p); if(k&&k.id!==c.id) return 'رقمه متسجل لعميل قبله'; return ''; }
+function ncbList(e,month){ const rows=[], skip=[], has=ncbH(e).length>0, idx=ncbIndex(); let tot=0, all=0;
+  for(const c of S.custs.values()){ if(c.createdBy!==e||!c.createdAt||!ncbHand(c)) continue; const d=dayKey(c.createdAt); if(!d.startsWith(month)) continue; all++;
+    const why=ncbWhy(c,idx), v=ncbRate(e,d);
+    if(why){ if(has) skip.push({c,d,why}); continue; }
+    if(!(v>0)){ if(has) skip.push({c,d,why:'قبل ما المكافأة تبدأ'}); continue; }
+    rows.push({c,d,v}); tot+=v; }
+  rows.sort((a,b)=>(+a.c.createdAt||0)-(+b.c.createdAt||0)); skip.sort((a,b)=>(+a.c.createdAt||0)-(+b.c.createdAt||0));
+  const t=today(), end=mEnd(month); return {rows,skip,n:rows.length,all,tot:r2(tot),rate:ncbRate(e,end<t?end:t)}; }
+/* the employee's own page */
+function ncbMeCard(){ const m=today().slice(0,7), N=ncbList(ME,m), r=ncbNow(ME); if(!r&&!N.n) return '';
+  return `<div class="card" id="ncbMe" style="background:#FFFBEA"><b>🌟 مكافأة تكويد العملاء الجداد</b>
+   <p style="margin:4px 0">${r?`كل عميل جديد تسجّله بنفسك برقم صح ومش متسجل قبل كده = <b class="num">${money(r)}</b>.`:'المكافأة واقفة دلوقتي.'} الشهر ده اتحسبلك <b>${N.n}</b> عميل = <b class="num" style="color:var(--t)">${money(N.tot)}</b>، وبتنزل مع مرتبك.</p>
+   ${N.n||N.skip.length?`<details><summary class="muted" style="cursor:pointer">العملاء (${N.n+N.skip.length})</summary><table>${N.rows.map(x=>`<tr><td><bdi>${esc(x.c.name)}</bdi></td><td class="muted">${dTxt(x.d)}</td><td class="num" style="color:var(--t)">+ ${money(x.v)}</td></tr>`).join('')}${N.skip.map(x=>`<tr><td><bdi>${esc(x.c.name)}</bdi></td><td class="muted">${dTxt(x.d)}</td><td class="muted">مااتحسبش: ${esc(x.why)}</td></tr>`).join('')}</table></details>`:''}</div>`; }
+/* a word right after a new customer is saved */
+function ncbToast(id){ const c=S.custs.get(id); if(!c||c.createdBy!==ME||!ncbHand(c)) return; const v=ncbRate(ME,dayKey(c.createdAt||Date.now())); if(!(v>0)) return;
+  const why=ncbWhy(c,ncbIndex(true)); toast(why?`🌟 العميل ده مش هيتحسبلك في مكافأة العملاء الجداد: ${why}`:`🌟 اتحسبلك ${money(v)} مكافأة عميل جديد`,6000); }
+/* manager: one employee (inside the employee form) */
+function ncbField(e){ const v=e?ncbNow(e):0, h=e?ncbH(e):[], t=today(), m1=t.slice(0,8)+'01';
+  return `<div class="card" style="margin:8px 0;padding:10px;background:#FFFBEA"><b>🌟 مكافأة تكويد عميل جديد</b>
+   <div class="row"><div class="grow"><label>القيمة لكل عميل (ج.م)</label><input id="u_ncb" type="number" min="0" step="any" value="${v||''}" placeholder="0 = مفيش مكافأة"></div><div class="grow"><label>تبدأ من</label><input id="u_ncbf" type="date" value="${t}" min="${m1}"></div></div>
+   <p class="muted" style="margin:4px 0 0">بتتحسب على كل عميل جديد يسجّله بنفسه من التاريخ ده، برقم تليفون صح ومش متسجل قبل كده. بتدخل في دخله الشهري وتظهر في صفحته وفي تقرير الأداء.${h.length?`<br>اللي اتحدد قبل كده: ${h.map(x=>`${dTxt(x.d)}: ${money(+x.v||0)}`).join(' · ')}`:''}</p></div>`; }
+function ncbDayOk(f){ const m1=today().slice(0,8)+'01'; if(!/^\d{4}-\d{2}-\d{2}$/.test(f||'')){ toast('اختار من إمتى تبدأ المكافأة'); return false; } if(f<m1){ toast('المكافأة تبدأ من أول الشهر ده أو بعده، عشان الشهور اللي فاتت ماتتغيرش',6000); return false; } return true; }
+const ncbOk=()=>!$('#u_ncb')||ncbDayOk($('#u_ncbf')?.value||'');
+/* from day f the value is v: entries on or after f give way */
+function ncbNext(e,v,f){ const h=[...ncbH(e).filter(x=>x.d<f),{d:f,v}], t=today(); let cur=0; for(const x of h) if(x.d<=t) cur=+x.v||0; return {v:cur,h}; }
+const ncbSame=(e,v,f)=>ncbRate(e,f)===v&&!ncbH(e).some(x=>x.d>f&&(+x.v||0)!==v);
+async function ncbSave(e){ const el=$('#u_ncb'); if(!el) return; const v=Math.max(0,+el.value||0), f=$('#u_ncbf')?.value||today(); if(ncbSame(e,v,f)) return;
+  await setDoc(doc(db,'pay',e),{ncb:ncbNext(e,v,f)},{merge:true}); log('مكافأة تكويد عميل جديد',uname(e)||e,money(v)+' من '+f); }
+/* manager: everybody at once (HR > employees) */
+function ncbAllForm(){ const us=hrUsers(), t=today();
+  openM(`<div class="row"><b class="grow">🌟 مكافأة تكويد العملاء الجداد</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">اكتب قيمة المكافأة لكل عميل جديد قصاد كل موظف. 0 أو فاضي = مفيش مكافأة. الموظف بياخدها على كل عميل يسجّله بنفسه برقم تليفون صح ومش متسجل قبل كده، وبتنزل مع مرتبه.</p>
+   <label>التغيير يبدأ من</label><input id="nb_f" type="date" value="${t}" min="${t.slice(0,8)}01" style="width:auto">
+   <div style="overflow:auto"><table><tr><th>الموظف</th><th>دلوقتي</th><th>القيمة الجديدة (ج.م)</th></tr>${us.map(u=>{ const v=ncbNow(u.id); return `<tr><td><b>${esc(u.name)}</b><br><span class="muted">${ROLES[roleKey(u)]||''}</span></td><td class="num">${v?money(v):'—'}</td><td><input type="number" min="0" step="any" data-nbv="${esc(u.id)}" value="${v||''}" style="max-width:130px"></td></tr>`; }).join('')}</table></div>
+   <button class="o" id="nb_go" style="width:100%;margin-top:8px">💾 حفظ</button>`);
+  window._mRefresh=null;
+  $('#nb_go').onclick=async()=>{ const f=$('#nb_f').value; if(!ncbDayOk(f)) return; const ch=[...document.querySelectorAll('[data-nbv]')].map(i=>({e:i.dataset.nbv,v:Math.max(0,+i.value||0)})).filter(x=>!ncbSame(x.e,x.v,f));
+    if(!ch.length){ closeM(); return toast('مفيش تغيير'); } const b=$('#nb_go'); b.disabled=true;
+    try{ const bt=writeBatch(db); for(const x of ch) bt.set(doc(db,'pay',x.e),{ncb:ncbNext(x.e,x.v,f)},{merge:true}); await bt.commit(); for(const x of ch) log('مكافأة تكويد عميل جديد',uname(x.e)||x.e,money(x.v)+' من '+f); closeM(); toast(`✅ اتحفظت مكافأة ${ch.length} موظف`); }catch(x){ b.disabled=false; err(x); } }; }
+/* manager: performance report card */
+function ncbPerfCard(us,m,card,td){ const R=us.map(u=>({u,N:ncbList(u.id,m),h:ncbH(u.id).length})).filter(x=>x.N.all||x.h);
+  return card('🌟 تكويد العملاء الجداد',['الاسم','عملاء جداد سجّلهم','اتحسبتله مكافأة','مااتحسبوش','قيمة العميل','إجمالي المكافأة'],R.map(({u,N})=>td([`<b>${esc(u.name)}</b>`,N.all,N.n,N.skip.length?`${N.skip.length} <span class="muted">(${[...new Set(N.skip.map(s=>s.why))].map(esc).join('، ')})</span>`:0,N.rate?money(N.rate):'—',`<b>${money(N.tot)}</b>`])),'المكافأة على العميل اللي الموظف سجّله بنفسه برقم صح ومش متسجل قبل كده، من يوم ما المدير حدد قيمتها، وبتنزل مع المرتب. العملاء المستوردين وعملاء الموقع والموردين مش محسوبين.'); }
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -3184,7 +3243,7 @@ function vMe(){
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
   ${servCard()}${eosMeCard()}${lvCard()}${cdyCard()}${annCard()}
   ${coverCard()}
-  ${tgtBox(ME,t.slice(0,7),'تارجتي')}
+  ${tgtBox(ME,t.slice(0,7),'تارجتي')}${ncbMeCard()}
   ${isA()?'':promoCoach(ME)}
   ${coachCard(ME)}
   ${isA()?'':expReqCard()}
@@ -3346,9 +3405,9 @@ const hmm=min=>{ if(min==null||isNaN(min)) return '—'; const m=Math.round(min)
 const inMon=(ts,m)=>!!ts&&dayKey(ts).startsWith(m);
 const lineQty=o=>(o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0);
 const hrUsers=()=>[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo+I.ot), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
+function hrRows(m){ return hrUsers().map(u=>{ const I=incomeOf(u.id,m); const earn=r2(I.base+I.comm+I.promo+I.nb+I.ot), ded=r2(I.attEgp+I.manEgp+I.lnEgp);
   const LI=lvInfo(u.id), tot=LI?r2(LI.avail+(LI.ok?LI.ex:0)):0, taken=LI?LI.taken:0;
-  return {e:u.id,name:u.name,role:roleKey(u),sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,ot:I.ot,otM:I.OT.m,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,left:I.DC.left,netF:I.netF,earnF:r2(earn+I.rest),lvTot:tot,lvTaken:taken,lvBal:LI?LI.bal:null,lvOk:LI?LI.ok:true,lvOkD:LI?LI.okD:''}; }); }
+  return {e:u.id,name:u.name,role:roleKey(u),sal:I.sal,dr:I.dr,dAtt:I.DC.att,dOff:I.DC.off+I.DC.hol,dAbs:I.abs,dPaid:I.paidDays,base:I.base,comm:I.comm,promo:I.promo,nb:I.nb,nbN:I.NB.n,ot:I.ot,otM:I.OT.m,att:I.attEgp,man:I.manEgp,ln:I.lnEgp,earn,ded,net:I.net,left:I.DC.left,netF:I.netF,earnF:r2(earn+I.rest),lvTot:tot,lvTaken:taken,lvBal:LI?LI.bal:null,lvOk:LI?LI.ok:true,lvOkD:LI?LI.okD:''}; }); }
 const hrSum=(rows,k)=>r2(rows.reduce((a,r)=>a+(+r[k]||0),0));
 function hrPayRows(m){ const snap=S.cfg['payroll_'+m]; return {snap,rows:snap?.rows||hrRows(m)}; }
 function vHR(){
@@ -3357,23 +3416,23 @@ function vHR(){
   let body='';
   if(hrTab==='emp'){ const rows=hrRows(m), by={}; rows.forEach(r=>by[r.role]=(by[r.role]||0)+1);
     const kp=(v,l,c)=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:20px;color:${c||'inherit'}">${v}</b><div class="muted">${l}</div></div>`;
-    body=probCard()+`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(hrSum(rows,'promo')),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
-     <p class="muted">${Object.entries(by).map(([r,n])=>`${ROLES[r]||r}: ${n}`).join(' · ')}</p>
+    body=probCard()+`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(r2(hrSum(rows,'promo')+hrSum(rows,'nb'))),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
+     <div class="row noprint" style="margin:4px 0"><p class="muted grow" style="margin:0">${Object.entries(by).map(([r,n])=>`${ROLES[r]||r}: ${n}`).join(' · ')}</p><button class="l s" id="ncbAll">🌟 مكافأة تكويد العملاء الجداد</button></div>
      <div class="card" style="overflow:auto"><table><tr><th>الاسم</th><th>الوظيفة</th><th>تاريخ التعيين</th><th>المرتب</th><th>رصيد الإجازات</th><th>خصم غياب وتأخير</th><th>خصومات يدوية</th><th>سلف</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>الصافي</th></tr>
-     ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${hrTag(r.e)}</td><td>${ROLES[r.role]||''}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvBal==null?'<span class="muted">—</span>':!r.lvOk?`<span class="muted">يتفتح ${dTxt(r.lvOkD)}</span>`:`${Math.max(0,r.lvBal)} من ${r.lvTot}`}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo?money(r.promo):'—'}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
+     ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${hrTag(r.e)}</td><td>${ROLES[r.role]||''}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvBal==null?'<span class="muted">—</span>':!r.lvOk?`<span class="muted">يتفتح ${dTxt(r.lvOkD)}</span>`:`${Math.max(0,r.lvBal)} من ${r.lvTot}`}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo||r.nb?money(r2((+r.promo||0)+(+r.nb||0))):'—'}${r.nb?`<br><span class="muted">🌟 ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
      <p class="muted">دوس على أي موظف يفتح بياناته وملفه. الأرقام محسوبة للشهر المختار.</p></div>`+eosList();
   } else if(hrTab==='pay'){ const {snap,rows}=hrPayRows(m), part=rows.some(r=>r.left>0), noSal=rows.filter(r=>!r.dr&&r.role!=='admin'), old=!snap&&m<addMonth(today().slice(0,7),-1);
     body=`${old?'<div class="warn noprint">سجل الحضور للشهر ده مش متحمّل في التطبيق، فالأرقام دي مش صحيحة وماينفعش تتعتمد.</div>':''}${noSal.length?`<div class="warn noprint">مفيش مرتب متسجل لـ: ${noSal.map(r=>esc(r.name)).join('، ')}. سجّل المرتب من ⚙️ الإعدادات عشان يتحسبوا.</div>`:''}<p class="muted noprint">🕒 محسوب من سجل الحضور والانصراف${part&&!snap?' لحد النهارده':''}. دوس على أي موظف تشوف حساب كل يوم.</p><div class="noprint row" style="margin-bottom:8px">${snap?`<span class="pill" style="background:#E6F6F3">✅ معتمد ${fmtD(snap.ts)} · ${esc(uname(snap.by))}</span><button class="l s" id="hrRe">🔄 اعمل الكشف من جديد</button>`:'<span class="muted grow">الكشف ده لسه محسوب على الأرقام الحالية. اعتمده عشان يتثبّت.</span><button class="o s" id="hrAp">✅ اعتمد وثبّت كشف الشهر</button>'}</div>
      <div class="card" id="hrPrt"><div style="text-align:center;margin-bottom:8px"><b style="font-size:18px">${esc(CO.name)}</b><br><b>كشف مرتبات شهر ${esc(m)}</b><br><span class="muted">${snap?'معتمد':'غير معتمد'} · اتطبع ${fmtD(Date.now())}</span></div>
      <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>قيمة اليوم</th><th>أيام حضور</th><th>إجازة أسبوعية/رسمية</th><th>غياب</th><th>أيام مدفوعة</th><th>أجر الحضور</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th>${part?'<th>لو حضروا باقي الشهر</th>':''}<th>التوقيع</th></tr>
-     ${rows.map((r,i)=>`<tr data-pd="${esc(r.e)}" style="cursor:pointer"><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r.promo)}</td><td class="num">${money(r.ot||0)}${r.otM?`<br><span class="muted">${fmtMin(r.otM)}</span>`:''}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td>${part?`<td class="num muted">${money(r.netF??r.net)}</td>`:''}<td style="min-width:90px"></td></tr>`).join('')}
-     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(hrSum(rows,'promo'))}</td><td class="num">${money(hrSum(rows,'ot'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td>${part?`<td class="num">${money(hrSum(rows,'netF'))}</td>`:''}<td></td></tr></table></div>
+     ${rows.map((r,i)=>`<tr data-pd="${esc(r.e)}" style="cursor:pointer"><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r2((+r.promo||0)+(+r.nb||0)))}${r.nb?`<br><span class="muted">منها ${money(r.nb)} مكافأة ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${money(r.ot||0)}${r.otM?`<br><span class="muted">${fmtMin(r.otM)}</span>`:''}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td>${part?`<td class="num muted">${money(r.netF??r.net)}</td>`:''}<td style="min-width:90px"></td></tr>`).join('')}
+     <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(r2(hrSum(rows,'promo')+hrSum(rows,'nb')))}</td><td class="num">${money(hrSum(rows,'ot'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td>${part?`<td class="num">${money(hrSum(rows,'netF'))}</td>`:''}<td></td></tr></table></div>
      <div class="row" style="margin-top:30px"><span class="grow">إعداد: ____________</span><span class="grow">مراجعة: ____________</span><span class="grow">اعتماد المدير: ____________</span></div></div>`;
   } else body=`<div id="hrPerf"><p class="muted">⏳ بيتحسب الأداء...</p></div>`;
   $('#main').innerHTML=head+body;
   document.querySelectorAll('[data-huf]').forEach(r=>r.onclick=()=>{ userForm(r.dataset.huf); const f=$('#u_file'); if(f){ f.open=true; f.scrollIntoView({block:'start'}); } });
   document.querySelectorAll('[data-hrt]').forEach(b=>b.onclick=()=>{hrTab=b.dataset.hrt;vHR()}); probBind(); document.querySelectorAll('[data-eov]').forEach(b=>b.onclick=()=>eosView(b.dataset.eov));
-  $('#hrm').onchange=e=>{ hrMon=e.target.value||hrMon; vHR(); };
+  $('#hrm').onchange=e=>{ hrMon=e.target.value||hrMon; vHR(); }; if($('#ncbAll')) $('#ncbAll').onclick=ncbAllForm;
   const save=async()=>{ try{ const rows=hrRows(m); await setDoc(doc(db,'settings','payroll_'+m),{rows,by:ME,ts:Date.now(),month:m}); log('اعتماد كشف مرتبات',m); toast('✅ اتثبّت كشف '+m); }catch(e){err(e)} };
   if($('#hrAp')) $('#hrAp').onclick=()=>ask(); if($('#hrRe')) $('#hrRe').onclick=()=>ask();
   function ask(){ if(m<addMonth(today().slice(0,7),-1)) return toast('سجل الحضور للشهر ده مش متحمّل، فماينفعش يتعتمد من جديد',5000); const R=hrRows(m); if(!R.some(r=>r.left>0)) return save();
@@ -3424,6 +3483,7 @@ async function hrPerfFill(m){
   el.innerHTML=`<h3 style="margin:6px 4px">📈 أداء شهر ${esc(m)}</h3>
    ${card('🕘 الحضور والانصراف (كل الموظفين)',['الاسم','أيام حضور','متوسط الحضور','متوسط الانصراف','متوسط ساعات اليوم','أيام تأخير','غياب بدون إذن','نسي الانصراف'],attR,'الحضور محفوظ للشهر الحالي والشهر اللي قبله بس.')}
    ${card('🧑‍💼 البياعين والمناديب',['الاسم','زيارات (اتزار من المخطط)','باع في الزيارات','زيارات فاتت','فواتير','المبيعات','التحصيل','تحصيل في ميعاده','عملاء بطّلوا يشتروا','مديونية متأخرة عند عملائه'],selR,'الزيارات من خطة المندوب المعتمدة. "عملاء بطّلوا" و"المديونية المتأخرة" حالتهم دلوقتي مش مرتبطة بالشهر.')}
+   ${ncbPerfCard(us,m,card,td)}
    ${card('📦 المخازن والتوصيل',['الاسم','عمليات استلام بضاعة','كميات مستلمة','فواتير جهّزها','كميات جهّزها','فواتير خرّجها','كميات خرّجها','فواتير سلّمها','كميات سلّمها'],wr)}
    ${card('🧾 الإدارة والمتابعة',['الاسم','فواتير تابعها','عدد الخطوات اللي نفّذها','قيمة الفواتير'],off,'الفاتورة بتتحسب متابَعة لو الموظف نفّذ فيها أي خطوة في الشهر.')}
    ${card('✅ المهام (الكل)',['الاسم','اتكلّف بيها','اتعتمدت','خلصها متأخر','متوسط وقت التنفيذ','مستنية مراجعة','لسه مفتوحة','متأخرة دلوقتي'],tk,'التأخير = الموظف سجّل الخلاص بعد آخر ميعاد. متوسط الوقت من تكليف المهمة لحد تسجيل الموظف الخلاص (للمهام غير المتكررة). المهام الشخصية مش محسوبة.')}`;
@@ -3735,7 +3795,7 @@ function vTeam(){
      <p class="muted">التأخير والخصم محسوبين من "⚙️ قواعد الخصم". أجر اليوم = المرتب الشهري ÷ 30، والمرتب وميعاد الحضور لكل واحد بيتكتبوا في الإعدادات.</p></div>`;
   } else if(teamTab==='pay'){
     body=`<div class="card"><div class="row"><b class="grow">💰 دخل الموظفين</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="t s" id="dedNew">➖ توقيع خصم</button><button class="o s" id="lnNew">💸 صرف سلفة</button><button class="l s noprint" onclick="print()">🖨️</button></div>
-     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>أوفر تايم</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b>${servLine(u.id)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.ot?money(I.ot):'—'}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num">${I.lnEgp?'-'+money(I.lnEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
+     <table><tr><th>الاسم</th><th>المرتب</th><th>العمولة</th><th>أوفر تايم</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>الصافي</th></tr>${us.map(u=>{const I=incomeOf(u.id,teamMonth); return `<tr data-inc="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b>${servLine(u.id)}${!I.sal?'<br><span class="muted" style="color:var(--r)">مفيش مرتب متسجل</span>':''}${I.nb?`<br><span class="muted">🌟 ${I.NB.n} عميل جديد · ${money(I.nb)}</span>`:''}</td><td class="num">${money(I.sal)}</td><td class="num">${money(I.comm)}</td><td class="num">${I.ot?money(I.ot):'—'}</td><td class="num">${I.attEgp?'-'+money(I.attEgp):'—'}<br><span class="muted">${I.attDays} يوم</span></td><td class="num">${I.manEgp?'-'+money(I.manEgp):'—'}</td><td class="num">${I.lnEgp?'-'+money(I.lnEgp):'—'}</td><td class="num"><b>${money(I.net)}</b></td></tr>`;}).join('')}</table>
      <p class="muted">المرتب الشهري بيتكتب من ⚙️ الإعدادات ← المستخدمين، وأجر اليوم بيتحسب لوحده: المرتب ÷ 30. دوس على أي اسم تشوف التفاصيل.</p></div>
      <div class="card"><b>💸 السلف${(()=>{const n=[...S.loans.values()].filter(l=>l.st==='pending').length;return n?` (${n} طلب مستني)`:'';})()}</b>${loanTable([...S.loans.values()].sort((a,b)=>(a.st==='pending'?0:1)-(b.st==='pending'?0:1)||b.ts-a.ts).slice(0,60),true)}</div>
      <div class="card"><b>الخصومات اللي اتوقعت في ${teamMonth}</b>${(()=>{const l=[...S.deducts.values()].filter(d=>d.month===teamMonth).sort((a,b)=>b.ts-a.ts); return l.length?`<table><tr><th>الموظف</th><th>الخصم</th><th>السبب</th><th>وقّعه</th><th></th></tr>${l.map(d=>`<tr><td>${esc(uname(d.u))}</td><td>${d.kind==='days'?d.v+' يوم ('+money(d.v*dayRateOf(d.u))+')':money(d.v)}</td><td class="muted">${esc(d.why||'')}</td><td class="muted">${esc(uname(d.by))} · ${fmtD(d.ts)}</td><td><button class="l s" data-ddel="${d.id}">إلغاء</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش خصومات.</p>';})()}</div>`;
@@ -4841,6 +4901,7 @@ function userForm(id){
    <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>${id&&id!==ME?`<button class="l s" id="u_mail" style="margin-top:6px">✉️ ${u.movingTo?'كمّل تغيير الإيميل':'تغيير الإيميل'}</button>`:''}
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
+   ${ncbField(id||'')}
    <div class="row"><div class="grow"><label>🎯 تارجت المبيعات الشهري (ج.م)</label><input id="u_ts" type="number" min="0" value="${u.tSales||''}"></div><div class="grow"><label>🎯 تارجت التحصيل الشهري (ج.م)</label><input id="u_tc" type="number" min="0" value="${u.tColl||''}"></div></div>
    <div class="row"><div class="grow"><label>ميعاد حضوره (لو مختلف عن العام)</label><input type="time" id="u_start" value="${esc(u.start||'')}"></div><div class="grow"><label>ميعاد انصرافه (لو مختلف عن العام)</label><input type="time" id="u_end" value="${esc(u.end||'')}"></div></div>
    <details class="card" style="margin:8px 0;padding:10px" ${spDays(u)?'open':''}><summary style="cursor:pointer"><b>📅 مواعيد خاصة لأيام معينة</b></summary>
@@ -4862,10 +4923,11 @@ function userForm(id){
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
   $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
     if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
+    if(!ncbOk()) return;
     const days={}; for(let k=0;k<7;k++) days[k]={s:$(`[data-ds="${k}"]`).value||'',e:$(`[data-de="${k}"]`).value||''};
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); await ncbSave(e); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ================= v139: leave entitlement, probation, custody, end of service, commission on returns ================= */
@@ -4984,6 +5046,7 @@ function eosCalc(e){ const E=eosOf(e)||{}, t=today(), last=E.last||t, m=last.sli
   const lvD=L?Math.max(0,r2((L.ok?L.acc+L.ex:0)-L.taken)):0, sum=a=>r2(a.reduce((s,x)=>s+(+x.a||0),0)), plus=[], minus=[];
   plus.push({k:'sal',n:`أجر شهر ${m} لحد يوم ${dTxt(last)} (${I.paidDays} يوم × ${money(dr)})`,a:I.base});
   if(I.ot>0.009) plus.push({k:'ot',n:'أوفر تايم معتمد',a:I.ot});
+  if(I.nb>0.009) plus.push({k:'nb',n:`مكافأة تكويد عملاء جداد (${I.NB.n} عميل)`,a:I.nb});
   if(CD.due>0.009) plus.push({k:'comm',n:'عمولات وحوافز مستحقة لحد النهارده ('+CD.ms.map(x=>x.m).join('، ')+')',a:CD.due});
   plus.push({k:'lv',n:L&&!L.ok?`أجر رصيد الإجازات (لسه ماكملش ${L.wait} شهور، فمفيش رصيد)`:`أجر رصيد الإجازات (${lvD} يوم × ${money(dr)})`,a:r2(lvD*dr)});
   if(T.bal<-0.009) plus.push({k:'cashp',n:'مصروفات دفعها من جيبه (خزنته بالسالب)',a:r2(-T.bal)});
@@ -6348,7 +6411,7 @@ function commReport(e,month){ const r=commRow(e,month), PE=r.I.PE;
     ${commRetHtml(r.I,pdf)}
     ${PE.rows.length?`<p style="margin:8px 0 2px"><b>حوافز العروض</b></p><table${pdf?' style="width:100%;border-collapse:collapse"':''}><tr><th${td}>العرض</th><th${td}>اتسلّم</th><th${td}>المبيعات</th><th${td}>الحافز</th></tr>${PE.rows.map(x=>`<tr><td${td}>${esc(x.p.name||promoScopeTxt(x.p))}</td><td${td}>${x.q}</td><td${td} class="num">${money(x.amt)}</td><td${td} class="num">${money(x.inc)}</td></tr>`).join('')}</table>`:''}
     ${PE.bonus?`<p>مكافآت تارجت: <b>${money(PE.bonus)}</b></p>`:''}`; };
-  const kp=[['المبيعات',money(r.sales)],['المرتجعات',money(r.ret)],['المحصّل',money(r.I.coll)],['العمولة ('+r.I.rate+'%)',money(r.I.comm)],['حوافز العروض',money(r.I.promo)],['المستحق',money(r.tot)],['الفواتير',r.n],['العملاء',r.cu],['عملاء جداد',r.newC],['زيارات مخططة',r.visits]];
+  const kp=[['المبيعات',money(r.sales)],['المرتجعات',money(r.ret)],['المحصّل',money(r.I.coll)],['العمولة ('+r.I.rate+'%)',money(r.I.comm)],['حوافز العروض',money(r.I.promo)],['المستحق',money(r.tot)],['الفواتير',r.n],['العملاء',r.cu],['عملاء جداد',r.newC],['🌟 عملاء سجّلهم',r.I.NB.all],['مكافأة تكويد العملاء',money(r.I.nb)],['زيارات مخططة',r.visits]];
   openM(`<div class="row"><b class="grow" style="font-size:18px">تقرير ${esc(uname(e))} · ${month}</b><button class="l s" id="crPdf">📄 PDF</button><button class="l s" onclick="closeM()">✕</button></div>
    <div class="kpis" style="margin-top:8px">${kp.map(([k,v])=>`<div class="kpi"><span>${k}</span><b class="num">${v}</b></div>`).join('')}</div>
    ${r.I.lostComm>0.009?`<div class="warn">عمولة ضاعت بسبب تأخير التحصيل: ${money(r.I.lostComm)}</div>`:''}${body(false)}
