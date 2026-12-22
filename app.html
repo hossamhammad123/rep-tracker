@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="153">
+<meta name="build" content="154">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=153;
+const BUILD=154;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1126,7 +1126,8 @@ function resMap(){ const m={}; for(const o of S.orders.values()) if(openRes(o)) 
 const avOf=(i,except)=>(+i?.qty||0)-resOf(i?.id,except);
 function stockHTML(i,rm){ const q=+i.qty||0, r=rm?(rm[i.id]||0):resOf(i.id), a=q-r; return `<span class="${a<=0?'qty0':''}">${a<0?'ناقص '+(-a):'متاح '+a}</span>${r?` <span class="muted">· محجوز ${r} · في المخزن ${q}</span>`:''}`; }
 function autoName(d){ const cs=(d.cars||[]).filter(c=>c.make||c.model); const yr=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:'';
-  const car=cs.map((c,k)=>[k&&cs[k-1].make===c.make?'':c.make,c.model,yr(c)].filter(Boolean).join(' ')).join(' / '); return [d.cat,d.brand,car].filter(Boolean).join(' ').trim(); }
+  const car=cs.map((c,k)=>{ const a=carArName(c.make,c.model); return [k&&cs[k-1].make===c.make?'':a.mk,a.md,yr(c)].filter(Boolean).join(' '); }).join(' / ');
+  const base=[String(d.cat||'').trim(),car].filter(Boolean).join(' ').trim(), br=String(d.brand||'').trim(); return br?(base?base+' - '+br:br):base; }
 let iq='', icat='', ibrand='', ilow=false;
 function vItems(){
   const all=[...S.items.values()].filter(i=>i.active!==false);
@@ -1135,7 +1136,7 @@ function vItems(){
    <div class="row" style="margin-top:6px"><select id="icat" style="width:auto"><option value="">كل الأنواع</option>${cats.map(c=>`<option ${c===icat?'selected':''}>${esc(c)}</option>`).join('')}</select>
    <select id="ibr" style="width:auto"><option value="">كل الماركات</option>${brands.map(c=>`<option ${c===ibrand?'selected':''}>${esc(c)}</option>`).join('')}</select>
    <label style="margin:0"><input type="checkbox" id="ilow" ${ilow?'checked':''} style="width:auto"> محتاج طلب (تحت حد الطلب)</label><span class="grow"></span>
-   ${isA()?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
+   ${isA()?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button><button class="l s" id="iren">🔤 حدّث الأسماء</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
    <p class="muted" id="icount"></p><div id="il"></div>`;
   const list=()=>{ const q=iq.trim().toLowerCase(), tk=q?q.split(/\s+/):[];
     return all.filter(i=>(!icat||i.cat===icat)&&(!ibrand||i.brand===ibrand)&&(!ilow||lowOf(i))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
@@ -1151,7 +1152,7 @@ function vItems(){
       try{ const w=writeBatch(db); w.delete(doc(db,'items',id)); w.delete(doc(db,'itemCosts',id)); w.delete(doc(db,'itemPhotos',id)); await w.commit(); log('مسح صنف',S.items.get(id)?.name||id); toast('اتمسح الصنف'); }catch(x){ err(x); } }); };
   $('#iq2').oninput=e=>{iq=e.target.value;draw()}; $('#icat').onchange=e=>{icat=e.target.value;draw()}; $('#ibr').onchange=e=>{ibrand=e.target.value;draw()}; $('#ilow').onchange=e=>{ilow=e.target.checked;draw()};
   $('#iscan').onclick=()=>scanBarcode(code=>{ const hit=all.find(i=>i.barcode===code); if(hit) itemForm(hit.id); else { iq=code; $('#iq2').value=code; draw(); toast('مفيش صنف بالباركود ده'+(isA()?'، ممكن تضيفه':'')); } });
-  if($('#inew')) $('#inew').onclick=()=>itemForm(null); if($('#iimp')) $('#iimp').onclick=itemImport;
+  if($('#inew')) $('#inew').onclick=()=>itemForm(null); if($('#iimp')) $('#iimp').onclick=itemImport; if($('#iren')) $('#iren').onclick=itemRename;
   $('#iprint').onclick=()=>printStock(list());
   draw();
 }
@@ -1207,8 +1208,8 @@ async function itemForm(id,opt){ opt=opt||{};
       ${edit?'<div class="row"><input id="f_oem" class="grow" placeholder="اكتب رقم OEM ودوس إضافة"><button class="l s" id="addoem">+ إضافة</button></div>':''}
     </div>
     <div class="card"><b>2. العربيات المتوافقة</b>
-      ${F.cars.length?`<table><tr><th>الماركة</th><th>الموديل</th><th>من سنة</th><th>لسنة</th><th></th></tr>${F.cars.map((x,k)=>`<tr><td>${(()=>{const L=carList(); const has=L.some(m=>m.mk===x.make); return `<select data-car="${k}" data-f="make" ${dis}><option value="">—</option>${L.map(m=>`<option value="${esc(m.mk)}" ${m.mk===x.make?'selected':''}>${esc(m.mk)} · ${esc(m.ar)}</option>`).join('')}${x.make&&!has?`<option selected value="${esc(x.make)}">${esc(x.make)}</option>`:''}${isA()?'<option value="__new">➕ ماركة جديدة</option>':''}</select>`;})()}</td>
-       <td>${(()=>{const m=carList().find(y=>y.mk===x.make); const ms=m?.models||[]; const has=ms.some(y=>y.n===x.model); return `<select data-car="${k}" data-f="model" ${dis}><option value="">—</option>${ms.map(y=>`<option value="${esc(y.n)}" ${y.n===x.model?'selected':''}>${esc(y.n)}${y.ar&&y.ar!==y.n?' · '+esc(y.ar):''}</option>`).join('')}${x.model&&!has?`<option selected value="${esc(x.model)}">${esc(x.model)}</option>`:''}${isA()&&x.make?'<option value="__new">➕ موديل جديد</option>':''}</select>`;})()}</td><td><input data-car="${k}" data-f="from" type="number" value="${esc(x.from||'')}" ${dis} style="width:64px;padding:9px 4px"></td><td><input data-car="${k}" data-f="to" type="number" value="${esc(x.to||'')}" ${dis} style="width:64px;padding:9px 4px"></td><td>${edit?`<button class="l s" data-xc="${k}">✕</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش عربيات.</p>'}
+      ${F.cars.length?`<table><tr><th>الماركة</th><th>الموديل</th><th>من سنة</th><th>لسنة</th><th></th></tr>${F.cars.map((x,k)=>`<tr><td>${x._nmake?carNewCell(k,'make'):(()=>{const L=carList(); const has=L.some(m=>m.mk===x.make); return `<select data-car="${k}" data-f="make" ${dis}><option value="">—</option>${L.map(m=>`<option value="${esc(m.mk)}" ${m.mk===x.make?'selected':''}>${esc(m.mk)} · ${esc(m.ar)}</option>`).join('')}${x.make&&!has?`<option selected value="${esc(x.make)}">${esc(x.make)}</option>`:''}${isA()?'<option value="__new">➕ ماركة جديدة</option>':''}</select>`;})()}</td>
+       <td>${x._nmodel?carNewCell(k,'model'):(()=>{const m=carList().find(y=>y.mk===x.make); const ms=m?.models||[]; const has=ms.some(y=>y.n===x.model); return `<select data-car="${k}" data-f="model" ${dis}><option value="">—</option>${ms.map(y=>`<option value="${esc(y.n)}" ${y.n===x.model?'selected':''}>${esc(y.n)}${y.ar&&y.ar!==y.n?' · '+esc(y.ar):''}</option>`).join('')}${x.model&&!has?`<option selected value="${esc(x.model)}">${esc(x.model)}</option>`:''}${isA()&&x.make?'<option value="__new">➕ موديل جديد</option>':''}</select>`;})()}</td><td><input data-car="${k}" data-f="from" type="number" value="${esc(x.from||'')}" ${dis} style="width:64px;padding:9px 4px"></td><td><input data-car="${k}" data-f="to" type="number" value="${esc(x.to||'')}" ${dis} style="width:64px;padding:9px 4px"></td><td>${edit?`<button class="l s" data-xc="${k}">✕</button>`:''}</td></tr>`).join('')}</table>`:'<p class="muted">لسه مفيش عربيات.</p>'}
       ${edit?'<button class="l s" id="addcar">+ عربية</button>':''}
     </div>
     <div class="card"><b>3. الأسعار</b>
@@ -1243,8 +1244,11 @@ async function itemForm(id,opt){ opt=opt||{};
     window._mRefresh=null;
     ['f_cat','f_brand'].forEach(k=>$('#'+k)&&($('#'+k).oninput=upName));
     document.querySelectorAll('input[data-car]').forEach(e=>e.oninput=upName);
+    document.querySelectorAll('[data-cnok]').forEach(b=>b.onclick=async()=>{ const k=+b.dataset.cnok, f=b.dataset.f, n=(document.querySelector(`[data-cnn="${k}"][data-f="${f}"]`)?.value||'').trim(), ar=(document.querySelector(`[data-cna="${k}"][data-f="${f}"]`)?.value||'').trim(); if(!n) return toast('اكتب الاسم'); grab(); b.disabled=true; const r=await carNameSave(f==='model'?F.cars[k].make:'',n,ar); b.disabled=false; if(!r) return; F.cars[k][f]=r; if(f==='make') F.cars[k].model=''; delete F.cars[k]['_n'+f]; draw(); upName(); });
+    document.querySelectorAll('[data-cnx]').forEach(b=>b.onclick=()=>{ grab(); delete F.cars[+b.dataset.cnx]['_n'+b.dataset.f]; draw(); });
+    document.querySelectorAll('[data-cnn],[data-cna]').forEach(i=>i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const k=i.dataset.cnn??i.dataset.cna; document.querySelector(`[data-cnok="${k}"][data-f="${i.dataset.f}"]`)?.click(); } });
     document.querySelectorAll('select[data-car]').forEach(e=>e.onchange=async()=>{ const k=+e.dataset.car, f=e.dataset.f;
-      if(e.value==='__new'){ const n=await addCarName(f==='model'?F.cars[k].make:''); grab(); if(n){ F.cars[k][f]=n; if(f==='make') F.cars[k].model=''; } else F.cars[k][f]=''; draw(); upName(); return; }
+      if(e.value==='__new'){ grab(); F.cars[k][f]=''; if(f==='make') F.cars[k].model=''; F.cars[k]['_n'+f]=1; draw(); setTimeout(()=>{ const i=document.querySelector(`[data-cnn="${k}"][data-f="${f}"]`); if(i) i.focus(); },50); return; }
       grab(); if(f==='make') F.cars[k].model=''; draw(); upName(); });
     if($('#f_auto')) $('#f_auto').onchange=()=>{grab(); $('#f_name').readOnly=F.autoName; upName();};
     ['f_cost','f_priceW','f_priceR'].forEach(k=>$('#'+k)&&($('#'+k).oninput=mg)); mg();
@@ -1265,7 +1269,7 @@ async function itemForm(id,opt){ opt=opt||{};
     if($('#idel')) $('#idel').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد؟ دوس تاني';return;} updateDoc(doc(db,'items',id),{active:false}).then(()=>{closeM();toast('اتخفى')}).catch(err); };
   }
   async function save(){
-    grab();
+    grab(); if(F.cars.some(x=>x._nmake||x._nmodel)) return toast('دوس ✓ جنب اسم الماركة أو الموديل الجديد الأول',4000);
     try{
       if(qtyOnly){ await updateDoc(doc(db,'items',id),{qty:+F.qty||0,shelf:(F.shelf||'').trim(),qtyBy:ME,qtyAt:Date.now()}); closeM(); return toast('اتحفظ'); }
       if(F.autoName) F.name=autoName(F);
@@ -2466,6 +2470,38 @@ function retDuTxt(s,x){ if(!x.du||x.du==='un') return 'اتخصم من المب�
 function retDuSel(s,du,tot){ const R=duRows(s).filter(r=>r.left>0), U=r2(supBal(s)-duLeft(s)), r=R.find(y=>y.id===du);
   return `<label>📆 يتخصم من</label><select id="rt_du"><option value="un" ${du==='un'?'selected':''}>المبالغ غير المجدولة${U>0.009?' (فيه '+money(U)+')':''}</option>${R.map(y=>`<option value="${esc(y.id)}" ${y.id===du?'selected':''}>دفعة ${esc(y.d)} · ${esc(duLbl(y))} · باقي ${money(y.left)}</option>`).join('')}</select>
    ${r&&tot>r.left+0.009?`<div class="muted" style="font-size:12px">الدفعة دي باقي فيها ${money(r.left)} بس، والزيادة ${money(r2(tot-r.left))} هتتخصم من غير المجدول.</div>`:''}${du==='un'&&tot>0&&R.length&&U<tot-0.009?`<div class="muted" style="font-size:12px">غير المجدول ${money(Math.max(0,U))} بس. لو خصمت منه، المجدول هيبقى أكبر من الرصيد.</div>`:''}`; }
+
+/* ---------------- v154: type new make/model names inline, Arabic car names in the item name, " - " before the brand ---------------- */
+async function carNameSave(mk,n,ar){ if(!isA()){ toast('المدير بس يضيف ماركات وموديلات'); return null; }
+  n=String(n||'').trim().slice(0,40); ar=String(ar||'').trim().slice(0,40); if(!n) return null; if(!ar&&/[\u0600-\u06FF]/.test(n)) ar=n;
+  const list=JSON.parse(JSON.stringify(carList()));
+  if(mk){ const m=list.find(x=>x.mk===mk); if(!m){ toast('الماركة مش موجودة'); return null; } m.models=m.models||[];
+    const ex=m.models.find(y=>y.n.toLowerCase()===n.toLowerCase()||(ar&&y.ar===ar)); if(ex){ toast('الموديل ده موجود قبل كده، واخترتهولك'); return ex.n; } m.models.push(ar?{n,ar}:{n}); }
+  else{ const ex=list.find(x=>x.mk.toLowerCase()===n.toLowerCase()||(ar&&x.ar===ar)); if(ex){ toast('الماركة دي موجودة قبل كده، واخترتهالك'); return ex.mk; } list.push({mk:n,ar,models:[]}); }
+  try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME},{merge:true}); S.cfg.cars={...(S.cfg.cars||{}),list}; log(mk?'إضافة موديل عربية':'إضافة ماركة عربية',mk?mk+' '+n:n,ar); return n; }catch(e){ err(e); return null; } }
+/* cars page: same thing in a small window */
+function addCarName(mk){ if(!isA()){ toast('المدير بس يضيف ماركات وموديلات'); return Promise.resolve(null); } window._mRefresh=null;
+  return new Promise(res=>{ openM(`<div class="row"><b class="grow">${mk?'➕ موديل جديد لـ '+esc(carList().find(x=>x.mk===mk)?.ar||mk):'➕ ماركة جديدة'}</b><button class="l s" id="cn2_x">✕</button></div>
+   <label>${mk?'اسم الموديل':'اسم الماركة'} (زي ما بيتكتب في الكود، مثلا ${mk?'Tucson':'Hyundai'})</label><input id="cn2_n" placeholder="${mk?'Tucson':'Hyundai'}">
+   <label>الاسم بالعربي (بيتكتب في اسم الصنف)</label><input id="cn2_a" placeholder="${mk?'توسان':'هيونداي'}">
+   <div class="row" style="margin-top:10px"><button class="o" id="cn2_ok">💾 حفظ</button></div>`);
+   let done=false; const fin=v=>{ if(done) return; done=true; closeM(); res(v); };
+   $('#cn2_x').onclick=()=>fin(null); setTimeout(()=>$('#cn2_n')?.focus(),50);
+   $('#cn2_ok').onclick=async()=>{ const n=$('#cn2_n').value.trim(); if(!n) return toast('اكتب الاسم'); $('#cn2_ok').disabled=true; const r=await carNameSave(mk,n,$('#cn2_a').value); if(r) fin(r); else $('#cn2_ok').disabled=false; }; }); }
+const carNewCell=(k,f)=>`<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;min-width:150px"><input data-cnn="${k}" data-f="${f}" placeholder="${f==='make'?'اسم الماركة':'اسم الموديل'}" style="width:110px;padding:8px 6px"><input data-cna="${k}" data-f="${f}" placeholder="بالعربي" style="width:90px;padding:8px 6px"><button type="button" class="t s" data-cnok="${k}" data-f="${f}">✓</button><button type="button" class="l s" data-cnx="${k}" data-f="${f}">✕</button></div>`;
+/* Arabic make/model for item names; the model's site name loses trailing years and a repeated make */
+function carArName(mk,md){ const M=carList().find(x=>x.mk===mk), m=md&&M?(M.models||[]).find(y=>y.n===md):null, mkA=String(M?.ar||mk||'').trim();
+  let mdA=String(m?.ar||'').replace(/\s*(?:19|20)\d{2}\s*(?:[-–]\s*(?:(?:19|20)\d{2})?|\+)?\s*$/,'').trim(); if(mkA&&mdA.startsWith(mkA+' ')) mdA=mdA.slice(mkA.length).trim();
+  return {mk:mkA,md:md?(mdA||md):''}; }
+/* rename existing items that use the automatic name (admin, items page) */
+function itemRename(){ window._mRefresh=null; const L=[...S.items.values()].filter(i=>i.active!==false&&i.autoName!==false).map(i=>({i,n:autoName({...i,cars:i.cars||[]})})).filter(x=>x.n&&x.n!==x.i.name);
+  openM(`<div class="row"><b class="grow">🔤 تحديث أسماء الأصناف بالشكل الجديد</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">الشكل الجديد: النوع + العربية بالعربي + السنين، وبعدين " - " وماركة الصنف. بيتغير بس الأصناف اللي اسمها تلقائي. الأصناف اللي كتبت اسمها بإيدك مش هتتلمس.</p>
+   ${L.length?`<p><b>${L.length} صنف هيتغير اسمه.</b> أمثلة:</p><table><tr><th>الاسم الحالي</th><th>الاسم الجديد</th></tr>${L.slice(0,15).map(x=>`<tr><td class="muted">${esc(x.i.name)}</td><td>${esc(x.n)}</td></tr>`).join('')}</table>
+   <div class="row" style="margin-top:10px"><button class="o" id="irn_go">✅ غيّر ${L.length} اسم</button></div><div id="irn_p" class="muted"></div>`:'<p class="muted">كل الأصناف أسماءها بالشكل الجديد خلاص.</p>'}`);
+  if($('#irn_go')) $('#irn_go').onclick=async()=>{ $('#irn_go').disabled=true; let n=0;
+    try{ for(let k=0;k<L.length;k+=400){ const b=writeBatch(db); for(const x of L.slice(k,k+400)) b.update(doc(db,'items',x.i.id),{name:x.n,updatedAt:Date.now(),updatedBy:ME}); await b.commit(); n+=Math.min(400,L.length-k); $('#irn_p').textContent='اتغير '+n+' من '+L.length; }
+      log('تحديث أسماء الأصناف','',n+' صنف'); closeM(); toast('✅ اتغير اسم '+n+' صنف',5000); }catch(e){ err(e); $('#irn_go').disabled=false; } }; }
 
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
@@ -3763,12 +3799,6 @@ const CARS0=[['Hyundai','هيونداي','Verna:فيرنا,Accent:أكسنت,Ela
  ['BMW','بي إم دبليو','316:316,520:520']].map(([mk,ar,ms])=>({mk,ar,models:ms.split(',').map(x=>{const [n,a]=x.split(':');return {n,ar:a};})}));
 const carList=()=>S.cfg.cars?.list||CARS0;
 const carAr=(mk,md)=>{ const m=carList().find(x=>x.mk===mk); return [m?.ar||'', m?.models.find(y=>y.n===md)?.ar||''].join(' '); };
-async function addCarName(mk){ if(!isA()) return toast('المدير بس يضيف ماركات وموديلات');
-  const n=(prompt(mk?`اسم الموديل الجديد لـ ${mk} (بالإنجليزي زي ما بيتكتب في اسم الصنف):`:'اسم الماركة الجديدة (بالإنجليزي):')||'').trim(); if(!n) return null;
-  const ar=(prompt('الاسم بالعربي (عشان البحث):')||'').trim(); const list=JSON.parse(JSON.stringify(carList()));
-  if(mk){ const m=list.find(x=>x.mk===mk); if(!m) return null; if(!m.models.some(y=>y.n.toLowerCase()===n.toLowerCase())) m.models.push({n,ar}); }
-  else if(!list.some(x=>x.mk.toLowerCase()===n.toLowerCase())) list.push({mk:n,ar,models:[]});
-  try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME}); S.cfg.cars={list}; return n; }catch(e){ err(e); return null; } }
 
 /* ===== v141: car models for the website (photo, show or hide, same name, the products inside) ===== */
 const carKey=(mk,n)=>[mk,n].map(x=>String(x).replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-')).join('__');
