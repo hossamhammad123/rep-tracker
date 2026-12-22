@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="136">
+<meta name="build" content="137">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -106,7 +106,8 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 #chHost .chside{overflow:auto}
 @media(max-width:900px){#chFab{bottom:76px}#chPanel{bottom:144px;inset-inline-end:10px;height:min(540px,calc(100dvh - 210px))}}
 @media print{#chFab,#chPanel{display:none!important}}
-@media print{header,nav,#side,#bbar,#scrim,#pushBar,.noprint{display:none!important}#page{margin:0!important}main{padding:0}}
+.ponly{display:none}
+@media print{header,nav,#side,#bbar,#scrim,#pushBar,.noprint{display:none!important}#page{margin:0!important}main{padding:0}.ponly{display:block!important}}
 /* invoice A5 */
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#14213D;font-size:11px;direction:rtl}
 .inv h1{margin:0;font-size:20px}.inv .hd{display:flex;justify-content:space-between;border-bottom:3px solid #F28C28;padding-bottom:6px;margin-bottom:6px}
@@ -179,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=136;
+const BUILD=137;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2037,14 +2038,14 @@ let trTab='acc', trF='', trT='', trAcc='', trH='30', trSal=true;
 const trAccs=()=>{ const a=S.cfg.treasury?.accs; return a&&a.length?a:TRD; };
 const trMoves=()=>S.cfg.treasury?.moves||[];
 function trEvents(){ const A=trAccs(), idOf=t=>A.find(x=>x.type===t)?.id, ev=[], mAcc={cash:idOf('cash'),transfer:idOf('bank'),wallet:idOf('wallet'),cheque:idOf('bank')};
-  const push=(acc,ts,a,t,by)=>{ if(acc&&a) ev.push({acc,ts,d:dayKey(ts),a,t,by}); };
+  const push=(acc,ts,a,t,by,k,c)=>{ if(acc&&a) ev.push({acc,ts,d:dayKey(ts),a,t,by,k:k||'mv',...(c?{c}:{})}); };
   for(const o of S.orders.values()) for(const p of o.pays||[]){ if(p.chq?.st==='bounced') continue; const a=+p.a||0, who=`تحصيل فاتورة #${o.no} من ${o.customerName||''}`;
-    if(p.m==='cash'){ if(p.rcv) push(mAcc.cash,p.rcv.ts||p.ts,a,who,p.by); }
-    else if(p.m==='cheque'){ if(p.chq?.st==='cleared') push(mAcc.cheque,p.chq.stAt||p.ts,a,who+' (شيك اتصرف)',p.by); }
-    else push(mAcc[p.m],p.ts,a,who,p.by); }
-  for(const x of S.cexp?.values()||[]) if(x.st!=='pending'&&x.st!=='rejected') push(mAcc[x.m||'cash'],x.date?new Date(x.date+'T12:00:00').getTime():x.ts,-(+x.a||0),`مصروف: ${x.cat||''} ${x.payee||''}`,x.by);
-  for(const sp of S.sups.values()) for(const p of sp.pays||[]) push(mAcc[p.m||'cash'],p.ts,-(+p.a||0),`دفعة مورد ${sp.name}`,p.by);
-  for(const x of S.rcash.values()){ if(x.type==='adv') push(mAcc.cash,x.ts,-(+x.a||0),`عهدة لـ ${uname(x.u)}`,x.by); else if(x.type==='hand') push(mAcc.cash,x.ts,+(+x.a||0),`استلام نقدية من ${uname(x.u)}`,x.by); else if(x.type==='dep'&&x.st==='approved'&&x.acc) push(x.acc,x.decidedAt||x.ts,+(+x.a||0),`إيداع من خزنة ${uname(x.u)}`,x.u); }
+    if(p.m==='cash'){ if(p.rcv) push(mAcc.cash,p.rcv.ts||p.ts,a,who,p.by,'col'); }
+    else if(p.m==='cheque'){ if(p.chq?.st==='cleared') push(mAcc.cheque,p.chq.stAt||p.ts,a,who+' (شيك اتصرف)',p.by,'col'); }
+    else push(mAcc[p.m],p.ts,a,who,p.by,'col'); }
+  for(const x of S.cexp?.values()||[]) if(x.st!=='pending'&&x.st!=='rejected') push(mAcc[x.m||'cash'],x.date?new Date(x.date+'T12:00:00').getTime():x.ts,-(+x.a||0),`مصروف: ${x.cat||''} ${x.payee||''}`,x.by,'exp',x.cat||'أخرى');
+  for(const sp of S.sups.values()) for(const p of sp.pays||[]) push(mAcc[p.m||'cash'],p.ts,-(+p.a||0),`دفعة مورد ${sp.name}`,p.by,'sup');
+  for(const x of S.rcash.values()){ if(x.type==='adv') push(mAcc.cash,x.ts,-(+x.a||0),`عهدة لـ ${uname(x.u)}`,x.by,'adv'); else if(x.type==='hand') push(mAcc.cash,x.ts,+(+x.a||0),`استلام نقدية من ${uname(x.u)}`,x.by,'hand'); else if(x.type==='dep'&&x.st==='approved'&&x.acc) push(x.acc,x.decidedAt||x.ts,+(+x.a||0),`إيداع من خزنة ${uname(x.u)}`,x.u,'dep'); }
   for(const m of trMoves()){ const nm=(id)=>id==='ext'?'برا الشركة':(A.find(a=>a.id===id)?.name||id); const t=`${m.from==='ext'?'إيداع':m.to==='ext'?'سحب':'تحويل'}: ${nm(m.from)} ← ${nm(m.to)}${m.note?' · '+m.note:''}`;
     if(m.from!=='ext') push(m.from,m.ts,-(+m.a||0),t,m.by); if(m.to!=='ext') push(m.to,m.ts,+(+m.a||0),t,m.by); }
   return ev.sort((a,b)=>a.ts-b.ts); }
@@ -2075,13 +2076,30 @@ function trAccView(){ const A=trAccs(), B=trBalances(), liquid=r2(A.reduce((s,a)
    <div class="card" style="text-align:center"><span class="muted">إجمالي السيولة عند الشركة (كاش + بنك + محفظة)</span><br><b class="num" style="font-size:24px">${money(liquid)}</b><br><span class="muted">+ كاش مع المناديب ${money(rcT)} = ${money(r2(liquid+rcT))}${chT?` · شيكات تحت التحصيل ${money(chT)} (مش محسوبة)`:''}</span></div>
    ${RC.length?`<div class="card"><b>كاش مع المناديب</b><table><tr><th>الاسم</th><th>الرصيد (عهدة + تحصيل نقدي − مصروف − مسلّم)</th></tr>${RC.map(x=>`<tr><td>${esc(x.u.name)}</td><td class="num">${money(x.bal)}</td></tr>`).join('')}</table></div>`:''}
    <p class="muted">الأرصدة بتتحسب لوحدها: التحصيل النقدي بعد ما المدير يستلمه بيدخل الكاش، التحويل البنكي على البنك، والمحفظة على المحفظة، والشيك لما يتصرف على البنك. المصروفات ودفعات الموردين بتخصم حسب طريقة الدفع. وحركات التحويل والإيداع والسحب بتتسجل من الزرار فوق. لو الرصيد مش مظبوط اكتب الرصيد الافتتاحي الصح من الإعدادات.</p>`; }
-function trLedger(){ const t=today(); if(!trF){ trF=t.slice(0,8)+'01'; trT=t; } const A=trAccs(), ev=trEvents().filter(e=>{ const a=A.find(x=>x.id===e.acc); return a&&!(a.date&&e.d<a.date); });
-  const sel=trAcc||'', open=sel?(+A.find(a=>a.id===sel)?.open||0)+ev.filter(e=>e.acc===sel&&e.d<trF).reduce((s,e)=>s+e.a,0):0;
-  const rows=ev.filter(e=>(!sel||e.acc===sel)&&e.d>=trF&&e.d<=trT); let run=open;
-  return `<div class="card"><div class="row"><div class="grow"><label>من</label><input type="date" id="tl_f" value="${trF}"></div><div class="grow"><label>إلى</label><input type="date" id="tl_t" value="${trT}"></div><div class="grow"><label>الحساب</label><select id="tl_a"><option value="">كل الحسابات</option>${A.map(a=>`<option value="${esc(a.id)}" ${sel===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div></div></div>
-   <div class="card" style="overflow:auto">${sel?`<p class="muted">الرصيد في أول الفترة: <b>${money(open)}</b></p>`:''}<table><tr><th>التاريخ</th>${sel?'':'<th>الحساب</th>'}<th>البيان</th><th>سجّله</th><th>داخل</th><th>خارج</th>${sel?'<th>الرصيد</th>':''}</tr>
-   ${rows.map(e=>{ run+=e.a; return `<tr><td>${esc(e.d)}</td>${sel?'':`<td>${esc(A.find(a=>a.id===e.acc)?.name||'')}</td>`}<td>${esc(e.t)}</td><td>${esc(uname(e.by))}</td><td class="num" style="color:var(--t)">${e.a>0?money(e.a):''}</td><td class="num" style="color:var(--r)">${e.a<0?money(-e.a):''}</td>${sel?`<td class="num">${money(run)}</td>`:''}</tr>`; }).join('')||'<tr><td colspan="7" class="muted">مفيش حركات.</td></tr>'}</table>
-   <p class="muted">الإجمالي: داخل ${money(rows.filter(e=>e.a>0).reduce((s,e)=>s+e.a,0))} · خارج ${money(-rows.filter(e=>e.a<0).reduce((s,e)=>s+e.a,0))}</p></div>`; }
+/* v137: printable treasury statement for a day or a period: opening balance, closing balance, collections and expenses of the period, per account or all accounts together */
+const TRK={col:'تحصيلات من العملاء',exp:'مصروفات الشركة',sup:'دفعات موردين',adv:'عهد للموظفين',hand:'نقدية مستلمة من الموظفين',dep:'إيداعات من خزن الموظفين',mv:'إيداع وسحب وتحويل'};
+let trK='';
+function trLedger(){ const t=today(); if(!trF){ trF=t.slice(0,8)+'01'; trT=t; } if(trT<trF) trT=trF;
+  const A=trAccs(), ev=trEvents().filter(e=>{ const a=A.find(x=>x.id===e.acc); return a&&!(a.date&&e.d<a.date); }), sel=A.some(a=>a.id===trAcc)?trAcc:'', sum=(l,f)=>r2(l.reduce((s,e)=>s+f(e),0));
+  const AC=(sel?A.filter(a=>a.id===sel):A).map(a=>{ const E=ev.filter(e=>e.acc===a.id), P=E.filter(e=>e.d>=trF&&e.d<=trT), o=r2((+a.open||0)+sum(E.filter(e=>e.d<trF),e=>e.a)), i=sum(P.filter(e=>e.a>0),e=>e.a), x=sum(P.filter(e=>e.a<0),e=>-e.a); return {a,o,i,x,c:r2(o+i-x)}; });
+  const open=sum(AC,x=>x.o), tin=sum(AC,x=>x.i), tout=sum(AC,x=>x.x), close=r2(open+tin-tout);
+  const all=ev.filter(e=>(!sel||e.acc===sel)&&e.d>=trF&&e.d<=trT), rows=trK?all.filter(e=>e.k===trK):all, K={};
+  for(const e of all){ const g=K[e.k]=K[e.k]||{i:0,x:0,n:0,c:{}}; if(e.a>0) g.i+=e.a; else g.x-=e.a; g.n++; if(e.k==='exp'){ const c=e.c||'أخرى'; g.c[c]=(g.c[c]||0)-e.a; } }
+  const per=trF===trT?'يوم '+trF:'من '+trF+' إلى '+trT, accN=sel?A.find(a=>a.id===sel).name:'كل الحسابات', kp=(l,v,c,id)=>`<div class="kpi"><span>${l}</span><b class="num"${id?` id="${id}"`:''}${c?` style="color:${c}"`:''}>${money(v)}</b></div>`, m0=v=>v>0.009?money(v):'';
+  const bal=!trK, cols=5+(sel?0:1)+(bal?1:0); let run=open;
+  return `<div class="card noprint"><div class="row" style="flex-wrap:wrap"><div class="grow"><label>من</label><input type="date" id="tl_f" value="${trF}"></div><div class="grow"><label>إلى</label><input type="date" id="tl_t" value="${trT}"></div><div class="grow"><label>الحساب</label><select id="tl_a"><option value="">كل الحسابات</option>${A.map(a=>`<option value="${esc(a.id)}" ${sel===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div><div class="grow"><label>نوع الحركة</label><select id="tl_k"><option value="">كل الحركات</option>${Object.entries(TRK).map(([k,l])=>`<option value="${k}" ${trK===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${[['today','النهارده'],['yest','امبارح'],['month','الشهر ده'],['last','الشهر اللي فات']].map(([k,l])=>`<button class="l s" data-tlq="${k}">${l}</button>`).join('')}<span class="grow"></span><button class="o s" id="tl_p">🖨️ اطبع الكشف</button></div></div>
+   <div class="ponly" style="text-align:center;margin-bottom:10px"><div style="font-size:20px;font-weight:800">EGY FILTER</div><div style="font-size:17px;font-weight:700">كشف حركة الخزينة</div><div>${per} · ${esc(accN)}${trK?' · '+TRK[trK]:''}</div><div class="muted">تاريخ الطباعة ${t}</div></div>
+   <div class="kpis">${kp('رصيد أول المدة',open,'','tlOpen')}${kp('تحصيلات الفترة',K.col?.i||0,'var(--t)','tlCol')}${kp('مصروفات الفترة',K.exp?.x||0,'var(--r)','tlExp')}${kp('إجمالي الداخل',tin,'var(--t)','tlIn')}${kp('إجمالي الخارج',tout,'var(--r)','tlOut')}${kp('رصيد نهاية المدة',close,'','tlClose')}</div>
+   <div class="card" id="tlSum" style="overflow:auto"><b>ملخص ${per}</b><table><tr><th>البند</th><th>عدد</th><th>داخل</th><th>خارج</th></tr>${Object.keys(TRK).filter(k=>K[k]).map(k=>`<tr><td><b>${TRK[k]}</b></td><td class="num">${K[k].n}</td><td class="num" style="color:var(--t)">${m0(K[k].i)}</td><td class="num" style="color:var(--r)">${m0(K[k].x)}</td></tr>${k==='exp'?Object.entries(K[k].c).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td class="muted" style="padding-inline-start:22px">${esc(c)}</td><td></td><td></td><td class="num muted">${money(r2(v))}</td></tr>`).join(''):''}`).join('')||'<tr><td colspan="4" class="muted">مفيش حركات في الفترة دي.</td></tr>'}<tr><td><b>الإجمالي</b></td><td class="num"><b>${all.length}</b></td><td class="num"><b>${money(tin)}</b></td><td class="num"><b>${money(tout)}</b></td></tr></table></div>
+   ${!sel&&A.length>1?`<div class="card" id="tlAcc" style="overflow:auto"><b>أرصدة الحسابات</b><table><tr><th>الحساب</th><th>أول المدة</th><th>داخل</th><th>خارج</th><th>نهاية المدة</th></tr>${AC.map(x=>`<tr><td><b>${esc(x.a.name)}</b></td><td class="num">${money(x.o)}</td><td class="num">${m0(x.i)}</td><td class="num">${m0(x.x)}</td><td class="num"><b>${money(x.c)}</b></td></tr>`).join('')}<tr><td><b>الإجمالي</b></td><td class="num"><b>${money(open)}</b></td><td class="num"><b>${money(tin)}</b></td><td class="num"><b>${money(tout)}</b></td><td class="num"><b>${money(close)}</b></td></tr></table></div>`:''}
+   <div class="card" id="tlMov" style="overflow:auto"><b>الحركات${trK?' · '+TRK[trK]:''} (${rows.length})</b><table><tr><th>التاريخ</th>${sel?'':'<th>الحساب</th>'}<th>البيان</th><th>سجّله</th><th>داخل</th><th>خارج</th>${bal?'<th>الرصيد</th>':''}</tr>
+   ${bal?`<tr style="background:#F6F3E8"><td>${esc(trF)}</td><td colspan="${cols-2}"><b>رصيد أول المدة</b></td><td class="num"><b>${money(open)}</b></td></tr>`:''}
+   ${rows.map(e=>{ run=r2(run+e.a); return `<tr><td>${esc(e.d)}</td>${sel?'':`<td>${esc(A.find(a=>a.id===e.acc)?.name||'')}</td>`}<td>${esc(e.t)}</td><td>${esc(uname(e.by))}</td><td class="num" style="color:var(--t)">${e.a>0?money(e.a):''}</td><td class="num" style="color:var(--r)">${e.a<0?money(-e.a):''}</td>${bal?`<td class="num">${money(run)}</td>`:''}</tr>`; }).join('')||`<tr><td colspan="${cols}" class="muted">مفيش حركات.</td></tr>`}
+   ${bal?`<tr style="background:#F6F3E8"><td>${esc(trT)}</td><td colspan="${cols-4}"><b>رصيد نهاية المدة</b></td><td class="num"><b>${money(tin)}</b></td><td class="num"><b>${money(tout)}</b></td><td class="num"><b>${money(close)}</b></td></tr>`:`<tr style="background:#F6F3E8"><td colspan="${cols-2}"><b>الإجمالي</b></td><td class="num"><b>${money(sum(rows.filter(e=>e.a>0),e=>e.a))}</b></td><td class="num"><b>${money(sum(rows.filter(e=>e.a<0),e=>-e.a))}</b></td></tr>`}</table>
+   <p class="muted noprint">التحصيل الكاش بيدخل الكشف يوم ما الخزنة تستلمه من المندوب، والشيك يوم ما يتصرف.${trK?' الأرصدة فوق محسوبة على كل الحركات، مش النوع المختار بس.':''}</p></div>`; }
+function trLedBind(){ if(!$('#tl_f')) return; $('#tl_f').onchange=e=>{ trF=e.target.value||today(); vTre(); }; $('#tl_t').onchange=e=>{ trT=e.target.value||today(); if(trT<trF) trF=trT; vTre(); }; $('#tl_a').onchange=e=>{ trAcc=e.target.value; vTre(); }; $('#tl_k').onchange=e=>{ trK=e.target.value; vTre(); }; $('#tl_p').onclick=()=>print();
+  document.querySelectorAll('[data-tlq]').forEach(b=>b.onclick=()=>{ const t=today(), k=b.dataset.tlq; if(k==='today'){ trF=trT=t; } else if(k==='yest'){ trF=trT=addDays(t,-1); } else if(k==='month'){ trF=t.slice(0,8)+'01'; trT=t; } else { const d=new Date(+t.slice(0,4),+t.slice(5,7)-2,1), y=d.getFullYear(), m=d.getMonth()+1, p=y+'-'+String(m).padStart(2,'0'); trF=p+'-01'; trT=p+'-'+String(dim(y,m)).padStart(2,'0'); } vTre(); }); }
 function trCover(){ const t=today(), B=trBalances(), liquid=r2(trAccs().reduce((s,a)=>s+B[a.id],0));
   const ym=t.slice(0,7), eom=ym+'-'+String(dim(+ym.slice(0,4),+ym.slice(5))).padStart(2,'0'), end=trH==='eom'?eom:addDays(t,+trH);
   // obligations
@@ -2271,11 +2289,11 @@ function finAstForm(id){ const L=finAssets(), a=id?L.find(x=>x.id===id):null, v=
   if(a) $('#fa_x').onclick=()=>{ const x=$('#fa_x'); if(!x.dataset.sure){ x.dataset.sure=1; x.textContent='متأكد؟ دوس تاني'; return; } put(L.filter(y=>y.id!==a.id),'اتمسح','مسح أصل',a.n,money(a.v)); }; }
 setTimeout(finTick,50000); setInterval(finTick,30*60000);
 function vTre(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
-  const T=[['acc','🏦 الأرصدة'],['led','📒 الحركات'],['cov','🧮 مساعد التغطية']];
+  const T=[['acc','🏦 الأرصدة'],['led','📒 كشف الحركة'],['cov','🧮 مساعد التغطية']];
   $('#main').innerHTML=`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${T.map(([k,l])=>`<button class="${trTab===k?'t':'l'} s" data-trt="${k}">${l}</button>`).join('')}<span class="grow"></span><button class="l s" onclick="print()">🖨️ طباعة</button></div>${trTab==='acc'?trAccView():trTab==='led'?trLedger():trCover()}`;
   document.querySelectorAll('[data-trt]').forEach(b=>b.onclick=()=>{trTab=b.dataset.trt;vTre()});
   if($('#trMv')) $('#trMv').onclick=trMove; if($('#trSet')) $('#trSet').onclick=trSettings;
-  if($('#tl_f')){ $('#tl_f').onchange=e=>{trF=e.target.value;vTre()}; $('#tl_t').onchange=e=>{trT=e.target.value;vTre()}; $('#tl_a').onchange=e=>{trAcc=e.target.value;vTre()}; }
+  trLedBind();
   if($('#tc_h')){ $('#tc_h').onchange=e=>{trH=e.target.value;vTre()}; $('#tc_s').onchange=e=>{trSal=e.target.checked;vTre()}; } }
 
 let teamTab='att', teamDay=null, teamMonth=null;
