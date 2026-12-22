@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="152">
+<meta name="build" content="153">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=152;
+const BUILD=153;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2392,7 +2392,7 @@ function supReturn(id,opt={}){ const s0=S.sups.get(id); if(!s0) return toast('ا
     openM(`<div class="row"><b class="grow">↩️ مرتجع بضاعة لـ ${esc(s.name)}</b><button class="l s" id="rt_x">✕</button></div>
      <p class="muted">الكمية بتتخصم من المخزن. المبلغ يا إما يتخصم من حسابنا عند المورد، يا إما المورد يرجّعه فلوس.</p>
      <label>المرتجع من</label><select id="rt_p"><option value="">أصناف حرة (مش من فاتورة معينة)</option>${purs().slice(0,40).map(x=>`<option value="${esc(x.id)}" ${x.id===pid?'selected':''}>فاتورة شراء #${x.no} · ${fmtD(x.ts)} · ${money(x.total)}</option>`).join('')}</select>
-     ${p?'':`<input id="rt_q" placeholder="دوّر على الصنف باسم أو كود" style="margin-top:6px"><div class="res" id="rt_r"></div>${sug.length?`<div class="muted" style="font-size:12px;margin-top:4px">أصناف بنشتريها منه:</div><div>${sug.map(i=>`<span class="chip" data-rsg="${esc(i.id)}" style="margin:3px">${esc(i.name)}</span>`).join('')}</div>`:''}`}
+     ${p?'':`<div class="row" style="margin-top:6px"><input id="rt_q" class="grow" placeholder="دوّر على الصنف باسم أو كود"><button class="l s" id="rt_cat">📚 الكتالوج</button></div><div class="res" id="rt_r"></div>${sug.length?`<div class="muted" style="font-size:12px;margin-top:4px">أصناف بنشتريها منه:</div><div>${sug.map(i=>`<span class="chip" data-rsg="${esc(i.id)}" style="margin:3px">${esc(i.name)}</span>`).join('')}</div>`:''}`}
      ${lines.length?`<table style="margin-top:6px"><tr><th>الصنف</th><th>الكمية</th><th>التكلفة</th><th>الإجمالي</th>${p?'':'<th></th>'}</tr>${lines.map((l,i)=>{ const st=+S.items.get(l.itemId)?.qty||0;
        return `<tr><td>${esc(l.name)}<br><span class="muted" style="font-size:12px">في المخزن ${st}${p?' · يترجع لحد '+l.max:''}</span></td><td><input type="number" min="0" ${p?`max="${l.max}"`:''} data-rq="${i}" value="${l.qty}" style="width:66px"></td><td>${p?`<span class="num">${money(l.cost)}</span>`:`<input type="number" min="0" step="0.01" data-rc="${i}" value="${l.cost}" style="width:86px">`}</td><td class="num">${money(l.qty*l.cost)}</td>${p?'':`<td><button class="l s" data-rx="${i}">✕</button></td>`}</tr>`; }).join('')}</table>
        <p><b>إجمالي المرتجع: <span class="num">${money(tot)}</span></b> <span class="muted">(${act.length} صنف)</span></p>`:`<p class="muted">${p?'كل بنود الفاتورة دي اترجعت قبل كده.':'ضيف الأصناف الراجعة.'}</p>`}
@@ -2408,6 +2408,7 @@ function supReturn(id,opt={}){ const s0=S.sups.get(id); if(!s0) return toast('ا
     document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>{ grab(); lines.splice(+b.dataset.rx,1); draw(); });
     const addIt=i=>{ grab(); if(!lines.some(l=>l.itemId===i.id)) lines.push({itemId:i.id,name:i.name,qty:1,cost:supLastCost(id,i.id)}); draw(); };
     document.querySelectorAll('[data-rsg]').forEach(c=>c.onclick=()=>{ const i=S.items.get(c.dataset.rsg); if(i) addIt(i); });
+    if($('#rt_cat')) $('#rt_cat').onclick=()=>{ grab(); catalog({noNew:true,pl:'تكلفة',price:i=>supLastCost(id,i.id),count:iid=>lines.find(l=>l.itemId===iid)?.qty||0,add:iid=>{ const i=S.items.get(iid); if(!i) return; const ex=lines.find(l=>l.itemId===iid); if(ex) ex.qty++; else lines.push({itemId:iid,name:i.name,qty:1,cost:supLastCost(id,iid)}); },done:()=>draw()}); };
     if($('#rt_q')) $('#rt_q').oninput=e=>{ const r=searchItems(e.target.value,8); $('#rt_r').innerHTML=r.map((i,k)=>`<div data-ri="${k}">${esc(i.name)} <span class="muted">${esc(i.code||'')} · في المخزن ${+i.qty||0}</span></div>`).join(''); document.querySelectorAll('[data-ri]').forEach(d=>d.onclick=()=>addIt(r[+d.dataset.ri])); };
     $('#rt_s').onclick=async()=>{ grab(); const L=lines.filter(l=>l.qty>0); if(!L.length) return toast('اكتب كمية صنف واحد على الأقل');
       const p2=pid?S.purch.get(pid):null; if(pid&&!p2) return toast('فاتورة الشراء مش موجودة');
