@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="127">
+<meta name="build" content="128">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +179,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=127;
+const BUILD=128;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -352,11 +352,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['tele','new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[roleKey(P)]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -389,7 +389,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -2988,7 +2988,7 @@ async function mvPlan(o,n){ const ops=[], seen=new Set();
     if(Object.keys(data).includes(o)) return ops.push({t:'set',col,id,d:r}); const pt={}; for(const k in data) if(r[k]!==data[k]) pt[k]=r[k]; ops.push({t:'upd',col,id,d:pt}); };
   const Q=async(col,f,op='==')=>(await getDocs(query(collection(db,col),where(f,op,o)))).docs;
   const move=(col,d)=>{ const key=col+'/'+d.id; if(seen.has(key)) return; seen.add(key); const r=mvDeep(d.data(),o,n), id=d.id.replace(o,n); if(id===d.id){ const pt={}, dt=d.data(); for(const k in dt) if(r[k]!==dt[k]) pt[k]=r[k]; ops.push({t:'upd',col,id,d:pt}); } else ops.push({t:'mv',col,id,old:d.id,d:r}); };
-  for(const [c,f] of [['attendance','by'],['trail','by'],['leaves','by'],['plans','rep']]) (await Q(c,f)).forEach(d=>move(c,d));
+  for(const [c,f] of [['attendance','by'],['trail','by'],['tele','by'],['leaves','by'],['plans','rep']]) (await Q(c,f)).forEach(d=>move(c,d));
   for(const [c,f,op] of [['orders','members','array-contains'],['orders','rep'],['chats','members','array-contains'],['tasks','to','array-contains'],['rcash','u'],['deducts','u'],['loans','u'],['customers','rep'],['leaves','sub']]) (await Q(c,f,op)).forEach(d=>fix(c,d.id,d.data()));
   for(const [c,k] of [['orders','orders'],['customers','custs'],['purchases','purch'],['suppliers','sups'],['tasks','tasks'],['rcash','rcash'],['deducts','deducts'],['loans','loans'],['pos','pos'],['cexp','cexp'],['csch','csch'],['chats','chats']]) for(const [id,d] of (S[k]||new Map())) fix(c,id,d);
   for(const [id,d] of S.plans) if(d.rep!==o) fix('plans',id,d); for(const [id,d] of S.leaves) if(d.by!==o) fix('leaves',id,d);
@@ -3072,7 +3072,7 @@ function empDocDel(e,x,step){ const r=document.querySelector(`[data-edrow="${x.s
   const y=r.querySelector('[data-edyes]'); setTimeout(()=>{ y.disabled=false; },900); r.querySelector('[data-edno]').onclick=()=>empDocsDraw(e);
   y.onclick=async()=>{ if(step===1) return empDocDel(e,x,2); y.disabled=true; try{ const bt=writeBatch(db); bt.delete(doc(db,'empDocs',x.id)); for(let i=0;i<x.n;i++) bt.delete(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); await bt.commit(); log('مسح مستند موظف',uname(e),l+' · '+x.name); toast('الملف اتمسح'); }catch(z){ err(z); } empDocsDraw(e); }; }
 async function backupNow(full){
-  const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch'];
+  const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele'];
   if(full) cols.push('empDocs','itemPhotos','custPhotos','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
   for(const c of cols){ try{ const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
@@ -5154,6 +5154,161 @@ window.visitRec=visitRec;
 function dueOpen(cid){ let t=0; for(const o of S.orders.values()) if(o.customerId===cid&&liveInv(o)&&dueOf(o)>0.009&&(isDelivered(o)||o.status==='out')) t+=dueOf(o); return t; }
 const dueBar=cid=>{ const d=dueOpen(cid); return d>0.009?`<div class="warn" style="display:flex;align-items:center;gap:8px;margin:8px 0"><span class="grow">💰 العميل عليه مديونية <b class="num">${money(d)}</b></span><button class="o s" data-coll="${cid}">💵 تسجيل تحصيل</button></div>`:''; };
 const dueBind=cid=>document.querySelectorAll('[data-coll]').forEach(b=>b.onclick=()=>{ closeM(); collectForm(ME,()=>{closeM();},cid); });
+/* ================= v128: telesales desk =================
+   tele/{email}_{date}: {by,date,per,q:[{c,w}],calls:[{c,s,a,e,h,r,n}],cur:{c,s,a,e,h},st,stTs,hb,tot:{state:sec},ov:[{k,s,ts}]}
+   The agent's own app writes the state; admins may add numbers to q. The dialer is a tel: link until a phone provider is connected. */
+const TE0={per:50,brk:30,hold:5,gap:7,wrap:90,dial:'tel'};
+const teCfg=()=>({...TE0,...(S.cfg.tele||{})});
+const tePer=e=>+(teCfg().t||[]).find(x=>x.e===e)?.n||+teCfg().per||50;
+const TST={ready:['🟡','بين المكالمات'],dial:['📲','بيرن'],talk:['🟢','بيتكلم'],hold:['⏸️','هولد'],wrap:['📝','بيسجل النتيجة'],break:['☕','بريك'],off:['⚪','مش شغال'],away:['⚠️','الشاشة مقفولة']};
+const TRES={sold:'🛒 اشترى',quote:'📄 طلب عرض سعر',fu:'🔁 فولو أب',nosale:'🙅 مش عايز دلوقتي',noans:'📵 مردش',busy:'📞 مشغول',closed:'🚫 الخط مقفول',wrong:'❌ رقم غلط',nofield:'🚷 مش في المجال',issue:'⚠️ عنده مشكلة',dnc:'🔕 مش عايز مكالمات'};
+const TNOA=['noans','busy','closed'], TTALK=['sold','quote','fu','nosale','issue','nofield','wrong','dnc'];
+const TWHY={fu:'🔁 ميعاد فولو أب',late:'💵 عليه متأخر',lapsed:'⏰ حان وقت طلبه',drop:'🧩 بطّل أصناف',promo:'🔥 مناسب لعرض',old:'🛒 عميل بيشتري',new:'🎯 لسه ماشتراش',add:'➕ ضافه المدير'};
+const TMAKES={'ايطالي|إيطالي':['fiat','alfa','lancia','iveco','فيات'],'الماني|ألماني':['bmw','mercedes','volkswagen','vw','opel','audi','skoda','بي ام','مرسيدس','اوبل'],'كوري':['hyundai','kia','daewoo','ssangyong','هيونداي','كيا'],'ياباني':['toyota','nissan','mitsubishi','suzuki','mazda','honda','isuzu','subaru','تويوتا','نيسان'],'صيني':['chery','mg','geely','byd','jac','brilliance','haval','changan','jetour','شيري'],'فرنساوي|فرنسي':['renault','peugeot','citroen','رينو','بيجو'],'امريكي|أمريكي':['chevrolet','ford','jeep','dodge','chrysler','شيفروليه']};
+let teTab='work', teCd=null, teCdN=0, teF={}, teUn=null, teDay='', teAllUn=null, teMon='', teWho='';
+const teLead=()=>isA()||(P?.role==='sales'&&!P.sub)||P?.sub==='sup';
+const teSec=s=>{ s=Math.max(0,Math.floor(s||0)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0'); };
+const teMine=()=>S.tele&&S.tele.date===today()?S.tele:null;
+function teInit(){ if(!can('admin','sales')) return; if(teDay===today()) return; teDay=today(); if(teUn) teUn(); S.tele=null; teUn=onSnapshot(doc(db,'tele',ME+'_'+teDay),s=>{ if(s.metadata?.hasPendingWrites) return; S.tele=s.exists()?s.data():null; if(route==='tele') refresh('tele'); },()=>{}); }
+/* seconds in the present state; a closed screen (no heartbeat for 5 min) is not counted as work */
+function teSplit(T,now=Date.now()){ const hb=T.hb||T.stTs, gone=T.st!=='off'&&T.st!=='break'&&now-hb>300e3, end=gone?Math.max(T.stTs,hb+60e3):now; return {on:Math.max(0,(end-T.stTs)/1000),away:gone?(now-end)/1000:0}; }
+function teTot(T){ const t={...(T.tot||{})}; if(T.st!=='off'){ const x=teSplit(T); t[T.st]=(t[T.st]||0)+x.on; t.away=(t.away||0)+x.away; } return t; }
+async function teSet(st,extra={}){ const T=teMine(); if(!T) return; const now=Date.now(), x=teSplit(T,now), tot={...(T.tot||{})}, up={...extra};
+  if(T.st!=='off'){ tot[T.st]=Math.round((tot[T.st]||0)+x.on); if(x.away) tot.away=Math.round((tot.away||0)+x.away); }
+  if(T.st==='hold'){ if(T.cur) up.cur={...(up.cur||T.cur),h:Math.round((T.cur.h||0)+x.on)}; if(x.on>teCfg().hold*60) up.ov=[...(T.ov||[]),{k:'hold',s:Math.round(x.on),ts:now}]; }
+  Object.assign(up,{tot,st,stTs:now,hb:now}); Object.assign(T,up); teStopCd(); teBar(); if(route==='tele') vTele(1);
+  try{ await updateDoc(doc(db,'tele',ME+'_'+T.date),up); }catch(e){ err(e); } }
+const teStopCd=()=>{ clearInterval(teCd); teCd=null; };
+const tePhone=c=>{ const p=normPhone(c?.phone); return /^20\d{8,10}$/.test(p)?p:''; };
+function teBuild(e,n,taken){ const t=today(), G=+teCfg().gap||0, now=Date.now(), out=[], seen=new Set(taken||[]), rec=addDays(t,-G);
+  for(const p of S.plans.values()) if(p.date===t&&p.rep!==e) (p.list||[]).forEach(x=>seen.add(x.cid));
+  const ok=c=>c&&!c.hold&&!c.tdnc&&tePhone(c)&&!seen.has(c.id), add=(c,w)=>{ if(out.length<n&&ok(c)){ seen.add(c.id); out.push({c:c.id,w}); } };
+  const all=[...S.custs.values()], fresh=c=>!G||!(c.vlog||[]).some(v=>(v.d||'')>rec);
+  all.filter(c=>c.tfu&&c.tfu.d<=t&&(!c.tfu.by||c.tfu.by===e)).sort((a,b)=>(a.tfu.d+(a.tfu.h||'')).localeCompare(b.tfu.d+(b.tfu.h||''))).forEach(c=>add(c,'fu'));
+  const wait=c=>c.tfu&&c.tfu.d>t;
+  for(const f of followUps('')) if(fresh(f.c)&&!wait(f.c)) add(f.c,f.late>0.009?'late':f.lapsed?'lapsed':'drop');
+  const act=promoAll().filter(p=>promoOn(p)&&promoLeft(p)>0), st=custStats(), rest=all.filter(c=>ok(c)&&fresh(c)&&!wait(c));
+  const ago=c=>c.lastVisit||''; rest.sort((a,b)=>ago(a).localeCompare(ago(b)));
+  if(act.length) for(const c of rest) if(teePromos(c,act).length) add(c,'promo');
+  rest.filter(c=>st[c.id]).forEach(c=>add(c,'old')); rest.forEach(c=>add(c,'new')); return out; }
+/* offers that fit this customer: what he buys, or the car makes he works with (e.g. "ايطالي" -> Fiat) */
+function teePromos(c,act){ const B=custBuys(c.id), tx=((c.cars||'')+' '+(c.spec||'')+' '+(c.name||'')).toLowerCase(), want=new Set();
+  for(const [k,l] of Object.entries(TMAKES)) if(k.split('|').some(w=>tx.includes(w))||l.some(m=>m.length>2&&tx.includes(m))) l.forEach(m=>want.add(m));
+  return (act||promoAll().filter(p=>promoOn(p)&&promoLeft(p)>0)).map(p=>{ if(promoHitsCust(p,B)) return {p,w:'بيشتري من النوع ده'}; if(!want.size) return null;
+    const its=p.scope==='item'?[S.items.get(p.key)].filter(Boolean):p.scope==='brand'?[...S.items.values()].filter(i=>i.brand===p.key):[];
+    const txt=((p.name||'')+' '+its.slice(0,60).map(i=>itemText(i)).join(' ')).toLowerCase(); return [...want].some(m=>txt.includes(m))?{p,w:'شغله على نفس نوع العربيات'}:null; }).filter(Boolean); }
+function teDisc(cid){ const L=[...S.orders.values()].filter(o=>o.customerId===cid&&liveInv(o)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8); if(!L.length) return null; const v=L.map(o=>+o.discPct||0); return {last:v[0],max:Math.max(...v),avg:r2(v.reduce((a,b)=>a+b,0)/v.length),n:L.length,by:sellerOf(L[0])}; }
+function teTips(c){ const out=[], f=followUps('').find(x=>x.c.id===c.id), B=custBuys(c.id), D=teDisc(c.id), bal=custBalance(c.id), pr=teePromos(c), lv=(c.vlog||[]).slice(-1)[0], us=usualItems(c.id,3);
+  if(c.tfu) out.push(['🔁',`متفقين على فولو أب ${esc(c.tfu.d)}${c.tfu.h?' الساعة '+t12(c.tfu.h):''}${c.tfu.n?': '+esc(c.tfu.n):''}`]);
+  if(c.rep) out.push(['🤝',`العميل ده بيتعامل مع <b>${esc(uname(c.rep))}</b>. كلّمه باسم الشركة، بنفس أسعاره وخصمه.`]);
+  if(D) out.push(['🏷️',D.max>0?`خصمه عندنا: آخر فاتورة <b>${D.last}%</b>، وأعلى خصم أخده <b>${D.max}%</b>. ماتزودش عن كده من غير موافقة المدير.`:'العميل ده <b>بيشتري من غير خصم</b>. لو طلب خصم، ده مش المعتاد معاه، ارجع للمدير.']); else out.push(['🏷️','أول تعامل معاه. ابدأ بسعر القايمة من غير ما تعرضي خصم.']);
+  if(f?.late>0.009) out.push(['💵',`عليه <b>${money(f.late)}</b> متأخرة. اتفق على ميعاد الدفع قبل أي طلب آجل جديد.`]); else if(bal>0.009) out.push(['💳',`رصيده الحالي عليه ${money(bal)}، ومفيش متأخر.`]);
+  for(const x of pr.slice(0,3)) out.push(['🔥',`عرض <b>${esc(x.p.name||promoScopeTxt(x.p))}</b> (${promoOfferTxt(x.p)}). ${esc(x.w)}، اعرضه عليه.`]);
+  if(f?.lapsed) out.push(['⏰',f.cyc?`بيشتري كل ${f.cyc} يوم تقريباً، وآخر شراء من ${f.since} يوم. اسأله ناقصه إيه.`:`اشترى مرة واحدة من ${f.since} يوم. اسأله عن رأيه في البضاعة.`]);
+  if(us.length) out.push(['🛒',`أكتر حاجة بيطلبها: ${us.map(x=>`${esc(x.name)} (${x.q})`).join('، ')}.`]);
+  if(f?.drop.length) out.push(['🧩',`بطّل ياخد: ${f.drop.map(esc).join('، ')}. اسأله ليه، واعرضها تاني.`]);
+  const rs=c.reason||lv?.rs||''; if(rs&&!rs.startsWith('اشترى')) out.push(['⛔',`آخر مرة ماشتراش عشان: <b>${esc(rs)}</b>. ${/سعر/.test(rs)?'ركز على الجودة والعروض قبل السعر.':/بضاعة|محتاج/.test(rs)?'اسأله المخزون عنده هيخلص إمتى وسجل فولو أب.':/مورد/.test(rs)?'اسأله ناقصه إيه عند المورد التاني، وابدأ بصنف واحد.':/جودة|ضمان/.test(rs)?'اسمع المشكلة الأول وسجلها للمدير لو لسه موجودة.':/دفع|آجل/.test(rs)?'وضح طرق الدفع المتاحة من الأول.':/صاحب/.test(rs)?'اسأل عن صاحب المحل بالاسم وأنسب وقت ليه.':''}`]);
+  if(!B.last) out.push(['🎯','لسه ماشتراش مننا. اسأله بيشتغل على عربيات إيه وبيسحب إيه أكتر، وبعدها اعرض صنف أو اتنين بس.']);
+  return out; }
+function teNext(T){ const last={}, tries={}; (T.calls||[]).forEach(x=>{ last[x.c]=x; if(TNOA.includes(x.r)) tries[x.c]=(tries[x.c]||0)+1; }); const nowM=cairoMin(Date.now());
+  const early=x=>{ const c=S.custs.get(x.c); return x.w==='fu'&&c?.tfu?.d===today()&&c.tfu.h&&toMin(c.tfu.h)>nowM; };
+  const good=x=>{ const c=S.custs.get(x.c); return c&&!c.hold&&!c.tdnc&&tePhone(c); }, open=(T.q||[]).filter(x=>!last[x.c]&&good(x));
+  const due=open.find(x=>x.w==='fu'&&!early(x)); if(due) return due.c; const o=open.find(x=>!early(x)); if(o) return o.c;
+  const re=(T.q||[]).filter(x=>last[x.c]&&TNOA.includes(last[x.c].r)&&tries[x.c]<2&&good(x)).sort((a,b)=>last[a.c].e-last[b.c].e)[0]; return re?re.c:''; }
+function teRing(c){ if(teCfg().dial!=='tel') return; const a=document.createElement('a'); a.href='tel:+'+tePhone(c); a.click(); }
+async function teDial(cid){ const T=teMine(), c=S.custs.get(cid); if(!T||!c) return; if(T.cur) return toast('خلّص المكالمة الحالية وسجّل نتيجتها الأول'); teF={}; const p=teSet('dial',{cur:{c:cid,s:Date.now(),a:0,h:0}}); teRing(c); await p; }
+/* next call by itself: 3 s keeps us inside the browser's click permission for opening the phone link */
+function teAuto(){ teStopCd(); const T=teMine(); if(!T||T.st!=='ready'||T.cur) return; const n=teNext(T); if(!n) return; teCdN=3; const p=()=>{ const el=$('#teCd'); if(el) el.textContent=teCdN; }; p(); teCd=setInterval(()=>{ teCdN--; p(); if(teCdN<=0){ teStopCd(); teDial(n); } },1000); if(route==='tele') vTele(1); }
+async function teStart(){ let T=teMine(); if(!isA()&&!S.att.get(ME+'_'+today())?.ci) return toast('سجّل الحضور الأول من صفحتي'); 
+  if(!T){ const b=$('#teGo'); if(b){ b.disabled=true; b.textContent='⏳ بجهز الأرقام...'; } let taken=[]; try{ (await getDocs(query(collection(db,'tele'),where('date','==',today())))).forEach(d=>{ if(d.data().by!==ME) (d.data().q||[]).forEach(x=>taken.push(x.c)); }); }catch(e){}
+    const per=tePer(ME), q=teBuild(ME,per,taken); if(!q.length){ if(b){ b.disabled=false; b.textContent='▶️ ابدأ الشغل'; } return toast('مفيش عملاء ينفع يتكلموا النهارده',5000); }
+    T={by:ME,date:today(),per,q,calls:[],cur:null,st:'ready',stTs:Date.now(),hb:Date.now(),tot:{},ov:[],t0:Date.now()}; try{ await setDoc(doc(db,'tele',ME+'_'+today()),T); }catch(e){ return err(e); } S.tele=T; log('بداية شغل التيلي سيلز',q.length+' رقم'); }
+  else await teSet(T.cur?'wrap':'ready'); teAuto(); }
+async function teDone(r){ const T=teMine(); if(!T?.cur) return; const c=S.custs.get(T.cur.c), now=Date.now(), n=(teF.n||'').trim().slice(0,300), noa=TNOA.includes(r), rs=(teF.rs||'').trim();
+  if(r==='fu'&&!teF.d) return toast('اختار يوم الفولو أب'); if(r==='nosale'&&!rs) return toast('اختار سبب عدم الشراء'); if(r==='issue'&&n.length<3) return toast('اكتب المشكلة في الملاحظات عشان المدير يتابعها');
+  const hold=T.st==='hold'?teSplit(T).on:0, call={c:T.cur.c,s:T.cur.s,a:T.cur.a||0,e:T.cur.e||now,h:Math.round((T.cur.h||0)+hold),r,...(n?{n}:{}),...(rs&&r==='nosale'?{rs}:{})};
+  const u={}; if(!noa&&c){ const vr={sold:'sold',quote:'post',fu:'post',nosale:'nosale',dnc:'nosale'}[r]||r, note=[r==='quote'?'طلب عرض سعر':r==='fu'?`فولو أب ${teF.d}${teF.h?' '+t12(teF.h):''}`:r==='dnc'?'مش عايز مكالمات':'',n].filter(Boolean).join(' · ');
+    const why=r==='nosale'?rs:HOLDK[r]||(r==='sold'?'اشترى / مفيش مشكلة':''); u.vlog=[...(c.vlog||[]),{d:today(),ch:'cc',r:vr,n:note.slice(0,200),rs:why,by:ME,ts:now}].slice(-15); if(r!=='wrong') u.lastVisit=today();
+    if(r==='nosale') u.reason=rs; if(r==='sold'){ u.reason=''; u.ctype='متعامل'; } if(n) u.vnote=n; if(HOLDK[r]) u.hold={k:r,by:ME,ts:now,note:n}; if(r==='dnc') u.tdnc={by:ME,ts:now};
+    if(r==='fu') u.tfu={d:teF.d,h:teF.h||'',n:n.slice(0,120),by:ME}; else if(c.tfu) u.tfu=deleteField(); }
+  const after=teF.after; teF={}; const p=teSet(after==='break'?'break':after==='off'?'off':'ready',{cur:null,calls:[...(T.calls||[]),call]}); if(!after) teAuto();
+  await p; if(Object.keys(u).length) try{ await updateDoc(doc(db,'customers',call.c),u); if(HOLDK[r]) pushTo(pushOffice(),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[r]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+call.c,u:'actc',k:'hold'}); }catch(e){ err(e); } }
+/* day numbers of one agent; deals are the real invoices he created that day for people he called */
+function teStat(T){ const C=T.calls||[], t=teTot(T), ans=C.filter(x=>x.a), cs=new Set(C.map(x=>x.c)), done=new Set(C.map(x=>x.c)).size; let deals=0,sales=0,quotes=0;
+  for(const o of S.orders.values()) if(o.createdBy===T.by&&cs.has(o.customerId)&&dayKey(o.createdAt)===T.date){ if(liveInv(o)){ deals++; sales+=+o.total||0; } else if(o.type==='estimate') quotes++; }
+  const work=['ready','dial','talk','hold','wrap'].reduce((a,k)=>a+(t[k]||0),0), tk=ans.reduce((a,x)=>a+Math.max(0,(x.e-x.a)/1000-(x.h||0)),0);
+  return {n:C.length,done,q:(T.q||[]).length,ans:ans.length,rate:C.length?Math.round(ans.length/C.length*100):0,t,work,talk:tk,avg:ans.length?tk/ans.length:0,deals,sales:r2(sales),quotes,suc:ans.length?Math.round(deals/ans.length*1000)/10:0,fu:C.filter(x=>x.r==='fu').length,holdOv:(T.ov||[]).filter(x=>x.k==='hold').length,brkOv:Math.max(0,(t.break||0)-teCfg().brk*60)}; }
+function teKpis(T){ const s=teStat(T), k=(v,l,c)=>`<div class="kpi"><span>${l}</span><b class="num" style="color:${c||'inherit'}">${v}</b></div>`, pc=s.q?Math.round(s.done/s.q*100):0;
+  return `<div style="background:#e9e9e9;border-radius:9px;height:12px;overflow:hidden;margin:6px 0"><div style="width:${Math.min(100,pc)}%;height:100%;background:${pc>=100?'var(--t)':'var(--o)'}"></div></div><div class="muted">خلّص ${s.done} من ${s.q} عميل (${pc}%)</div>
+  <div class="kpis" style="margin-top:6px">${k(s.n,'مكالمات')}${k(s.ans+' · '+s.rate+'%','ردوا')}${k(s.deals,'ديلز','var(--t)')}${k(money(s.sales),'مبيعات','var(--t)')}${k(s.suc+'%','نسبة النجاح')}${k(s.quotes,'عروض أسعار')}${k(s.fu,'فولو أب')}${k(teSec(s.talk),'وقت الكلام')}${k(teSec(s.avg),'متوسط المكالمة')}${k(teSec(s.work),'وقت الشغل')}${k(teSec(s.t.hold),'هولد',s.holdOv?'var(--r)':'')}${k(teSec(s.t.break),'بريك',s.brkOv?'var(--r)':'')}${s.t.away>60?k(teSec(s.t.away),'الشاشة مقفولة','var(--r)'):''}</div>`; }
+const teClock=(T,id)=>`<b class="num" data-tec="${T.stTs}" ${id||''}>${teSec((Date.now()-T.stTs)/1000)}</b>`;
+function teCardHtml(c,T){ const B=custBuys(c.id), os=[...S.orders.values()].filter(o=>o.customerId===c.id&&liveInv(o)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5), tips=teTips(c);
+  return `<div class="card" style="border:2px solid #C9A227;background:#FFFDF5"><b>🧠 المساعد</b>${tips.map(x=>`<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span>${x[0]}</span><span>${x[1]}</span></div>`).join('')}</div>
+   <div class="card"><div class="row"><b class="grow">📁 بيانات العميل</b><button class="l s" data-tcv="${esc(c.id)}">الملف كامل</button></div><div class="muted" style="line-height:1.9">${[['النشاط',c.kind],['التخصص',c.spec],['العربيات',c.cars],['المنطقة',[c.gov,c.area].filter(Boolean).join(' · ')],['السعر',c.tier==='r'?'قطاعي':'جملة'],['آخر تواصل',c.lastVisit],['ملاحظات',c.vnote||c.notes]].filter(x=>x[1]).map(x=>`<b>${x[0]}:</b> ${esc(x[1])}`).join('<br>')}</div>
+   ${B.top.length?`<table><tr><th>بيسحب</th><th>الكمية</th></tr>${B.top.slice(0,6).map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.q}</td></tr>`).join('')}</table>`:''}
+   ${os.length?`<table><tr><th>فاتورة</th><th>التاريخ</th><th>الخصم</th><th>الإجمالي</th></tr>${os.map(o=>`<tr><td>#${o.no}</td><td>${dayKey(o.createdAt)}</td><td>${+o.discPct||0}%</td><td class="num">${money(o.total)}</td></tr>`).join('')}</table>`:''}</div>${vHist(c)}`; }
+function teForm(T){ const r=teF.r||'', chip=(k,l)=>`<button type="button" class="chip ${r===k?'on':''}" data-ter="${k}" style="margin:3px;padding:8px 12px">${l}</button>`;
+  return `<div class="card" id="teForm"><b>📝 نتيجة المكالمة</b><div>${TTALK.map(k=>chip(k,TRES[k])).join('')}</div>
+   ${r==='fu'?`<label>ميعاد الفولو أب</label><div class="row"><button class="chip" data-ted="1">بكره</button><button class="chip" data-ted="3">بعد 3 أيام</button><button class="chip" data-ted="7">بعد أسبوع</button><input type="date" id="teD" min="${today()}" value="${esc(teF.d||'')}" style="width:auto"><input type="time" id="teH" value="${esc(teF.h||'')}" style="width:auto"></div>`:''}
+   ${r==='nosale'?`<label>سبب عدم الشراء</label><div>${VREASONS.slice(0,-1).map(x=>`<button type="button" class="chip ${teF.rs===x?'on':''}" data-ters="${esc(x)}" style="margin:3px">${esc(x)}</button>`).join('')}</div>`:''}
+   <label>ملاحظات</label><textarea id="teN" rows="2" placeholder="اتفقتوا على إيه؟">${esc(teF.n||'')}</textarea>
+   <div class="row" style="margin-top:8px"><button class="o grow" id="teSave" style="padding:12px">💾 احفظ وكلّم اللي بعده</button><button class="l s" id="teSaveB">☕ احفظ وخد بريك</button><button class="l s" id="teSaveO">⏹️ احفظ ووقف</button></div></div>`; }
+function teWork(){ const T=teMine(), att=S.att.get(ME+'_'+today());
+  if(!isA()&&!att?.ci) return `<div class="card center"><div style="font-size:44px">🕒</div><b>سجّل الحضور الأول</b><p class="muted">أول ما تسجّل الحضور، أرقام النهارده بتنزل لوحدها.</p><button class="t" id="teAtt">🟢 روح لتسجيل الحضور</button></div>`;
+  if(!T) return `<div class="card center"><div style="font-size:44px">🎧</div><b>جاهز تبدأ؟</b><p class="muted">هينزلك ${tePer(ME)} عميل النهارده، مترتبين بالأهم. كل مكالمة تخلص، اللي بعدها بتبدأ لوحدها.</p><button class="t" id="teGo" style="padding:14px 30px;font-size:17px">▶️ ابدأ الشغل</button></div>`;
+  const c=T.cur?S.custs.get(T.cur.c):null, nx=teNext(T), nc=S.custs.get(nx), st=TST[T.st]||TST.off, lastR={}; (T.calls||[]).forEach(x=>lastR[x.c]=x);
+  const top=`<div class="card" style="position:sticky;top:0;z-index:4"><div class="row"><span style="font-size:22px">${st[0]}</span><b>${st[1]}</b>${T.st!=='off'?teClock(T):''}<span class="grow"></span>${T.st==='ready'?'<button class="l s" id="teBrk">☕ بريك</button><button class="l s" id="teOff">⏹️ خلّصت شغل</button>':T.st==='break'?'<button class="t" id="teBack">▶️ ارجع الشغل</button>':T.st==='off'?'<button class="t" id="teBack">▶️ كمّل الشغل</button>':''}</div>${T.st==='break'?`<div class="muted">البريك المسموح ${teCfg().brk} دقيقة في اليوم. استخدمت ${teSec(teTot(T).break)}.</div>`:''}</div>`;
+  let mid=''; if(c){ const btn=(id,l,k)=>`<button class="${k}" id="${id}" style="padding:12px 18px">${l}</button>`;
+    mid=`<div class="card"><div class="row"><div class="grow"><b style="font-size:20px">${esc(c.name)}</b><div class="num" dir="ltr" style="font-size:18px;text-align:start">${esc(c.phone)}</div></div><button class="l s" id="teRe">📞 اطلب تاني</button></div>
+     <div class="row" style="margin-top:8px">${T.st==='dial'?btn('teAns','✅ رد','t')+TNOA.map(k=>`<button class="l" data-tno="${k}" style="padding:12px">${TRES[k]}</button>`).join('')+`<button class="l" data-tno="wrong" style="padding:12px">${TRES.wrong}</button>`:T.st==='talk'?btn('teHold','⏸️ هولد','l')+btn('teEnd','🔴 المكالمة خلصت','r')+btn('teOrd','➕ اعمل طلب','o'):T.st==='hold'?btn('teUn','▶️ كمّل المكالمة','t')+`<span class="muted">أقصى هولد ${teCfg().hold} دقايق</span>`:btn('teOrd','➕ اعمل طلب','o')+`<span class="muted">سجّل النتيجة في أقل من ${teCfg().wrap} ثانية</span>`}</div></div>${T.st==='dial'?'':teForm(T)}`; }
+  else if(T.st==='ready') mid=nc?`<div class="card center">${teCd?`<p>المكالمة الجاية بعد <b id="teCd" style="font-size:30px">${teCdN}</b></p>`:''}<b style="font-size:18px">${esc(nc.name)}</b><div class="muted">${esc(nc.phone)}</div><div class="row" style="justify-content:center;margin-top:8px"><button class="t" id="teCall" style="padding:12px 26px">📞 كلّم دلوقتي</button>${teCd?'<button class="l" id="teHalt">✋ استنى</button>':''}</div></div>${teCardHtml(nc,T)}`:`<div class="card center"><div style="font-size:44px">🎉</div><b>خلّصت أرقام النهارده</b><p class="muted">لو فيه فولو أب بميعاد لسه ماجاش، هيظهر هنا في وقته.</p></div>`;
+  const list=`<div class="card" style="max-height:70vh;overflow:auto"><b>📋 أرقام النهارده (${(T.q||[]).length})</b>${(T.q||[]).map((x,i)=>{ const cu=S.custs.get(x.c), l=lastR[x.c], on=T.cur?.c===x.c; if(!cu) return ''; return `<div class="row" data-tq="${esc(x.c)}" style="cursor:pointer;padding:6px 4px;border-top:1px solid var(--line);${on?'background:#E6F6F3':l&&!TNOA.includes(l.r)?'opacity:.55':''}"><span class="muted num">${i+1}</span><div class="grow"><b>${esc(cu.name)}</b><div class="muted">${esc(cu.phone)} · ${TWHY[x.w]||''}</div></div><span style="font-size:12px">${l?TRES[l.r]||'':on?'📞':''}</span></div>`; }).join('')}</div>`;
+  return `<style>.teG{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:10px;align-items:start}@media(max-width:900px){.teG{grid-template-columns:1fr}.teG>.teL{order:2}}</style>${top}<div class="card"><b>📊 يومي</b><div id="teK">${teKpis(T)}</div></div><div class="teG"><div class="teL">${list}</div><div>${mid}${c?teCardHtml(c,T):''}</div></div>`; }
+function teLive(){ const L=[...(S.teleAll||new Map()).values()].filter(T=>T.date===today()).sort((a,b)=>teStat(b).n-teStat(a).n); if(!S.teleAll) return '<p class="muted center">⏳ بيتحمّل...</p>'; if(!L.length) return '<div class="card muted center">لسه محدش بدأ شغل النهارده.</div>';
+  return L.map(T=>{ const x=teSplit(T), k=x.away&&T.st!=='off'?'away':T.st, st=TST[k]||TST.off, c=T.cur?S.custs.get(T.cur.c):null, over=(T.st==='hold'&&x.on>teCfg().hold*60)||(T.st==='break'&&teTot(T).break>teCfg().brk*60)||(T.st==='wrap'&&x.on>teCfg().wrap)||(T.st==='ready'&&x.on>120)||k==='away';
+    return `<div class="card" style="${over?'border:2px solid var(--r)':''}"><div class="row"><b class="grow">${esc(uname(T.by))}</b><span>${st[0]} ${st[1]}</span>${T.st!=='off'?teClock(T):''}</div>${c?`<div class="muted">مع: ${esc(c.name)}</div>`:''}${teKpis(T)}<div class="row" style="margin-top:6px"><button class="l s" data-tdet="${esc(T.by)}">📞 تفاصيل المكالمات</button>${isA()?`<button class="l s" data-tadd="${esc(T.by)}">➕ زوّد أرقام</button>`:''}</div></div>`; }).join(''); }
+function teDetail(T){ openM(`<div class="row"><b class="grow">📞 ${esc(uname(T.by))} · ${T.date}</b><button class="l s" onclick="closeM()">✕</button></div>${(T.calls||[]).length?`<div style="overflow:auto"><table><tr><th>الساعة</th><th>العميل</th><th>المدة</th><th>النتيجة</th></tr>${[...T.calls].reverse().map(x=>`<tr><td>${t12(hmm(cairoMin(x.s)))}</td><td>${esc(S.custs.get(x.c)?.name||'—')}</td><td class="num">${x.a?teSec((x.e-x.a)/1000):'—'}${x.h?`<div class="muted">هولد ${teSec(x.h)}</div>`:''}</td><td>${TRES[x.r]||''}${x.rs?`<div class="muted">${esc(x.rs)}</div>`:''}${x.n?`<div class="muted">${esc(x.n)}</div>`:''}</td></tr>`).join('')}</table></div>`:'<p class="muted">لسه مفيش مكالمات.</p>'}`); }
+function teAdd(e){ const T=S.teleAll?.get(e+'_'+today()); if(!T) return; const ar=[...new Set([...S.custs.values()].map(c=>c.area).filter(Boolean))].sort(), taken=new Set([...S.teleAll.values()].flatMap(x=>(x.q||[]).map(y=>y.c)));
+  openM(`<div class="row"><b class="grow">➕ زوّد أرقام لـ ${esc(uname(e))}</b><button class="l s" onclick="closeM()">✕</button></div><label>المنطقة</label><select id="ta_a"><option value="">كل المناطق</option>${ar.map(a=>`<option>${esc(a)}</option>`).join('')}</select><label>عدد العملاء</label><input id="ta_n" type="number" min="1" max="200" value="10"><button class="o" id="ta_s" style="margin-top:10px;width:100%">زوّد</button>`);
+  $('#ta_s').onclick=async()=>{ const a=$('#ta_a').value, n=Math.min(200,+$('#ta_n').value||0), L=teBuild(e,99999,taken).filter(x=>!a||S.custs.get(x.c)?.area===a).slice(0,n).map(x=>({c:x.c,w:'add'})); if(!L.length) return toast('مفيش عملاء متاحين بالاختيار ده'); try{ await updateDoc(doc(db,'tele',e+'_'+today()),{q:[...(T.q||[]),...L]}); log('زيادة أرقام تيلي سيلز',uname(e),L.length+' رقم'); closeM(); toast('اتضاف '+L.length+' عميل'); }catch(x){err(x)} }; }
+async function teRep(){ const m=teMon||today().slice(0,7), box=$('#teR'); if(!box) return; let D=[]; try{ (await getDocs(query(collection(db,'tele'),where('date','>=',m+'-01'),where('date','<=',m+'-31')))).forEach(d=>D.push(d.data())); }catch(e){ box.innerHTML='<p class="muted">مش قادر أحمّل التقرير: '+esc(e.code||e.message)+'</p>'; return; }
+  if(!$('#teR')) return; if(!teLead()) D=D.filter(x=>x.by===ME); const by={}; D.sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>(by[x.by]=by[x.by]||[]).push(x));
+  $('#teR').innerHTML=Object.entries(by).map(([e,L])=>{ const R=L.map(T=>({T,s:teStat(T)})), sm=k=>R.reduce((a,x)=>a+(+x.s[k]||0),0), st=k=>R.reduce((a,x)=>a+(x.s.t[k]||0),0), n=sm('n'), an=sm('ans'), dl=sm('deals'), rs={}; L.forEach(T=>(T.calls||[]).forEach(x=>{ if(x.rs) rs[x.rs]=(rs[x.rs]||0)+1; })); const top=Object.entries(rs).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const short=R.filter(x=>x.s.done<x.s.q&&x.T.date!==today()).length, notes=[short?`ماكمّلش قايمة اليوم في ${short} يوم`:'',sm('holdOv')?`عدّى حد الهولد ${sm('holdOv')} مرة`:'',R.filter(x=>x.s.brkOv>0).length?`عدّى البريك في ${R.filter(x=>x.s.brkOv>0).length} يوم`:'',st('away')>600?`الشاشة كانت مقفولة ${teSec(st('away'))}`:'',st('ready')>st('talk')&&st('ready')>1800?'الوقت بين المكالمات أكتر من وقت الكلام':'',top.length?`أكتر أسباب الرفض: ${top.map(x=>esc(x[0])+' ('+x[1]+')').join('، ')}`:''].filter(Boolean);
+    return `<div class="card"><b style="font-size:17px">${esc(uname(e))} · ${m}</b><div class="kpis" style="margin-top:6px">${[['أيام الشغل',L.length],['مكالمات',n],['ردوا',an+' · '+(n?Math.round(an/n*100):0)+'%'],['ديلز',dl],['نسبة النجاح',(an?Math.round(dl/an*1000)/10:0)+'%'],['مبيعات',money(sm('sales'))],['وقت الشغل',teSec(sm('work'))],['وقت الكلام',teSec(sm('talk'))]].map(x=>`<div class="kpi"><span>${x[0]}</span><b class="num">${x[1]}</b></div>`).join('')}</div>
+     ${notes.length?`<div class="warn" style="margin:8px 0"><b>نقط للمناقشة</b>${notes.map(x=>`<div>• ${x}</div>`).join('')}</div>`:''}
+     <div style="overflow:auto"><table><tr><th>اليوم</th><th>خلّص</th><th>مكالمات</th><th>ردوا</th><th>كلام</th><th>بين المكالمات</th><th>هولد</th><th>بريك</th><th>ديلز</th><th>مبيعات</th></tr>${R.map(({T,s})=>`<tr data-trd="${esc(T.by)}|${T.date}" style="cursor:pointer"><td>${T.date.slice(8)}</td><td>${s.done}/${s.q}</td><td>${s.n}</td><td>${s.ans}</td><td class="num">${teSec(s.talk)}</td><td class="num">${teSec(s.t.ready)}</td><td class="num">${teSec(s.t.hold)}</td><td class="num">${teSec(s.t.break)}</td><td>${s.deals}</td><td class="num">${money(s.sales)}</td></tr>`).join('')}</table></div></div>`; }).join('')||'<div class="card muted center">مفيش شغل متسجل في الشهر ده.</div>';
+  document.querySelectorAll('[data-trd]').forEach(r=>r.onclick=()=>{ const [e,d]=r.dataset.trd.split('|'); teDetail(D.find(x=>x.by===e&&x.date===d)); }); }
+function teSetHtml(){ const C=teCfg(), us=[...S.users.values()].filter(u=>u.active!==false&&u.role==='sales'), f=(k,l)=>`<div class="grow"><label>${l}</label><input type="number" min="0" id="ts_${k}" value="${+C[k]}"></div>`;
+  return `<div class="card"><b>⚙️ قواعد التيلي سيلز</b><div class="row">${f('per','عدد العملاء في اليوم')}${f('brk','البريك في اليوم (دقيقة)')}${f('hold','أقصى هولد (دقيقة)')}</div><div class="row">${f('wrap','وقت تسجيل النتيجة (ثانية)')}${f('gap','ماتكلمش نفس العميل قبل (يوم)')}</div>
+   ${us.length?`<label>عدد مختلف لموظف معين (سيبه فاضي = العدد العام)</label>${us.map(u=>`<div class="row"><span class="grow">${esc(u.name)}</span><input type="number" min="0" data-tsn="${esc(u.id)}" value="${(C.t||[]).find(x=>x.e===u.id)?.n||''}" style="width:90px"></div>`).join('')}`:''}
+   <label>الاتصال</label><select id="ts_dial"><option value="tel">افتح برنامج التليفون على الكمبيوتر تلقائي</option><option value="man">يدوي (الموظف يطلب الرقم بنفسه)</option></select><button class="o" id="ts_s" style="margin-top:10px">💾 حفظ</button></div>`; }
+function vTele(force){ teInit(); const lead=teLead(); if(!lead&&['live','set'].includes(teTab)) teTab='work'; const T=teMine(), key=[teTab,T?.st,T?.cur?.c,teF.r,teF.rs].join('|'), ae=document.activeElement;
+  if(!force&&ae&&$('#main').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&vTele.k===key) return; vTele.k=key;
+  const tabs=[['work','🎧 شغلي'],...(lead?[['live','👀 المتابعة اللحظية']]:[]),['rep',lead?'📈 تقرير الشهر':'📈 تقريري'],...(isA()?[['set','⚙️ القواعد']]:[])];
+  const head=`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k,l])=>`<button class="${teTab===k?'t':'l'} s" data-tet="${k}">${l}</button>`).join('')}${teTab==='rep'?`<span class="grow"></span><input type="month" id="teM" value="${teMon||today().slice(0,7)}" style="width:auto"><button class="l s" onclick="print()">🖨️ طباعة</button>`:''}</div>`;
+  if(teTab==='live'&&!teAllUn){ S.teleAll=null; const d=today(); teAllUn=onSnapshot(query(collection(db,'tele'),where('date','==',d)),s=>{ S.teleAll=S.teleAll||new Map(); s.docChanges().forEach(c=>c.type==='removed'?S.teleAll.delete(c.doc.id):S.teleAll.set(c.doc.id,c.doc.data())); if(route==='tele'&&teTab==='live') refresh('tele'); },err); } else if(teTab!=='live') teLiveOff();
+  $('#main').innerHTML=head+(teTab==='live'?teLive():teTab==='rep'?'<div id="teR"><p class="muted center">⏳ بيتحمّل...</p></div>':teTab==='set'?teSetHtml():teWork());
+  const on=(id,f)=>{ const b=$('#'+id); if(b) b.onclick=f; }, all=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
+  all('[data-tet]',b=>{ teTab=b.dataset.tet; vTele(1); }); if(teTab==='rep'){ $('#teM').onchange=e=>{ teMon=e.target.value; vTele(1); }; teRep(); return; }
+  if(teTab==='live'){ all('[data-tdet]',b=>teDetail(S.teleAll.get(b.dataset.tdet+'_'+today()))); all('[data-tadd]',b=>teAdd(b.dataset.tadd)); return; }
+  if(teTab==='set'){ $('#ts_dial').value=teCfg().dial; on('ts_s',async()=>{ const o={}; for(const k of ['per','brk','hold','wrap','gap']) o[k]=Math.max(0,+$('#ts_'+k).value||0); if(!o.per) return toast('اكتب عدد العملاء في اليوم'); o.dial=$('#ts_dial').value; o.t=[...document.querySelectorAll('[data-tsn]')].filter(i=>+i.value>0).map(i=>({e:i.dataset.tsn,n:+i.value})); try{ await setDoc(doc(db,'settings','tele'),{...o,ts:Date.now(),by:ME}); S.cfg.tele=o; log('قواعد التيلي سيلز',o.per+' عميل'); toast('اتحفظت'); }catch(e){err(e)} }); return; }
+  on('teAtt',()=>go('me')); on('teGo',teStart); on('teBack',teStart); on('teBrk',()=>teSet('break')); on('teOff',()=>{ teSet('off'); log('نهاية شغل التيلي سيلز',(T.calls||[]).length+' مكالمة'); }); on('teHalt',()=>{ teStopCd(); vTele(1); });
+  on('teCall',()=>{ teStopCd(); teDial(teNext(T)); }); on('teRe',()=>teRing(S.custs.get(T.cur.c))); on('teAns',()=>teSet('talk',{cur:{...T.cur,a:Date.now()}})); on('teHold',()=>teSet('hold')); on('teUn',()=>teSet('talk')); on('teEnd',()=>teSet('wrap',{cur:{...T.cur,e:Date.now()}}));
+  on('teOrd',()=>{ draft=newDraft(); draft.customerId=T.cur.c; go('new'); });
+  all('[data-tno]',b=>teDone(b.dataset.tno)); all('[data-ter]',b=>{ teF.r=b.dataset.ter; vTele(1); }); all('[data-ters]',b=>{ teF.rs=b.dataset.ters; vTele(1); }); all('[data-ted]',b=>{ teF.d=addDays(today(),+b.dataset.ted); vTele(1); });
+  if($('#teD')) $('#teD').onchange=e=>teF.d=e.target.value; if($('#teH')) $('#teH').onchange=e=>teF.h=e.target.value; if($('#teN')) $('#teN').oninput=e=>teF.n=e.target.value;
+  const save=a=>{ if(!teF.r) return toast('اختار نتيجة المكالمة'); teF.after=a; teDone(teF.r); teF.after=''; }; on('teSave',()=>save('')); on('teSaveB',()=>save('break')); on('teSaveO',()=>save('off'));
+  all('[data-tcv]',b=>custView(b.dataset.tcv)); all('[data-tq]',b=>{ const c=b.dataset.tq; if(T.cur||!['ready'].includes(T.st)) return studyCust(c); teStopCd(); teDial(c); }); }
+function teLiveOff(){ if(teAllUn){ teAllUn(); teAllUn=null; S.teleAll=null; } }
+/* small bar on the other pages while a call is open */
+function teBar(){ let b=$('#teBar'); const T=teMine(), on=T?.cur&&route!=='tele'; if(!on){ if(b) b.remove(); return; } if(!b){ b=document.createElement('div'); b.id='teBar'; b.className='noprint'; b.style.cssText='position:fixed;bottom:74px;inset-inline-start:12px;z-index:40;background:#14213D;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 3px 12px #0005;cursor:pointer'; b.onclick=()=>go('tele'); document.body.appendChild(b); }
+  b.textContent=`${TST[T.st][0]} ${S.custs.get(T.cur.c)?.name||''} · ${teSec((Date.now()-T.stTs)/1000)} · ارجع للمكالمة`; }
+let teTk=0; function teTick(){ if(!P||!ME) return; if(teDay&&teDay!==today()) teInit(); if(route!=='tele') teLiveOff(); document.querySelectorAll('[data-tec]').forEach(x=>x.textContent=teSec((Date.now()-x.dataset.tec)/1000)); teBar(); const T=teMine(); if(!T||T.st==='off') return;
+  if(++teTk%15===0&&route==='tele'&&teTab==='work'&&$('#teK')) $('#teK').innerHTML=teKpis(T);
+  if(Date.now()-(T.hb||0)>120e3&&Date.now()-(T.hb||0)<=300e3){ T.hb=Date.now(); updateDoc(doc(db,'tele',ME+'_'+T.date),{hb:T.hb}).catch(()=>{}); }
+  const s=(Date.now()-T.stTs)/1000, C=teCfg(), k=T.st+T.stTs; if(teTick.k!==k&&((T.st==='hold'&&s>C.hold*60)||(T.st==='break'&&teTot(T).break>C.brk*60)||(T.st==='wrap'&&s>C.wrap)||(T.st==='dial'&&s>60)||(T.st==='ready'&&s>120&&teNext(T)))){ teTick.k=k; toast({hold:'⏸️ عدّيت حد الهولد',break:'☕ البريك خلص',wrap:'📝 سجّل نتيجة المكالمة',dial:'📲 العميل رد ولا لأ؟',ready:'📞 فيه عملاء مستنيين'}[T.st],6000); } }
+setInterval(teTick,1000); setTimeout(teInit,3000);
 function studyCust(cid){
   const c=S.custs.get(cid); if(!c) return toast('العميل مش موجود');
   const orders=[...S.orders.values()].filter(o=>o.customerId===cid&&liveInv(o)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
