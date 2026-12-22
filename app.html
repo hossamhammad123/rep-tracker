@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="140">
+<meta name="build" content="141">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -180,7 +180,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=140;
+const BUILD=141;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -354,11 +354,11 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',fin:'🏛️ الوضع المالي',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ خريطة الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلب جديد',orders:'🧾 الطلبيات',custs:'👥 العملاء',plist:'🏷️ قائمة أسعار',promos:'🔥 العروض',coll:'💰 التحصيل',cal:'📅 كاليندر التحصيل',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات الموقع',supply:'🚚 التوريد',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارات',map:'🗺️ الخريطة',vdone:'✅ تم زيارتهم',track:'📍 التتبع',dash:'📊 الداشبورد',prof:'💹 الأرباح',fin:'🏛️ الوضع المالي',cpay:'💸 المدفوعات',tre:'💰 الخزينة',hr:'🧑‍💼 الموارد البشرية',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['tele','new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','fin','cpay','tre']],['المخزن والتوريد',['items','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المبيعات',['tele','new','orders','custs','actc','plist','promos']],['التحصيل والحسابات',['coll','cal','stmt','comm','prof','fin','cpay','tre']],['المخزن والتوريد',['items','cars','supply','purch']],['الزيارات والمناديب',['plan','map','emap','vdone','track']],['التقارير',['dash','reports','ai']],['الإدارة',['hr','team','settings']]];
 const TABS=MENU.flatMap(g=>g[1]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','fin','cpay','hr','tre','emap','actc'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
+function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : true); }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[roleKey(P)]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -391,7 +391,7 @@ function render(){
   if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav();
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -2894,6 +2894,84 @@ async function addCarName(mk){ if(!isA()) return toast('المدير بس يضي
   if(mk){ const m=list.find(x=>x.mk===mk); if(!m) return null; if(!m.models.some(y=>y.n.toLowerCase()===n.toLowerCase())) m.models.push({n,ar}); }
   else if(!list.some(x=>x.mk.toLowerCase()===n.toLowerCase())) list.push({mk:n,ar,models:[]});
   try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME}); S.cfg.cars={list}; return n; }catch(e){ err(e); return null; } }
+
+/* ===== v141: car models for the website (photo, show or hide, same name, the products inside) ===== */
+const carKey=(mk,n)=>[mk,n].map(x=>String(x).replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-')).join('__');
+const carMkDoc=mk=>'car__t_'+String(mk).replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-');   // one small doc of thumbnails per make
+const carSiteName=m=>(m.ar||m.n||'').trim();
+const carItems=(mk,n)=>[...S.items.values()].filter(i=>i.active!==false&&(i.cars||[]).some(c=>c.make===mk&&c.model===n)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
+let carF={mk:'',q:'',st:''}, carTh={}, carThBusy={};
+function carFind(k){ for(const M of carList()) for(const m of M.models||[]) if(carKey(M.mk,m.n)===k) return {M,m}; return null; }
+async function carThLoad(mk){ if(carTh[mk]||carThBusy[mk]) return; carThBusy[mk]=1; try{ const s=await getDoc(doc(db,'itemPhotos',carMkDoc(mk))); carTh[mk]=s.exists()?(s.data().m||{}):{}; }catch(e){ carTh[mk]={}; } carThBusy[mk]=0; if(route==='cars') carGrid(); }
+async function carPut(mk,n,patch){ const list=JSON.parse(JSON.stringify(carList())), m=list.find(x=>x.mk===mk)?.models.find(y=>y.n===n); if(!m) return false; Object.assign(m,patch,{upd:Date.now()}); for(const k of Object.keys(m)) if(m[k]==null) delete m[k];
+  try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME}); S.cfg.cars={...(S.cfg.cars||{}),list}; return true; }catch(e){ err(e); return false; } }
+/* white background first: a transparent PNG would turn black as JPEG */
+function carImg(src,max,q){ return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ const s=Math.min(1,max/Math.max(img.width,img.height)), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s)); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); if(typeof src!=='string') URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg',q)); }; img.onerror=()=>rej(new Error('الصورة مش بتتفتح')); img.src=typeof src==='string'?src:URL.createObjectURL(src); }); }
+function carThumb(d){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const S0=240, k=Math.min(S0/im.width,S0/im.height), w=im.width*k, h=im.height*k, c=document.createElement('canvas'); c.width=S0; c.height=S0; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,S0,S0); x.drawImage(im,(S0-w)/2,(S0-h)/2,w,h); res(c.toDataURL('image/jpeg',.72)); }; im.onerror=()=>res(''); im.src=d; }); }
+async function carPhotoSave(k,file){ const F=carFind(k); if(!F) return; if(!/^image\//.test(file.type||'')) return toast('اختار ملف صورة');
+  toast('برفع الصورة...',6000);
+  try{ let full=await carImg(file,1100,.86); if(full.length>850000) full=await carImg(file,900,.78); if(full.length>950000) return toast('الصورة كبيرة قوي، جرّب صورة أصغر',5000);
+    const th=await carThumb(full), b=writeBatch(db); b.set(doc(db,'itemPhotos','car_'+k),{list:[full],mk:F.M.mk,n:F.m.n,ts:Date.now(),by:ME}); b.set(doc(db,'itemPhotos',carMkDoc(F.M.mk)),{m:{[k]:th}},{merge:true}); await b.commit();
+    carTh[F.M.mk]={...(carTh[F.M.mk]||{}),[k]:th};
+    if(await carPut(F.M.mk,F.m.n,{ph:Date.now()})){ log('صورة موديل عربية',F.M.mk+' '+F.m.n,''); toast('اتحفظت صورة '+carSiteName(F.m)); closeM(); if(route==='cars') vCars(); } }catch(e){ err(e); } }
+async function carPhotoDel(k){ const F=carFind(k); if(!F) return; try{ const b=writeBatch(db); b.delete(doc(db,'itemPhotos','car_'+k)); b.set(doc(db,'itemPhotos',carMkDoc(F.M.mk)),{m:{[k]:deleteField()}},{merge:true}); await b.commit(); if(carTh[F.M.mk]) delete carTh[F.M.mk][k];
+    if(await carPut(F.M.mk,F.m.n,{ph:null})){ log('مسح صورة موديل عربية',F.M.mk+' '+F.m.n,''); toast('اتمسحت الصورة'); closeM(); if(route==='cars') vCars(); } }catch(e){ err(e); } }
+function carPick(k){ const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.id='carFile'; i.style.display='none'; i.onchange=()=>{ const f=i.files&&i.files[0]; i.remove(); if(f) carPhotoSave(k,f); }; document.body.appendChild(i); i.click(); }
+async function carPhotoView(k){ const F=carFind(k); if(!F) return; if(!F.m.ph) return carPick(k);
+  openM(`<div class="row"><b class="grow">🚗 ${esc(carSiteName(F.m))} <span class="muted">${esc(F.M.ar||F.M.mk)}</span></b><button class="l s" onclick="closeM()">✕</button></div>
+   <div id="cv_img" class="center muted" style="padding:20px">بحمّل الصورة...</div>
+   <div class="row" style="margin-top:8px"><button class="o" id="cv_ch">📷 غيّر الصورة</button><button class="l" id="cv_del">امسح الصورة</button></div>`);
+  $('#cv_ch').onclick=()=>carPick(k); $('#cv_del').onclick=e=>{ if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='متأكد؟ دوس تاني'; return; } carPhotoDel(k); };
+  try{ const s=await getDoc(doc(db,'itemPhotos','car_'+k)), d=s.exists()?(s.data().list||[])[0]:''; if($('#cv_img')) $('#cv_img').innerHTML=d?`<img src="${d}" style="max-width:100%;max-height:60vh;border-radius:10px;border:1px solid var(--line)">`:'الصورة مش موجودة، ارفعها تاني.'; }catch(e){ if($('#cv_img')) $('#cv_img').textContent='ماعرفتش أحمّل الصورة.'; } }
+function carNameForm(k){ const F=carFind(k); if(!F) return;
+  openM(`<div class="row"><b class="grow">✏️ اسم الموديل على الموقع</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">ده الاسم اللي هيظهر بيه الموديل على ${esc(CO.site)} تحت ماركة ${esc(F.M.ar||F.M.mk)}. الاسم الإنجليزي (${esc(F.m.n)}) هو اللي مربوط بالأصناف ومابيتغيرش من هنا.</p>
+   <label>الاسم بالعربي</label><input id="cn_ar" value="${esc(F.m.ar||'')}" placeholder="مثلا توسان NX4 2021-2024">
+   <div class="row" style="margin-top:10px"><button class="o" id="cn_ok">💾 حفظ</button></div>`);
+  $('#cn_ok').onclick=async()=>{ const v=$('#cn_ar').value.trim().slice(0,60); if(!v) return toast('اكتب الاسم'); const dup=(F.M.models||[]).find(y=>y.n!==F.m.n&&carSiteName(y)===v); if(dup) return toast('فيه موديل تاني بنفس الاسم تحت نفس الماركة',4000);
+    if(await carPut(F.M.mk,F.m.n,{ar:v})){ log('تعديل اسم موديل',F.M.mk+' '+F.m.n,v); closeM(); toast('اتحفظ الاسم'); if(route==='cars') vCars(); } }; }
+function carItemsView(k){ const F=carFind(k); if(!F) return;
+  const draw=()=>{ const L=carItems(F.M.mk,F.m.n), on=L.filter(i=>i.web!==false).length;
+    openM(`<div class="row"><b class="grow">📦 أصناف ${esc(carSiteName(F.m))} <span class="muted">${esc(F.M.ar||F.M.mk)}</span></b><button class="l s" onclick="closeM()">✕</button></div>
+     <p class="muted">دي الأصناف المتوافقة مع الموديل. اللي متعلّم عليه هو اللي هيتحط جوه الموديل على الموقع (${on} من ${L.length}). الصنف بيتربط بالموديل من خانة "العربيات المتوافقة" في بطاقة الصنف.</p>
+     ${L.length?`<table><tr><th>يظهر</th><th>الصنف</th><th>الكود</th><th>جملة</th><th></th></tr>${L.map(i=>`<tr><td><input type="checkbox" data-ciw="${esc(i.id)}" ${i.web!==false?'checked':''} style="width:auto"></td><td>${i.thumb?`<img src="${i.thumb}" style="width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-left:6px">`:''}${esc(i.name)}</td><td>${esc(i.code||'')}</td><td class="num">${money(i.priceW)}</td><td><button class="l s" data-cio="${esc(i.id)}">افتح</button></td></tr>`).join('')}</table>`:'<div class="center muted" style="padding:20px">مفيش أصناف مربوطة بالموديل ده لسه.</div>'}`);
+    document.querySelectorAll('[data-ciw]').forEach(c=>c.onchange=async()=>{ try{ await updateDoc(doc(db,'items',c.dataset.ciw),{web:c.checked,updatedAt:Date.now(),updatedBy:ME}); }catch(e){ c.checked=!c.checked; err(e); } });
+    document.querySelectorAll('[data-cio]').forEach(b=>b.onclick=()=>{ window._mRefresh=null; itemForm(b.dataset.cio); }); };
+  window._mRefresh=draw; draw(); }
+function carRows(){ const rows=[]; for(const M of carList()) for(const m of M.models||[]){ const its=carItems(M.mk,m.n); rows.push({M,m,k:carKey(M.mk,m.n),all:its.length,web:its.filter(i=>i.web!==false).length}); } return rows; }
+function carGrid(){ const box=$('#carGrid'); if(!box) return; const q=arNorm(carF.q), st=carF.st;
+  const f=carRows().filter(r=>(!carF.mk||r.M.mk===carF.mk)&&(!q||arNorm(r.M.mk+' '+(r.M.ar||'')+' '+r.m.n+' '+(r.m.ar||'')).includes(q))&&(st===''||(st==='on'?r.m.web===true:st==='off'?r.m.web===false:st==='none'?r.m.web==null:st==='noph'?!r.m.ph:true)));
+  for(const mk of new Set(f.filter(r=>r.m.ph).map(r=>r.M.mk))) carThLoad(mk);
+  box.innerHTML=f.slice(0,200).map(r=>{ const th=r.m.ph?(carTh[r.M.mk]||{})[r.k]:'';
+    return `<div class="card" style="padding:10px;margin:0"><div data-cph="${esc(r.k)}" style="aspect-ratio:1;border-radius:10px;overflow:hidden;background:#F2F4F7;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center">${th?`<img src="${th}" alt="" style="width:100%;height:100%;object-fit:contain;background:#fff">`:r.m.ph?'<span class="muted">⏳</span>':'<span class="muted">📷<br>ارفع صورة</span>'}</div>
+     <div style="margin-top:6px"><b>${esc(carSiteName(r.m))}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${esc(r.m.n)}</span></div>
+     <div class="muted">🌐 ${r.web} صنف هيظهر${r.all>r.web?` من ${r.all}`:''}</div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><button class="s ${r.m.web===true?'t':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|1">${r.m.web===true?'✅ ':''}يظهر</button><button class="s ${r.m.web===false?'r':'l'}" style="min-width:0;padding:6px 2px" data-cw="${esc(r.k)}|0">${r.m.web===false?'🚫 ':''}مخفي</button>
+      <button class="l s" style="min-width:0;padding:6px 2px" data-cit="${esc(r.k)}">📦 الأصناف</button><button class="l s" style="min-width:0;padding:6px 2px" data-cnm="${esc(r.k)}">✏️ الاسم</button></div></div>`; }).join('')||'<div class="card center" style="grid-column:1/-1">مفيش موديلات بالاختيار ده.</div>';
+  if(f.length>200) box.insertAdjacentHTML('beforeend',`<div class="muted" style="grid-column:1/-1">ظاهر أول 200 من ${f.length}. اختار ماركة أو ابحث.</div>`);
+  box.querySelectorAll('[data-cph]').forEach(d=>d.onclick=()=>carPhotoView(d.dataset.cph));
+  box.querySelectorAll('[data-cit]').forEach(b=>b.onclick=()=>carItemsView(b.dataset.cit));
+  box.querySelectorAll('[data-cnm]').forEach(b=>b.onclick=()=>carNameForm(b.dataset.cnm));
+  box.querySelectorAll('[data-cw]').forEach(b=>b.onclick=async()=>{ const [k,v]=b.dataset.cw.split('|'), F=carFind(k); if(!F) return; const want=v==='1', cur=F.m.web, nv=cur===want?null:want; b.disabled=true;
+    if(await carPut(F.M.mk,F.m.n,{web:nv})){ log('ظهور موديل على الموقع',F.M.mk+' '+F.m.n,nv===true?'يظهر':nv===false?'مخفي':'من غير تحديد');
+      if(nv===true){ const its=carItems(F.M.mk,F.m.n).filter(i=>i.web!==false).length; if(!F.m.ph) toast('اتحدد يظهر، بس الموديل ده لسه من غير صورة',4500); else if(!its) toast('اتحدد يظهر، بس مفيش أصناف هتظهر جواه لسه',4500); }
+      vCars(); } else b.disabled=false; }); }
+function vCars(){ if(!isA()){ $('#main').innerHTML='<div class="card center">الصفحة دي للمدير بس.</div>'; return; }
+  const R=carRows(), L=carList(), site=S.cfg.site||{}, c={on:R.filter(r=>r.m.web===true).length,off:R.filter(r=>r.m.web===false).length,none:R.filter(r=>r.m.web==null).length,noph:R.filter(r=>!r.m.ph).length};
+  const foc=document.activeElement&&document.activeElement.id==='cf_q', pos=foc?document.activeElement.selectionStart:0;
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🚗 موديلات العربيات على الموقع</b><span class="muted">${R.length} موديل</span></div>
+   <p class="muted">ارفع صورة لكل موديل وحدد يظهر على ${esc(CO.site)} ولا لا. الموديل بيظهر على الموقع بنفس اسمه العربي المكتوب هنا، وجواه الأصناف المتوافقة معاه المتعلّم عليها "يظهر على الموقع".</p>
+   ${site.on?`<div class="ok">🔗 الربط مع الموقع شغال${site.at?' · آخر تحديث '+fmtD(site.at):''}.</div>`:'<div class="warn">🔌 الربط مع الموقع لسه ماتفعّلش. اللي بتعمله هنا بيتحفظ في التطبيق، وهيتنقل للموقع أول ما الربط يشتغل.</div>'}
+   <div class="row"><div class="grow"><label>الماركة</label><select id="cf_mk"><option value="">كل الماركات</option>${L.map(M=>`<option value="${esc(M.mk)}" ${carF.mk===M.mk?'selected':''}>${esc(M.ar||M.mk)} (${(M.models||[]).length})</option>`).join('')}</select></div><div class="grow"><label>بحث</label><input id="cf_q" value="${esc(carF.q)}" placeholder="اسم الموديل عربي أو إنجليزي"></div></div>
+   <div class="chips" style="margin-top:6px">${[['','الكل ('+R.length+')'],['on','يظهر ('+c.on+')'],['off','مخفي ('+c.off+')'],['none','لسه ماتحددش ('+c.none+')'],['noph','من غير صورة ('+c.noph+')']].map(([k,l])=>`<span class="chip ${carF.st===k?'on':''}" data-cst="${k}">${l}</span>`).join('')}</div>
+   <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button></div></div>
+   <div id="carGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>`;
+  $('#cf_mk').onchange=e=>{ carF.mk=e.target.value; vCars(); }; $('#cf_q').oninput=e=>{ carF.q=e.target.value; carGrid(); };
+  if(foc){ const i=$('#cf_q'); i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} }
+  document.querySelectorAll('[data-cst]').forEach(ch=>ch.onclick=()=>{ carF.st=ch.dataset.cst; vCars(); });
+  $('#car_addm').onclick=async()=>{ if(!carF.mk) return toast('اختار الماركة الأول'); if(await addCarName(carF.mk)) vCars(); };
+  $('#car_addk').onclick=async()=>{ const n=await addCarName(''); if(n){ carF.mk=n; vCars(); } };
+  carGrid(); }
 
 /* ---------------- SETTINGS ---------------- */
 function vSettings(){
