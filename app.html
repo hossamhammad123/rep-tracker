@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="162">
+<meta name="build" content="163">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -181,7 +181,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=162;
+const BUILD=163;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -732,12 +732,12 @@ function drawLines(){
   const w=[];
   $('#lines').innerHTML=draft.lines.length?`<table><tr><th>الصنف</th><th style="width:64px">الكمية</th><th style="width:86px">السعر</th><th style="width:62px">خصم %</th><th>الإجمالي</th><th></th></tr>${draft.lines.map((l,k)=>{const i=S.items.get(l.itemId);const av=+i?.qty||0;
     if(i&&l.qty>av) w.push(`${l.name}: المطلوب ${l.qty} والمتاح ${av}`);
-    if(i&&P.role==='rep'&&lineNet(l)/(l.qty||1)<(+i.priceW||0)) w.push(`${l.name}: السعر بعد الخصم أقل من سعر الجملة (${money(i.priceW)})`);
-    return `<tr><td>${esc(l.name)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<br><span class="muted">${esc(l.code)} · متاح ${av}</span></td><td><input type="number" min="1" value="${l.qty}" data-q="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.price}" data-p="${k}"></td><td><input type="number" min="0" max="100" step="0.5" value="${+l.disc||''}" placeholder="0" data-d="${k}"></td><td class="num">${money(lineNet(l))}</td><td><button class="l s" data-x="${k}">✕</button></td></tr>`}).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
+    if(i&&P.role==='rep'&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) w.push(`${l.name}: السعر بعد الخصم أقل من سعر الجملة (${money(i.priceW)})`);
+    return `<tr><td>${esc(l.name)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<br><span class="muted">${esc(l.code)} · متاح ${av}</span>${rtRow(l,k)}</td><td><input type="number" min="1" value="${l.qty}" data-q="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.price}" data-p="${k}"></td><td><input type="number" min="0" max="100" step="0.5" value="${+l.disc?+(+l.disc).toFixed(2):''}" placeholder="0" data-d="${k}"></td><td class="num">${money(lineNet(l))}</td><td><button class="l s" data-x="${k}">✕</button></td></tr>`}).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
   document.querySelectorAll('[data-q]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.q]; l.qty=Math.max(1,+e.value||1); lineReprice(l); drawLines()});
-  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.p];l.price=+e.value||0;l.manual=true;drawLines()});
+  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.p];rtwOff(l);delete l.tq;delete l.pw;l.price=+e.value||0;l.manual=true;drawLines()});
   document.querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.lines.splice(+e.dataset.x,1);drawLines()});
-  document.querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{draft.lines[e.dataset.d].disc=Math.min(100,Math.max(0,+e.value||0));drawLines()});
+  document.querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.d]; l.disc=Math.min(100,Math.max(0,+e.value||0)); rtwFix(l); drawLines()}); rtBind();
   const g=draftGross(), tot=draftTotal(), pct=g?((g-tot)/g*100):0, ld=lineDisc();
   if($('#ddisc')){ $('#ddisc').disabled=ld; $('#ddt').disabled=ld; $('#ddinfo').textContent=ld?`فيه خصم على بنود، فالخصم الإجمالي اتقفل. نسبة الخصم على الفاتورة كلها: ${pct.toFixed(1)}% (${money(g-tot)})`:(g-tot>0.009?`= ${money(g-tot)} (${pct.toFixed(1)}%)`:''); }
   $('#dtot').textContent=money(tot); drawProf(tot); drawInst();
@@ -859,13 +859,13 @@ async function saveDraft(){
   const c=S.custs.get(draft.customerId);
   if(!c) return toast('اختار العميل الأول');
   if(!draft.lines.length) return toast('ضيف صنف واحد على الأقل');
-  if(P.role==='rep'){ for(const l of draft.lines){const i=S.items.get(l.itemId); if(i&&lineNet(l)/(l.qty||1)<(+i.priceW||0)) return toast('المندوب مينفعش يبيع أقل من سعر الجملة (بعد الخصم)');} }
+  if(P.role==='rep'){ for(const l of draft.lines){const i=S.items.get(l.itemId); if(i&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) return toast('المندوب مينفعش يبيع أقل من سعر الجملة (بعد الخصم)');} }
   { const dm=discCheck(); if(dm) return toast(dm,6000); }
   const btn=$('#dsave'); btn.disabled=true;
   try{
     const total=draftTotal();
     if(P.role==='rep'&&!draft.id) draft.type='estimate';
-    const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{})})),
+    const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo,tq,pw,rtw})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{}),...(tq?{tq,pw}:{}),...(tq&&rtw&&+disc>0?{rtw}:{})})),
       discount:Math.round((draftGross()-total)*100)/100,discType:lineDisc()?'lines':draft.discType,discVal:lineDisc()?0:(+draft.discVal||0),discPct:draftGross()?Math.round((draftGross()-total)/draftGross()*1000)/10:0,total,pay:draft.pay,note:draft.note||'',rep:draft.rep||''};
     if(draft.pay==='sup'){ if(!c.supId) return btn.disabled=false, toast('العميل ده مش مربوط بمورد، اختار كاش أو آجل',5000); data.supId=c.supId; }
     vipData(data);
@@ -945,7 +945,7 @@ function openOrder(id){
     ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
     <table style="margin-top:6px"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
-    ${(o.lines||[]).map(l=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span></td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${l.disc}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>`).join('')}
+    ${(o.lines||[]).map(l=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span>${rtNote(l)}</td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${pct1(l.disc)}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>`).join('')}
     ${o.discount&&o.discType!=='lines'?`<tr><td colspan="3">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td class="num">-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="3" class="muted">نسبة الخصم على الفاتورة: ${o.discPct}% (${money(o.discount)})</td><td></td></tr>`:''}
     <tr><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${money(o.total)}</b></td></tr>
     ${ret?`<tr><td colspan="3">مرتجع</td><td class="num">-${money(ret)}</td></tr><tr><td colspan="3"><b>صافي الفاتورة بعد المرتجع</b></td><td class="num"><b>${money((+o.total||0)-ret)}</b></td></tr>`:''}${ordProfRow(o)}
@@ -1111,7 +1111,7 @@ function invHTML(o){
    <div style="text-align:left"><b style="font-size:15px">${ordLbl(o)}</b><br>${fmtD(o.createdAt)}<br>${payTxt(o)}</div></div>
    <div><b>العميل:</b> ${esc(o.customerName)} &nbsp; <b>تليفون:</b> ${esc(o.phone)} &nbsp; <b>المنطقة:</b> ${esc(o.area)}${o.rep?` &nbsp; <b>المندوب:</b> ${esc(uname(o.rep))}`:''}</div>
    <table style="margin-top:6px"><tr><th>#</th><th>الصنف</th><th>الكود</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
-   ${(o.lines||[]).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}</td><td>${esc(l.code||'')}</td><td>${l.qty}</td><td>${money(l.price)}${+l.disc?` <small>(-${l.disc}%)</small>`:''}</td><td>${money(lineNet(l))}</td></tr>`).join('')}
+   ${(o.lines||[]).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}${rtPrint(l)}</td><td>${esc(l.code||'')}</td><td>${l.qty}</td><td>${money(l.price)}${+l.disc?` <small>(-${pct1(l.disc)}%)</small>`:''}</td><td>${money(lineNet(l))}</td></tr>`).join('')}
    ${o.discount&&o.discType!=='lines'?`<tr class="tot"><td colspan="5">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td>-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="5">إجمالي الخصم (${o.discPct}%)</td><td>${money(o.discount)}</td></tr>`:''}
    <tr class="tot"><td colspan="5">الإجمالي</td><td>${money(o.total)}</td></tr>
    ${ret?`<tr><td colspan="5">مرتجع (${(o.returns||[]).flatMap(r=>r.lines).map(l=>esc(l.name)+' ×'+l.qty).join('، ')})</td><td>-${money(ret)}</td></tr><tr class="tot"><td colspan="5">صافي الفاتورة</td><td>${money((+o.total||0)-ret)}</td></tr>`:''}${o.type==='invoice'?`<tr><td colspan="5">المدفوع</td><td>${money(paid)}</td></tr>${offOf(o)>0.009?`<tr><td colspan="5">منها سداد بتوريد (مقاصة مع حساب التوريد)</td><td>${money(offOf(o))}</td></tr>`:''}<tr class="tot"><td colspan="5">المتبقي</td><td>${money(rem)}</td></tr>`:''}</table>
@@ -3002,7 +3002,7 @@ function whQ(i,w){ if(!i) return 0; const q=i.wq||{}; if((w||WH_M)!==WH_M) retur
 function whSh(i,w){ if(!i) return ''; return (w||WH_M)===WH_M?(i.shelf||''):((i.wsh||{})[w]||''); }
 /* the warehouse part of a stock change, added to the item update */
 function whInc(w,n){ return w&&w!==WH_M&&n?{['wq.'+w]:increment(n)}:{}; }
-function whOpts(sel,o){ o=o||{}; return whList().filter(w=>w.id!==o.not).map(w=>`<option value="${esc(w.id)}" ${w.id===sel?'selected':''}>${esc(w.name)} (${esc(w.code)})</option>`).join(''); }
+function whOpts(sel,o){ o=o||{}; const t=today(); return whList().filter(w=>w.id!==o.not).map(w=>`<option value="${esc(w.id)}" ${w.id===sel?'selected':''}>${esc(w.name)} (${esc(w.code)})${whShut(w,t)?' · مقفول النهارده':''}</option>`).join(''); }
 const whPick=(sel,def)=>{ const v=$(sel)&&$(sel).value; return whOk(v)?v:(whOk(def)?def:WH_M); };
 /* small per-warehouse breakdown of an item */
 function whBrk(i){ if(!whOn()) return ''; const r=whAll().map(w=>({w,q:whQ(i,w.id)})).filter(x=>x.q);
@@ -3050,7 +3050,7 @@ function vWhs(){ const A=whAll(), act=A.filter(w=>!w.off), rcv=whDef('rcv'), sal
    <p class="muted">كل مخزن ليه كود ومكان، وكل صنف ليه كمية ومكان (رف / خانة) جوه كل مخزن. أي حركة مش متحدد لها مخزن بتتحسب على «${esc(whName(WH_M))}».</p>
    ${isA()&&many?`<div class="card"><b>⚙️ المخزن اللي بيتختار لوحده</b><div class="row" style="flex-wrap:wrap"><div class="grow" style="min-width:220px"><label>📥 التوريد والمشتريات بتدخل</label><select id="whRcv">${whOpts(rcv)}</select></div><div class="grow" style="min-width:220px"><label>🧾 الفواتير بتطلع من</label><select id="whSale">${whOpts(sale)}</select></div></div><p class="muted" style="font-size:12px;margin:4px 0 0">وتقدر تغيّره وقت الاستلام أو وقت خروج الفاتورة.</p></div>`:''}
    ${A.map(w=>{ const s=whStats(w.id), u=whMapUrl(w); return `<div class="card" data-whc="${esc(w.id)}" ${w.off?'style="opacity:.6"':''}><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill" style="background:#14213D;color:#fff">${esc(w.code)}</span><b class="grow" style="font-size:17px">${esc(w.name)}</b>${many&&w.id===rcv?'<span class="pill" style="background:#E6F6F3">📥 بيستلم التوريد</span>':''}${many&&w.id===sale?'<span class="pill" style="background:#EEF2F7">🧾 بيطلع منه البيع</span>':''}${w.off?'<span class="pill">موقوف</span>':''}</div>
-     <div style="margin-top:6px">📍 ${w.addr?esc(w.addr):'<span class="muted">لسه مفيش عنوان</span>'}${u?` · <a href="${esc(u)}" target="_blank" rel="noopener">افتح على الخريطة</a>`:''}</div>
+     <div style="margin-top:6px">📍 ${w.addr?esc(w.addr):'<span class="muted">لسه مفيش عنوان</span>'}${u?` · <a href="${esc(u)}" target="_blank" rel="noopener">افتح على الخريطة</a>`:''}</div>${whWkBox(w)}
      ${w.keeper||w.phone?`<div class="muted">👤 ${w.keeper?esc(uname(w.keeper)):''}${w.phone?` · 📞 ${esc(w.phone)}`:''}</div>`:''}${w.note?`<div class="muted">${esc(w.note)}</div>`:''}
      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="pill">📦 ${s.n} صنف فيه رصيد</span><span class="pill">🔢 ${s.u} قطعة</span>${isA()?`<span class="pill">💰 ${money(s.v)} بالتكلفة</span>`:''}${s.neg?`<span class="pill" style="background:#FDE2E1">❗ ${s.neg} صنف بالسالب</span>`:''}</div>
      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="l s" data-whi="${esc(w.id)}">📦 الأصناف اللي فيه</button><button class="l s" data-whp="${esc(w.id)}">🖨️ ورقة جرد</button>${many&&!w.off?`<button class="l s" data-wht="${esc(w.id)}">🔁 تحويل منه</button>`:''}${isA()?`<button class="l s" data-whe="${esc(w.id)}">✏️ تعديل</button>`:''}</div></div>`; }).join('')}
@@ -3069,15 +3069,17 @@ function whForm(id){ if(!isA()) return; const A=whAll(), w0=id?whGet(id):null; i
   const F={code:'',name:'',addr:'',lat:'',lng:'',map:'',keeper:'',phone:'',note:'',...(w0||{})};
   if(!id){ let k=A.length+1, c; do{ c='WH-'+String(k).padStart(2,'0'); k++; }while(A.some(w=>String(w.code).toUpperCase()===c)); F.code=c; }
   const st=id?whStats(id):null, us=[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  window._mRefresh=null;
+  window._mRefresh=null; const WK0=whWk(w0||{}), WK={s:WK0.s,e:WK0.e,off:[...WK0.off]}, HOL=((w0&&w0.hol)||[]).map(x=>({...x}));
   openM(`<div class="row"><b class="grow" style="font-size:18px">${id?'✏️ تعديل مخزن':'➕ مخزن جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <div class="row"><div style="width:130px"><label>الكود</label><input id="wf_c" value="${esc(F.code)}" maxlength="12"></div><div class="grow"><label>اسم المخزن</label><input id="wf_n" value="${esc(F.name)}" maxlength="40" placeholder="مثلاً: مخزن العبور"></div></div>
    <label>المكان (العنوان بالتفصيل)</label><input id="wf_a" value="${esc(F.addr)}" maxlength="160" placeholder="المحافظة، المنطقة، الشارع، علامة مميزة">
    <label>الموقع على الخريطة (اختياري)</label><div class="row"><input id="wf_m" class="grow" value="${esc(whHasLL(F)?F.lat+','+F.lng:(F.map||''))}" placeholder="الصق لينك جوجل ماب أو الإحداثيات"><button class="l s" id="wf_gps">📍 أنا في المخزن دلوقتي</button></div>
    <div class="row"><div class="grow"><label>مسئول المخزن</label><select id="wf_k"><option value="">—</option>${us.map(u=>`<option value="${esc(u.id)}" ${u.id===F.keeper?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div><div class="grow"><label>تليفون المخزن</label><input id="wf_p" value="${esc(F.phone)}" inputmode="tel" maxlength="20"></div></div>
    <label>ملاحظات</label><input id="wf_t" value="${esc(F.note)}" maxlength="200">
+   ${whHrsForm(F,WK)}
    ${id&&id!==WH_M?`<label style="margin-top:8px"><input type="checkbox" id="wf_off" style="width:auto" ${w0.off?'checked':''}> المخزن موقوف (مش هيظهر في الاختيارات)</label>${st.n||st.neg?`<p class="muted" style="font-size:12px;margin:2px 0 0">مينفعش يتوقف وفيه ${st.n} صنف. حوّل اللي فيه لمخزن تاني الأول.</p>`:''}`:''}
    <div class="row" style="margin-top:10px"><button class="t grow" id="wf_s">💾 حفظ المخزن</button></div>`);
+  whHrsBind(WK,HOL);
   $('#wf_gps').onclick=()=>{ if(!navigator.geolocation) return toast('الجهاز ده مش بيدّي الموقع'); toast('بجيب الموقع...'); navigator.geolocation.getCurrentPosition(p=>{ $('#wf_m').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6); toast('✅ اتحدد الموقع'); },e=>toast('مقدرتش أجيب الموقع. افتح الـ GPS وجرّب تاني',4000),{enableHighAccuracy:true,timeout:15000}); };
   $('#wf_s').onclick=async e=>{ const c=$('#wf_c').value.trim().toUpperCase(), n=$('#wf_n').value.trim(), mv=$('#wf_m').value.trim(), off=!!($('#wf_off')&&$('#wf_off').checked);
     if(!c) return toast('اكتب كود المخزن'); if(!/^[A-Z0-9\u0621-\u064A\u0660-\u0669_-]{1,12}$/.test(c)) return toast('الكود حروف وأرقام بس، من غير مسافات',4000); if(!n) return toast('اكتب اسم المخزن');
@@ -3085,7 +3087,8 @@ function whForm(id){ if(!isA()) return; const A=whAll(), w0=id?whGet(id):null; i
     let lat='', lng='', map=''; const mm=mv.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
     if(mm){ lat=+mm[1]; lng=+mm[2]; } else if(mv){ if(!/^https:\/\/\S+$/.test(mv)) return toast('الموقع: الصق لينك يبدأ بـ https أو إحداثيات زي 30.12,31.35',4500); map=mv.slice(0,300); }
     if(off&&st&&(st.n||st.neg)) return toast('مينفعش توقف مخزن فيه بضاعة. حوّلها لمخزن تاني الأول.',4500);
-    const w={...(w0||{}),id:id||('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),code:c,name:n,addr:$('#wf_a').value.trim(),lat,lng,map,keeper:$('#wf_k').value,phone:$('#wf_p').value.trim(),note:$('#wf_t').value.trim(),off:id&&id!==WH_M?off:false,upd:Date.now(),by:ME};
+    const HP=whHrsPut(w0,WK,HOL); if(HP.bad) return toast(HP.bad);
+    const w={...(w0||{}),id:id||('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),code:c,name:n,addr:$('#wf_a').value.trim(),lat,lng,map,keeper:$('#wf_k').value,phone:$('#wf_p').value.trim(),note:$('#wf_t').value.trim(),off:id&&id!==WH_M?off:false,wk:HP.wk,hol:HP.hol,holCo:HP.holCo,upd:Date.now(),by:ME};
     if(!id) w.ts=Date.now();
     const list=((S.cfg.whs&&S.cfg.whs.list)||[]).filter(x=>x&&x.id).map(x=>({...x})), k=list.findIndex(x=>x.id===w.id); if(k>=0) list[k]=w; else list.push(w);
     e.target.disabled=true;
@@ -3261,8 +3264,8 @@ function rlForm(kind,key){ if(!isFA()) return toast('الأدوار والصلا
 /* ---------------- v162: price for fewer than 10 pieces = wholesale + 10%, cost before and after discount, invoice profit ----------------
    settings/price {rp: % over wholesale, q: pieces, auto: invoice uses that price below q pieces, done: rp already applied to every item}
    itemCosts/{id} {cost: real cost after discount (profits use it), c0: cost before discount, dp: discount %} */
-const RP0={rp:10,q:10,auto:false};
-function rpCfg(){ const c={...RP0,...(S.cfg.price||{})}; c.rp=Math.min(300,Math.max(0,+c.rp||0)); c.q=Math.max(2,Math.round(+c.q||RP0.q)); c.auto=!!c.auto; return c; }
+const RP0={rp:10,q:10,auto:false,hint:'',pl:''};
+function rpCfg(){ const c={...RP0,...(S.cfg.price||{})}; c.rp=Math.min(300,Math.max(0,+c.rp||0)); c.q=Math.max(2,Math.round(+c.q||RP0.q)); c.auto=!!c.auto; c.hint=String(c.hint||'').slice(0,160); c.pl=String(c.pl||'').slice(0,120); return c; }
 const rpOf=w=>{ w=+w||0; if(w<=0) return 0; return Math.ceil(Math.round(w*(100+rpCfg().rp))/100-1e-9); };
 const rpPcs=n=>n>=3&&n<=10?'قطع':'قطعة';
 const rpLbl=short=>{ const q=rpCfg().q; return short?`أقل من ${q} ${rpPcs(q)}`:`سعر لكمية أقل من ${q} ${rpPcs(q)}`; };
@@ -3282,13 +3285,15 @@ setInterval(()=>{ rpSync(); },45000); setTimeout(()=>{ rpSync(); },6000);
 function rpCard(){ if(!isFA()) return ''; const c=rpCfg();
   return `<div class="card"><b>💲 سعر الكمية الصغيرة (القطاعي)</b><p class="muted">بيتحسب لوحده من سعر الجملة لكل الأصناف، وبيتكتب جنب سعر الجملة في التطبيق وفي الطباعة، وهو السعر اللي بيتنزل على الموقع.</p>
    <div class="row"><div><label>زيادة على الجملة %</label><input id="rp_p" type="number" min="0" max="300" step="0.5" value="${c.rp}" style="width:110px"></div><div><label>لكمية أقل من (قطعة)</label><input id="rp_q" type="number" min="2" max="1000" value="${c.q}" style="width:110px"></div></div>
+   <label style="margin-top:8px">الجملة اللي بتظهر جنب الصنف في الفاتورة وعرض السعر لما الكمية أقل</label><input id="rp_h" maxlength="160" value="${esc(c.hint)}" placeholder="${esc(rtFill(RT_HINT,{tq:c.q,pw:100,price:rpOf(100)}))}">
+   <label>الجملة اللي بتتكتب فوق قائمة الأسعار</label><input id="rp_l" maxlength="120" value="${esc(c.pl)}" placeholder="${esc(rtFill(RT_PL,{tq:c.q}))}">
+   <p class="muted" style="font-size:12px;margin:2px 0 0">سيب الخانة فاضية عشان تتكتب الجملة الرمادية اللي جواها. تقدر تكتب {q} مكان الكمية، {rp} مكان النسبة، {w} مكان سعر الجملة.</p>
    <label style="margin-top:6px"><input type="checkbox" id="rp_a" style="width:auto" ${c.auto?'checked':''}> في الفاتورة: لو كمية الصنف أقل من ${c.q} ${rpPcs(c.q)} ياخد السعر ده لوحده (عملاء الجملة)</label>
    <div class="row" style="margin-top:6px"><button class="o s" id="rp_s">💾 حفظ</button><span class="muted grow">الكسور بتتقرّب لأقرب جنيه لفوق. مثال: جملة 137 = ${money(rpOf(137))}</span></div></div>`; }
 function rpBind(){ if(!$('#rp_s')) return; $('#rp_s').onclick=async()=>{ const rp=+$('#rp_p').value, q=Math.round(+$('#rp_q').value);
   if(!(rp>=0&&rp<=300)) return toast('النسبة لازم تكون من 0 لـ 300'); if(!(q>=2)) return toast('الكمية لازم تكون 2 أو أكتر');
-  try{ await setDoc(doc(db,'settings','price'),{rp,q,auto:$('#rp_a').checked,by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),rp,q,auto:$('#rp_a').checked}; log('إعداد سعر الكمية الصغيرة','',`الجملة + ${rp}% لأقل من ${q}${$('#rp_a').checked?' · تلقائي في الفاتورة':''}`); toast('اتحفظ'); rpSync(); }catch(e){ err(e); } }; }
+  try{ await setDoc(doc(db,'settings','price'),{rp,q,auto:$('#rp_a').checked,hint:($('#rp_h')?$('#rp_h').value:'').trim().slice(0,160),pl:($('#rp_l')?$('#rp_l').value:'').trim().slice(0,120),by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),rp,q,auto:$('#rp_a').checked,hint:($('#rp_h')?$('#rp_h').value:'').trim().slice(0,160),pl:($('#rp_l')?$('#rp_l').value:'').trim().slice(0,120)}; log('إعداد سعر الكمية الصغيرة','',`الجملة + ${rp}% لأقل من ${q}${$('#rp_a').checked?' · تلقائي في الفاتورة':''}`); toast('اتحفظ'); rpSync(); }catch(e){ err(e); } }; }
 /* invoice price of a line: retail customers always pay the small-quantity price; wholesale customers too below q pieces when the manager turned that on */
-function lineReprice(l){ const i=S.items.get(l.itemId); if(!i||l.manual) return; const sl=sellLine(i,l.qty); l.price=sl.price; if(sl.promo) l.promo=sl.promo; else delete l.promo; }
 /* ---- profit of an invoice: value, %, commission and what stays after it ---- */
 const pfClr=p=>p<10?'#C0392B':p<=14?'#E67E22':'#1E8449';
 const pfPill=(v,pc)=>`<span style="background:${pfClr(pc)};color:#fff;border-radius:999px;padding:2px 10px;font-weight:700;white-space:nowrap">${money(v)} · ${(Math.round(pc*10)/10).toFixed(1)}%</span>`;
@@ -3309,6 +3314,75 @@ function ordProfRow(o){ if(!isA()||o.type!=='invoice'||!(o.lines||[]).length) re
   return `<tr><td colspan="4" style="background:#F7FAFC">${profHtml(R,seller)}</td></tr>`; }
 function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
   return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${v.c-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
+
+/* ---------------- v163 (Hossam, Dec 23 3:51-3:56 AM): the small-quantity price goes on invoice lines by itself, with an "order 10 pieces" line,
+   a discount that brings a line back to wholesale and shows on the invoice, a line on printed price lists; work hours and days off per warehouse ----------------
+   order lines: tq = the threshold when a line took the small-quantity price only because of its quantity, pw = the wholesale price then,
+   rtw = the discount % (part of disc) that brings the line back to wholesale. settings/price: hint (text beside the line), pl (text on price lists).
+   settings/whs list[]: wk {s,e,off:[weekday]} (missing = the company hours in HR settings), hol [{d,n}] days this warehouse is closed, holCo false = open on company holidays */
+const r6=x=>Math.round((+x||0)*1e6)/1e6;
+const pct1=x=>String(Math.round((+x||0)*10)/10);
+/* did this item take the small-quantity price only because of the quantity? (wholesale customers, the option on, a real wholesale price under it) */
+function tqOf(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='r') return null; const R=rpCfg(), w=+i.priceW||0, r=+i.priceR||0;
+  return R.auto&&q!=null&&+q<R.q&&w>0&&r>w?{q:R.q,w}:null; }
+function rtwOn(l){ if(!l.tq||!(+l.pw>0)||!(+l.price>+l.pw)) return; const d=r6((1-l.pw/l.price)*100), extra=Math.max(0,(+l.disc||0)-(+l.rtw||0)); l.rtw=d; l.disc=r6(Math.min(100,d+extra)); }
+function rtwOff(l){ if(!l.rtw) return; const v=r6(Math.max(0,(+l.disc||0)-(+l.rtw||0))); if(v>0.0001) l.disc=v; else delete l.disc; delete l.rtw; }
+function rtwFix(l){ if(!l.rtw) return; const d=+l.disc||0; if(Math.abs(d-l.rtw)<0.01) l.disc=l.rtw; else if(d<l.rtw) delete l.rtw; }
+const rtwAmt=()=>draft.lines.reduce((a,l)=>a+(l.rtw?(+l.qty||0)*(+l.price||0)*l.rtw/100:0),0);
+const rtCan=()=>['admin','sales'].includes(P?.role);
+const RT_HINT='زوّد الكمية لحد {q} {pcs} واحصل على خصم {rp}٪ وترجع لسعر الجملة {w}';
+const RT_PL='اطلب {q} {pcs} من أي منتج واحصل على خصم {rp}٪';
+const rtFill=(t,l)=>{ const q=+l.tq||rpCfg().q; return String(t).replace(/\{q\}/g,q).replace(/\{pcs\}/g,rpPcs(q)).replace(/\{rp\}/g,pct1(rpCfg().rp)).replace(/\{w\}/g,money(+l.pw||0)).replace(/\{r\}/g,money(+l.price||0)).replace(/\{v\}/g,money(Math.max(0,(+l.price||0)-(+l.pw||0)))); };
+const rtHint=l=>rtFill(rpCfg().hint||RT_HINT,l);
+const plTxt=()=>rtFill(rpCfg().pl||RT_PL,{tq:rpCfg().q});
+const rtWhy=l=>`سعر قطاعي لأن الكمية أقل من ${+l.tq} ${rpPcs(+l.tq)}`;
+const rtDone=l=>`اتعمل خصم ${pct1(l.rtw)}% ورجع لسعر الجملة ${money(l.pw)}`;
+/* the order screen: why the price, the line to say to the customer, and the buttons */
+function rtRow(l,k){ if(!l.tq) return ''; const q=+l.tq;
+  return `<div class="rtn" style="font-size:12px;color:#8a5a00;margin-top:3px">${l.rtw?`↩️ ${rtWhy(l)}، و${rtDone(l)}`:`💡 ${rtWhy(l)}. ${esc(rtHint(l))}`}</div>
+   <div class="row" style="gap:4px;margin-top:3px;flex-wrap:wrap">${l.rtw?'':`<button class="l s" data-rq10="${k}">خليها ${q} ${rpPcs(q)}</button>`}${rtCan()?(l.rtw?`<button class="l s" data-rtx="${k}">شيل خصم الجملة</button>`:`<button class="l s" data-rtw="${k}">↩️ خصم يرجّعه لسعر الجملة</button>`):''}</div>`; }
+function rtBind(){
+  document.querySelectorAll('[data-rq10]').forEach(e=>e.onclick=()=>{ const l=draft.lines[e.dataset.rq10]; l.qty=Math.max(+l.qty||1,+l.tq||rpCfg().q); lineReprice(l); drawLines(); });
+  document.querySelectorAll('[data-rtw]').forEach(e=>e.onclick=()=>{ rtwOn(draft.lines[e.dataset.rtw]); drawLines(); });
+  document.querySelectorAll('[data-rtx]').forEach(e=>e.onclick=()=>{ rtwOff(draft.lines[e.dataset.rtx]); drawLines(); }); }
+/* the invoice window and the printed invoice / quote */
+const rtNote=l=>l.tq?`<br><span style="font-size:12px;color:#8a5a00">${l.rtw?`↩️ ${rtWhy(l)}، و${rtDone(l)}`:`💡 ${rtWhy(l)}`}</span>`:'';
+const rtPrint=l=>l.tq?`<div style="font-size:9px;color:#444;margin-top:1px">${rtWhy(l)} · ${l.rtw?rtDone(l):esc(rtHint(l))}</div>`:'';
+/* printed price lists: one line on top while the small-quantity price is on the list */
+const plBanner=showR=>showR&&PLF.plLine!==false?`<div style="margin-top:6px;border:2px solid #000;border-radius:8px;padding:6px 10px;text-align:center;font-weight:800;font-size:15px;color:#000;background:#fff">${esc(plTxt())}</div>`:'';
+/* invoice price of a line: retail customers always pay the small-quantity price; wholesale customers too below q pieces when that option is on */
+function lineReprice(l){ const i=S.items.get(l.itemId); if(!i||l.manual) return; const sl=sellLine(i,l.qty), was=+l.rtw||0;
+  l.price=sl.price; if(sl.promo) l.promo=sl.promo; else delete l.promo;
+  if(sl.tq){ l.tq=sl.tq; l.pw=sl.pw; if(was) rtwOn(l); } else { if(was) rtwOff(l); delete l.tq; delete l.pw; } }
+
+/* ---- warehouse work hours and days off ---- */
+function whWk(w){ const H=hrCfg(), k=(w&&w.wk)||{}; return {s:k.s||H.start||'09:00', e:k.e||H.end||'17:00', off:Array.isArray(k.off)?k.off:(H.off||[]), own:!!(w&&w.wk)}; }
+function whShut(w,ds){ if(!w) return ''; const h=(w.hol||[]).find(x=>x.d===ds); if(h) return 'إجازة'+(h.n?' ('+h.n+')':'');
+  if(w.holCo!==false&&holAll().has(ds)) return 'إجازة رسمية'+(holNm(ds)?' ('+holNm(ds)+')':'');
+  const dow=new Date(ds+'T12:00:00').getDay(); if(whWk(w).off.includes(dow)) return 'إجازة أسبوعية ('+DWN[dow]+')'; return ''; }
+function whState(w){ const t=today(), s=whShut(w,t); if(s) return {open:false,txt:'🔴 مقفول النهارده: '+s}; const K=whWk(w), m=cairoMin(Date.now());
+  if(m<toMin(K.s)) return {open:false,txt:'⏸️ لسه مفتحش، بيفتح '+t12(K.s)}; if(m>=toMin(K.e)) return {open:false,txt:'⏸️ قفل النهارده الساعة '+t12(K.e)}; return {open:true,txt:'🟢 شغال دلوقتي لحد '+t12(K.e)}; }
+const whHrsTxt=w=>{ const K=whWk(w); return `🕘 من ${t12(K.s)} لـ ${t12(K.e)}${K.off.length?' · إجازة '+[...K.off].sort().map(d=>DWN[d]).join(' و'):' · مفيش إجازة أسبوعية'}`; };
+const whDay=d=>new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+function whNextOff(w,n){ const out=[]; let d=today(); for(let i=0;i<60&&out.length<(n||3);i++,d=addDays(d,1)){ const s=whShut(w,d); if(s&&!s.startsWith('إجازة أسبوعية')) out.push(whDay(d)+' ('+s+')'); } return out; }
+function whWkBox(w){ if(w.off) return ''; const st=whState(w), nx=whNextOff(w,3);
+  return `<div style="margin-top:4px" class="whk"><span class="muted">${whHrsTxt(w)}</span> · <b style="color:${st.open?'#1E8449':'#C0392B'}">${st.txt}</b></div>${nx.length?`<div class="muted" style="font-size:12px">📅 إجازات جاية: ${esc(nx.join('، '))}</div>`:''}`; }
+function whHrsForm(F,WK){ return `<div class="card" style="margin:8px 0;padding:8px 10px;background:#F7FAFC"><b>🕘 مواعيد العمل والإجازات</b>
+   <div class="row"><div><label>بيفتح</label><input type="time" id="wf_hs" value="${esc(WK.s)}" style="width:auto"></div><div><label>بيقفل</label><input type="time" id="wf_he" value="${esc(WK.e)}" style="width:auto"></div></div>
+   <label>الإجازة الأسبوعية</label><div class="row" style="gap:4px;flex-wrap:wrap">${DWN.map((d,i)=>`<button type="button" class="${WK.off.includes(i)?'t':'l'} s" data-wdo="${i}">${d}</button>`).join('')}</div>
+   <label style="margin-top:6px"><input type="checkbox" id="wf_hc" style="width:auto" ${F.holCo!==false?'checked':''}> بيقفل في الإجازات الرسمية بتاعة الشركة</label>
+   <label>أيام إجازة للمخزن ده بس</label><div class="row"><input type="date" id="wf_hd" style="width:auto"><input id="wf_hn" class="grow" maxlength="40" placeholder="السبب (اختياري)"><button type="button" class="l s" id="wf_ha">➕ ضيف</button></div><div id="wf_hl" style="margin-top:4px"></div>
+   <p class="muted" style="font-size:12px;margin:4px 0 0">لو ما غيّرتش المواعيد، المخزن بياخد مواعيد الشركة من إعدادات الموارد البشرية.</p></div>`; }
+function whHrsBind(WK,HOL){ const draw=()=>{ const el=$('#wf_hl'); if(!el) return; HOL.sort((a,b)=>a.d.localeCompare(b.d));
+    el.innerHTML=HOL.length?HOL.map((h,i)=>`<span class="pill" style="margin:2px;display:inline-flex;align-items:center;gap:4px">${esc(whDay(h.d))}${h.n?' · '+esc(h.n):''}<button type="button" class="l s" data-whr="${i}" style="padding:0 6px">✕</button></span>`).join(''):'<span class="muted" style="font-size:12px">مفيش أيام متسجلة.</span>';
+    el.querySelectorAll('[data-whr]').forEach(b=>b.onclick=()=>{ HOL.splice(+b.dataset.whr,1); draw(); }); };
+  document.querySelectorAll('[data-wdo]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.wdo, k=WK.off.indexOf(d); if(k>=0) WK.off.splice(k,1); else WK.off.push(d); b.className=(WK.off.includes(d)?'t':'l')+' s'; });
+  $('#wf_ha').onclick=()=>{ const d=$('#wf_hd').value, n=$('#wf_hn').value.trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('اختار اليوم الأول'); if(HOL.some(h=>h.d===d)) return toast('اليوم ده متسجل'); if(HOL.length>=60) return toast('كفاية 60 يوم'); HOL.push(n?{d,n}:{d}); $('#wf_hd').value=''; $('#wf_hn').value=''; draw(); };
+  draw(); }
+/* what the save stores: nothing when the hours are the company's and were never set, so they follow HR settings */
+function whHrsPut(w0,WK,HOL){ const s=$('#wf_hs').value||WK.s, e=$('#wf_he').value||WK.e; if(toMin(e)<=toMin(s)) return {bad:'ميعاد القفل لازم يكون بعد ميعاد الفتح'};
+  const H=hrCfg(), off=[...new Set(WK.off)].sort(), same=s===(H.start||'09:00')&&e===(H.end||'17:00')&&off.join()===[...(H.off||[])].sort().join();
+  return {wk:same&&!(w0&&w0.wk)?null:{s,e,off}, hol:HOL.slice(0,60), holCo:$('#wf_hc').checked}; }
 
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
@@ -5768,7 +5842,7 @@ function expReqForm(){ openM(`<h3>🧾 طلب مصروف</h3><p class="muted">ا
       pushTo(pushAdmins(),{t:'🧾 مصروف مستني موافقتك',b:`${uname(ME)}: ${cat} · ${money(a)}`,g:'req',u:'cpay',k:'req'}); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} }; }
 /* ---- discount caps ---- */
 function discCheck(){ const cap=discCap(); if(!cap) return '';
-  const gross=draftGross(), tot=draftTotal(), pct=gross?(gross-tot)/gross*100:0, lm=Math.max(0,...draft.lines.map(l=>+l.disc||0));
+  const gross=draftGross()-rtwAmt(), tot=draftTotal(), pct=gross?(gross-tot)/gross*100:0, lm=Math.max(0,...draft.lines.map(l=>(+l.disc||0)-(+l.rtw||0)));
   const has=v=>v!==''&&v!=null&&!isNaN(+v);
   if(has(cap.line)&&lm>+cap.line+0.001) return `أقصى خصم على الصنف الواحد ${cap.line}% (انت كاتب ${lm}%). لو محتاج أكتر اطلب من المدير.`;
   if(has(cap.total)&&pct>+cap.total+0.05) return `أقصى خصم إجمالي على الفاتورة ${cap.total}% (الحالي ${pct.toFixed(1)}%). لو محتاج أكتر اطلب من المدير.`;
@@ -6290,7 +6364,7 @@ function vDash(){
 }
 
 /* ---------- price lists (filter coded items -> PDF) ---------- */
-let PLF={cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false,price:'b',title:'قائمة أسعار',showCars:true,showOem:false,showQty:false,showImg:false};
+let PLF={cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false,price:'b',title:'قائمة أسعار',showCars:true,showOem:false,showQty:false,showImg:false,plLine:true};
 const itemCarsTxt=i=>(i.cars||[]).filter(c=>c.make||c.model).map(c=>[c.make,c.model,(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:''].filter(Boolean).join(' ')).join('، ');
 function plItems(){
   const q=PLF.q.trim().toLowerCase(), tk=q?q.split(/\s+/):[], code=PLF.code.trim().toLowerCase();
@@ -6303,7 +6377,7 @@ function plItems(){
 function plistHTML(l){
   const showW=PLF.price!=='r', showR=PLF.price!=='w';
   return `<div class="inv" style="width:190mm;padding:6mm;font-family:Cairo,Tahoma,sans-serif" dir="rtl"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
-   <div style="text-align:left"><b style="font-size:16px">${esc(PLF.title||'قائمة أسعار')}</b><br>${new Date().toLocaleDateString('ar-EG')}<br>${l.length} صنف</div></div>
+   <div style="text-align:left"><b style="font-size:16px">${esc(PLF.title||'قائمة أسعار')}</b><br>${new Date().toLocaleDateString('ar-EG')}<br>${l.length} صنف</div></div>${plBanner(showR)}
    <table style="margin-top:6px;width:100%;border-collapse:collapse"><tr><th>#</th>${PLF.showImg?'<th>صورة</th>':''}<th>الصنف</th><th>الكود</th>${PLF.showOem?'<th>OEM</th>':''}${PLF.showCars?'<th>السيارات</th>':''}${PLF.showQty?'<th>متاح</th>':''}${showW?'<th>جملة</th>':''}${showR?`<th>${rpLbl(1)}</th>`:''}</tr>
    ${l.map((i,k)=>`<tr style="break-inside:avoid"><td>${k+1}</td>${PLF.showImg?`<td>${i.thumb?`<img src="${i.thumb}" style="width:34px;height:34px;object-fit:cover">`:''}</td>`:''}<td>${esc(i.name)}${supTxt(i)?`<br><span style="font-size:10px;color:#8a5a00">${supTxt(i)}</span>`:''}</td><td>${esc(i.code||'')}</td>${PLF.showOem?`<td style="font-size:10px">${esc((i.oems||[]).join('، '))}</td>`:''}${PLF.showCars?`<td style="font-size:10px">${esc(itemCarsTxt(i))}</td>`:''}${PLF.showQty?`<td>${avOf(i)>0?'متاح':'غير متاح'}</td>`:''}${showW?`<td><b>${money(i.priceW)}</b></td>`:''}${showR?`<td><b>${money(i.priceR)}</b></td>`:''}</tr>`).join('')}</table>
    <div class="ft">الأسعار قابلة للتغيير · شكراً لتعاملكم معنا · واتساب ${CO.phone} · https://${CO.site}</div></div>`;
@@ -6334,13 +6408,14 @@ function vPList(){
     <label style="margin:0"><input type="checkbox" id="pf_cars" ${PLF.showCars?'checked':''} style="width:auto"> السيارات</label>
     <label style="margin:0"><input type="checkbox" id="pf_oem" ${PLF.showOem?'checked':''} style="width:auto"> OEM</label>
     <label style="margin:0"><input type="checkbox" id="pf_av" ${PLF.showQty?'checked':''} style="width:auto"> متاح/غير متاح</label>
-    <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label></div>
+    <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label>
+    <label style="margin:0" title="بتظهر لما سعر الكمية الصغيرة يكون في القائمة"><input type="checkbox" id="pf_pl" ${PLF.plLine!==false?'checked':''} style="width:auto"> جملة «${esc(plTxt())}»</label></div>
    <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><button class="l s" id="pf_clr">شيل الفلتر</button></div>
    <div class="row" style="margin-top:8px"><span class="grow"><b id="pf_n">${l.length}</b> صنف</span><button class="o" id="pf_pdf">📄 PDF</button>${navigator.share?'<button class="l" id="pf_sh">📤 مشاركة</button>':''}</div></div>
    <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${l.slice(0,200).map(i=>`<tr><td>${esc(i.name)}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td>${esc(i.code||'')}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش أصناف بالفلتر ده</td></tr>'}</table>${l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 صنف، والـ PDF فيه كل ${l.length}.</p>`:''}</div>`;
   const bind=(id,k,ev='onchange',f=e=>e.target.value)=>{ $('#'+id)[ev]=e=>{PLF[k]=f(e); if(k==='make')PLF.model=''; vPList();}; };
   bind('pf_cat','cat'); bind('pf_br','brand'); bind('pf_mk','make'); if($('#pf_md')) bind('pf_md','model'); bind('pf_pr','price'); bind('pf_st','stock','onchange',e=>e.target.checked);
-  ['cars:showCars','oem:showOem','av:showQty','img:showImg'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};});
+  ['cars:showCars','oem:showOem','av:showQty','img:showImg','pl:plLine'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};});
   $('#pf_q').onchange=e=>{PLF.q=e.target.value;vPList();}; $('#pf_code').onchange=e=>{PLF.code=e.target.value;vPList();}; $('#pf_title').oninput=e=>{PLF.title=e.target.value;};
   $('#pf_clr').onclick=()=>{PLF={...PLF,cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false};vPList();};
   $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
@@ -6621,7 +6696,7 @@ function promoPrice(p,i,base){ if(p.scope==='item'&&+p.price>0) return +p.price;
 const promoScopeTxt=p=>p.scope==='item'?(S.items.get(p.key)?.name||p.label||'صنف'):p.scope==='cat'?'كل أصناف نوع: '+p.key:'كل أصناف ماركة: '+p.key;
 const promoIncTxt=p=>[p.incKind==='pct'&&+p.incV?`+${p.incV}% من البيع`:'',p.incKind==='egp'&&+p.incV?`+${num(p.incV)} ج على القطعة`:'',+p.tQty&&+p.tBonus?`مكافأة ${money(p.tBonus)} لو بعت ${p.tQty}`:''].filter(Boolean).join(' · ')||'—';
 const promoOfferTxt=p=>p.scope==='item'&&+p.price>0?money(p.price):+p.offPct>0?`خصم ${p.offPct}%`:'—';
-function sellLine(i,q){ const base=tierPrice(i,q), p=promoOf(i,draft?.rep||ME); return p?{price:promoPrice(p,i,base),promo:p.id}:{price:base}; }
+function sellLine(i,q){ const base=tierPrice(i,q), p=promoOf(i,draft?.rep||ME); if(p) return {price:promoPrice(p,i,base),promo:p.id}; const t=tqOf(i,q); return t?{price:base,tq:t.q,pw:t.w}:{price:base}; }
 function promoQ(lines){ const m={}; for(const l of lines||[]) if(l.promo) m[l.promo]=(m[l.promo]||0)+(+l.qty||0); return m; }
 function promoCount(oldL,newL){ const a=promoQ(oldL), b=promoQ(newL); for(const id of new Set([...Object.keys(a),...Object.keys(b)])){ const d=(b[id]||0)-(a[id]||0); if(d) setDoc(doc(db,'counters','promo_'+id),{n:increment(d)},{merge:true}).catch(()=>{}); } }
 // incentives earned by a seller in a month: counted when the invoice is delivered, returns deducted
@@ -8341,7 +8416,7 @@ const teWaItems=(mks,tier,stock)=>[...S.items.values()].filter(i=>i.active!==fal
 const teWaTitle=mks=>mks.length?'قائمة أسعار '+mks.map(m=>teMkAr(m)||m).join(' و '):'قائمة الأسعار الكاملة';
 /* one PDF per choice per day, built once and kept, so the click during the call has nothing to wait for */
 function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),tier,stock?1:0,mks.join(',')].join('|'); if(TEPDF.has(k)) return TEPDF.get(k); const items=teWaItems(mks,tier,stock), title=teWaTitle(mks);
-  const p=(async()=>{ if(!items.length) return null; const keep=PLF; let html; PLF={...PLF,title,price:tier,showCars:true,showOem:false,showQty:false,showImg:false}; try{ html=plistHTML(items); }finally{ PLF=keep; }
+  const p=(async()=>{ if(!items.length) return null; const keep=PLF; let html; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true}; try{ html=plistHTML(items); }finally{ PLF=keep; }
     const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=html; document.body.appendChild(w); const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf';
     try{ const blob=await html2pdf().set({margin:6,filename:name,image:{type:'jpeg',quality:.85},html2canvas:{scale:1.5,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(w.firstChild).outputPdf('blob'); return new File([blob],name,{type:'application/pdf'}); }finally{ w.remove(); } })();
   p.catch(()=>TEPDF.delete(k)); if(TEPDF.size>5) TEPDF.delete(TEPDF.keys().next().value); TEPDF.set(k,p); return p; }
