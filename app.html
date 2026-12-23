@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="171">
+<meta name="build" content="172">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -195,7 +195,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=171;
+const BUILD=172;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -229,7 +229,7 @@ const ROLES = {admin:'مدير', sales:'مدير مبيعات', 'sales.sup':'م�
 const roleKey=u=>u?(u.sub&&ROLES[u.role+'.'+u.sub]?u.role+'.'+u.sub:u.role):'';
 const ST = {new:'اتسجلت', confirmed:'اتأكدت', notready:'غير جاهزة', supply:'توريد', arrived:'وصلت المخزن', ready:'جاهزة', sorted:'اتفرزت', out:'خرجت للتوصيل', delivered:'اتسلمت', collected:'اتحصلت', cancelled:'ملغية'};
 const FLOW = {
-  new:[{to:'confirmed',label:'✔️ تأكيد الطلب',roles:['admin','sales']}],
+  new:[{to:'ready',label:'📦 جاهزة',roles:['admin','warehouse']},{to:'notready',label:'⚠️ غير جاهزة (نواقص)',roles:['admin','warehouse','sales']}],
   confirmed:[{to:'ready',label:'📦 جاهزة',roles:['admin','warehouse']},{to:'notready',label:'⚠️ غير جاهزة (نواقص)',roles:['admin','warehouse','sales']}],
   notready:[{to:'supply',label:'🚚 اتطلبت من المورد (توريد)',roles:['admin','warehouse','sales']}],
   supply:[{to:'arrived',label:'🏬 وصلت المخزن',roles:['admin','warehouse']}],
@@ -387,7 +387,7 @@ async function custUnarch(c,why,quiet){ if(!c||!c.arch) return;
   try{ await updateDoc(doc(db,'customers',c.id),{arch:deleteField(),archOff:{ts:Date.now(),by:ME,why:why||'',was:c.arch}}); log('رجوع عميل من الأرشيف',c.name,why||''); if(!quiet) toast('العميل رجع من الأرشيف ✓'); }catch(e){err(e)} }
 function archBanner(c){ const a=c.arch; if(!a) return '';
   return `<div class="card" id="carchB" style="margin-top:6px;border:1.5px dashed #888"><div class="row"><span class="grow">🗄️ <b>العميل ده مؤرشف</b> من ${esc(a.ts?new Date(a.ts).toLocaleDateString('en-CA'):'')}${a.by?' · '+esc(uname(a.by)):''}${a.why?`<br><span class="muted">السبب: ${esc(a.why)}</span>`:''}<br><span class="muted">مش بيظهر في القوايم والبحث والخطط. فواتيره وكشف حسابه زي ما هم. لو اتعمله طلب جديد بيرجع لوحده.</span></span>${can('admin','sales')?'<button class="t s" id="cunarch">↩️ رجّعه من الأرشيف</button>':''}</div></div>`; }
-function stepsOf(o){ const s=['new','confirmed']; if(o.stages?.notready||o.status==='notready')s.push('notready','supply','arrived'); s.push('ready','sorted','out','delivered','collected'); return s; }
+function stepsOf(o){ const s=['new']; if(o.stages?.confirmed||o.status==='confirmed') s.push('confirmed'); if(o.stages?.notready||o.status==='notready')s.push('notready','supply','arrived'); s.push('ready','sorted','out','delivered','collected'); return s; }
 const ordLbl=o=>o.type==='estimate'?'عرض سعر Q'+o.no:'فاتورة #'+o.no;
 function barHTML(o){
   if(o.type==='estimate') return o.declined?`<span class="pill" style="background:#FDE;color:#a00">العميل رفض</span>`:`<span class="pill">⏳ عرض سعر · مستني موافقة العميل</span>`;
@@ -961,7 +961,7 @@ async function saveDraft(){
     if(draft.id){
       const o=S.orders.get(draft.id);
       data.members=[...new Set([o.createdBy,data.rep,o.driver].filter(Boolean))];
-      await updateDoc(doc(db,'orders',draft.id),{...data,updatedAt:Date.now(),updatedBy:ME}); if(o.type==='invoice') promoCount(o.lines,data.lines);
+      await updateDoc(doc(db,'orders',draft.id),{...data,updatedAt:Date.now(),updatedBy:ME}); if(o.type==='invoice') promoCount(o.lines,data.lines); if(data.type==='estimate'&&o.qtrk&&o.qtrk.t) qtrkLink({...o,...data,id:draft.id});
       log('تعديل','inv '+draft.no,money(total)); toast('اتحفظ التعديل'); const id=draft.id, pg170=ordPg(draft.type); draft=null; go(pg170); openOrder(id);
     }else{
       const no=await nextNo(draft.type==='estimate'?'est':'inv');
@@ -1176,9 +1176,9 @@ function waText(o,wc){
     delivered:`أهلاً ${o.customerName}، شكراً لتعاملك مع ${CO.name}. طلبك رقم ${o.no} اتسلم.`,
     collected:`أهلاً ${o.customerName}، شكراً لتعاملك مع ${CO.name}. فاتورة رقم ${o.no} مدفوعة بالكامل.`,
     cancelled:`أهلاً ${o.customerName}، طلبك رقم ${o.no} اتلغى.`}[o.type==='estimate'?'estimate':o.status]||'';
-  return `${head}${o.type==='invoice'&&rem>0.009&&o.status!=='cancelled'?(o.pay==='sup'?`\nالفاتورة دي هتتسدد مقاصة من حساب التوريد بيننا.`:`\nالمتبقي: ${money(rem)}.`):''}${o.type==='invoice'&&offOf(o)>0.009&&o.status!=='cancelled'?`\nاتسدد منها بتوريد (مقاصة من حسابكم): ${money(offOf(o))}.`:''}${trkWaLines(o)}${webTail(o,wc)}`;
+  return `${head}${o.type==='invoice'&&rem>0.009&&o.status!=='cancelled'?(o.pay==='sup'?`\nالفاتورة دي هتتسدد مقاصة من حساب التوريد بيننا.`:`\nالمتبقي: ${money(rem)}.`):''}${o.type==='invoice'&&offOf(o)>0.009&&o.status!=='cancelled'?`\nاتسدد منها بتوريد (مقاصة من حسابكم): ${money(offOf(o))}.`:''}${trkWaLines(o)}${qtrkWaLine(o)}${webTail(o,wc)}`;
 }
-function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العميل ملوش رقم تليفون'); o=trkQuick(o); window.open(`https://wa.me/${p}?text=${encodeURIComponent(waText(o))}`,'_blank'); }
+function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العميل ملوش رقم تليفون'); o=o.type==='estimate'?qtrkLink(o):trkQuick(o); window.open(`https://wa.me/${p}?text=${encodeURIComponent(waText(o))}`,'_blank'); }
 function invHTML167(o){
   const paid=paidOf(o), rem=dueOf(o), ret=retOf(o);
   return `<div class="inv"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
@@ -2259,6 +2259,12 @@ function trkQuick(o){ // WhatsApp pressed for an invoice that has no link yet: m
   if(!o||o.type!=='invoice'||(o.trk&&o.trk.t)||!['ready','sorted','out','delivered','collected'].includes(o.status)) return o;
   const t=trkTok(), lv=o.status==='out'&&o.driver?trkLiveData(o,o.driver):null, B={...trkBase(o,t),...(lv||{})}, tr=lv?{t,ts:B.t0,st:'live',ost:'out',go:lv.go,exp:lv.exp,chatTill:lv.chatTill,dest:lv.dest,rem:B.rem}:{t,ts:B.t0,st:'wait',ost:o.status,chatTill:B.chatTill,rem:B.rem};
   setDoc(doc(db,'track',t),B).catch(()=>{}); updateDoc(doc(db,'orders',o.id),{trk:tr}).catch(()=>{}); return {...o,trk:tr}; }
+function qtrkLink(o){ if(!o||o.type!=='estimate'||!o.id) return o; let inv=''; try{ inv=invHTML(o); }catch(e){}
+  const now=Date.now(), had=!!(o.qtrk&&o.qtrk.t), t=had?o.qtrk.t:trkTok();
+  setDoc(doc(db,'track',t),{k:'est',oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},ost:'estimate',st:'wait',inv,tot:+o.total||0,rem:0,chatTill:0,upd:now,...(had?{}:{t0:now,days:[],slots:[],appt:null,loc:null,dest:null})},{merge:true}).catch(()=>{});
+  if(!had) updateDoc(doc(db,'orders',o.id),{qtrk:{t,ts:now}}).catch(()=>{});
+  return {...o,qtrk:{t,ts:had?(+o.qtrk.ts||now):now}}; }
+function qtrkWaLine(o){ return o&&o.type==='estimate'&&o.qtrk&&o.qtrk.t?`\n📄 عرض السعر PDF:\n${trkLink(o.qtrk.t,1)}`:''; }
 function trkWaLines(o){ if(!o||o.type!=='invoice'||!o.trk||!o.trk.t) return ''; const t=o.trk.t, st=o.status;
   if(st==='ready'||st==='sorted') return `\n📅 اختار اليوم والوقت اللي يناسبك للتوصيل من هنا:\n${trkLink(t)}\n📄 الفاتورة PDF:\n${trkLink(t,1)}`;
   if(st==='out'){ const ph=trkDrvPh(o.driver); return `\n📍 تابع مكان المندوب لحظة بلحظة لحد ما يوصلك (اللينك شغال ${TRK_H} ساعات):\n${trkLink(t)}${o.driver?`\n🛵 المندوب: ${uname(o.driver)}${ph?' - '+ph:''}`:''}\n📄 الفاتورة PDF:\n${trkLink(t,1)}\nتقدر تكلم المندوب أو تبعت مكانك بالظبط من نفس اللينك.`; }

@@ -53,7 +53,7 @@ input,textarea{font:inherit;border:1px solid #d5dbe1;border-radius:10px;padding:
   <div class="card hide" id="locCard"></div>
   <div class="card hide" id="chatCard"><h3>💬 كلّمنا</h3><div class="muted" id="chatSub"></div><div class="msgs" id="msgs"></div>
    <div class="row"><input id="tx" class="grow" maxlength="500" placeholder="اكتب رسالتك"><button class="btn bt" id="send">إرسال</button></div></div>
-  <div class="card" id="invCard"><div class="row"><h3 class="grow">📄 الفاتورة</h3><button class="btn bd" id="pdfBtn">⬇️ نزّل PDF</button></div><div id="invBox"></div></div>
+  <div class="card" id="invCard"><div class="row"><h3 class="grow" id="invT">📄 الفاتورة</h3><button class="btn bd" id="pdfBtn">⬇️ نزّل PDF</button></div><div id="invBox"></div></div>
   <div class="muted" style="text-align:center;margin-top:12px" id="foot"></div>
  </div>
 </div>
@@ -66,6 +66,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
 const money=n=>num(n)+' ج.م';
+const waNo=p=>{ p=String(p||'').replace(/[^0-9]/g,''); return p.startsWith('0')?'2'+p:p; };
 const toast=(t,ms)=>{ const e=document.createElement('div'); e.className='toast'; e.textContent=t; document.body.appendChild(e); setTimeout(()=>e.remove(),ms||3000); };
 const P=new URLSearchParams(location.search), K=(P.get('k')||'').replace(/[^A-Za-z0-9]/g,''), WANT_PDF=P.get('pdf')==='1';
 const dayLbl=d=>{ try{ return new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric',timeZone:'Africa/Cairo'}); }catch(e){ return d; } };
@@ -75,20 +76,21 @@ let D=null, M=[], inv='', map=null, mk={}, fitDone=false, lmap=null, lmk=null, p
 function clean(html){ const t=document.createElement('template'); t.innerHTML=String(html||''); t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,input,button').forEach(e=>e.remove());
   t.content.querySelectorAll('*').forEach(e=>{ [...e.attributes].forEach(a=>{ const n=a.name.toLowerCase(), v=String(a.value||'').trim().toLowerCase(); if(n.startsWith('on')||((n==='href'||n==='src'||n==='xlink:href')&&(v.startsWith('javascript:')||(n==='src'&&!v.startsWith('data:image/')&&!v.startsWith('https://'))))) e.removeAttribute(a.name); }); });
   return t.innerHTML; }
+const EST=()=>!!(D&&D.k==='est');
 const live=()=>D&&D.st==='live'&&D.ost==='out'&&Date.now()<(+D.exp||0);
 const apptNow=()=>{ const c=M.filter(x=>x.k==='appt'&&x.f==='c').slice(-1)[0]; const s=D&&D.appt; if(c&&(!s||!s.ts||(+c.ts||0)>=(+s.ts||0))) return {d:c.d,s:c.s,by:'c'}; return s&&s.d?{d:s.d,s:s.s,by:'s'}:null; };
 async function sendMsg(o){ try{ const m={f:'c',ts:Date.now(),n:String(D&&D.cn||'').slice(0,60),...o}, r=doc(collection(db,'track',K,'msgs')), b=writeBatch(db); b.set(r,m); b.set(doc(db,'tin',r.id),{...m,t:K}); await b.commit(); return true; }catch(e){ toast('ماقدرناش نبعت دلوقتي، جرّب تاني'); return false; } }
 function loadLeaflet(){ return new Promise(res=>{ if(window.L) return res(true); const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
 const pin=(e,c)=>window.L.divIcon({className:'',html:`<div style="font-size:30px;line-height:30px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">${e}</div>`,iconSize:[30,30],iconAnchor:[15,28]});
-function stText(){ const o=D.ost, why={time:'خلص وقت المتابعة',arrive:'المندوب وصل عندك',co:'المندوب خلّص يومه',deliv:'طلبك اتسلم',cancel:'الطلب اتلغى',stop:'المتابعة وقفت'}[D.why]||'المتابعة وقفت';
+function stText(){ if(EST()) return ['📝','عرض سعر من EGY FILTER','راجع الأصناف والأسعار، ولو موافق ابعتلنا عشان نأكده ونجهزه.']; const o=D.ost, why={time:'خلص وقت المتابعة',arrive:'المندوب وصل عندك',co:'المندوب خلّص يومه',deliv:'طلبك اتسلم',cancel:'الطلب اتلغى',stop:'المتابعة وقفت'}[D.why]||'المتابعة وقفت';
   if(o==='cancelled') return ['❌','الطلب اتلغى','لو فيه أي استفسار كلمنا.'];
   if(o==='delivered'||o==='collected') return ['✅','طلبك اتسلم','شكراً لتعاملك مع EGY FILTER.'];
   if(o==='out') return live()?['🛵','طلبك في الطريق ليك','تابع مكان المندوب على الخريطة لحد ما يوصلك.']:['📍',why,'تقدر تكلمنا من هنا لو محتاج حاجة.'];
   if(o==='ready'||o==='sorted') return ['✅','طلبك جاهز','اختار اليوم والوقت اللي يناسبك للتوصيل.'];
   return ['⏳','طلبك بيتجهز','هنبلغك أول ما يجهز.']; }
-function draw(){ if(!D) return; $('#load').classList.add('hide'); $('#main').classList.remove('hide'); $('#hNo').textContent='طلب رقم '+D.no;
+function draw(){ if(!D) return; $('#load').classList.add('hide'); $('#main').classList.remove('hide'); $('#hNo').textContent=(EST()?'عرض سعر Q':'طلب رقم ')+D.no; $('#invT').textContent=EST()?'📄 عرض السعر':'📄 الفاتورة';
   const [ic,tt,sub]=stText(), ap=apptNow();
-  $('#stCard').innerHTML=`<div class="row"><div style="font-size:40px">${ic}</div><div class="grow"><div class="big">${esc(tt)}</div><div class="muted">${esc(sub)}</div></div></div><div class="muted" style="margin-top:6px">أهلاً ${esc(D.cn||'')} · طلب رقم ${esc(D.no)} · الإجمالي ${money(D.tot)}${+D.rem>0.009?` · المطلوب ${money(D.rem)}`:''}</div>${ap&&!['delivered','collected','cancelled'].includes(D.ost)?`<div style="margin-top:8px"><span class="pill">📅 ميعاد التوصيل: ${esc(dayLbl(ap.d))} · ${esc(ap.s)}</span></div>`:''}`;
+  $('#stCard').innerHTML=`<div class="row"><div style="font-size:40px">${ic}</div><div class="grow"><div class="big">${esc(tt)}</div><div class="muted">${esc(sub)}</div></div></div><div class="muted" style="margin-top:6px">أهلاً ${esc(D.cn||'')} · ${EST()?'عرض سعر Q':'طلب رقم '}${esc(D.no)} · الإجمالي ${money(D.tot)}${+D.rem>0.009?` · المطلوب ${money(D.rem)}`:''}</div>${EST()&&String(D.co?.p||'').replace(/[^0-9]/g,'')?`<a class="btn bt" id="estOk" style="display:block;text-align:center;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${esc(waNo(D.co.p))}?text=${encodeURIComponent('أهلاً، أنا '+(D.cn||'')+'. موافق على عرض السعر Q'+D.no+' وعايز أأكد الطلب.')}">✅ موافق، أكّد الطلب على واتساب</a>`:''}${ap&&!['delivered','collected','cancelled'].includes(D.ost)?`<div style="margin-top:8px"><span class="pill">📅 ميعاد التوصيل: ${esc(dayLbl(ap.d))} · ${esc(ap.s)}</span></div>`:''}`;
   // appointment
   const canAp=D.ost==='ready'||D.ost==='sorted'; $('#apCard').classList.toggle('hide',!canAp);
   if(canAp){ if(!apSel.d&&ap){ apSel.d=ap.d; apSel.s=ap.s; } const td=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}), days=(D.days||[]).filter(d=>d>=td), slots=D.slots||[];
@@ -149,7 +151,7 @@ function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_
 async function getPdf(){ const src=[...document.querySelectorAll('#invBox .inv')]; if(!src.length) return toast('الفاتورة مش متاحة'); const b=$('#pdfBtn'); b.disabled=true; b.textContent='بيجهز...';
   const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(w);
   try{ if(!window.html2pdf) await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
-    const opt={margin:0,filename:`فاتورة-${D.no}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
+    const opt={margin:0,filename:EST()?`عرض-سعر-Q${D.no}.pdf`:`فاتورة-${D.no}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
     let wk=null; for(const s0 of src){ const el=s0.cloneNode(true); w.appendChild(el); ivWords(el); wk=!wk?window.html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(p=>{ p.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; }
     const pdf=await wk.get('pdf'); window._tPdf={pages:pdf.internal.getNumberOfPages()}; pdf.save(opt.filename); }
   catch(e){ toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ w.remove(); b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }
