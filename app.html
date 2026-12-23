@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="173">
+<meta name="build" content="174">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
-:root{--n:#14213D;--bg:#F6F4EE;--o:#F28C28;--t:#1F9E8F;--r:#D64545;--g:#6B7280;--line:#E4E0D5;--card:#fff}
+:root{--n:#14213D;--bg:#F6F4EE;--o:#F28C28;--t:#1F9E8F;--r:#D64545;--g:#6B7280;--line:#E4E0D5;--card:#fff}.cnm{color:#B8860B;font-weight:800;font-size:19px;line-height:1.3}
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
 body{margin:0;background:var(--bg);color:var(--n);font-size:15px}
 button{cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px;background:var(--n);color:#fff}
@@ -195,7 +195,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=173;
+const BUILD=174;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -682,7 +682,7 @@ window.ordFilterK=()=>ordFilter==='est'?'est':ordFilter==='nd'?'nd':['delivered'
 function orderCards(list){
   if(!list.length) return '<p class="muted">مفيش طلبيات.</p>';
   return list.map(o=>{const rem=dueOf(o);return `<div class="card" data-o="${o.id}" style="${lfCardSt(o)}">
-   ${lfTop(o)}${apptPill(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow">${esc(o.customerName)} <span class="muted">${esc(o.area||'')}</span></span>
+   ${lfTop(o)}${apptPill(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow"><b class="cnm">${esc(o.customerName)}</b> <span class="muted">${esc(o.area||'')}</span></span>
    <b class="num">${retOf(o)?`<s class="muted" style="font-weight:400">${money(o.total)}</s> ${money((+o.total||0)-retOf(o))}`:money(o.total)}</b></div>
    ${barHTML(o)}
    <div class="row muted"><span>${o.type==='invoice'?ST[o.status]:''}</span>${pkPill(o)}<span>${fmtD(o.createdAt)}</span>${o.rep?`<span>المندوب: ${esc(uname(o.rep))}</span>`:''}
@@ -1012,7 +1012,7 @@ function openOrder(id){
     const inst=instDue(o), LB=lfBox(o);
     const H=(`<div class="row" id="ordM"><b class="grow" style="font-size:18px">${ordLbl(o)}</b><button class="l s" onclick="closeM()">✕</button></div>
     <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
-    <div style="margin:6px 0"><b>${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
+    <div style="margin:6px 0"><b class="cnm" style="font-size:22px">${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
     ${o.type==='invoice'?stepsHTML(o):''}
     ${LB}
     ${o.creditHold?`<div class="warn">العميل هيعدّي حد الائتمان بالفاتورة دي. محتاجة موافقة المدير.${isA()?' <button class="t s" id="approve">موافقة</button>':''}</div>`:''}
@@ -4166,7 +4166,7 @@ function ivHead(o){ const est=o.type==='estimate';
 /* customer (WhatsApp and location QR) on the right, seller (number and WhatsApp QR) on the left */
 function ivInfo(o){ const c=S.custs.get(o.customerId)||null, ph=String(o.phone||c?.phone||'').trim(), sl=ivSeller(o);
   const line=(k,v,ltr)=>`<div style="min-width:0;overflow-wrap:anywhere"><span style="font-weight:600">${k}:</span> <b style="font-weight:800"${ltr?' dir="ltr"':''}>${v||'—'}</b></div>`;
-  const cust=`<div style="flex:1.5 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start"><div style="flex:1;min-width:0">${line('العميل',esc(o.customerName))}${line('التليفون',esc(ph),1)}${line('المنطقة',esc(o.area||c?.area||''))}</div>${ivQRT(ivWa(ph),'واتساب العميل')}${ivQRT(ivLocUrl(c),'لوكيشن العميل')}</div>`;
+  const cust=`<div style="flex:1.5 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start"><div style="flex:1;min-width:0"><div style="min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.35"><span style="font-weight:600;font-size:10px">العميل:</span> <b class="ivcn" style="font-weight:800">${esc(o.customerName)||'—'}</b></div>${line('التليفون',esc(ph),1)}${line('المنطقة',esc(o.area||c?.area||''))}</div>${ivQRT(ivWa(ph),'واتساب العميل')}${ivQRT(ivLocUrl(c),'لوكيشن العميل')}</div>`;
   const sel=sl?`<div style="flex:1 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start;border-right:1px solid #000;padding-right:3mm"><div style="flex:1;min-width:0">${line('البائع',esc(sl.name))}${sl.phone?line('رقم البائع',esc(sl.phone),1):''}</div>${ivQRT(sl.wa,'واتساب البائع')}</div>`:'';
   return `<div style="display:flex;gap:3mm;padding:2.2mm 0 0;font-size:10px;line-height:1.55;align-items:flex-start">${cust}${sel}</div>`; }
 const ivMini=o=>`<div style="display:flex;justify-content:space-between;gap:4mm;font-size:10px;font-weight:700;padding-bottom:1.5mm;border-bottom:1.5px solid #000"><b style="white-space:nowrap;font-weight:800">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span> (تابع)</b><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">العميل: ${esc(o.customerName)}</span></div>`;
