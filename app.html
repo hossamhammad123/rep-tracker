@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="176">
+<meta name="build" content="177">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,6 +17,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{--n:#14213D;--bg:#F6F4EE;--o:#F28C28;--t:#1F9E8F;--r:#D64545;--g:#6B7280;--line:#E4E0D5;--card:#fff}.cnm{color:#B8860B;font-weight:800;font-size:19px;line-height:1.3}
+#pdfV{position:fixed;inset:0;z-index:10050;background:rgba(20,33,61,.94);display:flex;flex-direction:column}#pdfV .pvb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#14213D;color:#fff}#pdfV .pvt{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pdfV .pvn{font-size:12px;opacity:.8}#pdfV .pvc{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}#pdfV iframe{flex:1;width:100%;min-height:75vh;border:0;border-radius:6px;background:#525659}#pdfV img{width:720px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}body:has(#pdfV) #toast{z-index:10060}
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
 body{margin:0;background:var(--bg);color:var(--n);font-size:15px}
 button{cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px;background:var(--n);color:#fff}
@@ -195,7 +196,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=176;
+const BUILD=177;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -668,11 +669,11 @@ const bulkName=l=>{ const c=bpF.cid&&S.custs.get(bpF.cid), cl=x=>String(x).repla
 async function bulkPDF(l){ if(!l.length) return; if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "طباعة على طول"',5000);
   const b=$('#bp_pdf'), m=$('#bp_msg'), pr=$('#bp_prn'); if(b) b.disabled=true; if(pr) pr.disabled=true; const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(w);
   const name=bulkName(l), opt={margin:0,filename:name,image:{type:'jpeg',quality:.92},html2canvas:{scale:l.length>25?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
-  try{ let wk=null; for(let k=0;k<l.length;k++){ if(m) m.textContent=`⏳ بجهّز ${k+1} من ${l.length}...`; const d=document.createElement('div'); d.innerHTML=invHTML(l[k]); w.appendChild(d); for(const el of d.querySelectorAll('.inv')){ ivWords(el);
+  try{ pdfHook(); let wk=null; for(let k=0;k<l.length;k++){ if(m) m.textContent=`⏳ بجهّز ${k+1} من ${l.length}...`; const d=document.createElement('div'); d.innerHTML=invHTML(l[k]); w.appendChild(d); for(const el of d.querySelectorAll('.inv')){ ivWords(el);
       wk=!wk?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; } }
     const pdf=await wk.get('pdf'), pages=pdf.internal.getNumberOfPages(), blob=pdf.output('blob'), f=new File([blob],name,{type:'application/pdf'}); window._bpLast={n:l.length,pages,size:blob.size,name};
     if(m) m.textContent=`✅ الملف جاهز: ${l.length} فاتورة في ${pages} صفحة.`;
-    if(/Android|iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ if(e?.name!=='AbortError') pdf.save(name); } } else pdf.save(name);
+    pdfShow(pdf,name);
     log('طباعة مجموعة فواتير','',l.length+' فاتورة');
   }catch(e){ if(m) m.textContent=''; err(e); } finally{ w.remove(); if(b) b.disabled=false; if(pr) pr.disabled=false; } }
 function bulkPrn(l){ if(!l.length) return; invPrn(l,bulkName(l).replace('.pdf','')); window._bpLast={n:l.length,print:true}; log('طباعة مجموعة فواتير','',l.length+' فاتورة'); }
@@ -1050,7 +1051,8 @@ function openOrder(id){
       ${o.status!=='cancelled'&&can('admin','sales')&&may('ordx')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
     </div>`);
     if(!ordShow(o,H,again,LB)) return; pkBind(o);
-    document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(o,acts[+b.dataset.a].to,short));
+    document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const to=acts[+b.dataset.a].to; if(to==='out'&&o.type==='invoice') return outStep(o,short,b); advance(o,to,short); });
+    if(OUTS&&OUTS.id===o.id&&o.status==='sorted'&&acts.some(x=>x.to==='out')) outStep(o,short,null,true);
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
     if($('#pm')) $('#pm').onchange=e=>$('#chqf').style.display=e.target.value==='cheque'?'flex':'none';
     if($('#pcol')) $('#pcol').onclick=()=>collectForm(ME,()=>openOrder(o.id),o.customerId);
@@ -1092,8 +1094,45 @@ async function advance(o,to,short,ex){
     }
     log('مرحلة: '+ST[upd.status],'inv '+o.no); toast('✅ '+ST[upd.status]);
     pushTo(upd.members||o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST[upd.status],b:o.customerName||'',g:'o'+o.id,u:'orders',k:'order',i:o.id});
+    return true;
   }catch(e){err(e)}
 }
+/* v177: an invoice goes out in steps: 1) print the custody note (على سبيل العهدة والأمانة) and the driver signs it, 2) confirm, then two copies of the invoice print: the customer's and the one the driver brings back signed */
+let OUTS=null;
+function outStep(o,short,btn,again){ const sel=$('#drv'), drv=(again&&OUTS&&OUTS.id===o.id&&OUTS.drv)||(sel&&sel.value)||''; if(!drv) return toast('اختار مين هيوصّل');
+  if(!o.stockOut&&!again&&whOutPick(o)===null) return; /* a short warehouse is refused before any paper is printed */
+  const first=btn||document.querySelector('#mbox [data-a]'), row=first&&first.closest('.row'); if(!row) return advance(o,'out',short);
+  if(!OUTS||OUTS.id!==o.id) OUTS={id:o.id,drv,ts:0}; OUTS.drv=drv; if(sel&&sel.value!==drv) sel.value=drv;
+  if(sel) sel.onchange=()=>{ if(OUTS&&OUTS.id===o.id&&sel.value&&sel.value!==OUTS.drv){ OUTS.drv=sel.value; OUTS.ts=0; outStep(o,short,null,true); } };
+  $('#outStep')?.remove(); row.style.display='none';
+  const box=document.createElement('div'); box.id='outStep'; box.className='card'; box.style.cssText='margin-top:8px;border:2px solid #E67E22';
+  box.innerHTML=`<b>🛵 خروج فاتورة #${o.no} مع ${esc(uname(drv))}</b>
+   <div style="margin-top:6px">1️⃣ اطبع أمر تسليم البضاعة (على سبيل العهدة والأمانة)، وخلّي السواق يمضي عليه.</div>
+   <button class="t" id="os_p" style="margin-top:4px">🖨️ اطبع أمر التسليم</button>
+   <div style="margin-top:10px">2️⃣ بعد ما يمضي، أكّد خروج الفاتورة. هتتطبع نسختين من الفاتورة: نسخة للعميل، ونسخة يرجع بيها السواق موقّعة من العميل.</div>
+   <div class="row" style="margin-top:4px"><button class="t" id="os_ok" ${OUTS.ts?'':'disabled'}>✅ أكّد خروج الفاتورة واطبع نسختين</button><button class="l" id="os_x">رجوع</button></div>
+   <div class="muted" id="os_m" style="font-size:12px;margin-top:4px">${OUTS.ts?'✅ أمر التسليم اتطبع. بعد ما السواق يمضي دوس تأكيد.':''}</div>`;
+  row.after(box);
+  $('#os_x').onclick=()=>{ OUTS=null; box.remove(); row.style.display=''; };
+  $('#os_p').onclick=()=>{ const d=($('#drv')&&$('#drv').value)||OUTS.drv; if(!d) return toast('اختار مين هيوصّل'); OUTS.drv=d; const ok=custPrn(o,d); OUTS.ts=Date.now();
+    $('#os_ok').disabled=false; $('#os_m').textContent=ok?'✅ أمر التسليم اتطبع. بعد ما السواق يمضي دوس تأكيد.':'⚠️ نافذة الطباعة ماتفتحتش. اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني، أو كمّل التأكيد.'; log('أمر تسليم عهدة اتطبع','inv '+o.no,uname(d)); };
+  $('#os_ok').onclick=async e=>{ const d=($('#drv')&&$('#drv').value)||OUTS.drv; if(!d) return toast('اختار مين هيوصّل'); e.target.disabled=true; if($('#drv')&&$('#drv').value!==d) $('#drv').value=d; const w=window.open('','_blank'), ts=OUTS.ts;
+    const done=await advance(o,'out',short,{custody:{ts,by:ME,drv:d}});
+    if(!done){ try{ if(w) w.close(); }catch(x){} if($('#os_ok')) $('#os_ok').disabled=false; return; }
+    OUTS=null; const o2={...(S.orders.get(o.id)||o),driver:d};
+    if(w) invCopies(w,o2); else toast('نافذة الطباعة اتقفلت. اسمح بالنوافذ المنبثقة، واطبع الفاتورة مرتين من زرار 🖨️ طباعة.',7000); }; }
+function invCopies(w,o){ const t=`فاتورة-${o.no}-نسختين`, body=invHTML(o,{copy:'c'})+invHTML(o,{copy:'d'}); prnWrite(w,t,body); window._prnLast={n:2,pages:(body.match(/class="inv"/g)||[]).length,title:t,copies:1}; }
+function custPrn(o,drv){ const w=window.open('','_blank'); if(!w){ toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000); return false; } const t=`أمر-تسليم-عهدة-فاتورة-${o.no}`; prnWrite(w,t,custHTML(o,drv)); window._custLast={no:o.no,drv,title:t}; return true; }
+/* the custody note: A5, black on white, the driver signs it before the invoice goes out */
+function custHTML(o,drv){ const L=o.lines||[], pcs=L.reduce((s,l)=>s+(+l.qty||0),0), due=dueOf(o), c=S.custs.get(o.customerId)||{}, ph=String(o.phone||c.phone||'').trim(), dn=uname(drv), me=S.users.get(ME)?.name||uname(ME), MAX=14;
+  const rows=L.slice(0,MAX).map((l,k)=>`<tr><td style="${ivSt.td}">${k+1}</td><td style="${ivSt.td};overflow-wrap:anywhere">${esc(l.name)}</td><td style="${ivSt.td};font-weight:800">${num(l.qty)}</td></tr>`).join('')+(L.length>MAX?`<tr><td colspan="3" style="${ivSt.td}">+ ${L.length-MAX} صنف تاني حسب الفاتورة المرفقة</td></tr>`:'');
+  const sig=(k,n)=>`<div style="flex:1;min-width:0"><div style="font-weight:800;color:${IVC.n}">${k}</div><div style="margin-top:8mm;border-top:1px solid ${IVC.n};padding-top:1mm;font-size:9.5px;font-weight:700">الاسم: ${esc(n||'')}</div></div>`;
+  return `<div class="inv" style="${ivSt.root}"><div style="flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;padding-bottom:2.2mm;border-bottom:1.5px solid ${IVC.g}"><div style="min-width:0"><img src="${LOGO}" alt="" style="height:30px;width:auto;display:block;background:none"><div style="font-size:9px;font-weight:800;margin-top:1px;color:${IVC.n}">${esc(CO.tag)}</div></div><div style="text-align:left;line-height:1.35;white-space:nowrap"><div style="font-size:15px;font-weight:800;color:${IVC.n}">أمر تسليم بضاعة</div><div style="font-size:10.5px;font-weight:800;color:${IVC.g}">على سبيل العهدة والأمانة</div><div style="font-size:9.5px;font-weight:700">فاتورة <span dir="ltr">#${o.no}</span> · ${ivDate(Date.now())}</div></div></div>
+   <div style="flex:none;margin-top:3mm;font-size:11.5px;line-height:1.85;font-weight:700">أقر أنا الموقّع أدناه <b style="font-weight:800">${esc(dn)}</b> إني استلمت من شركة ${esc(CO.name)} البضاعة الخاصة بفاتورة رقم <b style="font-weight:800" dir="ltr">#${o.no}</b> للعميل <b style="font-weight:800">${esc(o.customerName||'')}</b>${o.area?` (${esc(o.area)})`:''}${ph?` تليفون <span dir="ltr">${esc(ph)}</span>`:''}، وعددها ${L.length} صنف (${num(pcs)} قطعة) بإجمالي <b style="font-weight:800">${money(o.total)}</b>${due>0.009?`، والمطلوب تحصيله من العميل <b style="font-weight:800">${money(due)}</b>`:''}، وده على سبيل العهدة والأمانة عشان أسلّمها للعميل المذكور.</div>
+   <div style="flex:none;margin-top:2mm;font-size:10.5px;line-height:1.8;font-weight:700">وأتعهد إني: (1) أسلّم البضاعة للعميل كاملة وسليمة. (2) أرجّع نسخة الفاتورة موقّعة من العميل بالاستلام. (3) أورّد أي مبلغ أحصّله للخزنة. (4) أرجّع أي بضاعة ماتسلّمتش. والبضاعة والمبالغ دي عهدة في ذمتي لحد ما أسلّم النسخة الموقّعة وأصفّي العهدة.</div>
+   <div style="flex:1 1 0;min-height:0;overflow:hidden;margin-top:2.5mm"><table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:8mm"><col><col style="width:16mm"></colgroup><thead><tr><th style="${ivSt.th}">#</th><th style="${ivSt.th}">الصنف</th><th style="${ivSt.th}">الكمية</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <div style="flex:none;display:flex;gap:6mm;margin-top:3mm;font-size:10.5px">${sig('توقيع السواق (المستلم)',dn)}${sig('توقيع المسئول (اللي سلّم)',me)}</div>
+   <div style="flex:none;margin-top:3mm;padding-top:1.5mm;border-top:1px solid ${IVC.g};font-size:9px;font-weight:700;color:${IVC.n}">يرجع السواق بنسخة الفاتورة الموقّعة من العميل عشان يستلم أمر التسليم ده ويصفّي العهدة · ${esc(CO.name)} · <span dir="ltr">${CO.phone}</span></div></div>`; }
 async function dlvPoint(o,drv){
   const trk=trkOf(drv); if(!trk) return toast('اللي هيوصّل مش مربوط بحساب تتبع، فالفاتورة مش هتظهر في خط السير ولا الخريطة. اربطه من الإعدادات ← المستخدمين.',6000);
   const c=S.custs.get(o.customerId)||{}, ll=parseLL(c.loc); if(!ll) return toast('العميل ده ملوش لوكيشن بإحداثيات، فالفاتورة مش هتظهر على خريطة التوصيل. سجّل لوكيشنه من العملاء.',6000);
@@ -1569,7 +1608,7 @@ function statement(id){
 
 /* ---------------- COLLECTIONS (التحصيل) ---------------- */
 async function pdfFrom(html,name){ const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=html; document.body.appendChild(w);
-  try{ await html2pdf().set({margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(w.firstChild).save(); }catch(e){err(e)} finally{ w.remove(); } }
+  try{ pdfHook(); const pdf=await html2pdf().set({margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(w.firstChild).toPdf().get('pdf'); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()}; pdfShow(pdf,name); }catch(e){err(e)} finally{ w.remove(); } }
 function vColl(){
   const t=today(), wk=dayKey(Date.now()+7*864e5); const dues=[], soon=[], chq=[], cust={};
   for(const o of S.orders.values()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
@@ -1854,7 +1893,7 @@ function supPdfPages(sup,rows,title){ const sp=[...S.sups.values()].find(x=>x.na
 async function supplyPDF(sup,rows,title){ if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني',5000);
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const {host,pages}=supPdfPages(sup,rows,title), name=`${String(title||'طلب توريد').trim().replace(/\s+/g,'-')}-${String(sup||'').trim().replace(/[\\/:*?"<>|\s]+/g,'-')}.pdf`;
-  try{ const pdf=await ivPdf(pages,{margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()}; pdf.save(name); }catch(e){ err(e); } finally{ host.remove(); } }
+  try{ const pdf=await ivPdf(pages,{margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()}; pdfShow(pdf,name); }catch(e){ err(e); } finally{ host.remove(); } }
 /* ---------------- PURCHASES & SUPPLIERS ---------------- */
 let purTab='sups', pdraft=null;
 let supTab='', supDone='all';
@@ -4183,12 +4222,14 @@ function aiKeyBind(){
    customers whose file misses data ================= */
 const IV_MM=96/25.4;
 const IV_W=148, IV_H=209, IV_PT=7, IV_PB=5, IV_PX=7; /* mm; 209 not 210 so one page never spills into a blank sheet */
+/* v177 (Hossam 4:27 PM): invoices in our colours like the back page: navy and gold on white, lines only, no filled blocks */
+const IVC={n:'#2C4E7C',d:'#001D3E',s:'#4A6288',g:'#BC8614',l:'#9FB0C8'};
 const ivSt={
-  root:`width:${IV_W}mm;min-height:${IV_H}mm;padding:${IV_PT}mm ${IV_PX}mm ${IV_PB}mm;box-sizing:border-box;background:#fff;color:#000;font-family:Cairo,Tahoma,sans-serif;font-size:10.5px;font-weight:600;line-height:1.45;direction:rtl;display:flex;flex-direction:column;margin:0 auto;text-align:right`,
-  th:'font-size:9px;font-weight:800;padding:3px 2px;border-bottom:1.5px solid #000;color:#000;text-align:right;white-space:nowrap;background:#fff;line-height:1.3',
-  td:'font-size:10.5px;font-weight:600;padding:3px 2px;border-bottom:.8px solid #555;vertical-align:top;color:#000;text-align:right;background:#fff;line-height:1.4',
-  sm:'font-size:8.5px;font-weight:600;color:#000;line-height:1.35',
-  tt:'font-size:10.5px;font-weight:600;padding:2px 2px 2.8px;border-bottom:.8px solid #777;color:#000;background:#fff;line-height:1.4'
+  root:`width:${IV_W}mm;height:${IV_H}mm;overflow:hidden;padding:${IV_PT}mm ${IV_PX}mm ${IV_PB}mm;box-sizing:border-box;background:#fff;color:${IVC.d};font-family:Cairo,Tahoma,sans-serif;font-size:10.5px;font-weight:600;line-height:1.45;direction:rtl;display:flex;flex-direction:column;margin:0 auto;text-align:right`,
+  th:`font-size:9px;font-weight:800;padding:3px 2px;border:1px solid ${IVC.n};color:${IVC.n};text-align:center;vertical-align:middle;white-space:nowrap;background:#fff;line-height:1.3`,
+  td:`font-size:10.5px;font-weight:600;padding:3px 2px;border:.8px solid ${IVC.n};vertical-align:middle;color:${IVC.d};text-align:center;background:#fff;line-height:1.4`,
+  sm:`font-size:8.5px;font-weight:600;color:${IVC.s};line-height:1.35`,
+  tt:`font-size:10.5px;font-weight:600;padding:2px 2px 2.8px;border-bottom:.8px solid ${IVC.l};color:${IVC.d};background:#fff;line-height:1.4`
 };
 const PT_TXT={r:'قطاعي',w:'جملة',p:'عرض',x:'سعر خاص'};
 /* price kind of a new line, same rule as tierPrice */
@@ -4214,13 +4255,13 @@ const QRG=(()=>{ var qrcode=function(){function i(t,r){function a(t,r){g=functio
 return qrcode; })();
 /* a QR as a sharp black and white SVG picture (prints crisp, works in the PDF and on the customer page) */
 const IV_QR=new Map();
-function ivQR(text){ text=String(text||'').trim(); if(!text) return ''; let u=IV_QR.get(text); if(u!==undefined) return u; u='';
+function ivQR(text,col){ text=String(text||'').trim(); if(!text) return ''; col=/^#[0-9a-f]{3,6}$/i.test(col||'')?col:'#000'; const key=col+'|'+text; let u=IV_QR.get(key); if(u!==undefined) return u; u='';
   try{ const q=QRG(0,'M'); q.addData(text); q.make(); const n=q.getModuleCount(), m=2, W=n+2*m; let d='';
     for(let r=0;r<n;r++){ let k=0; while(k<n){ if(!q.isDark(r,k)){ k++; continue; } let e=k; while(e<n&&q.isDark(r,e)) e++; d+=`M${k+m} ${r+m}h${e-k}v1h-${e-k}z`; k=e; } }
-    u='data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${W*8}" height="${W*8}" shape-rendering="crispEdges"><rect width="${W}" height="${W}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`); }catch(e){ u=''; }
-  IV_QR.set(text,u); return u; }
+    u='data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${W*8}" height="${W*8}" shape-rendering="crispEdges"><rect width="${W}" height="${W}" fill="#fff"/><path d="${d}" fill="${col}"/></svg>`); }catch(e){ u=''; }
+  IV_QR.set(key,u); return u; }
 const IV_Q=15; /* mm, QR size on the paper */
-const ivQRT=(url,cap)=>{ const s=ivQR(url); return s?`<div data-qr="${esc(url)}" style="flex:0 0 ${IV_Q}mm;width:${IV_Q}mm;text-align:center;line-height:1.15"><img src="${s}" alt="${cap}" style="width:${IV_Q}mm;height:${IV_Q}mm;max-width:none;display:block;border-radius:0;background:#fff;aspect-ratio:auto;object-fit:contain;image-rendering:pixelated"><div style="font-size:7.5px;font-weight:800;margin-top:.6mm;white-space:nowrap;color:#000">${cap}</div></div>`:''; };
+const ivQRT=(url,cap,col)=>{ const s=ivQR(url,col); return s?`<div data-qr="${esc(url)}" style="flex:0 0 ${IV_Q}mm;width:${IV_Q}mm;text-align:center;line-height:1.15"><img src="${s}" alt="${cap}" style="width:${IV_Q}mm;height:${IV_Q}mm;max-width:none;display:block;border-radius:0;background:#fff;aspect-ratio:auto;object-fit:contain;image-rendering:pixelated"><div style="font-size:7.5px;font-weight:800;margin-top:.6mm;white-space:nowrap;color:${col||'#000'}">${cap}</div></div>`:''; };
 /* WhatsApp link of an Egyptian mobile number, else nothing */
 const ivWa=p=>{ const n=normPhone(p); return /^201\d{9}$/.test(n)?'https://wa.me/'+n:''; };
 /* the customer's location from his file: coordinates become a short Google Maps link, a saved map link is used as it is */
@@ -4231,18 +4272,22 @@ function ivSeller(o){ const e=o.rep||o.createdBy||''; if(!e) return null; const 
 setTimeout(ivLogo,1500);
 const ivNo=o=>o.type==='estimate'?'Q'+o.no:'#'+o.no;
 const ivKind=o=>o.type==='estimate'?'عرض سعر':'فاتورة';
-function ivHead(o){ const est=o.type==='estimate';
-  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;padding-bottom:2.2mm;border-bottom:1.5px solid #000">
-   <div style="min-width:0"><img src="${ivLogo()}" alt="" style="height:30px;width:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;background:none;display:block"><div style="font-size:9px;font-weight:800;margin-top:1px">${esc(CO.tag)}</div><div style="font-size:8.5px;font-weight:700;color:#000">واتساب <span dir="ltr">${CO.phone}</span> · ${CO.site}</div></div>
-   <div style="text-align:left;white-space:nowrap;line-height:1.35"><div style="font-size:16px;font-weight:800">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span></div><div style="font-size:9.5px;font-weight:700">${ivDate(o.createdAt)}</div>${est?'':`<div style="font-size:9.5px;font-weight:700">الدفع: <b style="font-weight:800">${payTxt(o)}</b></div>`}</div></div>`; }
+function ivHead(o,op){ const est=o.type==='estimate';
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;padding-bottom:2.2mm;border-bottom:1.5px solid ${IVC.g}">
+   <div style="min-width:0"><img src="${LOGO}" alt="" style="height:30px;width:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;background:none;display:block"><div style="font-size:9px;font-weight:800;margin-top:1px;color:${IVC.n}">${esc(CO.tag)}</div><div style="font-size:8.5px;font-weight:700;color:${IVC.s}">واتساب <span dir="ltr">${CO.phone}</span> · ${CO.site}</div></div>
+   <div style="text-align:left;white-space:nowrap;line-height:1.35"><div style="font-size:16px;font-weight:800;color:${IVC.n}">${ivKind(o)} <span dir="ltr" style="color:${IVC.g}">${ivNo(o)}</span></div><div style="font-size:9.5px;font-weight:700">${ivDate(o.createdAt)}</div>${est?'':`<div style="font-size:9.5px;font-weight:700">الدفع: <b style="font-weight:800">${payTxt(o)}</b></div>`}${ivCopy(op)}</div></div>`; }
 /* customer (WhatsApp and location QR) on the right, seller (number and WhatsApp QR) on the left */
 function ivInfo(o){ const c=S.custs.get(o.customerId)||null, ph=String(o.phone||c?.phone||'').trim(), sl=ivSeller(o);
-  const line=(k,v,ltr)=>`<div style="min-width:0;overflow-wrap:anywhere"><span style="font-weight:600">${k}:</span> <b style="font-weight:800"${ltr?' dir="ltr"':''}>${v||'—'}</b></div>`;
-  const cust=`<div style="flex:1.5 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start"><div style="flex:1;min-width:0"><div style="min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.35"><span style="font-weight:600;font-size:10px">العميل:</span> <b class="ivcn" style="font-weight:800">${esc(o.customerName)||'—'}</b></div>${line('التليفون',esc(ph),1)}${line('المنطقة',esc(o.area||c?.area||''))}</div>${ivQRT(ivWa(ph),'واتساب العميل')}${ivQRT(ivLocUrl(c),'لوكيشن العميل')}</div>`;
-  const sel=sl?`<div style="flex:1 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start;border-right:1px solid #000;padding-right:3mm"><div style="flex:1;min-width:0">${line('البائع',esc(sl.name))}${sl.phone?line('رقم البائع',esc(sl.phone),1):''}</div>${ivQRT(sl.wa,'واتساب البائع')}</div>`:'';
+  const line=(k,v,ltr)=>`<div style="min-width:0;overflow-wrap:anywhere"><span style="font-weight:600;color:${IVC.s}">${k}:</span> <b style="font-weight:800"${ltr?' dir="ltr"':''}>${v||'—'}</b></div>`;
+  const cust=`<div style="flex:1.5 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start"><div style="flex:1;min-width:0"><div style="min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.35"><span style="font-weight:600;font-size:10px;color:${IVC.s}">العميل:</span> <b class="ivcn" style="font-weight:800;color:${IVC.g}">${esc(o.customerName)||'—'}</b></div>${line('التليفون',esc(ph),1)}${line('المنطقة',esc(o.area||c?.area||''))}</div>${ivQRT(ivWa(ph),'واتساب العميل',IVC.n)}${ivQRT(ivLocUrl(c),'لوكيشن العميل',IVC.n)}</div>`;
+  const sel=sl?`<div style="flex:1 1 0;min-width:0;display:flex;gap:2.5mm;align-items:flex-start;border-right:1px solid ${IVC.l};padding-right:3mm"><div style="flex:1;min-width:0">${line('البائع',esc(sl.name))}${sl.phone?line('رقم البائع',esc(sl.phone),1):''}</div>${ivQRT(sl.wa,'واتساب البائع',IVC.n)}</div>`:'';
   return `<div style="display:flex;gap:3mm;padding:2.2mm 0 0;font-size:10px;line-height:1.55;align-items:flex-start">${cust}${sel}</div>`; }
-const ivMini=o=>`<div style="display:flex;justify-content:space-between;gap:4mm;font-size:10px;font-weight:700;padding-bottom:1.5mm;border-bottom:1.5px solid #000"><b style="white-space:nowrap;font-weight:800">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span> (تابع)</b><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">العميل: ${esc(o.customerName)}</span></div>`;
-const IV_COLS='<colgroup><col style="width:5mm"><col><col style="width:20mm"><col style="width:9mm"><col style="width:12.5mm"><col style="width:15.5mm"><col style="width:16.5mm"></colgroup>';
+const ivMini=(o,op)=>`<div style="display:flex;justify-content:space-between;gap:4mm;font-size:10px;font-weight:700;padding-bottom:1.5mm;border-bottom:1.5px solid ${IVC.g}"><b style="white-space:nowrap;font-weight:800;color:${IVC.n}">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span> (تابع)${op&&op.copy?' · '+(op.copy==='d'?'نسخة السواق':'نسخة العميل'):''}</b><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">العميل: ${esc(o.customerName)}</span></div>`;
+const IV_COLS='<colgroup><col style="width:5mm"><col><col style="width:18mm"><col style="width:9mm"><col style="width:12.5mm"><col style="width:19mm"><col style="width:20.5mm"></colgroup>';
+/* v177: every price on the invoice says it is in Egyptian pounds */
+const ivEGP=n=>`${num(n)}<span style="font-size:7.5px;font-weight:700"> ج.م</span>`;
+/* v177: "نسخة العميل" / "نسخة السواق" on the two copies printed when an invoice goes out */
+const ivCopy=op=>op&&op.copy?`<div style="margin-top:1mm;display:inline-block;border:1.2px solid ${IVC.g};border-radius:4px;padding:0 2mm;font-size:9.5px;font-weight:800;color:${IVC.n}">${op.copy==='d'?'نسخة السواق: ترجع موقّعة':'نسخة العميل'}</div>`:'';
 const ivTH=()=>{ const h=(t,a)=>`<th style="${ivSt.th}${a?';text-align:'+a:''}">${t}</th>`; return `<tr>${h('#','center')}${h('الصنف')}${h('الكود','center')}${h('الكمية','center')}${h('نوع السعر','center')}${h('سعر القطعة')}${h('الإجمالي')}</tr>`; };
 function ivRow(o,l,k){ const pt=ivPT(l,o), sub=l.tq?(l.rtw?'رجع جملة بالخصم':`أقل من ${+l.tq} ${rpPcs(+l.tq)}`):'', note=l.tq?(l.rtw?rtDone(l):rtHint(l)):'';
   const td=x=>`${ivSt.td};${x||''}`;
@@ -4251,31 +4296,34 @@ function ivRow(o,l,k){ const pt=ivPT(l,o), sub=l.tq?(l.rtw?'رجع جملة با
    `<td style="${td('text-align:center;font-size:9px;font-weight:700;overflow-wrap:anywhere')}" dir="ltr">${esc(l.code||'')}</td>`+
    `<td style="${td('text-align:center;font-weight:800')}">${num(l.qty)}</td>`+
    `<td style="${td('text-align:center;font-size:9px;font-weight:800')}">${PT_TXT[pt]}${sub?`<div style="${ivSt.sm}">${sub}</div>`:''}</td>`+
-   `<td style="${td('white-space:nowrap;font-weight:700')}">${num(l.price)}${+l.disc>0?`<div style="${ivSt.sm}">خصم ${pct1(l.disc)}٪</div>`:''}</td>`+
-   `<td style="${td('white-space:nowrap;font-weight:800')}">${num(lineNet(l))}</td></tr>`; }
-function ivTotals(o){ const est=o.type==='estimate', inv=o.type==='invoice', L=o.lines||[], paid=paidOf(o), rem=dueOf(o), ret=retOf(o), off=offOf(o);
+   `<td style="${td('white-space:nowrap;font-weight:700')}">${ivEGP(l.price)}${+l.disc>0?`<div style="${ivSt.sm}">خصم ${pct1(l.disc)}٪</div>`:''}</td>`+
+   `<td style="${td('white-space:nowrap;font-weight:800')}">${ivEGP(lineNet(l))}</td></tr>`; }
+function ivTotals(o,op){ const est=o.type==='estimate', inv=o.type==='invoice', L=o.lines||[], paid=paidOf(o), rem=dueOf(o), ret=retOf(o), off=offOf(o);
   const row=(k,v,x)=>`<tr><td style="${ivSt.tt};text-align:right;${x||''}">${k}</td><td style="${ivSt.tt};text-align:left;white-space:nowrap;${x||''}">${v}</td></tr>`;
   let t='';
   if(o.discount&&o.discType!=='lines') t+=row('المجموع',money(L.reduce((a,l)=>a+lineNet(l),0)))+row(`خصم${o.discPct?` (${o.discPct}%)`:''}`,'− '+money(o.discount));
   if(o.discType==='lines'&&o.discPct) t+=row(`إجمالي الخصم (${o.discPct}%)`,money(o.discount));
-  t+=row(est?'إجمالي العرض':'الإجمالي',money(o.total),'font-weight:800;font-size:11.5px;border-top:1.2px solid #000');
+  t+=row(est?'إجمالي العرض':'الإجمالي',money(o.total),`font-weight:800;font-size:11.5px;border-top:1.2px solid ${IVC.n};color:${IVC.n}`);
   if(ret) t+=row('مرتجع','− '+money(ret))+row('صافي الفاتورة',money((+o.total||0)-ret),'font-weight:800');
-  if(inv){ t+=row('المدفوع',money(paid)); if(off>0.009) t+=row('منها سداد بتوريد',money(off)); t+=row('المتبقي',money(rem),'font-weight:800;font-size:11.5px'); }
+  if(inv){ t+=row('المدفوع',money(paid)); if(off>0.009) t+=row('منها سداد بتوريد',money(off)); t+=row('المتبقي',money(rem),`font-weight:800;font-size:11.5px;color:${IVC.g}`); }
   const pcs=L.reduce((a,l)=>a+(+l.qty||0),0), side=[`<div style="font-weight:700">عدد الأصناف: <b style="font-weight:800">${L.length}</b> · عدد القطع: <b style="font-weight:800">${num(pcs)}</b></div>`];
   if(ret) side.push(`<div style="${ivSt.sm};margin-top:1mm">المرتجع: ${(o.returns||[]).flatMap(r=>r.lines||[]).map(l=>esc(l.name)+' ×'+l.qty).join('، ')}</div>`);
   if(inv&&off>0.009&&rem<=0.009) side.push(`<div style="font-weight:800;margin-top:1mm">✓ ${off>=paid-0.009?'مسددة بتوريد':'مسددة، وجزء منها بتوريد'}</div>`);
-  if(o.note) side.push(`<div style="margin-top:1.5mm;border:1px solid #000;border-radius:4px;padding:1.2mm 2mm;overflow-wrap:anywhere;font-weight:700"><b style="font-weight:800">ملاحظات:</b> ${esc(o.note)}</div>`);
+  if(o.note) side.push(`<div style="margin-top:1.5mm;border:1px solid ${IVC.l};border-radius:4px;padding:1.2mm 2mm;overflow-wrap:anywhere;font-weight:700"><b style="font-weight:800;color:${IVC.n}">ملاحظات:</b> ${esc(o.note)}</div>`);
+  if(op&&op.copy==='d') side.push(`<div style="margin-top:1.5mm;border:1px solid ${IVC.n};border-radius:4px;padding:1.2mm 2mm;font-weight:700;line-height:2"><b style="font-weight:800;color:${IVC.n}">✍️ استلمت البضاعة كاملة وسليمة</b><br>الاسم: .................... التوقيع: ....................</div>`);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;margin-top:2.5mm;break-inside:avoid;page-break-inside:avoid"><div style="flex:1;min-width:0;font-size:9.5px">${side.join('')}</div><table style="width:62mm;flex:0 0 62mm;border-collapse:collapse;table-layout:auto">${t}</table></div>`; }
 /* footer: the company number on every sheet; on the last sheet it is big with a WhatsApp QR */
 const ivFoot=(p,n,last)=>{ const pg=n>1?`<span style="white-space:nowrap">صفحة ${p+1} من ${n}</span>`:'';
-  if(!last) return `<div style="margin-top:auto;padding-top:1.5mm;border-top:1px solid #000;display:flex;justify-content:space-between;gap:4mm;font-size:8.5px;font-weight:700;color:#000"><span>رقم التواصل مع الشركة: <span dir="ltr">${CO.phone}</span> · ${CO.site}</span>${pg}</div>`;
-  return `<div style="margin-top:auto;padding-top:1.8mm;border-top:1px solid #000;display:flex;align-items:center;gap:3mm;color:#000"><div style="flex:1;min-width:0;line-height:1.5"><div style="font-size:11.5px;font-weight:800">رقم التواصل مع الشركة: <span dir="ltr">${CO.phone}</span></div><div style="font-size:9px;font-weight:700">شكراً لتعاملكم معنا · ${CO.site}</div>${pg?`<div style="font-size:8.5px;font-weight:700">${pg}</div>`:''}</div>${ivQRT(ivWa(CO.phone),'واتساب الشركة')}</div>`; };
-const ivTable=rows=>`<table class="ivl" style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1.5mm">${IV_COLS}<thead>${ivTH()}</thead><tbody>${rows.join('')}</tbody></table>`;
-const ivPage=(o,p,n,rows,last)=>`<div class="inv" style="${ivSt.root}"><div>${p===0?ivHead(o)+ivInfo(o):ivMini(o)}${ivTable(rows)}${last?ivTotals(o):''}</div>${ivFoot(p,n,last)}</div>`;
+  if(!last) return `<div style="margin-top:auto;padding-top:1.5mm;border-top:1px solid ${IVC.g};display:flex;justify-content:space-between;gap:4mm;font-size:8.5px;font-weight:700;color:${IVC.n}"><span>رقم التواصل مع الشركة: <span dir="ltr">${CO.phone}</span> · ${CO.site}</span>${pg}</div>`;
+  return `<div style="margin-top:auto;padding-top:1.8mm;border-top:1px solid ${IVC.g};display:flex;align-items:center;gap:3mm;color:${IVC.n}"><div style="flex:1;min-width:0;line-height:1.5"><div style="font-size:11.5px;font-weight:800">رقم التواصل مع الشركة: <span dir="ltr" style="color:${IVC.g}">${CO.phone}</span></div><div style="font-size:9px;font-weight:700">شكراً لتعاملكم معنا · ${CO.site}</div>${pg?`<div style="font-size:8.5px;font-weight:700">${pg}</div>`:''}</div>${ivQRT(ivWa(CO.phone),'واتساب الشركة',IVC.n)}</div>`; };
+const ivFill=()=>`<tr class="ivx">${`<td style="border:.8px solid ${IVC.n};height:6.4mm;padding:0;background:#fff"></td>`.repeat(7)}</tr>`.repeat(30);
+const ivTable=(rows,fill)=>`<table class="ivl" style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1.5mm">${IV_COLS}<thead>${ivTH()}</thead><tbody>${rows.join('')}${fill?ivFill():''}</tbody></table>`;
+/* v177: header fixed at the top, totals and footer fixed at the bottom; the lines area in between takes the rest (extra empty lines are cut) */
+const ivPage=(o,p,n,rows,last,op)=>`<div class="inv" style="${ivSt.root}"><div style="flex:none">${p===0?ivHead(o,op)+ivInfo(o):ivMini(o,op)}</div><div class="ivb" style="flex:1 1 0;min-height:0;overflow:hidden;border-bottom:.8px solid ${IVC.n}">${ivTable(rows,1)}</div>${last?ivTotals(o,op):''}${ivFoot(p,n,last)}</div>`;
 /* split the lines into sheets by measuring them: a line is never cut, the totals stay with at least one line */
-function ivSplit(o,rows){ const one=[rows]; if(rows.length<2||typeof document==='undefined'||!document.body) return one; let box=null;
+function ivSplit(o,rows,op){ const one=[rows]; if(rows.length<2||typeof document==='undefined'||!document.body) return one; let box=null;
   try{ box=document.createElement('div'); box.style.cssText='position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;z-index:-1';
-    box.innerHTML=`<div style="${ivSt.root};min-height:0"><div data-m="h" style="display:flow-root">${ivHead(o)+ivInfo(o)}</div><div data-m="m" style="display:flow-root">${ivMini(o)}</div><div data-m="b" style="display:flow-root">${ivTable(rows)}</div><div data-m="t" style="display:flow-root">${ivTotals(o)}</div><div data-m="f" style="display:flow-root">${ivFoot(0,2)}</div><div data-m="fl" style="display:flow-root">${ivFoot(1,2,true)}</div></div>`;
+    box.innerHTML=`<div style="${ivSt.root};min-height:0;height:auto;overflow:visible"><div data-m="h" style="display:flow-root">${ivHead(o,op)+ivInfo(o)}</div><div data-m="m" style="display:flow-root">${ivMini(o,op)}</div><div data-m="b" style="display:flow-root">${ivTable(rows)}</div><div data-m="t" style="display:flow-root">${ivTotals(o,op)}</div><div data-m="f" style="display:flow-root">${ivFoot(0,2)}</div><div data-m="fl" style="display:flow-root">${ivFoot(1,2,true)}</div></div>`;
     document.body.appendChild(box); const q=s=>box.querySelector(s), hg=e=>e?e.getBoundingClientRect().height:0;
     const th=hg(q('[data-m="b"] thead')), rh=[...q('[data-m="b"] tbody').children].map(hg); if(!(th>0)||rh.length!==rows.length||rh.some(x=>!(x>0))) return one;
     const inner=(IV_H-IV_PT-IV_PB)*IV_MM, safe=inner*.03+4, tm=1.5*IV_MM, gap=2*IV_MM, ft=hg(q('[data-m="f"]')), tot=hg(q('[data-m="t"]'))+Math.max(0,hg(q('[data-m="fl"]'))-ft);
@@ -4286,7 +4334,7 @@ function ivSplit(o,rows){ const one=[rows]; if(rows.length<2||typeof document===
     if(used+tot>cap){ if(cur.length>1){ const j=cur.pop(); pg.push(cur); cur=[j]; } else { pg.push(cur); cur=[]; } }
     pg.push(cur); return pg.map(a=>a.map(i=>rows[i]));
   }catch(e){ return one; } finally{ if(box) box.remove(); } }
-function invHTML(o){ const rows=(o.lines||[]).map((l,k)=>ivRow(o,l,k)), P=ivSplit(o,rows); return P.map((r,p)=>ivPage(o,p,P.length,r,p===P.length-1)).join(''); }
+function invHTML(o,op){ if(typeof op!=='object') op=null; const rows=(o.lines||[]).map((l,k)=>ivRow(o,l,k)), P=ivSplit(o,rows,op); return P.map((r,p)=>ivPage(o,p,P.length,r,p===P.length-1,op)).join(''); }
 /* html2canvas loses the spaces between Arabic words and puts ":" on the wrong side; a span per word, per number and per mark keeps each one where the browser put it */
 const IV_TOK=/[\u0621-\u065F\u066E-\u06D3\u06D5-\u06FF]+|[A-Za-z0-9\u0660-\u0669](?:[A-Za-z0-9\u0660-\u0669.,\/\-+]*[A-Za-z0-9\u0660-\u0669])?|\S/gu;
 function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), L=[]; while(tw.nextNode()) L.push(tw.currentNode);
@@ -4296,8 +4344,36 @@ function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_
     for(const [k,x] of tk){ if(!k) fr.appendChild(document.createTextNode(x)); else { const sp=document.createElement('span'); sp.textContent=x; fr.appendChild(sp); } }
     t.parentNode.replaceChild(fr,t); }
   return root; }
+/* v177: a PDF opens on the screen first: print, download, share, new tab (Hossam asked for this instead of a direct download) */
+function pdfHook(){ try{ const W=window.html2pdf&&html2pdf.Worker&&html2pdf.Worker.prototype; if(!W||W.__pv) return; const T0=W.toPdf;
+  W.toPdf=function(){ return T0.apply(this,arguments).then(function(){ try{ const p=this.prop.pdf, c=this.prop.canvas, ps=this.prop.pageSize; if(p&&c&&ps&&ps.inner) (p.__cv=p.__cv||[]).push({c,ps,m:(this.opt&&this.opt.margin)||[0,0,0,0]}); }catch(e){} }); }; W.__pv=1; }catch(e){} }
+pdfHook(); window.addEventListener('load',pdfHook);
+/* the PDF's pages as pictures (from what html2pdf drew), for phones and for printing */
+function pdfPages(pdf){ const L=[]; try{ for(const x of (pdf.__cv||[])){ const c=x.c, ps=x.ps, m=Array.isArray(x.m)?x.m:[+x.m||0,+x.m||0,+x.m||0,+x.m||0], k=c.width/ps.inner.width, pxH=Math.floor(c.width*ps.inner.ratio), n=Math.max(1,Math.ceil(c.height/pxH));
+    for(let i=0;i<n;i++){ const pc=document.createElement('canvas'); pc.width=Math.round(ps.width*k); pc.height=Math.round(ps.height*k); const g=pc.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,pc.width,pc.height); const h=Math.min(pxH,c.height-i*pxH); if(h>0) g.drawImage(c,0,i*pxH,c.width,h,Math.round((+m[1]||0)*k),Math.round((+m[0]||0)*k),c.width,h); L.push(pc.toDataURL('image/jpeg',.9)); } } }catch(e){ console.warn('pdf pages',e); } return L; }
+const pvMob=()=>/Android|iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function pvClose(){ const v=$('#pdfV'); if(!v) return; const u=v.dataset.url; v.remove(); document.removeEventListener('keydown',pvKey); if(u) setTimeout(()=>{ try{ URL.revokeObjectURL(u); }catch(e){} },120000); }
+function pvKey(e){ if(e.key==='Escape') pvClose(); }
+function pdfShow(pdf,name){
+  let url=''; try{ url=URL.createObjectURL(pdf.output('blob')); }catch(e){ return pdf.save(name); }
+  const mob=pvMob(), n=pdf.internal.getNumberOfPages(), pw=+pdf.internal.pageSize.getWidth(), ph=+pdf.internal.pageSize.getHeight(); let imgs=null; const pages=()=>imgs||(imgs=pdfPages(pdf));
+  if(mob&&!pages().length) return pdf.save(name);
+  pvClose(); const v=document.createElement('div'); v.id='pdfV'; v.dataset.url=url;
+  v.innerHTML=`<div class="pvb"><b class="pvt">📄 ${esc(name)}</b><span class="pvn">${n} ${n>=3&&n<=10?'صفحات':'صفحة'}</span><button class="t" id="pv_p">🖨️ اطبع</button>${mob&&navigator.canShare?'<button class="l" id="pv_s">📤 ابعت</button>':''}<button class="l" id="pv_d">⬇️ نزّل</button>${mob?'':'<button class="l" id="pv_n">↗️ صفحة جديدة</button>'}<button class="l" id="pv_x">✕ اقفل</button></div><div class="pvc">${mob?pages().map((d,i)=>`<img src="${d}" alt="صفحة ${i+1}">`).join(''):`<iframe id="pv_f" title="${esc(name)}" src="${url}#view=FitH"></iframe>`}</div>`;
+  document.body.appendChild(v); document.addEventListener('keydown',pvKey); window._pvLast={name,n,mob,pw,ph};
+  $('#pv_x').onclick=pvClose;
+  $('#pv_d').onclick=()=>pdf.save(name);
+  if($('#pv_n')) $('#pv_n').onclick=()=>{ if(!window.open(url,'_blank')) toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000); };
+  if($('#pv_s')) $('#pv_s').onclick=async()=>{ try{ const f=new File([pdf.output('blob')],name,{type:'application/pdf'}); if(navigator.canShare({files:[f]})) await navigator.share({files:[f]}); else pdf.save(name); }catch(e){ if(e?.name!=='AbortError') pdf.save(name); } };
+  $('#pv_p').onclick=()=>{ const L=pages(); if(L.length) return pvPrint(L,pw,ph); try{ const f=$('#pv_f'); f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ if(!window.open(url,'_blank')) pdf.save(name); } }; }
+/* print the pages from this window: only the pictures, one per sheet, the sheet size of the PDF */
+function pvPrint(L,pw,ph){ if(!L.length) return toast('مفيش صفحات للطباعة');
+  $('#pvPrint')?.remove(); const b=document.createElement('div'); b.id='pvPrint'; b.innerHTML=L.map(d=>`<img src="${d}" alt="">`).join(''); document.body.appendChild(b);
+  let st=$('#pvPrintCss'); if(!st){ st=document.createElement('style'); st.id='pvPrintCss'; document.head.appendChild(st); }
+  st.textContent=`#pvPrint{display:none}@media print{@page{size:${pw}mm ${ph}mm;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;overflow:visible!important}body>*:not(#pvPrint){display:none!important}#pvPrint{display:block!important}#pvPrint img{display:block;width:${pw}mm;height:${Math.max(1,ph-1)}mm;object-fit:contain;margin:0;break-after:page;page-break-after:always}#pvPrint img:last-child{break-after:auto;page-break-after:auto}}`;
+  Promise.all([...b.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0)).then(()=>{ window._pvPrinted=(window._pvPrinted||0)+1; window.print(); }); }
 /* every sheet drawn on its own and added to one PDF */
-async function ivPdf(els,opt){ let wk=null; for(const el of els){ ivWords(el); wk=!wk?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; } return wk.get('pdf'); }
+async function ivPdf(els,opt){ pdfHook(); let wk=null; for(const el of els){ ivWords(el); wk=!wk?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; } return wk.get('pdf'); }
 async function makePDF(o,mode){
   if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "🖨️ طباعة"',5000);
   const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=invHTML(o); document.body.appendChild(w);
@@ -4306,13 +4382,14 @@ async function makePDF(o,mode){
   try{ const pdf=await ivPdf([...w.querySelectorAll('.inv')],opt); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()};
     if(mode==='share'){ const blob=pdf.output('blob'), f=new File([blob],name,{type:'application/pdf'});
       if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:waText(o)}); else pdf.save(name); }
-    else pdf.save(name);
+    else pdfShow(pdf,name);
   }catch(e){ if(e.name!=='AbortError') err(e); } finally{ w.remove(); } }
 /* print straight from the browser: sharp text, A5 sheets */
+/* v177: one print window template (A5, sharp text, prints after the fonts load) */
+function prnWrite(w,t,body){ w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(t)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A5 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}*{box-sizing:border-box}.inv{margin:0!important;break-after:page;page-break-after:always}.inv:last-child{break-after:auto;page-break-after:auto}@media screen{body{background:#e9ecef;padding:8px 0}.inv{margin:0 auto 10px!important;box-shadow:0 1px 5px rgba(0,0,0,.25)}}</style></head><body>${body}<script>window.onload=()=>{ const go=()=>setTimeout(()=>print(),300); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go,go); else go(); }<\/script></body></html>`); w.document.close(); }
 function invPrn(list,title){ if(!list||!list.length) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000);
   const t=title||(list.length===1?`${list[0].type==='estimate'?'عرض-سعر-Q':'فاتورة-'}${list[0].no}`:'فواتير'), body=list.map(invHTML).join('');
-  w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(t)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A5 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}*{box-sizing:border-box}.inv{margin:0!important;break-after:page;page-break-after:always}.inv:last-child{break-after:auto;page-break-after:auto}@media screen{body{background:#e9ecef;padding:8px 0}.inv{margin:0 auto 10px!important;box-shadow:0 1px 5px rgba(0,0,0,.25)}}</style></head><body>${body}<script>window.onload=()=>{ const go=()=>setTimeout(()=>print(),300); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go,go); else go(); }<\/script></body></html>`);
-  w.document.close(); window._prnLast={n:list.length,pages:(body.match(/class="inv"/g)||[]).length,title:t}; }
+  prnWrite(w,t,body); window._prnLast={n:list.length,pages:(body.match(/class="inv"/g)||[]).length,title:t}; }
 /* ---- customer data from the road: a missing location is saved where the driver stands ---- */
 /* what a customer's file still misses */
 function locNeed(c){ const m=[]; if(!c) return m; if(!parseLL(c.loc)) m.push('اللوكيشن'); if(!/^201\d{9}$/.test(normPhone(c.phone))) m.push('رقم التليفون'); if(!String(c.area||'').trim()) m.push('المنطقة'); return m; }
@@ -7366,7 +7443,7 @@ async function plistPDF(l,mode){
   try{
     if(mode==='share'){ const blob=await html2pdf().set(opt).from(w.firstChild).outputPdf('blob'); const f=new File([blob],name,{type:'application/pdf'});
       if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:PLF.title}); else html2pdf().set(opt).from(w.firstChild).save(); }
-    else await html2pdf().set(opt).from(w.firstChild).save();
+    else { pdfHook(); const pdf=await html2pdf().set(opt).from(w.firstChild).toPdf().get('pdf'); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()}; pdfShow(pdf,name); }
   }catch(e){ if(e.name!=='AbortError') err(e); } finally{ w.remove(); }
 }
 function vPList(){
