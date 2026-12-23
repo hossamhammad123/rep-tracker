@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="165">
+<meta name="build" content="166">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -191,7 +191,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=165;
+const BUILD=166;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1248,10 +1248,10 @@ async function itemForm(id,opt){ opt=opt||{};
       <label>سهولة التوريد (بتظهر في قوائم الأسعار والكتالوج)</label><input type="hidden" id="f_sup" value="${esc(F.sup||'')}"><div class="row" style="gap:6px;flex-wrap:wrap">${[['','عادي'],...Object.entries(SUPL)].map(([k,v])=>`<button type="button" class="${(F.sup||'')===k?'t':'l'} s" data-supb="${k}" ${dis}>${v}</button>`).join('')}</div>
     </div>
     <div class="card"><b>5. الصور والموقع</b>
-      <div class="row">${F.photos.map((p,k)=>`<div style="position:relative"><img src="${p}" style="width:90px;height:90px;object-fit:cover;border-radius:10px">${edit?`<button class="r s" data-xp="${k}" style="position:absolute;top:2px;left:2px;padding:1px 6px">✕</button>`:''}</div>`).join('')}
-      ${edit&&F.photos.length<5?`<label class="chip" style="margin:0;display:flex;align-items:center;justify-content:center;width:90px;height:90px">📷 صورة<input type="file" id="f_ph" accept="image/*" multiple style="display:none"></label>`:''}</div>
+      <div class="row">${F.photos.map((p,k)=>phTile(p,k,F,edit)).join('')}
+      ${edit&&F.photos.length<5?`<label class="chip" style="margin:0;display:flex;align-items:center;justify-content:center;width:90px;height:90px">📷 صورة<input type="file" id="f_ph" accept="image/*" multiple style="display:none"></label>`:''}</div>${phNote(F,edit,id)}
       <label>وصف للموقع</label><textarea id="f_desc" rows="3" ${dis}>${esc(F.desc)}</textarea>
-      <label><input type="checkbox" id="f_web" style="width:auto" ${F.web!==false?'checked':''} ${dis}> يظهر على الموقع</label>${edit?webCtl(webSt(id,F)):''}
+      <label><input type="checkbox" id="f_web" style="width:auto" ${F.web!==false?'checked':''} ${dis}> يظهر على الموقع</label>${edit?siteAutoNote(id,F):''}${edit?webCtl(webSt(id,F)):''}
     </div>
     ${id&&(i.cars||[]).some(x=>x.make)&&can('admin','sales','rep')?'<button class="l s" id="icm" style="margin:6px 0">👥 العملاء المتخصصين في عربيات الصنف ده</button>':''}
     ${edit||qtyOnly?`<div class="row"><button class="o" id="isave">💾 حفظ</button>${edit&&id?'<button class="r" id="idel">إخفاء الصنف</button><button class="r" id="idrop">🗑️ مسح نهائي</button>':''}</div>`:''}`);
@@ -1259,7 +1259,7 @@ async function itemForm(id,opt){ opt=opt||{};
   };
   const grab=()=>{ const g=k=>$('#f_'+k); if(!g('qty'))return;
     for(const k of ['cat','brand','name','code','barcode','priceW','priceR','qty','reorder','shelf','unit','desc','cost','supplier','sup','c0','dp']) if(g(k)) F[k]=g(k).value; whGrab(F);
-    if(g('web')) F.web=g('web').checked; if(g('auto')) F.autoName=g('auto').checked;
+    if(g('web')) F.web=g('web').checked; if(g('phs')) F._phs=g('phs').checked; if(g('auto')) F.autoName=g('auto').checked;
     document.querySelectorAll('[data-car]').forEach(e=>F.cars[+e.dataset.car][e.dataset.f]=e.value.trim()); };
   const dupW=()=>{ const e=$('#f_dup'); if(!e) return; const dn=itemDupName($('#f_name')?.value,id); e.textContent=dn?'⛔ '+itemDupMsg(dn)+' غيّر حاجة في الاسم أو افتح الصنف القديم.':''; };
   const upName=()=>{ grab(); if(F.autoName&&$('#f_name')){ F.name=autoName(F); $('#f_name').value=F.name; } dupW(); };
@@ -1290,8 +1290,9 @@ async function itemForm(id,opt){ opt=opt||{};
     document.querySelectorAll('[data-xs2]').forEach(b=>b.onclick=()=>{ grab(); F.sups2.splice(+b.dataset.xs2,1); draw(); });
     if($('#addcar')) $('#addcar').onclick=()=>{grab();F.cars.push({make:'',model:'',from:'',to:''});draw();};
     document.querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{grab();F.cars.splice(+b.dataset.xc,1);draw();upName();});
-    document.querySelectorAll('[data-xp]').forEach(b=>b.onclick=()=>{grab();F.photos.splice(+b.dataset.xp,1);draw();});
-    if($('#f_ph')) $('#f_ph').onchange=async e=>{ grab(); for(const f of [...e.target.files].slice(0,5-F.photos.length)){ try{F.photos.push(await resizeImg(f,900,.72));}catch(x){toast('مش قادر أقرا الصورة');} } draw(); };
+    document.querySelectorAll('[data-xp]').forEach(b=>b.onclick=()=>{grab();F.photos.splice(+b.dataset.xp,1);F._phCh=true;draw();});
+    document.querySelectorAll('[data-mp]').forEach(b=>b.onclick=()=>{ grab(); const [p]=F.photos.splice(+b.dataset.mp,1); if(p){ F.photos.unshift(p); F._phCh=true; } draw();});
+    if($('#f_ph')) $('#f_ph').onchange=async e=>{ grab(); for(const f of [...e.target.files].slice(0,5-F.photos.length)){ try{F.photos.push(await resizeImg(f,900,.72));}catch(x){toast('مش قادر أقرا الصورة');} } F._phCh=true; draw(); };
     if($('#bscan')) $('#bscan').onclick=()=>{ grab(); scanBarcode(code=>{F.barcode=code; draw();}); };
     if($('#isave')) $('#isave').onclick=save; const webSee=()=>$('#webCtl')?.scrollIntoView({block:'center'});
     if($('#f_wl')) $('#f_wl').onclick=()=>{ grab(); webPick({id,name:F.name,code:F.code,back:v=>{ if(v) F.lk=v; draw(); webSee(); }}); }; if($('#f_wx')) $('#f_wx').onclick=()=>{ grab(); F.lk={}; draw(); webSee(); };
@@ -1314,11 +1315,11 @@ async function itemForm(id,opt){ opt=opt||{};
       const d={name:F.name,autoName:!!F.autoName,cat:(F.cat||'').trim(),brand:(F.brand||'').trim(),code:(F.code||'').trim(),oems:F.oems,barcode:(F.barcode||'').trim(),cars,
         qty:+F.qty||0,...whPut(F),reorder:+F.reorder||0,shelf:(F.shelf||'').trim(),unit:(F.unit||'').trim()||'قطعة',priceW:+F.priceW||0,priceR:+F.priceW>0?rpOf(F.priceW):(+F.priceR||0),supplier:(F.supplier||'').trim(),sups2:[...new Set(F.sups2.map(x=>String(x).trim()).filter(x=>x&&x!==(F.supplier||'').trim()))],
         desc:F.desc||'',sup:F.sup||'',web:F.web!==false,thumb,photoCount:F.photos.length,phSig:F.photos.map(x=>x.length).join('.'),active:true,updatedAt:Date.now(),updatedBy:ME};
-      if(!id){ d.createdAt=Date.now(); d.createdBy=ME; } if(F.lk){ d.url=F.lk.p?F.lk.p.url:F.lk.u||''; d.urlH=F.lk.p&&!F.lk.p.vis?1:0; }
+      if(!id){ d.createdAt=Date.now(); d.createdBy=ME; } if(F.lk){ d.url=F.lk.p?F.lk.p.url:F.lk.u||''; d.urlH=F.lk.p&&!F.lk.p.vis?1:0; } if(id&&F.siteWait&&(F.lk||F.web===false)) d.siteWait=deleteField();
       const ref=id?doc(db,'items',id):doc(collection(db,'items'));
       const size=F.photos.reduce((a,p)=>a+p.length,0); if(size>950000) return toast('الصور كبيرة، شيل صورة');
       const b=writeBatch(db); b.set(ref,d,{merge:true}); b.set(doc(db,'itemCosts',ref.id),{cost:(!id||F._cd)?costAf(F.c0,F.dp):(+F._cost0||0),c0:+F.c0||0,dp:Math.min(100,Math.max(0,+F.dp||0)),...(F._pmSet?{pm:F._pmSet==='def'?null:Math.max(0,Math.min(500,Math.round((+F.pm||0)*1e4)/1e4))}:{})},{merge:true}); b.set(doc(db,'itemPhotos',ref.id),{list:F.photos}); if(F.lk) siteLinkPut(b,ref.id,F.lk.p||null,Math.round((+F.priceW>0?rpOf(F.priceW):(+F.priceR||0))*100)/100); await b.commit();
-      closeM(); toast('✅ اتحفظ الصنف'); if(!F.lk) siteAuto(ref.id); if(!id&&opt.after) opt.after(ref.id);
+      const phs=!!(document.getElementById('f_phs')&&document.getElementById('f_phs').checked); closeM(); toast('✅ اتحفظ الصنف'); if(!F.lk) siteAuto(ref.id,{isNew:!id,webOn:!!id&&i.web===false&&F.web!==false,code:d.code}); if(id&&phs&&!F.lk) sitePhSend(ref.id,d.phSig); if(!id&&opt.after) opt.after(ref.id);
     }catch(e){err(e)}
   }
   draw();
@@ -2819,14 +2820,14 @@ async function siteUrlFill(force){ if(!webOn()||!((S._ld||0)&1)||document.getEle
   if(force!==true&&Date.now()-last<(miss?36e5:20*36e5)) return 0; try{ localStorage.setItem('siteUrlAt',String(Date.now())); }catch(e){}
   try{ const D=await siteProds(true), n=await siteByCode(D,its); return n+await siteUrls(D); }catch(e){ console.warn('siteUrl',e); return 0; } }
 setTimeout(siteUrlFill,20000); setInterval(siteUrlFill,36e5);
-async function siteAuto(id){ if(!webOn()) return; try{ const it=S.items.get(id), e=siteMapM()[id]; if(!it||!it.code||it.active===false||(e&&(e.p||e.no))) return; if(await siteByCode(await siteProds(),[it])) toast('🔗 الصنف اتربط بصنف بنفس الكود على '+CO.site+' ولينكه اتسجل فيه',5000); }catch(e){ console.warn('siteAuto',e); } }
+/* siteAuto: see the v166 block */
 /* what the item window shows. F.lk = a link chosen in the window and not saved yet: {p: product} | {u: address only} | {} (taken off) */
 const webSt=(id,F)=>{ const e=id?siteMapM()[id]:null, k=F.lk; return k?{u:k.p?(k.p.vis?k.p.url:''):k.u||'',on:!!(k.p||k.u),hid:!!(k.p&&!k.p.vis),nm:k.p?k.p.name:'',nw:true}:{u:itUrl(F),on:!!(F.url||(e&&e.p)),hid:!!(F.url&&F.urlH),wait:!!(e&&e.p&&F.url===undefined)}; };
 const webTop=x=>x.u?`<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0"><a href="${esc(x.u)}" target="_blank" rel="noopener" id="f_web_go"><button class="t s" type="button">🛒 افتحه على الموقع واشتريه</button></a><button class="l s" type="button" data-wcp="${esc(x.u)}">📋 انسخ اللينك</button></div>`:'';
 const webCtl=x=>`<div class="card" id="webCtl" style="background:#F4F6F8;padding:8px 10px;margin:8px 0"><b>🛒 الصنف على ${esc(CO.site)}</b>${x.nm?`<div>${esc(x.nm)}</div>`:''}
    <div class="muted" style="margin:4px 0">${!x.on?(x.nw?'الربط هيتشال.':'مش مربوط بصنف على الموقع.'):x.hid?'مربوط بصنف مخفي على الموقع، فاللينك مش هيفتح لحد ما يظهر.':x.u?`<a href="${esc(x.u)}" target="_blank" rel="noopener" dir="ltr" style="word-break:break-all">${esc(x.u)}</a>`:x.wait?'مربوط، واللينك بيتجاب من الموقع.':'الصنف اللي كان مربوط بيه مابقاش موجود على الموقع.'}${x.nw?' <b>هيتسجل لما تدوس حفظ.</b>':''}</div>
    <div class="row" style="flex-wrap:wrap;gap:6px"><button class="l s" type="button" id="f_wl">🔗 ${x.on?'غيّر الربط':'اربطه بصنف على الموقع'}</button>${x.on?'<button class="l s" type="button" id="f_wx">شيل الربط</button>':''}</div></div>`;
-const webIco=i=>itUrl(i)?` <a href="${esc(itUrl(i))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="افتحه على الموقع" style="text-decoration:none;padding:4px 6px">🛒</a>`:'';
+const webIco=i=>itUrl(i)?` <a href="${esc(itUrl(i))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="افتحه على الموقع" style="text-decoration:none;padding:4px 6px">🛒</a>`:siteWaitIco(i);
 document.addEventListener('click',e=>{ const a=e.target&&e.target.closest&&e.target.closest('[data-wcp]'); if(!a) return; e.preventDefault(); const u=a.dataset.wcp; try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ لينك الصنف')).catch(()=>toast(u,9000)); }catch(x){ toast(u,9000); } });
 const webSlug=u=>{ const m=String(u||'').trim().match(/^(?:https?:\/\/)?(?:www\.)?([^\/\s]+)\/(?:[a-z]{2}\/)?products\/([^\/?#\s]+)/i), h=m?m[1].toLowerCase():''; return m&&(h===CO.site||/(^|\.)youcan\.(store|shop)$/.test(h))?webEnc(m[2]):''; };
 /* choose the product by hand: nearest names first. o: {id, name, code, back(link or nothing)} */
@@ -3759,6 +3760,77 @@ function vEpr(){ const adm=isA(); eprM=eprM||thisMonth(); if(!adm) eprU=ME; else
   $('#ep_m').onchange=e=>{ eprM=e.target.value||eprM; vDash(); }; if($('#ep_u')) $('#ep_u').onchange=e=>{ eprU=e.target.value; vDash(); }; if($('#ep_all')) $('#ep_all').onclick=()=>{ eprU=''; vDash(); };
   if(ok) return eprBind(); const tok=++eprTok;
   eprLoad(m,ids).then(X=>{ const b=$('#eprBox'); if(tok!==eprTok||!b||dshTab!=='emp') return; b.innerHTML=eprBody(m,X); eprBind(); }).catch(x=>{ const b=$('#eprBox'); if(b) b.innerHTML='<div class="card muted">مقدرتش أحسب الأداء: '+esc(x.message||x)+'</div>'; }); }
+
+/* ---------------- v166: main photo of an item + a coded item goes to the website by itself ---------------- */
+const siteSleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SITE_AUTO_OPT={ren:true,rem:true,vis:true,nw:true,pr:true,ds:true,ph:true,ty:true,br:true,mk:true};
+let siteAutoQ=Promise.resolve();
+/* one photo tile in the item window: the first photo is the main one (list thumbnail, first picture on the site) */
+function phTile(p,k,F,edit){ const n=F.photos.length, main=k===0&&n>1;
+  return `<div style="position:relative"><img src="${p}" style="width:90px;height:90px;object-fit:cover;border-radius:10px;${main?'box-shadow:0 0 0 3px var(--o)':''}">${edit?`<button class="r s" data-xp="${k}" style="position:absolute;top:2px;left:2px;padding:1px 6px">✕</button>`:''}${main?'<span class="phMain" style="position:absolute;bottom:3px;right:3px;background:var(--o);color:#fff;border-radius:8px;padding:0 6px;font-size:11px;font-weight:700">⭐ الأساسية</span>':(edit&&n>1?`<button class="l s" data-mp="${k}" title="خليها الصورة الأساسية" style="position:absolute;bottom:2px;right:2px;padding:1px 6px">⭐</button>`:'')}</div>`; }
+function phNote(F,edit,id){ if(!edit) return ''; const n=F.photos.length, e=id?siteMapM()[id]:null, out=[];
+  if(n>1) out.push('<div class="muted" id="f_phHint" style="font-size:12px;margin:4px 0">⭐ الصورة الأساسية هي اللي بتظهر في قايمة الأصناف وهي أول صورة على الموقع. دوس ⭐ على أي صورة عشان تخليها هي الأساسية.</div>');
+  if(id&&e&&e.p&&!F.lk&&n&&webOn()){ const it=S.items.get(id), diff=!!F._phCh||!(it&&itPhSame(it,e));
+    if(diff) out.push(`<label id="f_phsW" style="font-size:13px;display:block;margin:4px 0"><input type="checkbox" id="f_phs" style="width:auto" ${F._phs===true||(F._phs===undefined&&F._phCh)?'checked':''}> 📤 ابعت الصور دي لـ${esc(CO.site)} كمان لما تحفظ (الأساسية هتبقى أول صورة هناك)</label>`); }
+  return out.join(''); }
+/* what is still missing before a coded item can go on the website by itself */
+const siteAutoMiss=it=>{ const m=[]; if(!String(it.code||'').trim()) m.push('كود'); if(!(itPr(it)>0)) m.push('سعر قطاعي'); if(!itPhOn(it)) m.push('صورة'); return m; };
+function siteAutoNote(id,F){ if(!webOn()) return ''; if(webSt(id,F).on) return ''; const it=id?S.items.get(id):null; let t='';
+  if(!id) t='🛒 أول ما تحفظ الصنف وفيه كود وسعر قطاعي وصورة، هيتضاف على '+CO.site+' لوحده ولينكه هيتسجل فيه.';
+  else if(it&&it.siteWait&&it.web!==false){ const m=siteAutoMiss(it); t=m.length?'⏳ الصنف مستني '+m.join(' و')+' عشان يتضاف على '+CO.site+' لوحده.':'⏳ الصنف هيتضاف على '+CO.site+' لوحده لما تحفظ.'; }
+  else if(it&&it.web===false) t='لو علّمت على "يظهر على الموقع" وحفظت، الصنف هيتضاف على '+CO.site+' لوحده.';
+  return t?`<div class="muted" id="f_sauto" style="font-size:12px;margin:2px 0 4px">${esc(t)}</div>`:''; }
+const siteWaitIco=i=>i&&i.siteWait&&i.web!==false&&webOn()?' <span class="sWait" title="مستني صورة أو سعر عشان يتضاف على الموقع لوحده" style="font-size:12px">⏳🛒</span>':'';
+/* after an item is saved: link it to a product with the same code (as before), and when it was just coded
+   (or "show on site" was just ticked) put it on the website by itself with the same rules as the site update page */
+function siteAuto(id,o){ const p=siteAutoQ.then(()=>siteAutoRun(id,o||{})).catch(e=>console.warn('siteAuto',e)); siteAutoQ=p; return p; }
+async function siteAutoData(){ if(siteD&&siteD.cats&&Date.now()-siteD.ts<6e4) return siteD; return await siteLoad(); }
+async function siteAutoRun(id,o){ if(!webOn()) return;
+  let it=S.items.get(id); for(let k=0;k<15&&(!it||(o.code!=null&&(it.code||'')!==o.code));k++){ await siteSleep(200); it=S.items.get(id); }
+  if(!it) return;
+  const wait=!!it.siteWait, quiet=!!o.sweep, linked=()=>{ const e=siteMapM()[id]; return !!(e&&(e.p||e.no)); };
+  const setW=async v=>{ if(!!v===!!(S.items.get(id)||{}).siteWait) return; try{ await updateDoc(doc(db,'items',id),{siteWait:v?1:deleteField()}); }catch(e){ console.warn('siteWait',e); } };
+  if(it.active===false||linked()){ await setW(0); return; }
+  if(wait&&it.web===false) await setW(0);
+  const want=!!(o.isNew||o.webOn||wait)&&it.web!==false, link=()=>toast('🔗 الصنف اتربط بصنف بنفس الكود على '+CO.site+' ولينكه اتسجل فيه',5000);
+  if(it.code){ try{ if(await siteByCode(await siteProds(),[it])){ await setW(0); link(); return; } }
+    catch(e){ console.warn('siteAuto',e); if(!want) return; await setW(1); if(!quiet) toast('⚠️ ماقدرتش أوصل لـ'+CO.site+' دلوقتي ('+e.message+'). الصنف هيتضاف لوحده بعدين.',7000); return; } }
+  if(!want) return;
+  const miss=siteAutoMiss(it);
+  if(miss.length){ await setW(1); if(!quiet) toast('🛒 الصنف هيتضاف على '+CO.site+' لوحده أول ما يبقى ليه '+miss.join(' و'),6500); return; }
+  if(document.getElementById('sa_stop')||document.getElementById('si_stop')){ await setW(1); if(!quiet) toast('🛒 فيه تحديث للموقع شغال دلوقتي، والصنف هيتضاف بعده لوحده',5000); return; }
+  let D; try{ D=await siteAutoData(); }catch(e){ await setW(1); if(!quiet) toast('⚠️ ماقدرتش أوصل لـ'+CO.site+' دلوقتي ('+e.message+'). الصنف هيتضاف لوحده بعدين.',7000); return; }
+  if(linked()){ await setW(0); return; }
+  if(await siteByCode(D,[it])){ await setW(0); link(); return; }   // checked again on a fresh list, so nothing is made twice
+  try{ const R=await siteAutoNew(it,D);
+    toast('🛒 "'+it.name+'" اتضاف على '+CO.site+' ولينكه اتسجل فيه'+(R.pend?' · فيه '+R.pend+' قسم لسه مش موجود على الموقع، ضيفه من "تحديث الموقع"':'')+(!R.cats?' · من غير قسم، هيظهر في كل المنتجات بس':''),8000); }
+  catch(e){ await setW(1); if(!quiet) toast('⚠️ ماقدرتش أضيف "'+it.name+'" على '+CO.site+': '+e.message,8000); else console.warn('siteAuto',e); } }
+async function siteAutoNew(it,D){ const P0=sitePlan(D), o0=siteOpt; let PP; siteOpt={...SITE_AUTO_OPT}; try{ PP=siteProdPlan(D,P0); }finally{ siteOpt=o0; }
+  const r=PP.rows.find(x=>x.k===it.id);
+  if(!r){ const b=PP.blocked.find(x=>x.it.id===it.id); throw new Error(b?b.why:'الصنف مش جاهز للموقع'); }
+  if(!r.isNew) throw new Error('فيه منتج على الموقع بنفس الكود، اربطه بيه من شاشة الصنف');
+  const cats=[...new Set(r.adds)], ph=await siteItemImages(it);
+  const body={name:it.name,has_variants:false,price:r.price,visibility:true,track_inventory:false,categories:cats,sku:String(it.code),images:ph.images}; if(r.desc) body.description=siteHtml(it.desc);
+  const x=await siteCall('yc',{m:'POST',p:'/products',j:body}); if(!x.ok) throw new Error(siteMsg(x)); const b=sBody(x); if(!b||!b.id) throw new Error('الموقع ماردش برقم المنتج الجديد');
+  const np=siteProdSlim({...b,categories:cats.map(c=>({id:c})),variants:[{sku:String(it.code)}]}); np.vis=true; np.price=r.price; D.prods.push(np); D.byP.set(np.id,np); if(siteC&&siteC!==D&&siteC.byP){ siteC.prods.push(np); siteC.byP.set(np.id,np); }
+  const w=writeBatch(db); w.set(doc(db,'settings','siteMap'),{m:{[it.id]:{p:b.id,pr:r.price,...(r.desc?{d:itDs(it)}:{}),ph:ph.sig,pt:itPt(it)}},upd:Date.now()},{merge:true});
+  w.update(doc(db,'items',it.id),{...(np.url?{url:np.url,urlH:0}:{}),siteWait:deleteField(),siteAt:Date.now()}); await w.commit();
+  log('صنف اتضاف على الموقع لوحده بعد التكويد',it.name,np.url||'');
+  return {np,pend:r.pend.length,cats:cats.length}; }
+/* the photos of a linked item, sent when the manager ticks it in the item window */
+function sitePhSend(id,sig){ const p=siteAutoQ.then(()=>sitePhRun(id,sig)).catch(e=>console.warn('sitePh',e)); siteAutoQ=p; return p; }
+async function sitePhRun(id,sig){ if(!webOn()) return; let it=S.items.get(id); for(let k=0;k<15&&(!it||(sig!=null&&(it.phSig||'')!==sig));k++){ await siteSleep(200); it=S.items.get(id); }
+  const e=siteMapM()[id]; if(!it||!e||!e.p) return;
+  try{ if(!itPhOn(it)) throw new Error('الصنف مالوش صور'); const ph=await siteItemImages(it);
+    const x=await siteCall('yc',{m:'POST',p:'/products/update/'+encodeURIComponent(e.p),j:{images:ph.images}}); if(!x.ok) throw new Error(siteMsg(x));
+    await setDoc(doc(db,'settings','siteMap'),{m:{[id]:{ph:ph.sig,pt:itPt(it)}},upd:Date.now()},{merge:true}); log('صور صنف اتبعتت للموقع',it.name,'');
+    toast('📤 صور "'+it.name+'" اتبعتت لـ'+CO.site+'، والأساسية بقت أول صورة هناك',5500); }
+  catch(x){ toast('⚠️ ماقدرتش أبعت الصور للموقع: '+x.message+'. ابعتها من "تحديث الموقع".',8000); } }
+/* items still waiting (no photo or price then, or the site could not be reached): tried again on the full manager's app */
+async function siteAutoSweep(){ if(!webOn()||!isFA()||!((S._ld||0)&1)||document.getElementById('sa_stop')||document.getElementById('si_stop')) return 0;
+  const m=siteMapM(), L=[...S.items.values()].filter(i=>i.siteWait&&i.active!==false&&i.web!==false&&!(m[i.id]&&(m[i.id].p||m[i.id].no))&&!siteAutoMiss(i).length).slice(0,10);
+  for(const i of L) await siteAuto(i.id,{sweep:1}); return L.length; }
+setTimeout(siteAutoSweep,40000); setInterval(siteAutoSweep,36e5);
 
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
