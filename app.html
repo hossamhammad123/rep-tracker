@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="167">
+<meta name="build" content="168">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -191,7 +191,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=167;
+const BUILD=168;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -633,16 +633,14 @@ const bulkName=l=>{ const c=bpF.cid&&S.custs.get(bpF.cid), cl=x=>String(x).repla
 async function bulkPDF(l){ if(!l.length) return; if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "طباعة على طول"',5000);
   const b=$('#bp_pdf'), m=$('#bp_msg'), pr=$('#bp_prn'); if(b) b.disabled=true; if(pr) pr.disabled=true; const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(w);
   const name=bulkName(l), opt={margin:0,filename:name,image:{type:'jpeg',quality:.92},html2canvas:{scale:l.length>25?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
-  try{ let wk=null; for(let k=0;k<l.length;k++){ if(m) m.textContent=`⏳ بجهّز ${k+1} من ${l.length}...`; const d=document.createElement('div'); d.innerHTML=invHTML(l[k]); w.appendChild(d); const el=d.firstElementChild;
-      wk=k===0?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; }
+  try{ let wk=null; for(let k=0;k<l.length;k++){ if(m) m.textContent=`⏳ بجهّز ${k+1} من ${l.length}...`; const d=document.createElement('div'); d.innerHTML=invHTML(l[k]); w.appendChild(d); for(const el of d.querySelectorAll('.inv')){ ivWords(el);
+      wk=!wk?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; } }
     const pdf=await wk.get('pdf'), pages=pdf.internal.getNumberOfPages(), blob=pdf.output('blob'), f=new File([blob],name,{type:'application/pdf'}); window._bpLast={n:l.length,pages,size:blob.size,name};
     if(m) m.textContent=`✅ الملف جاهز: ${l.length} فاتورة في ${pages} صفحة.`;
     if(/Android|iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ if(e?.name!=='AbortError') pdf.save(name); } } else pdf.save(name);
     log('طباعة مجموعة فواتير','',l.length+' فاتورة');
   }catch(e){ if(m) m.textContent=''; err(e); } finally{ w.remove(); if(b) b.disabled=false; if(pr) pr.disabled=false; } }
-function bulkPrn(l){ if(!l.length) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000);
-  let css=''; for(const sh of document.styleSheets){ let r; try{ r=sh.cssRules; }catch(e){ continue; } for(const x of r||[]) if(x.selectorText&&x.selectorText.includes('.inv')) css+=x.cssText; }
-  w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(bulkName(l).replace('.pdf',''))}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A5;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif}table{width:100%;border-collapse:collapse}td,th{text-align:right}${css}.inv{margin:0 auto;page-break-after:always;break-after:page}.inv:last-child{page-break-after:auto;break-after:auto}</style></head><body>${l.map(invHTML).join('')}<script>window.onload=()=>setTimeout(()=>print(),700)<\/script></body></html>`); w.document.close(); window._bpLast={n:l.length,print:true}; log('طباعة مجموعة فواتير','',l.length+' فاتورة'); }
+function bulkPrn(l){ if(!l.length) return; invPrn(l,bulkName(l).replace('.pdf','')); window._bpLast={n:l.length,print:true}; log('طباعة مجموعة فواتير','',l.length+' فاتورة'); }
 window.ordFilterK=()=>ordFilter==='est'?'est':['delivered','collected'].includes(ordFilter)?'sold':ordFilter==='all'?'all':ordFilter==='out'?'out':BP_PRE.includes(ordFilter)?'pre':'open';
 
 /* ---------------- ORDERS LIST ---------------- */
@@ -745,7 +743,7 @@ function drawLines(){
     if(i&&P.role==='rep'&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) w.push(`${l.name}: السعر بعد الخصم أقل من سعر الجملة (${money(i.priceW)})`);
     return `<tr><td>${esc(l.name)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<br><span class="muted">${esc(l.code)} · متاح ${av}</span>${rtRow(l,k)}</td><td><input type="number" min="1" value="${l.qty}" data-q="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.price}" data-p="${k}"></td><td><input type="number" min="0" max="100" step="0.5" value="${+l.disc?+(+l.disc).toFixed(2):''}" placeholder="0" data-d="${k}"></td><td class="num">${money(lineNet(l))}</td><td><button class="l s" data-x="${k}">✕</button></td></tr>`}).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
   document.querySelectorAll('[data-q]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.q]; l.qty=Math.max(1,+e.value||1); lineReprice(l); drawLines()});
-  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.p];rtwOff(l);delete l.tq;delete l.pw;l.price=+e.value||0;l.manual=true;drawLines()});
+  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.p];rtwOff(l);delete l.tq;delete l.pw;l.price=+e.value||0;l.manual=true;l.pt=ptGuess(l);drawLines()});
   document.querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.lines.splice(+e.dataset.x,1);drawLines()});
   document.querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.d]; l.disc=Math.min(100,Math.max(0,+e.value||0)); rtwFix(l); drawLines()}); rtBind();
   const g=draftGross(), tot=draftTotal(), pct=g?((g-tot)/g*100):0, ld=lineDisc();
@@ -875,7 +873,7 @@ async function saveDraft(){
   try{
     const total=draftTotal();
     if(P.role==='rep'&&!draft.id) draft.type='estimate';
-    const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo,tq,pw,rtw})=>({itemId,name,code,qty,price,...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{}),...(tq?{tq,pw}:{}),...(tq&&rtw&&+disc>0?{rtw}:{})})),
+    const data={type:draft.type,customerId:c.id,customerName:c.name,phone:c.phone||'',area:c.area||'',lines:draft.lines.map(({itemId,name,code,qty,price,manual,disc,promo,tq,pw,rtw,pt})=>({itemId,name,code,qty,price,...(PT_TXT[pt]?{pt}:{}),...(+disc>0?{disc:+disc}:{}),...(manual?{manual:true}:{}),...(promo?{promo}:{}),...(tq?{tq,pw}:{}),...(tq&&rtw&&+disc>0?{rtw}:{})})),
       discount:Math.round((draftGross()-total)*100)/100,discType:lineDisc()?'lines':draft.discType,discVal:lineDisc()?0:(+draft.discVal||0),discPct:draftGross()?Math.round((draftGross()-total)/draftGross()*1000)/10:0,total,pay:draft.pay,note:draft.note||'',rep:draft.rep||''};
     if(draft.pay==='sup'){ if(!c.supId) return btn.disabled=false, toast('العميل ده مش مربوط بمورد، اختار كاش أو آجل',5000); data.supId=c.supId; }
     vipData(data);
@@ -979,7 +977,7 @@ function openOrder(id){
         <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button><div id="in_warn"></div>`:''}</div>`:''}
     ${trkBox(o)}
     <div class="row" style="margin-top:10px">
-      <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
+      <button class="o" id="prn">🖨️ طباعة</button><button class="l" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
       ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
       ${editable&&can('admin','sales','rep')&&vis('new')?'<button class="l" id="edit">✏️ تعديل</button>':''}
       ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
@@ -993,7 +991,7 @@ function openOrder(id){
     lfBindBox(o); offBind(o);
     if($('#in_make')) $('#in_make').onclick=()=>makeInst(o);
     if($('#retb')) $('#retb').onclick=()=>returnForm(o);
-    $('#pdf').onclick=()=>makePDF(o,'save');
+    $('#pdf').onclick=()=>makePDF(o,'save'); if($('#prn')) $('#prn').onclick=()=>invPrn([o]);
     if($('#share')) $('#share').onclick=()=>makePDF(o,'share');
     $('#wa').onclick=()=>openWA(o);
     $('#ochat').onclick=()=>openOrderChat(o);
@@ -1115,7 +1113,7 @@ function waText(o,wc){
   return `${head}${o.type==='invoice'&&rem>0.009&&o.status!=='cancelled'?(o.pay==='sup'?`\nالفاتورة دي هتتسدد مقاصة من حساب التوريد بيننا.`:`\nالمتبقي: ${money(rem)}.`):''}${o.type==='invoice'&&offOf(o)>0.009&&o.status!=='cancelled'?`\nاتسدد منها بتوريد (مقاصة من حسابكم): ${money(offOf(o))}.`:''}${trkWaLines(o)}${webTail(o,wc)}`;
 }
 function openWA(o){ const p=normPhone(o.phone); if(!p) return toast('العميل ملوش رقم تليفون'); o=trkQuick(o); window.open(`https://wa.me/${p}?text=${encodeURIComponent(waText(o))}`,'_blank'); }
-function invHTML(o){
+function invHTML167(o){
   const paid=paidOf(o), rem=dueOf(o), ret=retOf(o);
   return `<div class="inv"><div class="hd"><div><img src="${LOGO}" style="height:44px;display:block"><div>${CO.tag}</div><div>📞 ${CO.phone} · ${CO.site}</div></div>
    <div style="text-align:left"><b style="font-size:15px">${ordLbl(o)}</b><br>${fmtD(o.createdAt)}<br>${payTxt(o)}</div></div>
@@ -1129,7 +1127,7 @@ function invHTML(o){
    ${o.note?`<p>ملاحظات: ${esc(o.note)}</p>`:''}
    <div class="ft">شكراً لتعاملكم معنا · واتساب ${CO.phone} · https://${CO.site}</div></div>`;
 }
-async function makePDF(o,mode){
+async function makePDF167(o,mode){
   const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=invHTML(o); document.body.appendChild(w);
   const name=`${o.type==='estimate'?'عرض-سعر-Q':'فاتورة-'}${o.no}.pdf`;
   const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
@@ -3348,7 +3346,7 @@ const rtPrint=l=>l.tq?`<div style="font-size:9px;color:#444;margin-top:1px">${rt
 const plBanner=showR=>showR&&PLF.plLine!==false?`<div style="margin-top:6px;border:2px solid #000;border-radius:8px;padding:6px 10px;text-align:center;font-weight:800;font-size:15px;color:#000;background:#fff">${esc(plTxt())}</div>`:'';
 /* invoice price of a line: retail customers always pay the small-quantity price; wholesale customers too below q pieces when that option is on */
 function lineReprice(l){ const i=S.items.get(l.itemId); if(!i||l.manual) return; const sl=sellLine(i,l.qty), was=+l.rtw||0;
-  l.price=sl.price; if(sl.promo) l.promo=sl.promo; else delete l.promo;
+  l.price=sl.price; l.pt=sl.pt; if(sl.promo) l.promo=sl.promo; else delete l.promo;
   if(sl.tq){ l.tq=sl.tq; l.pw=sl.pw; if(was) rtwOn(l); } else { if(was) rtwOff(l); delete l.tq; delete l.pw; } }
 
 /* ---- warehouse work hours and days off ---- */
@@ -3999,6 +3997,116 @@ function aiKeyBind(){
     catch(e){ toast(e.message||String(e),5000); }
     aiKeyPaint(); };
 }
+
+/* ================= v168: printed invoice redone (A5, black on white): words no longer stuck together in the PDF, fits the sheet,
+   fixed columns with the price in its own place, retail / wholesale written on every line, long invoices go to more sheets
+   without cutting a line, a direct print button ================= */
+const IV_MM=96/25.4;
+const IV_W=148, IV_H=209, IV_PT=7, IV_PB=5, IV_PX=7; /* mm; 209 not 210 so one page never spills into a blank sheet */
+const ivSt={
+  root:`width:${IV_W}mm;min-height:${IV_H}mm;padding:${IV_PT}mm ${IV_PX}mm ${IV_PB}mm;box-sizing:border-box;background:#fff;color:#000;font-family:Cairo,Tahoma,sans-serif;font-size:10px;line-height:1.45;direction:rtl;display:flex;flex-direction:column;margin:0 auto;text-align:right`,
+  th:'font-size:9px;font-weight:700;padding:3px 2px;border-bottom:1.2px solid #000;color:#000;text-align:right;white-space:nowrap;background:#fff;line-height:1.3',
+  td:'font-size:10px;font-weight:400;padding:3px 2px;border-bottom:.6px solid #bbb;vertical-align:top;color:#000;text-align:right;background:#fff;line-height:1.4',
+  sm:'font-size:8px;font-weight:400;color:#444;line-height:1.35',
+  tt:'font-size:10px;font-weight:400;padding:1.6px 2px;border-bottom:.6px solid #ccc;color:#000;background:#fff;line-height:1.4'
+};
+const PT_TXT={r:'قطاعي',w:'جملة',p:'عرض',x:'سعر خاص'};
+/* price kind of a new line, same rule as tierPrice */
+function tierKind(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='r') return 'r'; const R=rpCfg(); if(R.auto&&q!=null&&+q<R.q&&+i.priceR>0) return 'r'; return 'w'; }
+/* a price typed by hand: wholesale or retail when it equals one of them, else a special price */
+function ptGuess(l){ const i=S.items.get(l.itemId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0; return w>0&&Math.abs(p-w)<0.005?'w':r>0&&Math.abs(p-r)<0.005?'r':'x'; }
+/* what the invoice says for a line; old lines without the mark are judged from the customer and the item prices */
+function ivPT(l,o){ if(l.promo) return 'p'; if(l.tq) return 'r'; if(PT_TXT[l.pt]) return l.pt;
+  const i=S.items.get(l.itemId), c=S.custs.get(o.customerId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0;
+  if(c?.tier==='r'&&!l.manual) return 'r';
+  if(w>0&&Math.abs(p-w)<0.005) return 'w'; if(r>0&&Math.abs(p-r)<0.005) return 'r';
+  return l.manual?'x':c?.tier==='r'?'r':'w'; }
+const ivDate=ts=>{ if(!ts) return ''; try{ const P={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(new Date(+ts)).forEach(x=>P[x.type]=x.value);
+  return `${P.day}/${P.month}/${P.year} · ${P.hour}:${P.minute} ${/^p/i.test(P.dayPeriod||'')?'م':'ص'}`; }catch(e){ return fmtD(ts); } };
+/* the logo in gray for paper (transparent background kept) */
+let IV_LOGO=null;
+function ivLogo(){ if(IV_LOGO) return IV_LOGO; IV_LOGO=LOGO;
+  try{ const im=new Image(); im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
+    const d=x.getImageData(0,0,c.width,c.height), a=d.data; for(let k=0;k<a.length;k+=4){ const y=Math.round(a[k]*.299+a[k+1]*.587+a[k+2]*.114); a[k]=a[k+1]=a[k+2]=y; } x.putImageData(d,0,0); IV_LOGO=c.toDataURL('image/png'); }catch(e){} }; im.src=LOGO; }catch(e){}
+  return IV_LOGO; }
+setTimeout(ivLogo,1500);
+const ivNo=o=>o.type==='estimate'?'Q'+o.no:'#'+o.no;
+const ivKind=o=>o.type==='estimate'?'عرض سعر':'فاتورة';
+function ivHead(o){ const est=o.type==='estimate';
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;padding-bottom:2.2mm;border-bottom:1.5px solid #000">
+   <div style="min-width:0"><img src="${ivLogo()}" alt="" style="height:30px;width:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;background:none;display:block"><div style="font-size:8.5px;font-weight:600;margin-top:1px">${esc(CO.tag)}</div><div style="font-size:8.5px;color:#333">واتساب <span dir="ltr">${CO.phone}</span> · ${CO.site}</div></div>
+   <div style="text-align:left;white-space:nowrap;line-height:1.35"><div style="font-size:16px;font-weight:800">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span></div><div style="font-size:9px">${ivDate(o.createdAt)}</div>${est?'':`<div style="font-size:9px">الدفع: <b>${payTxt(o)}</b></div>`}</div></div>`; }
+function ivInfo(o){ const cell=(k,v,ltr)=>`<div style="min-width:0;overflow-wrap:anywhere"><span style="color:#555">${k}:</span> <b style="font-weight:700"${ltr?' dir="ltr"':''}>${v||'—'}</b></div>`;
+  return `<div style="display:grid;grid-template-columns:1.45fr 1fr;gap:1px 5mm;padding:2mm 0 0;font-size:9.5px">${cell('العميل',esc(o.customerName))}${cell('التليفون',esc(o.phone),1)}${cell('المنطقة',esc(o.area))}${o.rep?cell('المندوب',esc(uname(o.rep))):'<div></div>'}</div>`; }
+const ivMini=o=>`<div style="display:flex;justify-content:space-between;gap:4mm;font-size:9.5px;padding-bottom:1.5mm;border-bottom:1.5px solid #000"><b style="white-space:nowrap">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span> (تابع)</b><span style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">العميل: ${esc(o.customerName)}</span></div>`;
+const IV_COLS='<colgroup><col style="width:5mm"><col><col style="width:20mm"><col style="width:9mm"><col style="width:12.5mm"><col style="width:15.5mm"><col style="width:16.5mm"></colgroup>';
+const ivTH=()=>{ const h=(t,a)=>`<th style="${ivSt.th}${a?';text-align:'+a:''}">${t}</th>`; return `<tr>${h('#','center')}${h('الصنف')}${h('الكود','center')}${h('الكمية','center')}${h('نوع السعر','center')}${h('سعر القطعة')}${h('الإجمالي')}</tr>`; };
+function ivRow(o,l,k){ const pt=ivPT(l,o), sub=l.tq?(l.rtw?'رجع جملة بالخصم':`أقل من ${+l.tq} ${rpPcs(+l.tq)}`):'', note=l.tq?(l.rtw?rtDone(l):rtHint(l)):'';
+  const td=x=>`${ivSt.td};${x||''}`;
+  return `<tr style="break-inside:avoid;page-break-inside:avoid"><td style="${td('text-align:center;color:#555')}">${k+1}</td>`+
+   `<td style="${td('overflow-wrap:anywhere')}"><div style="font-weight:600">${esc(l.name)}</div>${note?`<div style="${ivSt.sm}">${esc(note)}</div>`:''}</td>`+
+   `<td style="${td('text-align:center;font-size:8.5px;overflow-wrap:anywhere')}" dir="ltr">${esc(l.code||'')}</td>`+
+   `<td style="${td('text-align:center;font-weight:700')}">${num(l.qty)}</td>`+
+   `<td style="${td('text-align:center;font-size:8.5px;font-weight:700')}">${PT_TXT[pt]}${sub?`<div style="${ivSt.sm}">${sub}</div>`:''}</td>`+
+   `<td style="${td('white-space:nowrap')}">${num(l.price)}${+l.disc>0?`<div style="${ivSt.sm}">خصم ${pct1(l.disc)}٪</div>`:''}</td>`+
+   `<td style="${td('white-space:nowrap;font-weight:700')}">${num(lineNet(l))}</td></tr>`; }
+function ivTotals(o){ const est=o.type==='estimate', inv=o.type==='invoice', L=o.lines||[], paid=paidOf(o), rem=dueOf(o), ret=retOf(o), off=offOf(o);
+  const row=(k,v,x)=>`<tr><td style="${ivSt.tt};text-align:right;${x||''}">${k}</td><td style="${ivSt.tt};text-align:left;white-space:nowrap;${x||''}">${v}</td></tr>`;
+  let t='';
+  if(o.discount&&o.discType!=='lines') t+=row('المجموع',money(L.reduce((a,l)=>a+lineNet(l),0)))+row(`خصم${o.discPct?` (${o.discPct}%)`:''}`,'− '+money(o.discount));
+  if(o.discType==='lines'&&o.discPct) t+=row(`إجمالي الخصم (${o.discPct}%)`,money(o.discount));
+  t+=row(est?'إجمالي العرض':'الإجمالي',money(o.total),'font-weight:800;font-size:11.5px;border-top:1.2px solid #000');
+  if(ret) t+=row('مرتجع','− '+money(ret))+row('صافي الفاتورة',money((+o.total||0)-ret),'font-weight:700');
+  if(inv){ t+=row('المدفوع',money(paid)); if(off>0.009) t+=row('منها سداد بتوريد',money(off)); t+=row('المتبقي',money(rem),'font-weight:800;font-size:11px'); }
+  const pcs=L.reduce((a,l)=>a+(+l.qty||0),0), side=[`<div style="color:#333">عدد الأصناف: <b>${L.length}</b> · عدد القطع: <b>${num(pcs)}</b></div>`];
+  if(ret) side.push(`<div style="${ivSt.sm};font-size:8px;margin-top:1mm">المرتجع: ${(o.returns||[]).flatMap(r=>r.lines||[]).map(l=>esc(l.name)+' ×'+l.qty).join('، ')}</div>`);
+  if(inv&&off>0.009&&rem<=0.009) side.push(`<div style="font-weight:800;margin-top:1mm">✓ ${off>=paid-0.009?'مسددة بتوريد':'مسددة، وجزء منها بتوريد'}</div>`);
+  if(o.note) side.push(`<div style="margin-top:1.5mm;border:.6px solid #888;border-radius:4px;padding:1.2mm 2mm;overflow-wrap:anywhere"><b>ملاحظات:</b> ${esc(o.note)}</div>`);
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:5mm;margin-top:2.5mm;break-inside:avoid;page-break-inside:avoid"><div style="flex:1;min-width:0;font-size:9px">${side.join('')}</div><table style="width:62mm;flex:0 0 62mm;border-collapse:collapse;table-layout:auto">${t}</table></div>`; }
+const ivFoot=(p,n)=>`<div style="margin-top:auto;padding-top:1.5mm;border-top:.6px solid #999;display:flex;justify-content:space-between;gap:4mm;font-size:8px;color:#333"><span>شكراً لتعاملكم معنا · واتساب <span dir="ltr">${CO.phone}</span> · ${CO.site}</span>${n>1?`<span style="white-space:nowrap">صفحة ${p+1} من ${n}</span>`:''}</div>`;
+const ivTable=rows=>`<table class="ivl" style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1.5mm">${IV_COLS}<thead>${ivTH()}</thead><tbody>${rows.join('')}</tbody></table>`;
+const ivPage=(o,p,n,rows,last)=>`<div class="inv" style="${ivSt.root}"><div>${p===0?ivHead(o)+ivInfo(o):ivMini(o)}${ivTable(rows)}${last?ivTotals(o):''}</div>${ivFoot(p,n)}</div>`;
+/* split the lines into sheets by measuring them: a line is never cut, the totals stay with at least one line */
+function ivSplit(o,rows){ const one=[rows]; if(rows.length<2||typeof document==='undefined'||!document.body) return one; let box=null;
+  try{ box=document.createElement('div'); box.style.cssText='position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;z-index:-1';
+    box.innerHTML=`<div style="${ivSt.root};min-height:0"><div data-m="h" style="display:flow-root">${ivHead(o)+ivInfo(o)}</div><div data-m="m" style="display:flow-root">${ivMini(o)}</div><div data-m="b" style="display:flow-root">${ivTable(rows)}</div><div data-m="t" style="display:flow-root">${ivTotals(o)}</div><div data-m="f" style="display:flow-root">${ivFoot(0,2)}</div></div>`;
+    document.body.appendChild(box); const q=s=>box.querySelector(s), hg=e=>e?e.getBoundingClientRect().height:0;
+    const th=hg(q('[data-m="b"] thead')), rh=[...q('[data-m="b"] tbody').children].map(hg); if(!(th>0)||rh.length!==rows.length||rh.some(x=>!(x>0))) return one;
+    const inner=(IV_H-IV_PT-IV_PB)*IV_MM, safe=inner*.03+4, tm=1.5*IV_MM, gap=2*IV_MM, ft=hg(q('[data-m="f"]')), tot=hg(q('[data-m="t"]'));
+    const cap1=inner-hg(q('[data-m="h"]'))-tm-th-ft-gap-safe, capN=inner-hg(q('[data-m="m"]'))-tm-th-ft-gap-safe;
+    if(!(cap1>40)||!(capN>40)) return one;
+    const pg=[]; let cur=[], used=0, cap=cap1;
+    rh.forEach((h,i)=>{ if(cur.length&&used+h>cap){ pg.push(cur); cur=[]; used=0; cap=capN; } cur.push(i); used+=h; });
+    if(used+tot>cap){ if(cur.length>1){ const j=cur.pop(); pg.push(cur); cur=[j]; } else { pg.push(cur); cur=[]; } }
+    pg.push(cur); return pg.map(a=>a.map(i=>rows[i]));
+  }catch(e){ return one; } finally{ if(box) box.remove(); } }
+function invHTML(o){ const rows=(o.lines||[]).map((l,k)=>ivRow(o,l,k)), P=ivSplit(o,rows); return P.map((r,p)=>ivPage(o,p,P.length,r,p===P.length-1)).join(''); }
+/* html2canvas loses the spaces between Arabic words and puts ":" on the wrong side; a span per word, per number and per mark keeps each one where the browser put it */
+const IV_TOK=/[\u0621-\u065F\u066E-\u06D3\u06D5-\u06FF]+|[A-Za-z0-9\u0660-\u0669](?:[A-Za-z0-9\u0660-\u0669.,\/\-+]*[A-Za-z0-9\u0660-\u0669])?|\S/gu;
+function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), L=[]; while(tw.nextNode()) L.push(tw.currentNode);
+  for(const t of L){ const s=t.nodeValue; if(!s||!/\S/.test(s)) continue; const tk=[];
+    for(const p of s.split(/(\s+)/)){ if(!p) continue; if(/^\s+$/.test(p)) tk.push([0,p]); else for(const x of (p.match(IV_TOK)||[p])) tk.push([1,x]); }
+    if(tk.length===1) continue; const fr=document.createDocumentFragment();
+    for(const [k,x] of tk){ if(!k) fr.appendChild(document.createTextNode(x)); else { const sp=document.createElement('span'); sp.textContent=x; fr.appendChild(sp); } }
+    t.parentNode.replaceChild(fr,t); }
+  return root; }
+/* every sheet drawn on its own and added to one PDF */
+async function ivPdf(els,opt){ let wk=null; for(const el of els){ ivWords(el); wk=!wk?html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(pdf=>{ pdf.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; } return wk.get('pdf'); }
+async function makePDF(o,mode){
+  if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "🖨️ طباعة"',5000);
+  const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; w.innerHTML=invHTML(o); document.body.appendChild(w);
+  const name=`${o.type==='estimate'?'عرض-سعر-Q':'فاتورة-'}${o.no}.pdf`;
+  const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
+  try{ const pdf=await ivPdf([...w.querySelectorAll('.inv')],opt); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()};
+    if(mode==='share'){ const blob=pdf.output('blob'), f=new File([blob],name,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:waText(o)}); else pdf.save(name); }
+    else pdf.save(name);
+  }catch(e){ if(e.name!=='AbortError') err(e); } finally{ w.remove(); } }
+/* print straight from the browser: sharp text, A5 sheets */
+function invPrn(list,title){ if(!list||!list.length) return; const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000);
+  const t=title||(list.length===1?`${list[0].type==='estimate'?'عرض-سعر-Q':'فاتورة-'}${list[0].no}`:'فواتير'), body=list.map(invHTML).join('');
+  w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(t)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A5 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}*{box-sizing:border-box}.inv{margin:0!important;break-after:page;page-break-after:always}.inv:last-child{break-after:auto;page-break-after:auto}@media screen{body{background:#e9ecef;padding:8px 0}.inv{margin:0 auto 10px!important;box-shadow:0 1px 5px rgba(0,0,0,.25)}}</style></head><body>${body}<script>window.onload=()=>{ const go=()=>setTimeout(()=>print(),300); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go,go); else go(); }<\/script></body></html>`);
+  w.document.close(); window._prnLast={n:list.length,pages:(body.match(/class="inv"/g)||[]).length,title:t}; }
 
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
@@ -7314,7 +7422,7 @@ function promoPrice(p,i,base){ if(p.scope==='item'&&+p.price>0) return +p.price;
 const promoScopeTxt=p=>p.scope==='item'?(S.items.get(p.key)?.name||p.label||'صنف'):p.scope==='cat'?'كل أصناف نوع: '+p.key:'كل أصناف ماركة: '+p.key;
 const promoIncTxt=p=>[p.incKind==='pct'&&+p.incV?`+${p.incV}% من البيع`:'',p.incKind==='egp'&&+p.incV?`+${num(p.incV)} ج على القطعة`:'',+p.tQty&&+p.tBonus?`مكافأة ${money(p.tBonus)} لو بعت ${p.tQty}`:''].filter(Boolean).join(' · ')||'—';
 const promoOfferTxt=p=>p.scope==='item'&&+p.price>0?money(p.price):+p.offPct>0?`خصم ${p.offPct}%`:'—';
-function sellLine(i,q){ const base=tierPrice(i,q), p=promoOf(i,draft?.rep||ME); if(p) return {price:promoPrice(p,i,base),promo:p.id}; const t=tqOf(i,q); return t?{price:base,tq:t.q,pw:t.w}:{price:base}; }
+function sellLine(i,q){ const base=tierPrice(i,q), pt=tierKind(i,q), p=promoOf(i,draft?.rep||ME); if(p) return {price:promoPrice(p,i,base),promo:p.id,pt}; const t=tqOf(i,q); return t?{price:base,tq:t.q,pw:t.w,pt}:{price:base,pt}; }
 function promoQ(lines){ const m={}; for(const l of lines||[]) if(l.promo) m[l.promo]=(m[l.promo]||0)+(+l.qty||0); return m; }
 function promoCount(oldL,newL){ const a=promoQ(oldL), b=promoQ(newL); for(const id of new Set([...Object.keys(a),...Object.keys(b)])){ const d=(b[id]||0)-(a[id]||0); if(d) setDoc(doc(db,'counters','promo_'+id),{n:increment(d)},{merge:true}).catch(()=>{}); } }
 // incentives earned by a seller in a month: counted when the invoice is delivered, returns deducted
