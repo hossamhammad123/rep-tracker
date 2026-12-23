@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="175">
+<meta name="build" content="176">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -195,7 +195,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=175;
+const BUILD=176;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2312,7 +2312,7 @@ const apptTxt=a=>{ if(!a||!a.d) return ''; let w=a.d; try{ w=new Date(a.d+'T12:0
 const apptPill=o=>o&&o.appt&&o.appt.d&&!['delivered','collected','cancelled'].includes(o.status)?`<div style="margin:2px 0"><span class="pill" style="background:#E6F6F3;color:#08795f">📅 ${o.appt.src==='c'?'العميل حدد':'ميعاد'} التوصيل: ${esc(apptTxt(o.appt))}</span></div>`:'';
 const trkDrvPh=e=>{ const u=S.users.get(e)||{}; return normPhone(u.phone)?phoneLocal(u.phone):''; };
 function trkBase(o,t){ const now=Date.now(); let inv=''; try{ inv=invHTML(o); }catch(e){}
-  return {oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},ost:o.status,st:'wait',t0:now,chatTill:now+10*864e5,days:trkDays(),slots:TRK_SLOTS,inv,tot:+o.total||0,rem:r2(dueOf(o)),appt:o.appt&&o.appt.d?{d:o.appt.d,s:o.appt.s||'',ts:+o.appt.ts||0}:null,loc:null,dest:null,upd:now}; }
+  return {oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},vp:tVp(),ost:o.status,st:'wait',t0:now,chatTill:now+10*864e5,days:trkDays(),slots:TRK_SLOTS,inv,tot:+o.total||0,rem:r2(dueOf(o)),appt:o.appt&&o.appt.d?{d:o.appt.d,s:o.appt.s||'',ts:+o.appt.ts||0}:null,loc:null,dest:null,upd:now}; }
 function trkLiveData(o,drv){ const now=Date.now(), c=S.custs.get(o.customerId)||{}, ll=parseLL(c.loc); let inv=''; try{ inv=invHTML(o); }catch(e){}
   return {st:'live',ost:'out',go:now,exp:now+TRK_H*36e5,chatTill:Math.max(now+864e5,(+o.trk?.chatTill||0)),dn:uname(drv),dp:trkDrvPh(drv),dest:ll?{la:+ll.lat,ln:+ll.lng}:null,loc:null,inv,rem:r2(dueOf(o)),why:null,upd:now}; }
 function trkOnOut(o,drv,b,upd){ try{ const o2={...o,...upd,status:'out',driver:drv}, L=trkLiveData(o2,drv);   // inside advance(out): same batch as the status change
@@ -2325,7 +2325,7 @@ function trkQuick(o){ // WhatsApp pressed for an invoice that has no link yet: m
   setDoc(doc(db,'track',t),B).catch(()=>{}); updateDoc(doc(db,'orders',o.id),{trk:tr}).catch(()=>{}); return {...o,trk:tr}; }
 function qtrkLink(o){ if(!o||o.type!=='estimate'||!o.id) return o; let inv=''; try{ inv=invHTML(o); }catch(e){}
   const now=Date.now(), had=!!(o.qtrk&&o.qtrk.t), t=had?o.qtrk.t:trkTok();
-  setDoc(doc(db,'track',t),{k:'est',oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},ost:'estimate',st:'wait',inv,tot:+o.total||0,rem:0,chatTill:now+QT_CHAT,upd:now,...(had?{}:{t0:now,days:[],slots:[],appt:null,loc:null,dest:null})},{merge:true}).catch(()=>{});
+  setDoc(doc(db,'track',t),{k:'est',oid:o.id,no:o.no,cn:o.customerName||'',co:{n:CO.name,p:CO.phone,s:CO.site},vp:tVp(),ost:'estimate',st:'wait',inv,tot:+o.total||0,rem:0,chatTill:now+QT_CHAT,upd:now,...(had?{}:{t0:now,days:[],slots:[],appt:null,loc:null,dest:null})},{merge:true}).catch(()=>{});
   const q={t,ts:had?(+o.qtrk.ts||now):now,chatTill:now+QT_CHAT}; if(!had||now+QT_CHAT-(+o.qtrk.chatTill||0)>864e5) updateDoc(doc(db,'orders',o.id),{qtrk:q}).catch(()=>{});
   return {...o,qtrk:q}; }
 const QT_CHAT=30*864e5;
@@ -2409,14 +2409,43 @@ function tcChat(t){ const o=tcOrder(t); if(!o) return toast('المحادثة د
   const T=o.trk&&o.trk.t===t?o.trk:o.qtrk||{}, canW=o.driver===ME||isA()||can('sales','warehouse')||(o.type==='estimate'&&(o.rep===ME||o.createdBy===ME)), open=Date.now()<(+T.chatTill||0);
   openM(`<div class="row"><b class="grow">💬 ${esc(o.customerName||'العميل')} · ${o.type==='estimate'?'عرض سعر Q':'فاتورة #'}${o.no}</b><button class="l s" id="tc_x">✕</button></div><div class="muted" style="font-size:12px">العميل بيكتب من اللينك اللي وصله على الواتساب. ${o.driver?'المندوب '+esc(uname(o.driver))+' و':''}الإدارة شايفين المحادثة.</div>
    <div id="tc_box" style="max-height:52vh;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px"></div>
-   ${canW&&open?`<div class="row"><input id="tc_in" class="grow" maxlength="500" placeholder="اكتب رد للعميل"><button class="t" id="tc_s">إرسال</button></div>`:open?'':'<p class="muted">المحادثة اتقفلت.</p>'}`);
-  tcMsgs(); $('#tc_x').onclick=()=>{ TC.open=''; closeM(); };
-  if($('#tc_s')){ const send=async()=>{ const tx=$('#tc_in').value.trim(); if(!tx) return; $('#tc_in').value=''; const d=o.driver===ME; try{ const M={f:d?'d':'m',tx:tx.slice(0,500),ts:Date.now(),n:d?(S.users.get(ME)?.name||uname(ME)):'خدمة العملاء'}, r=doc(collection(db,'track',t,'msgs')), b=writeBatch(db); b.set(r,M); b.set(doc(db,'tin',r.id),{...M,t}); await b.commit(); }catch(e){ err(e); } };
+   ${canW&&open?`<div class="row"><input id="tc_in" class="grow" maxlength="500" placeholder="اكتب رد للعميل"><button class="t" id="tc_s">إرسال</button></div><div id="tc_nt" class="muted" style="font-size:12px;margin-top:6px"></div>`:open?'':'<p class="muted">المحادثة اتقفلت.</p>'}`);
+  tcMsgs(); $('#tc_x').onclick=()=>{ TC.open=''; closeM(); }; if(canW&&open) custSubs(t).then(L=>tcNtLine(t,{subs:L.length,open:1}));
+  if($('#tc_s')){ const send=async()=>{ const tx=$('#tc_in').value.trim(); if(!tx) return; $('#tc_in').value=''; const d=o.driver===ME; try{ const M={f:d?'d':'m',tx:tx.slice(0,500),ts:Date.now(),n:d?(S.users.get(ME)?.name||uname(ME)):'خدمة العملاء'}, r=doc(collection(db,'track',t,'msgs')), b=writeBatch(db); b.set(r,M); b.set(doc(db,'tin',r.id),{...M,t}); await b.commit();
+      custPush(t,o,M).then(x=>tcNtLine(t,x)); }catch(e){ err(e); } };
     $('#tc_s').onclick=send; $('#tc_in').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } }; setTimeout(()=>$('#tc_in')?.focus(),60); } }
 function tcMsgs(){ const t=TC.open, o=tcOrder(t), bx=$('#tc_box'); if(!t||!o||!bx) return; const L=TC.m[t]||[];
   const who=x=>x.f==='c'?(x.n||o.customerName||'العميل'):x.f==='d'?'🛵 '+(x.n||'المندوب'):'🏢 '+(x.n||'خدمة العملاء');
   bx.innerHTML=L.length?L.map(x=>`<div style="align-self:${x.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${x.k?'#FFF8E6':x.f==='c'?'#F1F3F5':x.f==='d'?'#DCF8C6':'#E3EEFF'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;word-break:break-word"><div style="font-size:11px;color:#667">${esc(who(x))} · ${fmtD(x.ts)}</div>${x.k==='loc'?`📍 بعت مكانه بالظبط: <a href="https://www.google.com/maps?q=${+x.la},${+x.ln}" target="_blank" rel="noopener">افتح على الخريطة</a>`:x.k==='appt'?`📅 حدد ميعاد التوصيل: <b>${esc(apptTxt(x))}</b>`:esc(x.tx||'')}</div>`).join(''):'<p class="muted">لسه مفيش رسايل.</p>';
   bx.scrollTop=bx.scrollHeight; TC.seen[t]=Math.max(+TC.seen[t]||0,...L.map(x=>+x.ts||0),0); try{ localStorage.setItem('tcSeen',JSON.stringify(TC.seen)); }catch(e){} tcRefresh(); }
+/* v176: the customer's phone notifications (saved by the customer page in tpush/{token}/s/{id}) */
+const tVp=()=>((S.cfg&&S.cfg.push)||{}).pub||'';
+const T_PUSH_HOST=/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
+const tpSubs={}, tpVp=new Set();
+async function custSubs(t,fresh){ const c=tpSubs[t]; if(!fresh&&c&&Date.now()-c.at<60000) return c.L;
+  let L=[]; try{ const s=await getDocs(collection(db,'tpush',t,'s')); s.forEach(d=>{ const v=d.data()||{}; if(v.e&&v.p&&v.a&&T_PUSH_HOST.test(v.e)&&Date.now()-(+v.ts||0)<120*864e5) L.push({id:d.id,e:v.e,p:v.p,a:v.a,ts:+v.ts||0}); }); }catch(e){ console.warn('tpush read',e); }
+  L=L.sort((x,y)=>y.ts-x.ts).slice(0,5); tpSubs[t]={at:Date.now(),L}; return L; }
+async function custPush(t,o,M){
+  try{
+    const c=pushCfg(); if(!t||!o) return {err:'off'};
+    if(c.pub&&!tpVp.has(t)){ tpVp.add(t); setDoc(doc(db,'track',t),{vp:c.pub},{merge:true}).catch(()=>{}); }
+    const L=await custSubs(t); if(!L.length) return {sent:0,subs:0};
+    if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off',subs:L.length};
+    const est=o.type==='estimate', who=M.f==='d'?'🛵 '+(M.n||'المندوب'):'🏢 '+(M.n||'خدمة العملاء');
+    const pl=pTe.encode(JSON.stringify({t:'EGY FILTER: رد على '+(est?'عرض السعر Q':'طلبك رقم ')+o.no,b:(who+': '+String(M.tx||'')).slice(0,200),k:'tchat',tk:t,g:'tchat-'+t,ts:Date.now()}));
+    const list=[], ids=[];
+    for(const s of L){ try{ list.push({e:s.e,a:await vapidAuth(s.e),b:pB64(await pushEncrypt(s,pl)),ttl:86400,u:'high'}); ids.push(s.id); }catch(x){ console.warn('tpush enc',x); } }
+    if(!list.length) return {sent:0,subs:L.length};
+    const r=await fetch(c.relay,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({list})});
+    const j=await r.json().catch(()=>({})), st=j.st||[]; let gone=0;
+    st.forEach((x,i)=>{ if((x===404||x===410)&&ids[i]){ gone++; deleteDoc(doc(collection(db,'tpush',t,'s'),ids[i])).catch(()=>{}); } });
+    if(gone) delete tpSubs[t];
+    const okN=st.length?st.filter(x=>x>=200&&x<300).length:(j.err?0:list.length);
+    return {sent:list.length,ok:okN,subs:L.length-gone,st,err:j.err};
+  }catch(e){ console.warn('tpush',e); return {err:String(e.message||e)}; }
+}
+function tcNtLine(t,x){ const el=$('#tc_nt'); if(!el||TC.open!==t||!x) return;
+  el.textContent=x.ok>0?'🔔 ردك وصل للعميل إشعار على موبايله.':x.subs>0&&x.open?'🔔 العميل مفعّل الإشعارات: ردك هيوصله تنبيه على موبايله.':x.subs>0?'⚠️ العميل مفعّل الإشعارات بس التنبيه ماوصلش دلوقتي. لو مستعجل كلمه على الواتساب.':'🔕 العميل لسه مافعّلش الإشعارات من اللينك، فممكن مايشوفش ردك على طول. لو مستعجل كلمه على الواتساب.'; }
 function tcRefresh(){ try{ if($('#chList')&&route==='chat'){ $('#chList').innerHTML=chatListHTML(); bindChatList(); } }catch(e){} try{ trkBar(trkMine()); }catch(e){} const h=$('#tcHome'); if(h) h.outerHTML=tcHomeStrip()||'<div id="tcHome"></div>'; }
 function tcListHTML(){ const tk=o=>tkOf(o).t, L=[...S.orders.values()].filter(o=>tkOf(o)&&(TC.m[tk(o)]||[]).length).sort((a,b)=>((TC.m[tk(b)]||[]).slice(-1)[0]?.ts||0)-((TC.m[tk(a)]||[]).slice(-1)[0]?.ts||0)); if(!L.length) return '';
   return `<div class="muted" style="padding:6px 10px 2px;font-size:12px">🛵 محادثات العملاء من لينك العميل</div>`+L.map(o=>{ const t=tkOf(o).t, m=(TC.m[t]||[]).slice(-1)[0], un=tcUnread(t); return `<div class="chi" data-tcc="${esc(t)}" style="cursor:pointer"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">💬 ${esc(o.customerName||'عميل')} · ${o.type==='estimate'?'Q':'#'}${o.no}</b>${un?`<span style="background:#25D366;color:#fff;border-radius:10px;padding:0 7px;font-size:12px">${un}</span>`:''}</div><div class="muted" style="font-size:12px">${m?esc(m.k==='loc'?'📍 بعت مكانه':m.k==='appt'?'📅 حدد ميعاد: '+apptTxt(m):String(m.tx||'').slice(0,50)):''} · ${o.type==='estimate'?'📝 عرض سعر':trkLive(o)?'📍 المتابعة شغالة':esc(ST[o.status]||'')}${o.driver?' · '+esc(uname(o.driver)):''}</div></div>`; }).join(''); }

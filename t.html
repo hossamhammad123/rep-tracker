@@ -39,6 +39,7 @@ input,textarea{font:inherit;border:1px solid #d5dbe1;border-radius:10px;padding:
 .inv table td,.inv table th{font-size:10.5px;padding:4px;border-bottom:1px solid #ddd;text-align:right}
 .inv .tot td{font-weight:700;font-size:12px}
 .inv .ft{margin-top:10px;font-size:10px;color:#555;border-top:1px solid #ddd;padding-top:6px;text-align:center}
+.ntok{color:#08795f}
 .drv{display:flex;align-items:center;gap:10px}.drv .av{width:46px;height:46px;border-radius:50%;background:#E6F6F3;display:flex;align-items:center;justify-content:center;font-size:24px}
 </style></head>
 <body>
@@ -52,14 +53,14 @@ input,textarea{font:inherit;border:1px solid #d5dbe1;border-radius:10px;padding:
   <div class="card hide" id="drvCard"></div>
   <div class="card hide" id="locCard"></div>
   <div class="card hide" id="chatCard"><h3>💬 كلّمنا</h3><div class="muted" id="chatSub"></div><div class="msgs" id="msgs"></div>
-   <div class="row"><input id="tx" class="grow" maxlength="500" placeholder="اكتب رسالتك"><button class="btn bt" id="send">إرسال</button></div></div>
+   <div class="row"><input id="tx" class="grow" maxlength="500" placeholder="اكتب رسالتك"><button class="btn bt" id="send">إرسال</button></div><div id="ntf" class="muted" style="margin-top:8px"></div></div>
   <div class="card" id="invCard"><div class="row"><h3 class="grow" id="invT">📄 الفاتورة</h3><button class="btn bd" id="pdfBtn">⬇️ نزّل PDF</button></div><div id="invBox"></div></div>
   <div class="muted" style="text-align:center;margin-top:12px" id="foot"></div>
  </div>
 </div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { initializeFirestore, doc, collection, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, doc, collection, onSnapshot, writeBatch, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const db=initializeFirestore(app,{});
 const $=s=>document.querySelector(s);
@@ -111,7 +112,8 @@ function draw(){ if(!D) return; $('#load').classList.add('hide'); $('#main').cla
     $('#locOpen').onclick=openLoc; }
   // chat
   const canChat=Date.now()<(+D.chatTill||0); $('#chatCard').classList.toggle('hide',!canChat&&!M.some(x=>x.tx));
-  $('#chatSub').textContent=EST()?'عندك سؤال عن عرض السعر؟ اكتبلنا هنا وهنرد عليك.':D.ost==='out'&&D.dn?`رسايلك بتوصل للمندوب ${D.dn} والإدارة.`:'رسايلك بتوصل لخدمة العملاء.'; drawMsgs(); $('#send').disabled=!canChat; $('#tx').disabled=!canChat;
+  $('#chatSub').textContent=EST()?'عندك سؤال عن عرض السعر؟ اكتبلنا هنا وهنرد عليك.':D.ost==='out'&&D.dn?`رسايلك بتوصل للمندوب ${D.dn} والإدارة.`:'رسايلك بتوصل لخدمة العملاء.'; drawMsgs(); $('#send').disabled=!canChat; $('#tx').disabled=!canChat; drawNt();
+  if(GO_CHAT&&!chatGone&&canChat){ chatGone=true; setTimeout(()=>$('#chatCard').scrollIntoView({behavior:'smooth'}),400); }
   // invoice
   if(D.inv!==inv){ inv=D.inv||''; $('#invBox').innerHTML=inv?'<div id="invZ">'+clean(inv)+'</div>':'<p class="muted">الفاتورة مش متاحة.</p>'; fitInv(); }
   $('#foot').innerHTML=`${esc(D.co?.n||'EGY FILTER')} · واتساب ${esc(D.co?.p||'')} · <a href="https://${esc(D.co?.s||'egyfilter.com')}" target="_blank" rel="noopener">${esc(D.co?.s||'egyfilter.com')}</a>`;
@@ -155,13 +157,54 @@ async function getPdf(){ const src=[...document.querySelectorAll('#invBox .inv')
     let wk=null; for(const s0 of src){ const el=s0.cloneNode(true); w.appendChild(el); ivWords(el); wk=!wk?window.html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(p=>{ p.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; }
     const pdf=await wk.get('pdf'); window._tPdf={pages:pdf.internal.getNumberOfPages()}; pdf.save(opt.filename); }
   catch(e){ toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ w.remove(); b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }
+/* v176: phone notification when we answer in the chat. The page saves this phone's push address under tpush/{link}/s; the staff app sends to it */
+const GO_CHAT=P.get('c')==='1'; let chatGone=false;
+const NT_OK=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&!!(window.crypto&&crypto.subtle);
+const NT_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const NT_SA=()=>(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const ub64=s=>{ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); };
+const b64u=buf=>{ const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+let ntBusy=false, ntAuto=false;
+const ntMine=()=>{ try{ return +localStorage.getItem('tpush_'+K)||0; }catch(e){ return 0; } };
+function ntState(){ if(!NT_OK()) return (NT_IOS&&!NT_SA())?'ios':'no'; const p=Notification.permission; if(p==='denied') return 'denied'; if(p==='granted'&&ntMine()) return 'on'; return 'ask'; }
+async function ntActive(reg){ if(reg.active) return reg; const w=reg.installing||reg.waiting; if(w) await new Promise(r=>{ const f=()=>{ if(w.state==='activated'||w.state==='redundant'){ w.removeEventListener('statechange',f); r(); } }; w.addEventListener('statechange',f); setTimeout(r,10000); }); return reg; }
+async function ntOn(quiet){ if(ntBusy||!D||!D.vp||!NT_OK()) return; ntBusy=true; drawNt();
+  try{
+    const p=Notification.permission==='granted'?'granted':await Notification.requestPermission(); if(p!=='granted'){ if(!quiet) toast(p==='denied'?'الإشعارات اتقفلت. تقدر تفتحها من إعدادات المتصفح.':'لازم توافق على الإشعارات عشان يوصلك ردنا'); return; }
+    const reg=await ntActive(await navigator.serviceWorker.register('sw.js',{scope:'./t.html'}));
+    let sub=await reg.pushManager.getSubscription();
+    if(sub){ const k=sub.options&&sub.options.applicationServerKey; if(k&&b64u(k)!==D.vp){ try{ await sub.unsubscribe(); }catch(e){} sub=null; } }
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(D.vp)});
+    const j=sub.toJSON(), id=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(j.endpoint))).slice(0,24);
+    await setDoc(doc(collection(db,'tpush',K,'s'),id),{e:String(j.endpoint),p:String(j.keys.p256dh),a:String(j.keys.auth),ts:Date.now(),ua:NT_IOS?'iphone':/Android/i.test(navigator.userAgent)?'android':'pc'});
+    try{ localStorage.setItem('tpush_'+K,String(Date.now())); }catch(e){}
+    if(!quiet) toast('🔔 تمام، هيوصلك إشعار على الموبايل لما نرد عليك',4000);
+  }catch(e){ console.warn('notif',e); if(!quiet) toast('ماقدرناش نفعّل الإشعارات على الجهاز ده'); }
+  finally{ ntBusy=false; drawNt(); } }
+function drawNt(){ const b=$('#ntf'); if(!b) return; const open=D&&Date.now()<(+D.chatTill||0), st=ntState();
+  if(!open||!D.vp||st==='no'){ b.innerHTML=''; return; }
+  /* the phone already allowed notifications (for this site): save this link too, quietly, and again every 3 days */
+  if(!ntAuto&&NT_OK()&&Notification.permission==='granted'&&Date.now()-ntMine()>3*864e5){ ntAuto=true; ntOn(true); }
+  b.innerHTML=st==='on'?'<span class="ntok">🔔 الإشعارات شغالة: هيوصلك تنبيه على الموبايل لما نرد عليك.</span>'
+   :st==='denied'?'🔕 الإشعارات مقفولة للصفحة دي من إعدادات المتصفح. افتحها لو عايز يوصلك تنبيه بردنا.'
+   :st==='ios'?'📲 عشان يوصلك تنبيه بردنا على الآيفون: دوس على زرار المشاركة واختار «إضافة إلى الشاشة الرئيسية»، وبعدين افتح اللينك من الأيقونة الجديدة وفعّل الإشعارات.'
+   :`<button class="btn bo" id="ntOn" style="width:100%" ${ntBusy?'disabled':''}>${ntBusy?'بيفعّل الإشعارات...':'🔔 فعّل الإشعارات عشان يوصلك ردنا على الموبايل'}</button>`;
+  const x=$('#ntOn'); if(x) x.onclick=()=>ntOn(false); }
+const TITLE0=document.title; let seenTs=-1, unread=0;
+function beep(){ try{ const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const c=beep.c||(beep.c=new C()); if(c.state==='suspended') c.resume();
+  [0,0.22].forEach(t0=>{ const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=880; g.gain.setValueAtTime(0.0001,c.currentTime+t0); g.gain.exponentialRampToValueAtTime(0.3,c.currentTime+t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+t0+0.18); o.connect(g); g.connect(c.destination); o.start(c.currentTime+t0); o.stop(c.currentTime+t0+0.2); }); }catch(e){} }
+function newAlert(){ const mx=M.filter(x=>x.f!=='c'&&x.tx).reduce((m,x)=>Math.max(m,+x.ts||0),0); if(seenTs<0){ seenTs=mx; return; } if(mx<=seenTs) return; seenTs=mx;
+  beep(); try{ navigator.vibrate&&navigator.vibrate([150,80,150]); }catch(e){}
+  if(document.visibilityState!=='visible'){ unread++; document.title=`(${unread}) رد جديد | EGY FILTER`; } else toast('💬 وصلك رد جديد',2500); }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&unread){ unread=0; document.title=TITLE0; } });
+document.addEventListener('pointerdown',()=>{ try{ const C=window.AudioContext||window.webkitAudioContext; if(C&&!beep.c) beep.c=new C(); if(beep.c&&beep.c.state==='suspended') beep.c.resume(); }catch(e){} },{once:true});
 $('#pdfBtn').onclick=getPdf;
-$('#send').onclick=async()=>{ const tx=$('#tx').value.trim(); if(!tx) return; $('#send').disabled=true; if(await sendMsg({tx:tx.slice(0,500)})) $('#tx').value=''; $('#send').disabled=false; };
+$('#send').onclick=async()=>{ const tx=$('#tx').value.trim(); if(!tx) return; $('#send').disabled=true; if(await sendMsg({tx:tx.slice(0,500)})){ $('#tx').value=''; if(ntState()==='ask'&&D&&D.vp) toast('🔔 فعّل الإشعارات تحت عشان يوصلك ردنا على طول',4500); } $('#send').disabled=false; };
 $('#tx').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#send').click(); } };
 if(!K||K.length<12){ $('#load').textContent='اللينك ده مش كامل. افتحه تاني من رسالة الواتساب.'; }
 else{
   onSnapshot(doc(db,'track',K),s=>{ if(!s.exists()){ $('#load').textContent='اللينك ده مش صحيح أو انتهى. كلمنا على واتساب 01141127461.'; $('#load').classList.remove('hide'); $('#main').classList.add('hide'); return; } D=s.data(); draw(); },e=>{ $('#load').textContent='مش قادرين نوصل دلوقتي. اتأكد من النت وجرّب تاني.'; });
-  onSnapshot(collection(db,'track',K,'msgs'),s=>{ const arr=[]; s.forEach(d=>arr.push({id:d.id,...d.data()})); M=arr.sort((a,b)=>(+a.ts||0)-(+b.ts||0)); if(D) draw(); },()=>{});
+  onSnapshot(collection(db,'track',K,'msgs'),s=>{ const arr=[]; s.forEach(d=>arr.push({id:d.id,...d.data()})); M=arr.sort((a,b)=>(+a.ts||0)-(+b.ts||0)); newAlert(); if(D) draw(); },()=>{});
   setInterval(()=>{ if(D&&document.visibilityState==='visible') draw(); },30000);
 }
 </script></body></html>
