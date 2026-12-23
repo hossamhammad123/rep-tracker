@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="192">
+<meta name="build" content="193">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=192;
+const BUILD=193;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1583,9 +1583,15 @@ async function itemForm(id,opt){ opt=opt||{};
   draw();
 }
 /* v184: match a car typed in Arabic or English to the car list (make + model), else keep it as typed */
-function carCanon(make,model){ const mk=String(make||'').trim(), md=String(model||'').trim(), L=carList(), M=mk?L.find(x=>arNorm(x.mk)===arNorm(mk)||arNorm(x.ar)===arNorm(mk)):null;
+const CY_RE=/\s*[\(\[]?\s*((?:19|20)\d{2})\s*(?:[-\u2013\u2014\/]|الى|إلى|to)?\s*((?:19|20)\d{2})?\s*\+?\s*[\)\]]?\s*$/i;
+const carBase=s=>arNorm(String(s||'').replace(CY_RE,''))||arNorm(s);
+const carNmYrs=s=>{ const m=String(s||'').match(CY_RE); return m&&String(s).replace(CY_RE,'').trim()?{f:+m[1],t:m[2]?+m[2]:9999}:null; };
+function carCanon(make,model,from,to){ const mk=String(make||'').trim(), md=String(model||'').trim(), L=carList(), M=mk?L.find(x=>arNorm(x.mk)===arNorm(mk)||arNorm(x.ar)===arNorm(mk)):null;
   if(!M) return {make:mk,model:md,ok:!mk&&!md,mkOk:false};
-  const m=md?(M.models||[]).find(y=>arNorm(y.n)===arNorm(md)||arNorm(y.ar)===arNorm(md)):null;
+  const yr=y=>(+y.y1?{f:+y.y1,t:+y.y2||9999}:null)||carNmYrs(y.ar)||carNmYrs(y.n), f=+from||0, t=+to||0, rf=f||t, rt=t||9999;
+  const pick=C=>{ if(C.length<2) return C[0]||null; if(!rf) return C.find(y=>!yr(y))||C[0];
+    const sc=y=>{ const Y=yr(y); if(!Y) return -1e6; const ov=Math.min(rt,Y.t)-Math.max(rf,Y.f); return ov>=0?ov+1e4:ov; }; return [...C].sort((p,q)=>sc(q)-sc(p))[0]; };
+  let m=null; if(md){ const n0=arNorm(md), b=carBase(md), A=M.models||[]; m=pick(A.filter(y=>arNorm(y.n)===n0||arNorm(y.ar)===n0))||pick(A.filter(y=>carBase(y.n)===b||carBase(y.ar)===b)); }
   return {make:M.mk,model:m?m.n:md,ok:!md||!!m,mkOk:true}; }
 /* "make - model" with optional years after it: "هيونداي - توسان - 2015-2020" or "Hyundai - Tucson (2015-2020)" */
 function impCar(s){ const p=String(s||'').split(/\s+-\s+/).map(x=>x.trim()).filter(Boolean); let make=p[0]||'', model=p[1]||'', rest=p.slice(2).join(' - ');
@@ -1604,7 +1610,7 @@ function itemImport(){
   const phOf=n=>{ const b=base(n); return b?PH.get(b)||PH.get(noExt(b))||null:null; };
   const addPh=files=>{ for(const f of files){ if(!/^image\//.test(f.type||'')&&!/\.(jpe?g|png|webp|gif)$/i.test(f.name)) continue; const b=base(f.name); PH.set(b,f); if(!PH.has(noExt(b))) PH.set(noExt(b),f); } $('#ii_phN').textContent=PH.size?[...new Set(PH.values())].length+' صورة متختارة':''; prev(); };
   const nk=x=>(x||'').toString().trim().toLowerCase().replace(/\s+/g,' ');
-  const key=d=>d.code?nk(d.cat)+'|'+nk(d.brand)+'|'+nk(d.code)+'|'+nk((d.cars[0]||{}).model):nk(d.cat)+'|'+nk(d.brand)+'|'+nk((d.cars[0]||{}).make)+'|'+nk((d.cars[0]||{}).model);
+  const key=d=>d.code?nk(d.cat)+'|'+nk(d.brand)+'|'+nk(d.code)+'|'+nk((d.cars[0]||{}).model):nk(d.cat)+'|'+nk(d.brand)+'|'+nk((d.cars[0]||{}).make)+'|'+nk((d.cars[0]||{}).model)+'|'+((d.cars[0]||{}).from||'')+'|'+((d.cars[0]||{}).to||'');
   const sp=s=>[...new Set(String(s||'').split(/\s*;\s*/).map(x=>x.trim()).filter(Boolean))];
   const yes=s=>/^(1|yes|true|y|نعم|اه|آه|ايوه|✓|x)$/i.test(String(s||'').trim());
   function prev(){ if(!rows.length&&!info.dup&&!info.bad){ $('#ii_p').innerHTML=''; $('#ii_go').disabled=true; return; }
@@ -1624,7 +1630,7 @@ function itemImport(){
       const c1={make:g('make'),model:g('model'),from:g('from')?+g('from'):'',to:g('to')?+g('to'):''};
       if(!g('cat')||!(code||c1.model||c1.make||allC)){ bad++; continue; }
       const cars=[]; let cok=true;
-      if(!allC) for(const x of [c1,...sp(g('extra_cars')).map(impCar)]){ if(!x.make&&!x.model) continue; const c=carCanon(x.make,x.model); if(!c.ok){ miss.add([x.make,x.model].filter(Boolean).join(' ')); if(!cars.length) cok=false; } if(!cars.some(y=>y.make===c.make&&y.model===c.model)) cars.push({make:c.make,model:c.model,from:x.from,to:x.to}); }
+      if(!allC) for(const x of [c1,...sp(g('extra_cars')).map(impCar)]){ if(!x.make&&!x.model) continue; const c=carCanon(x.make,x.model,x.from,x.to); if(!c.ok){ miss.add([x.make,x.model].filter(Boolean).join(' ')); if(!cars.length) cok=false; } if(!cars.some(y=>y.make===c.make&&y.model===c.model)) cars.push({make:c.make,model:c.model,from:x.from,to:x.to}); }
       const pw=+g('pricew')||0, d={name:'',autoName:true,cat:g('cat'),brand:g('brand'),code,oems:sp(g('oem')),barcode:'',cars,qty:+g('qty')||0,reorder:0,shelf:'',unit:'قطعة',priceW:pw,priceR:pw>0?rpOf(pw):(+g('pricer')||0),supplier:'',desc:g('desc'),sup:'',web:true,thumb:'',photoCount:0,active:true,createdAt:Date.now(),createdBy:ME,updatedAt:Date.now(),updatedBy:ME,imported:true};
       if(allC) d.allCars=true;
       d.name=autoName(d); const k=key(d), kn=itemNameKey(d.name); if(have.has(k)||seen.has(k)||haveN.has(kn)){ dup++; continue; } seen.add(k); haveN.add(kn);
@@ -7779,7 +7785,40 @@ function vDashS(){
 }
 
 /* ---------- price lists (filter coded items -> PDF) ---------- */
-let PLF={cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false,price:'b',title:'قائمة أسعار',showCars:true,showOem:false,showQty:false,showImg:false,plLine:true};
+let PLF={cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false,price:'b',title:'قائمة أسعار',showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true};
+/* ===== v193: price list sections (filter type, then car make with its logo) ===== */
+const PL_LOGO=new Set('alfa-romeo audi baic-motor bestune bmw brilliance byd cadillac changan chery chevrolet chrysler citroen cupra dacia daewoo daihatsu dodge dongfeng ds exeed faw fiat ford foton gac-group geely gmc great-wall haval haima hino honda hongqi hummer hyundai infiniti isuzu iveco jac jaecoo jaguar jeep jetour jmc kaiyi kgm kia lada lancia land-rover landwind lexus lifan mahindra man maserati mazda mercedes-benz mg mini mitsubishi nissan omoda opel peugeot porsche proton renault saab scania seat skoda smart soueast ssangyong subaru suzuki tata tesla toyota volkswagen volvo wuling zotye'.split(' '));
+const MK_SLUG={mercedes:'mercedes-benz','mercedes benz':'mercedes-benz',benz:'mercedes-benz','land rover':'land-rover','range rover':'land-rover','alfa romeo':'alfa-romeo','great wall':'great-wall',baic:'baic-motor',gac:'gac-group',vw:'volkswagen','ssang yong':'ssangyong','citroën':'citroen','chevrolet daewoo':'daewoo'};
+const MK_AR={'تويوتا':'toyota','هيونداي':'hyundai','هيونداى':'hyundai','كيا':'kia','شيفروليه':'chevrolet','شيفرولية':'chevrolet','نيسان':'nissan','ميتسوبيشي':'mitsubishi','رينو':'renault','بيجو':'peugeot','فيات':'fiat','سكودا':'skoda','فولكس':'volkswagen','فولكس فاجن':'volkswagen','دايو':'daewoo','دايهو':'daewoo','ام جي':'mg','إم جي':'mg','شيري':'chery','سوزوكي':'suzuki','اوبل':'opel','هوندا':'honda','مرسيدس':'mercedes-benz','بي ام دبليو':'bmw','بي إم دبليو':'bmw','جيب':'jeep','فورد':'ford','لادا':'lada','سيات':'seat','بي واي دي':'byd','جيلي':'geely','مازدا':'mazda','سوبارو':'subaru','بروتون':'proton','ستروين':'citroen','سيتروين':'citroen','جاك':'jac','بريليانس':'brilliance','ايسوزو':'isuzu','لاند روفر':'land-rover','رينج روفر':'land-rover','اودي':'audi','لكزس':'lexus','دودج':'dodge','هافال':'haval','جيتور':'jetour','شانجان':'changan','دونج فينج':'dongfeng','جريت وول':'great-wall','فولفو':'volvo','بورش':'porsche','ميني':'mini','انفينيتي':'infiniti','كاديلاك':'cadillac','كرايسلر':'chrysler','سانج يونج':'ssangyong','تاتا':'tata','داسيا':'dacia','دايهاتسو':'daihatsu','الفا روميو':'alfa-romeo','ساوايست':'soueast','بايك':'baic-motor','اكسيد':'exeed','اومودا':'omoda','جايكو':'jaecoo','كايي':'kaiyi','بستون':'bestune','هونشي':'hongqi','فاو':'faw','فوتون':'foton','ماهيندرا':'mahindra','تسلا':'tesla','سمارت':'smart','لانسيا':'lancia','جاكوار':'jaguar','مازيراتي':'maserati','همر':'hummer','جي ام سي':'gmc','كوبرا':'cupra','ليفان':'lifan','هايما':'haima','زوتي':'zotye','ساب':'saab','سكانيا':'scania','هينو':'hino','ايفيكو':'iveco','مان':'man','وولينج':'wuling','جي ام سي':'gmc','جاك موتورز':'jac'};
+function mkSlug(mk){ const k=String(mk||'').trim().toLowerCase(); if(!k) return ''; if(MK_SLUG[k]) return MK_SLUG[k];
+  const s=k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); if(s) return MK_SLUG[s.replace(/-/g,' ')]||s;
+  const n=arNorm(mk); for(const [x,y] of Object.entries(MK_AR)) if(arNorm(x)===n) return y;
+  const M=carList().find(x=>arNorm(x.ar)===n); return M&&/[a-z]/i.test(M.mk)?mkSlug(M.mk):''; }
+const mkAr=mk=>{ const M=carList().find(x=>x.mk===mk); return (M&&M.ar)||mk||''; };
+const mdAr=(mk,md)=>{ const M=carList().find(x=>x.mk===mk), y=M&&(M.models||[]).find(z=>z.n===md); return (y&&y.ar)||md||''; };
+const plBadge=(nm,h)=>`<span class="pllg" style="display:inline-flex;align-items:center;justify-content:center;width:${h};height:${h};border-radius:50%;border:2px solid ${IVC.n};color:${IVC.n};font-weight:800;font-size:18px;flex:none;box-sizing:border-box">${esc(String(nm||'?').trim().charAt(0))}</span>`;
+function plLogo(mk,h){ h=h||'10mm';
+  if(mk==='*all'||!mk) return `<span class="pllg" style="display:inline-flex;align-items:center;justify-content:center;width:15mm;height:${h};font-size:24px;flex:none">${mk?'🚗':'📦'}</span>`;
+  const s=mkSlug(mk); return PL_LOGO.has(s)?`<img class="pllg" src="logos/${s}.png" alt="" data-mk="${esc(mkAr(mk))}" style="width:15mm;height:${h};object-fit:contain;flex:none">`:plBadge(mkAr(mk),h); }
+const plYears=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:'';
+const plCarsMk=(i,mk)=>mk==='*all'?'لكل العربيات':!mk?itemCarsTxt(i):(i.cars||[]).filter(c=>c.make===mk).map(c=>[mdAr(mk,c.model),plYears(c)].filter(Boolean).join(' ')).join('، ');
+function plGroups(l){ const only=PLF.grpMk&&PLF.grpMk.length?PLF.grpMk:(PLF.make?[PLF.make]:null), G=new Map();
+  for(const i of l){ const cat=i.cat||''; if(!G.has(cat)) G.set(cat,new Map()); const M=G.get(cat);
+    let mks=[...new Set((i.cars||[]).filter(c=>!PLF.model||!PLF.make||c.make!==PLF.make||c.model===PLF.model).map(c=>c.make).filter(Boolean))]; if(only) mks=mks.filter(m=>only.includes(m));
+    const keys=i.allCars?['*all']:mks.length?mks:(only&&(i.cars||[]).length?[]:['']);
+    for(const k of keys){ if(!M.has(k)) M.set(k,[]); M.get(k).push(i); } }
+  const ci=c=>{ const x=CATS.indexOf(c); return c===''?999:x<0?100:x; }, last=k=>k==='*all'?1:k===''?2:0;
+  return [...G.entries()].sort((p,q)=>ci(p[0])-ci(q[0])||p[0].localeCompare(q[0],'ar')).map(([cat,M])=>({cat:cat||'أصناف من غير نوع',
+    makes:[...M.entries()].sort((p,q)=>last(p[0])-last(q[0])||mkAr(p[0]).localeCompare(mkAr(q[0]),'ar')).map(([mk,its])=>{
+      const mods=[]; if(mk&&mk!=='*all') for(const i of its) for(const c of i.cars||[]) if(c.make===mk&&c.model){ const n=mdAr(mk,c.model); if(!mods.includes(n)) mods.push(n); }
+      const first=i=>{ const c=(i.cars||[]).filter(c=>c.make===mk).map(c=>mdAr(mk,c.model)).sort((x,y)=>x.localeCompare(y,'ar'))[0]; return c||''; };
+      return {mk,name:mk==='*all'?'لكل العربيات':mk===''?'أصناف تانية':mkAr(mk),models:mods.sort((x,y)=>x.localeCompare(y,'ar')),items:[...its].sort((p,q)=>first(p).localeCompare(first(q),'ar')||String(p.name||'').localeCompare(String(q.name||''),'ar'))}; })})).filter(t=>t.makes.length); }
+const plTpHead=(t,cont)=>`<div class="pltp" style="margin-top:4mm;padding-bottom:1mm;border-bottom:2px solid ${IVC.g};font-size:16px;font-weight:800;color:${IVC.n};break-after:avoid">${esc(t)}${cont?' <span style="font-size:11px;font-weight:600">(تابع)</span>':''}</div>`;
+const plMkHead=(g,cont,h)=>`<div class="plmh" style="display:flex;align-items:center;gap:3mm;margin-top:2.5mm;padding:1.2mm 2mm;border:1px solid #CBD2DE;border-radius:2mm;break-inside:avoid;break-after:avoid;background:#fff">${plLogo(g.mk,h)}<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;color:${IVC.n}">${esc(g.name)}${cont?' <span style="font-size:10px;font-weight:600">(تابع)</span>':''}</div>${g.models.length?`<div style="font-size:10.5px;font-weight:600;color:#333">عربيات ${esc(g.name)}: ${esc(g.models.join('، '))}</div>`:''}</div><div style="font-size:10px;font-weight:700;color:${IVC.s};flex:none">${g.items.length} صنف</div></div>`;
+const PLMT='<table class="plmt" style="margin-top:1.5mm;width:100%;border-collapse:collapse">';
+async function plImgs(host){ const ims=[...host.querySelectorAll('img')];
+  await Promise.all(ims.map(im=>im.complete&&im.naturalWidth?1:new Promise(r=>{ const t=setTimeout(r,6000), done=()=>{ clearTimeout(t); r(); };
+    im.addEventListener('load',done,{once:true}); im.addEventListener('error',()=>{ if(im.classList.contains('pllg')) im.outerHTML=plBadge(im.dataset.mk,'10mm'); done(); },{once:true}); if(im.complete) done(); }))); }
 const itemCarsTxt=i=>(i.cars||[]).filter(c=>c.make||c.model).map(c=>[c.make,c.model,(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:''].filter(Boolean).join(' ')).join('، ');
 function plItems(){
   const q=PLF.q.trim().toLowerCase(), tk=q?q.split(/\s+/):[], code=PLF.code.trim().toLowerCase();
@@ -7795,13 +7834,12 @@ function plHead(n){ const showR=PLF.price!=='w';
    <div style="text-align:left"><b style="font-size:16px">${esc(PLF.title||'قائمة أسعار')}</b><br>${new Date().toLocaleDateString('ar-EG')}<br>${n} صنف</div></div>${plBanner(showR)}`; }
 function plTh(){ const showW=PLF.price!=='r', showR=PLF.price!=='w';
   return `<tr><th>#</th>${PLF.showImg?'<th>صورة</th>':''}<th>الصنف</th><th>الكود</th>${PLF.showOem?'<th>OEM</th>':''}${PLF.showCars?'<th>السيارات</th>':''}${PLF.showQty?'<th>متاح</th>':''}${showW?'<th>جملة</th>':''}${showR?`<th>${rpLbl(1)}</th>`:''}</tr>`; }
-function plTds(i,k){ const showW=PLF.price!=='r', showR=PLF.price!=='w';
-  return `<td>${k+1}</td>${PLF.showImg?`<td>${i.thumb?`<img src="${i.thumb}" style="width:34px;height:34px;object-fit:cover">`:''}</td>`:''}<td>${esc(i.name)}${supTxt(i)?`<br><span style="font-size:10px;color:#BC8614">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td>${PLF.showOem?`<td style="font-size:10px">${esc((i.oems||[]).join('، '))}</td>`:''}${PLF.showCars?`<td style="font-size:10px">${esc(itemCarsTxt(i))}</td>`:''}${PLF.showQty?`<td>${avOf(i)>0?'متاح':'غير متاح'}</td>`:''}${showW?`<td><b>${money(i.priceW)}</b></td>`:''}${showR?`<td><b>${money(i.priceR)}</b></td>`:''}`; }
+function plTds(i,k,mk){ const showW=PLF.price!=='r', showR=PLF.price!=='w';
+  return `<td>${k+1}</td>${PLF.showImg?`<td>${i.thumb?`<img src="${i.thumb}" style="width:34px;height:34px;object-fit:cover">`:''}</td>`:''}<td>${esc(i.name)}${supTxt(i)?`<br><span style="font-size:10px;color:#BC8614">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td>${PLF.showOem?`<td style="font-size:10px">${esc((i.oems||[]).join('، '))}</td>`:''}${PLF.showCars?`<td style="font-size:10px">${esc(mk===undefined?itemCarsTxt(i):plCarsMk(i,mk))}</td>`:''}${PLF.showQty?`<td>${avOf(i)>0?'متاح':'غير متاح'}</td>`:''}${showW?`<td><b>${money(i.priceW)}</b></td>`:''}${showR?`<td><b>${money(i.priceR)}</b></td>`:''}`; }
 function plistHTML(l){
-  return `<div class="inv" style="width:190mm;padding:6mm;font-family:Cairo,Tahoma,sans-serif" dir="rtl">${plHead(l.length)}
-   <table style="margin-top:6px;width:100%;border-collapse:collapse">${plTh()}
-   ${l.map((i,k)=>`<tr style="break-inside:avoid">${plTds(i,k)}</tr>`).join('')}</table>
-   ${plFoot()}</div>`;
+  const body=PLF.grp!==false?plGroups(l).map(t=>plTpHead(t.cat)+t.makes.map(g=>plMkHead(g)+PLMT+plTh()+g.items.map((x,k)=>`<tr style="break-inside:avoid">${plTds(x,k,g.mk)}</tr>`).join('')+'</table>').join('')).join('')
+    :`<table style="margin-top:6px;width:100%;border-collapse:collapse">${plTh()}${l.map((x,k)=>`<tr style="break-inside:avoid">${plTds(x,k)}</tr>`).join('')}</table>`;
+  return `<div class="inv" style="width:190mm;padding:6mm;font-family:Cairo,Tahoma,sans-serif" dir="rtl">${plHead(l.length)}${body}${plFoot()}</div>`;
 }
 /* v187 (Hossam 11:16 PM): the PDF is cut into A4 pages here, so the contact footer sits at the bottom of every page (page x of y under it when there are several) */
 function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
@@ -7809,12 +7847,21 @@ function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host
   const pg=()=>{ const d=document.createElement('div'); d.className='inv plpg'; d.dir='rtl'; d.style.cssText='width:210mm;height:296mm;min-height:0;padding:9mm 10mm 6mm;margin:0;box-sizing:border-box;background:#fff;font-family:Cairo,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden;box-shadow:none';
     d.innerHTML=`<div class="plb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div><div class="plfw" style="flex:none">${ft}</div><div class="plpn" style="flex:none;text-align:center;font-size:9.5px;font-weight:600;color:${IVC.s};padding-top:1.5mm;min-height:4mm"></div>`; host.appendChild(d); return d; };
   const pages=[]; let P, B, tb; const fits=()=>B.scrollHeight<=B.clientHeight+1;
-  const page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?plHead(l.length):mini)+`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`; tb=B.querySelector('table'); pages.push(P); };
+  const grp=PLF.grp!==false, page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?plHead(l.length):mini)+(grp?'':`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`); tb=grp?null:B.querySelector('table'); pages.push(P); };
   page(1);
-  l.forEach((i,k)=>{ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k); tb.appendChild(tr); if(fits()||tb.rows.length<=2) return; tr.remove(); page(0); tb.appendChild(tr); });
+  if(!grp) l.forEach((i,k)=>{ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k); tb.appendChild(tr); if(fits()||tb.rows.length<=2) return; tr.remove(); page(0); tb.appendChild(tr); });
+  else { const add=h=>{ const w=document.createElement('div'); w.innerHTML=h; const e=w.firstElementChild; B.appendChild(e); return e; }; let pgT=null;
+    for(const t of plGroups(l)){ let shown=false;
+      for(const g of t.makes){ let k=0;
+        const open=cont=>{ const els=[]; if(pgT!==t.cat){ els.push(add(plTpHead(t.cat,shown))); pgT=t.cat; } els.push(add(plMkHead(g,cont))); const tbl=add(PLMT+th+'</table>'); els.push(tbl); return {els,tbl}; };
+        const fresh=cont=>{ page(0); pgT=null; return open(cont); };
+        let o=open(false); if(!fits()){ o.els.forEach(e=>e.remove()); if(o.els[0].classList.contains('pltp')) pgT=null; o=fresh(false); }
+        for(const i of g.items){ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k,g.mk); o.tbl.appendChild(tr);
+          if(!fits()){ tr.remove(); if(o.tbl.rows.length<=1){ o.els.forEach(e=>e.remove()); o=fresh(k>0); } else o=fresh(true); o.tbl.appendChild(tr); }
+          k++; shown=true; } } } }
   if(pages.length>1) pages.forEach((p,k)=>{ p.querySelector('.plpn').textContent=`${T} · صفحة ${k+1} من ${pages.length}`; });
   return {host,pages}; }
-async function plistRender(b,q){ try{ return await ivPdf(b.pages,{margin:0,image:{type:'jpeg',quality:q||.92},html2canvas:{scale:q&&q<.9?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); }finally{ b.host.remove(); } }
+async function plistRender(b,q){ try{ await plImgs(b.host); return await ivPdf(b.pages,{margin:0,image:{type:'jpeg',quality:q||.92},html2canvas:{scale:q&&q<.9?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); }finally{ b.host.remove(); } }
 /* v185 (Hossam 9:51 PM): the price list ends with a footer to reach the company, all as QR codes: company WhatsApp, website, WhatsApp channel, and the employee who made the list (name, number, WhatsApp) */
 function plFoot(){ const u=S.users.get(ME), ok=!!u&&/^201\d{9}$/.test(normPhone(u.phone)), nm=ME?uname(ME):'';
   return `<div class="plft" style="margin-top:5mm;padding-top:3mm;border-top:1.5px solid ${IVC.g};display:flex;gap:4mm;align-items:center;break-inside:avoid;page-break-inside:avoid;color:${IVC.n}">
@@ -7831,6 +7878,11 @@ async function plistPDF(l,mode){
     else pdfShow(pdf,name);
   }catch(e){ if(e.name!=='AbortError') err(e); }
 }
+function plPrev(l){ let n=0, h='';
+  for(const t of plGroups(l)){ if(n>=200) break; h+=`<div class="pltp" style="margin:14px 0 4px;padding-bottom:3px;border-bottom:2px solid #B8860B;font-size:17px;font-weight:800;color:#0B2545">${esc(t.cat)}</div>`;
+    for(const g of t.makes){ if(n>=200) break; const rows=g.items.slice(0,200-n); n+=rows.length;
+      h+=`<div class="plmhW" data-plmk="${esc(g.mk)}">${plMkHead(g,false,'34px')}<table style="margin-top:4px"><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${rows.map(i=>`<tr><td>${esc(i.name)}${g.mk!=='*all'&&g.mk?`<br><span class="muted" style="font-size:12px">${esc(plCarsMk(i,g.mk))}</span>`:''}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')}</table></div>`; } }
+  return `<div class="card" id="plPrev" style="overflow:auto;max-height:65vh">${h||'<p class="muted">مفيش أصناف بالفلتر ده</p>'}${n>=200&&l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 سطر، والـ PDF فيه كل ${l.length} صنف.</p>`:''}</div>`; }
 function vPList(){
   const all=[...S.items.values()].filter(i=>i.active!==false);
   const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), brands=[...new Set(all.map(i=>i.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -7847,13 +7899,15 @@ function vPList(){
     <label style="margin:0"><input type="checkbox" id="pf_oem" ${PLF.showOem?'checked':''} style="width:auto"> OEM</label>
     <label style="margin:0"><input type="checkbox" id="pf_av" ${PLF.showQty?'checked':''} style="width:auto"> متاح/غير متاح</label>
     <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label>
+    <label style="margin:0"><input type="checkbox" id="pf_grp" ${PLF.grp!==false?'checked':''} style="width:auto"> 📂 أقسام حسب النوع وماركة العربية</label>
     <label style="margin:0" title="بتظهر لما سعر الكمية الصغيرة يكون في القائمة"><input type="checkbox" id="pf_pl" ${PLF.plLine!==false?'checked':''} style="width:auto"> جملة «${esc(plTxt())}»</label></div>
    <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><button class="l s" id="pf_clr">شيل الفلتر</button></div>
    <div class="row" style="margin-top:8px"><span class="grow"><b id="pf_n">${l.length}</b> صنف</span><button class="o" id="pf_pdf">📄 PDF</button>${navigator.share?'<button class="l" id="pf_sh">📤 مشاركة</button>':''}</div></div>
-   <div class="card" style="padding:0;overflow:auto;max-height:60vh"><table><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${l.slice(0,200).map(i=>`<tr><td>${esc(i.name)}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش أصناف بالفلتر ده</td></tr>'}</table>${l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 صنف، والـ PDF فيه كل ${l.length}.</p>`:''}</div>`;
+   ${PLF.grp!==false?plPrev(l):`<div class="card" style="padding:0;overflow:auto;max-height:60vh"><table><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${l.slice(0,200).map(i=>`<tr><td>${esc(i.name)}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش أصناف بالفلتر ده</td></tr>'}</table>${l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 صنف، والـ PDF فيه كل ${l.length}.</p>`:''}</div>`}`;
   const bind=(id,k,ev='onchange',f=e=>e.target.value)=>{ $('#'+id)[ev]=e=>{PLF[k]=f(e); if(k==='make')PLF.model=''; vPList();}; };
   bind('pf_cat','cat'); bind('pf_br','brand'); bind('pf_mk','make'); if($('#pf_md')) bind('pf_md','model'); bind('pf_pr','price'); bind('pf_st','stock','onchange',e=>e.target.checked);
   ['cars:showCars','oem:showOem','av:showQty','img:showImg','pl:plLine'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};});
+  $('#pf_grp').onchange=e=>{PLF.grp=e.target.checked; vPList();};
   $('#pf_q').onchange=e=>{PLF.q=e.target.value;vPList();}; $('#pf_code').onchange=e=>{PLF.code=e.target.value;vPList();}; $('#pf_title').oninput=e=>{PLF.title=e.target.value;};
   $('#pf_clr').onclick=()=>{PLF={...PLF,cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false};vPList();};
   $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
@@ -9966,7 +10020,7 @@ const teWaItems=(mks,tier,stock)=>[...S.items.values()].filter(i=>i.active!==fal
 const teWaTitle=mks=>mks.length?'قائمة أسعار '+mks.map(m=>teMkAr(m)||m).join(' و '):'قائمة الأسعار الكاملة';
 /* one PDF per choice per day, built once and kept, so the click during the call has nothing to wait for */
 function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),tier,stock?1:0,mks.join(',')].join('|'); if(TEPDF.has(k)) return TEPDF.get(k); const items=teWaItems(mks,tier,stock), title=teWaTitle(mks);
-  const p=(async()=>{ if(!items.length) return null; const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true}; try{ b=plistPages(items); }finally{ PLF=keep; }
+  const p=(async()=>{ if(!items.length) return null; const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true,grpMk:mks}; try{ b=plistPages(items); }finally{ PLF=keep; }
     const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf', pdf=await plistRender(b,.85); return new File([pdf.output('blob')],name,{type:'application/pdf'}); })();
   p.catch(()=>TEPDF.delete(k)); if(TEPDF.size>5) TEPDF.delete(TEPDF.keys().next().value); TEPDF.set(k,p); return p; }
 function teWaWarm(cid){ const c=S.custs.get(cid); if(!c||teMine()?.cur?.c!==cid) return; const m=teCustMakes(c).spec, t=c.tier==='r'?'r':'w'; if(teWaItems(m,t,false).length<=300) teWaFile(m,t,false).catch(()=>{}); }
