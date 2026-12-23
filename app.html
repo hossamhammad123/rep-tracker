@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="166">
+<meta name="build" content="167">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -191,7 +191,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=166;
+const BUILD=167;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1230,7 +1230,7 @@ async function itemForm(id,opt){ opt=opt||{};
       <div class="row"><div class="grow"><label>كود الصانع</label><input id="f_code" value="${esc(F.code)}" ${dis}></div>
         <div class="grow"><label>باركود</label><div class="row"><input id="f_barcode" class="grow" value="${esc(F.barcode)}" ${dis}>${edit?'<button class="l s" id="bscan">📷</button>':''}</div></div></div>
       <label>أرقام OEM</label><div class="chips">${F.oems.map((o,k)=>`<span class="chip">${esc(o)}${edit?` <a data-xo="${k}" style="color:var(--r)">✕</a>`:''}</span>`).join('')||'<span class="muted">مفيش</span>'}</div>
-      ${edit?'<div class="row"><input id="f_oem" class="grow" placeholder="اكتب رقم OEM ودوس إضافة"><button class="l s" id="addoem">+ إضافة</button></div>':''}
+      ${edit?'<div class="row"><input id="f_oem" class="grow" placeholder="اكتب رقم OEM ودوس إضافة"><button class="l s" id="addoem">+ إضافة</button></div>':''}${edit?aiOemBar(F):''}
     </div>
     <div class="card"><b>2. العربيات المتوافقة</b>
       ${F.cars.length?`<table><tr><th>الماركة</th><th>الموديل</th><th>من سنة</th><th>لسنة</th><th></th></tr>${F.cars.map((x,k)=>`<tr><td>${x._nmake||x._emake?carNewCell(k,'make',x._emake?carEdPre(x.make,null):null):(()=>{const L=carList(); const has=L.some(m=>m.mk===x.make); return `<select data-car="${k}" data-f="make" ${dis}><option value="">—</option>${L.map(m=>`<option value="${esc(m.mk)}" ${m.mk===x.make?'selected':''}>${esc(m.mk)}&rlm; · ${esc(m.ar)}</option>`).join('')}${x.make&&!has?`<option selected value="${esc(x.make)}">${esc(x.make)}</option>`:''}${isA()&&x.make&&has?'<option value="__ed">✏️ عدّل اسم الماركة دي</option>':''}${isA()?'<option value="__new">➕ ماركة جديدة</option>':''}</select>`;})()}</td>
@@ -1250,7 +1250,7 @@ async function itemForm(id,opt){ opt=opt||{};
     <div class="card"><b>5. الصور والموقع</b>
       <div class="row">${F.photos.map((p,k)=>phTile(p,k,F,edit)).join('')}
       ${edit&&F.photos.length<5?`<label class="chip" style="margin:0;display:flex;align-items:center;justify-content:center;width:90px;height:90px">📷 صورة<input type="file" id="f_ph" accept="image/*" multiple style="display:none"></label>`:''}</div>${phNote(F,edit,id)}
-      <label>وصف للموقع</label><textarea id="f_desc" rows="3" ${dis}>${esc(F.desc)}</textarea>
+      <label>وصف للموقع</label><textarea id="f_desc" rows="${F._aiD?8:3}" ${dis}>${esc(F.desc)}</textarea>${edit?aiDescBar(F):''}
       <label><input type="checkbox" id="f_web" style="width:auto" ${F.web!==false?'checked':''} ${dis}> يظهر على الموقع</label>${edit?siteAutoNote(id,F):''}${edit?webCtl(webSt(id,F)):''}
     </div>
     ${id&&(i.cars||[]).some(x=>x.make)&&can('admin','sales','rep')?'<button class="l s" id="icm" style="margin:6px 0">👥 العملاء المتخصصين في عربيات الصنف ده</button>':''}
@@ -1286,6 +1286,7 @@ async function itemForm(id,opt){ opt=opt||{};
     document.querySelectorAll('[data-supb]').forEach(b=>b.onclick=()=>{ F.sup=b.dataset.supb; $('#f_sup').value=F.sup; document.querySelectorAll('[data-supb]').forEach(x=>x.className=(x.dataset.supb===F.sup?'t':'l')+' s'); });
     if($('#addoem')){ const add=()=>{ grab(); const v=$('#f_oem').value.trim(); if(v&&!F.oems.includes(v)) F.oems.push(v); draw(); setTimeout(()=>$('#f_oem')?.focus(),0); }; $('#addoem').onclick=add; $('#f_oem').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}}; }
     document.querySelectorAll('[data-xo]').forEach(a=>a.onclick=()=>{grab();F.oems.splice(+a.dataset.xo,1);draw();});
+    if(edit) aiBind(F,grab,draw);
     if($('#f_s2add')){ const a2=()=>{ grab(); const v=$('#f_s2').value.trim(); if(!v) return; if(v===(F.supplier||'').trim()) return toast('ده المورد الأساسي'); if(!F.sups2.includes(v)) F.sups2.push(v); draw(); }; $('#f_s2add').onclick=a2; $('#f_s2').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); a2(); } }; }
     document.querySelectorAll('[data-xs2]').forEach(b=>b.onclick=()=>{ grab(); F.sups2.splice(+b.dataset.xs2,1); draw(); });
     if($('#addcar')) $('#addcar').onclick=()=>{grab();F.cars.push({make:'',model:'',from:'',to:''});draw();};
@@ -3832,6 +3833,173 @@ async function siteAutoSweep(){ if(!webOn()||!isFA()||!((S._ld||0)&1)||document.
   for(const i of L) await siteAuto(i.id,{sweep:1}); return L.length; }
 setTimeout(siteAutoSweep,40000); setInterval(siteAutoSweep,36e5);
 
+/* ===== v167: AI helper (Gemini through the relay): website description + OEM numbers from Google Search ===== */
+// The manager pastes his own Gemini key once (🔔 > إعدادات المدير). It goes to the relay only and is never kept in the app.
+let aiSt=null, aiStAt=0, aiStQ=null, aiKeyTmp='';   // aiKeyTmp: what is pasted in the key box, so a screen refresh doesn't wipe it
+const aiNz=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function aiItem(F){
+  const L=carList();
+  const cars=(F.cars||[]).filter(x=>x&&x.make).slice(0,25).map(x=>{ const mk=L.find(m=>m.mk===x.make), md=mk&&(mk.models||[]).find(y=>y.n===x.model);
+    const y1=String(x.from||'').trim(), y2=String(x.to||'').trim(), yr=y1&&y2&&y1!==y2?y1+'-'+y2:(y1||y2);
+    return [x.make, mk&&mk.ar&&mk.ar!==x.make?mk.ar:'', x.model||'', md&&md.ar&&md.ar!==x.model?md.ar:'', yr].filter(Boolean).join(' '); });
+  return {name:String(F.name||'').trim(),cat:String(F.cat||'').trim(),brand:String(F.brand||'').trim(),code:String(F.code||'').trim(),
+    oems:(F.oems||[]).map(x=>String(x).trim()).filter(Boolean).slice(0,20),cars,desc:String(F.desc||'').trim()};
+}
+function aiDescPrompt(it){
+  const L=['You write product descriptions for egyfilter.com, the wholesale website of EGY FILTER, a car filters and spare parts distributor in Egypt. The buyers are traders, spare parts shops and car service centers.',
+    'Write the website description of the product below in Arabic that Egyptian buyers read easily (clear and simple, not stiff).',
+    'Product:',
+    '- Name: '+(it.name||'-'),
+    '- Type: '+(it.cat||'-'),
+    '- Brand: '+(it.brand||'-'),
+    '- Part code: '+(it.code||'-'),
+    '- OEM numbers: '+(it.oems.length?it.oems.join(', '):'-'),
+    '- Fits these cars: '+(it.cars.length?it.cars.join('; '):'-')];
+  if(it.desc) L.push('- Current description (write it better and keep its true facts): '+it.desc.slice(0,1500));
+  L.push('Rules:',
+    '1. 60 to 120 words: one or two short paragraphs, then 3 to 5 short lines that each start with "• ". Plain text only: no markdown, no headings, no emojis, no HTML.',
+    '2. So people find it on Google, mention naturally the product type, the brand, the part code, the car makes and models with their years, and the OEM numbers if there are any. Write each car name once in Arabic and once in English, for example: تويوتا كورولا Toyota Corolla.',
+    '3. Never use the words original or genuine in any language (أصلي، أصلية، أوريجينال). When you talk about quality, write: موثوقة من مصدر مضمون.',
+    '4. Do not invent sizes, materials, specifications, warranty, certificates, prices, stock or delivery times that are not given above.',
+    '5. No phone numbers, no links, no prices and no names of other shops. Never say that we have all products or all items (كل أصنافنا، كل المنتجات). You may say it is available at wholesale prices for traders and service centers.',
+    '6. Use these Egyptian names: diesel filter = فلتر جاز، petrol fuel filter = فلتر بنزين، oil filter = فلتر زيت (it cleans the oil from dirt: بينضّف الزيت من الشوائب)، air filter = فلتر هوا، cabin or AC filter = فلتر تكييف.',
+    'Reply with the description only.');
+  return L.join('\n');
+}
+function aiOemPrompt(it){
+  const q=[it.brand,it.code].filter(Boolean).join(' ');
+  return ['Use Google Search to find the OEM part numbers (the car makers\' own part numbers) that match this aftermarket car part.',
+    'Part: '+([it.cat,it.brand?'by '+it.brand:''].filter(Boolean).join(' ')||'-')+', part code "'+(it.code||'-')+'".',
+    'Name: '+(it.name||'-'),
+    'Fits: '+(it.cars.length?it.cars.join('; '):'-'),
+    it.oems.length?'OEM numbers we already have: '+it.oems.join(', '):'',
+    'Search parts catalogs and cross-reference pages for "'+q+'".',
+    'Reply only with lines in this exact format, one OEM number per line, at most 15 lines:',
+    'OEM: <the number exactly as the car maker writes it> | <car maker>',
+    'List only numbers that you found in the search results for this exact part. Do not list the part code "'+(it.code||'-')+'" itself or the numbers of other aftermarket brands. If you found none, reply only: NONE'].filter(Boolean).join('\n');
+}
+/* the company's wording rules, applied again to whatever comes back */
+function aiClean(s){
+  const B='(^|[\\s،,.:;()«»"\'\\-])', E='(?=$|[\\s،,.:;()«»"\'\\-])';
+  let t=String(s||'').replace(/\r/g,'').replace(/```[a-z]*\n?/gi,'').replace(/\*\*|__/g,'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ');
+  t=t.replace(new RegExp(B+'(الأصلية|الاصلية|الأصليه|الاصليه)'+E,'g'),'$1الموثوقة من مصدر مضمون')
+     .replace(new RegExp(B+'(الأصلي|الاصلي)'+E,'g'),'$1الموثوق من مصدر مضمون')
+     .replace(new RegExp(B+'(أصلية|اصلية|أصليه|اصليه)'+E,'g'),'$1موثوقة من مصدر مضمون')
+     .replace(new RegExp(B+'(أصلي|اصلي|أوريجينال|اوريجينال|أورجينال|اورجينال|أورجنال|اورجنال)'+E,'g'),'$1موثوق من مصدر مضمون')
+     .replace(/\b(original|genuine)\b/gi,'reliable')
+     .replace(/كل\s+(أصنافنا|اصنافنا|منتجاتنا|المنتجات|الأصناف|الاصناف)/g,'$1')
+     .replace(/(^|[^\dA-Za-z+])(\+?\d[\d \-]{8,17}\d)(?![\dA-Za-z])/g,(m,p,n)=>/^(20|0020)?0?1[0125]\d{8}$/.test(n.replace(/\D/g,''))?p:m)
+     .replace(/(https?:\/\/|www\.)\S+/gi,'');
+  return t.split('\n').map(l=>l.replace(/[ \t]{2,}/g,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim().slice(0,3000);
+}
+/* the OEM lines of Gemini's answer, each with the search results that back it */
+function aiOemParse(r,F){
+  const txt=String((r&&r.text)||''), out=[], seen=new Set(), own=aiNz(F.code), have=new Set((F.oems||[]).map(aiNz)), src=(r&&r.src)||[], sup=(r&&r.sup)||[];
+  for(const line0 of txt.split(/\r?\n/)){
+    const line=line0.replace(/[*_`]/g,'').trim(); if(!line) continue;
+    let body=line.replace(/^[-•\d.)\s]*OEM\s*(?:no\.?|number|#)?\s*[:：]\s*/i,'');
+    if(body===line){ if(!/[|｜]/.test(line)) continue; body=line.replace(/^(?:[-•]\s*|\d{1,2}[.)]\s+)/,''); }
+    let [a,b='']=body.split(/\s*[|｜]\s*/);
+    const mm=a.match(/^(.*?)\s*(?:\(([^)]*)\)|\s[-–—]\s(.+)|,\s*(.+))$/); if(mm&&mm[1]){ a=mm[1]; b=b||mm[2]||mm[3]||mm[4]||''; }
+    const ws=a.trim().split(/\s+/), mk0=[], mk1=[];
+    while(ws.length>1&&/^[A-Za-z]{3,}$/.test(ws[0])) mk0.push(ws.shift());
+    while(ws.length>1&&/^[A-Za-z]{3,}$/.test(ws[ws.length-1])) mk1.unshift(ws.pop());
+    a=ws.join(' '); if(!b) b=[...mk0,...mk1].join(' ');
+    if(!/^[A-Za-z0-9][A-Za-z0-9 .\-\/]{2,28}[A-Za-z0-9]$/.test(a)) continue;
+    const k=aiNz(a);
+    if(k.length<5||k.length>20||(k.match(/\d/g)||[]).length<4||seen.has(k)||(own&&k===own)) continue;
+    seen.add(k);
+    const s2=[...new Set(sup.filter(x=>x&&aiNz(x.t).includes(k)).flatMap(x=>(x.c||[]).map(Number)))].filter(i=>Number.isInteger(i)&&src[i]).slice(0,3);
+    out.push({n:a,mk:String(b).replace(/[()]/g,'').trim().slice(0,30),src:s2,have:have.has(k),on:!have.has(k)&&s2.length>0});
+    if(out.length>=15) break;
+  }
+  return out;
+}
+/* ---- item window ---- */
+function aiDescBar(F){ const busy=F._aiBusy==='d', has=!!String(F.desc||'').trim();
+  return `<div class="row" style="margin:4px 0;gap:6px;flex-wrap:wrap;align-items:center"><button class="l s" id="f_aid" ${F._aiBusy?'disabled':''}>${busy?'⏳ بيكتب الوصف...':has?'🤖 حسّن الوصف بالذكاء الاصطناعي':'🤖 اكتب وصف للموقع بالذكاء الاصطناعي'}</button>${F._dOld!==undefined?'<button class="l s" id="f_aidu">↩️ رجّع الوصف القديم</button>':''}</div>${F._aiN?`<div class="muted" id="f_aidn" style="font-size:12px">${esc(F._aiN)}</div>`:''}`; }
+function aiOemBar(F){ const S0=F._oemS, busy=F._aiBusy==='o';
+  let h=`<div class="row" style="margin:6px 0 0"><button class="l s" id="f_aio" ${F._aiBusy?'disabled':''}>${busy?'⏳ بيدوّر على جوجل...':'🤖 اقترح أرقام OEM من جوجل'}</button></div>`;
+  if(!S0) return h;
+  const hv=new Set((F.oems||[]).map(aiNz)); S0.list.forEach(x=>{ x.have=hv.has(aiNz(x.n)); if(x.have) x.on=false; });
+  const nm=i=>(S0.src[i]&&S0.src[i].t)||'';
+  const rows=S0.list.map((x,k)=>`<label style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0;font-weight:normal"><input type="checkbox" data-aio="${k}" ${x.on?'checked':''} ${x.have?'disabled':''} style="width:auto;margin:0"> <b dir="ltr">${esc(x.n)}</b>${x.mk?` <span class="muted">${esc(x.mk)}</span>`:''} ${x.have?'<span class="pill">موجود</span>':x.src.length?`<span class="pill" style="background:#E6F4EA">📎 ${esc(x.src.map(nm).filter(Boolean).slice(0,2).join('، ')||'ليه مصدر')}</span>`:'<span class="pill" style="background:#FFF3CD">⚠️ من غير مصدر</span>'}</label>`).join('');
+  const links=S0.src.map((s,i)=>s&&/^https:\/\//.test(s.u||'')?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t||('مصدر '+(i+1)))}</a>`:'').filter(Boolean);
+  return h+`<div id="f_oembox" style="margin-top:6px;padding:8px;border:1px dashed #9DB7E5;border-radius:10px;background:#F7FAFF">
+    <b>🤖 أرقام OEM لقاها Gemini في البحث</b>
+    <div style="margin:4px 0;color:#9B2C1F;font-size:13px">⚠️ ممكن يغلط. اتأكد من كل رقم من المصدر قبل ما تضيفه.</div>
+    ${rows||`<p class="muted" style="margin:4px 0">${S0.none?'مالقاش أرقام OEM مؤكدة للكود ده.':'مالقاش أرقام واضحة في الرد. جرّب تاني.'}</p>`}
+    ${links.length?`<div class="muted" style="font-size:12px;margin-top:4px">المصادر: ${links.join(' · ')}</div>`:''}
+    ${S0.sugg?'<iframe id="f_oemsg" title="بحث جوجل" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" style="width:100%;height:70px;border:0;margin-top:4px;background:transparent"></iframe>':''}
+    <div class="row" style="margin-top:6px">${S0.list.some(x=>!x.have)?'<button class="o s" id="f_aioadd">➕ ضيف المختار</button>':''}<button class="l s" id="f_aiox">اقفل</button></div></div>`;
+}
+function aiBind(F,grab,draw){
+  window._aiF=F;
+  const bd=$('#f_aid'); if(bd) bd.onclick=()=>aiDescRun(F,grab,draw);
+  const bu=$('#f_aidu'); if(bu) bu.onclick=()=>{ grab(); F.desc=F._dOld||''; delete F._dOld; F._aiN=''; draw(); };
+  const bo=$('#f_aio'); if(bo) bo.onclick=()=>aiOemRun(F,grab,draw);
+  document.querySelectorAll('[data-aio]').forEach(c=>c.onchange=()=>{ const x=F._oemS&&F._oemS.list[+c.dataset.aio]; if(x) x.on=c.checked; });
+  const fr=$('#f_oemsg'); if(fr&&F._oemS&&F._oemS.sugg) fr.srcdoc='<!doctype html><meta charset="utf-8"><base target="_blank">'+F._oemS.sugg;
+  const ad=$('#f_aioadd'); if(ad) ad.onclick=()=>{ grab(); const S0=F._oemS; if(!S0) return; const hv=new Set(F.oems.map(aiNz)); let n=0;
+    for(const x of S0.list) if(x.on&&!hv.has(aiNz(x.n))){ F.oems.push(x.n); hv.add(aiNz(x.n)); n++; }
+    if(!n) return toast('اختار رقم واحد على الأقل');
+    F._oemS=null; draw(); toast('✅ اتضاف '+n+' رقم OEM. راجعهم وبعدين احفظ الصنف',5000); };
+  const ax=$('#f_aiox'); if(ax) ax.onclick=()=>{ grab(); F._oemS=null; draw(); };
+}
+const aiHere=F=>window._aiF===F&&!!$('#f_desc')&&$('#modal').style.display!=='none';
+async function aiDescRun(F,grab,draw){
+  if(F._aiBusy) return; grab();
+  if(!String(F.name||'').trim()&&!String(F.code||'').trim()) return toast('اكتب اسم الصنف أو الكود الأول');
+  F._aiBusy='d'; draw(); let t='';
+  try{ const r=await siteCall('ai',{kind:'desc',prompt:aiDescPrompt(aiItem(F))}); t=aiClean(r.text); if(!t) throw new Error(SITE_ERR.aiempty); }
+  catch(e){ toast('🤖 '+(e.message||e),6000); }
+  F._aiBusy='';
+  if(!aiHere(F)) return;
+  grab();
+  if(t){ F._dOld=F.desc||''; F.desc=t; F._aiD=1; F._aiN='✍️ ده وصف مقترح من Gemini. راجعه وعدّل فيه براحتك، وبعدين احفظ الصنف.'; }
+  draw();
+}
+async function aiOemRun(F,grab,draw){
+  if(F._aiBusy) return; grab();
+  if(!String(F.code||'').trim()) return toast('اكتب كود الصنف الأول عشان أدوّر على أرقام OEM بتاعته');
+  F._aiBusy='o'; draw(); let S0=null;
+  try{ const r=await siteCall('ai',{kind:'oem',prompt:aiOemPrompt(aiItem(F))});
+    S0={list:aiOemParse(r,F),src:Array.isArray(r.src)?r.src:[],sugg:typeof r.sugg==='string'?r.sugg:'',none:/^\s*NONE\s*\.?\s*$/i.test(r.text||'')}; }
+  catch(e){ toast('🤖 '+(e.message||e),6000); }
+  F._aiBusy='';
+  if(!aiHere(F)) return;
+  grab(); if(S0) F._oemS=S0; draw();
+}
+/* ---- manager settings: the Gemini key ---- */
+async function aiCheck(force){
+  if(!isA()||!siteRelay()) return;
+  if(!force&&aiSt&&Date.now()-aiStAt<600000) return;
+  if(aiStQ) return aiStQ;
+  aiStQ=(async()=>{ try{ const r=await siteCall('status'); aiSt={ai:r.ai}; }catch(e){ aiSt={err:e.message||String(e)}; } aiStAt=Date.now(); aiStQ=null; aiKeyPaint(); })();
+  return aiStQ;
+}
+function aiKeyBox(){ const st=aiSt, on=!!(st&&st.ai===true);
+  const line=!siteRelay()?'سجّل رابط الوسيط الأول.':!st?'⏳ بتأكد من المفتاح...':st.err?'⚠️ '+esc(st.err):st.ai===undefined?'⚠️ الوسيط محتاج تحديث عشان الذكاء الاصطناعي.':on?'المفتاح متسجل ✅ (محفوظ في الوسيط بس، مش في التطبيق).':'لسه مفيش مفتاح.';
+  return `<div id="pp_aibox"><label style="margin-top:8px">🤖 مفتاح Gemini (لكتابة وصف الأصناف واقتراح أرقام OEM)</label>
+    <div class="row"><input id="pp_aikey" class="grow" dir="ltr" type="password" autocomplete="off" spellcheck="false" placeholder="${on?'الصق مفتاح جديد لو عايز تغيّره':'الصق المفتاح هنا'}"><button class="o s" id="pp_aisave">حفظ المفتاح</button>${on?'<button class="l s" id="pp_aiclr">امسحه</button>':''}</div>
+    <p class="muted" id="pp_aist">${line}${on?'':' اعمل مفتاح مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> والصقه هنا.'}</p></div>`; }
+function aiKeyPaint(){ const b=$('#pp_aibox'); if(!b) return; const inp=$('#pp_aikey'), v=inp?inp.value:'', foc=!!inp&&document.activeElement===inp;
+  b.outerHTML=aiKeyBox(); const n=$('#pp_aikey'); if(n){ n.value=v; if(foc) n.focus(); } aiKeyBind(); }
+function aiKeyBind(){
+  const ki=$('#pp_aikey'); if(ki){ if(aiKeyTmp&&!ki.value) ki.value=aiKeyTmp; ki.oninput=()=>{ aiKeyTmp=ki.value; }; }
+  const sv=$('#pp_aisave'); if(sv) sv.onclick=async()=>{ const k=($('#pp_aikey')?.value||aiKeyTmp||'').trim(); if(!k) return toast('الصق المفتاح الأول');
+    if(!/^[\w.\-]{20,200}$/.test(k)) return toast('المفتاح ده شكله مش كامل. انسخه تاني من Google AI Studio',5000);
+    sv.disabled=true; sv.textContent='⏳ بيتأكد...';
+    try{ await siteCall('aiKey',{key:k}); aiSt={ai:true}; aiStAt=Date.now(); aiKeyTmp=''; if($('#pp_aikey')) $('#pp_aikey').value=''; toast('✅ مفتاح Gemini اتسجل وشغال',4000); log('سجّل مفتاح Gemini للذكاء الاصطناعي','settings/ai'); }
+    catch(e){ toast('🤖 '+(e.message||e),6000); }
+    aiKeyPaint(); };
+  const cl=$('#pp_aiclr'); if(cl) cl.onclick=async()=>{ if(cl.dataset.k!=='1'){ cl.dataset.k='1'; cl.textContent='دوس تاني عشان تمسحه'; return; }
+    cl.disabled=true;
+    try{ await siteCall('aiKey',{clear:1}); aiSt={ai:false}; aiStAt=Date.now(); toast('اتمسح مفتاح Gemini'); log('مسح مفتاح Gemini','settings/ai'); }
+    catch(e){ toast(e.message||String(e),5000); }
+    aiKeyPaint(); };
+}
+
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -5386,7 +5554,7 @@ const siteCfg=()=>S.cfg.site||{};
 const siteRelay=()=>siteCfg().relay||pushCfg().relay||'';
 const siteBack=()=>new URL('yc.html',location.href.split(/[?#]/)[0]).href;   // the small page YouCan returns to after the approval
 let siteSt=null, siteStAt=0, siteD=null, sitePick={}, siteTick={}, sitePTick={}, siteTab='m', sitePF='', siteOpt={ren:true,rem:true,vis:true,nw:true,pr:true,ds:true,ph:true,ty:true,br:true,mk:true}, siteStop=false;
-const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.'};
+const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.',nokey:'مفتاح Gemini لسه متسجلش. سجّله من 🔔 فوق > إعدادات المدير.',aikey:'مفتاح Gemini مش شغال. اعمل مفتاح جديد من Google AI Studio والصقه تاني في 🔔 > إعدادات المدير.',aicap:'خلصت طلبات Gemini المجانية النهارده. جرّب بكرة.',aibusy:'Gemini عليه ضغط دلوقتي. استنى دقيقة وجرّب تاني.',aiempty:'Gemini مارجّعش رد. جرّب تاني.'};
 async function siteCall(op,body){ const url=siteRelay(); if(!url) throw new Error('رابط الوسيط مش متسجل. سجّله من 🔔 فوق > إعدادات المدير.');
   const u=auth.currentUser, tok=u&&u.getIdToken?await u.getIdToken():(window.__siteTok||'');
   let j; try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op,tok,...(body||{})})}); j=await r.json(); }catch(e){ throw new Error('ماعرفتش أوصل للوسيط. اتأكد من النت وجرّب تاني.'); }
@@ -7832,6 +8000,7 @@ function pushToastState(r){ toast(r==='on'?'✅ الإشعارات اتفعلت 
 async function pushInstall(){ if(!pushDefer) return; try{ pushDefer.prompt(); await pushDefer.userChoice; }catch(e){} pushDefer=null; drawPushBar(); }
 function pushPanel(force){
   if($('#pp_relay')&&document.activeElement===$('#pp_relay')) return;
+  if($('#pp_aikey')&&document.activeElement===$('#pp_aikey')) return;
   if(force!==true&&['pp_snd','pp_vol'].includes(document.activeElement?.id)) return;
   const st=pushState(), c=pushCfg(), mine=Object.entries((S.push.get(ME)||{}).subs||{}).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
   const ST_={on:window.EGY_DESKTOP?'✅ شغالة داخل البرنامج (والتطبيق مفتوح أو مخفي في الخلفية)':'✅ شغالة على الجهاز ده',wait:'⏳ بتتجهز...',ask:'محتاجة تفعيل',denied:'❌ المتصفح رافض الإشعارات (اسمح بيها من علامة القفل جنب اللينك)',ios:'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',no:'المتصفح ده مش بيدعم الإشعارات'};
@@ -7850,7 +8019,7 @@ function pushPanel(force){
    <b>أجهزتي المسجلة (${mine.length})</b>
    ${mine.length?`<table>${mine.map(([id,s])=>`<tr><td>${esc(s.d||'جهاز')}${id===window._pushId?' <span class="pill">الجهاز ده</span>':''}</td><td class="muted">${fmtD(s.ts)}</td><td><button class="l s" data-pdel="${id}">شيل</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش أجهزة لسه.</p>'}
    ${isA()?`<hr><b>إعدادات المدير</b><label>رابط وسيط الإرسال</label><div class="row"><input id="pp_relay" class="grow" dir="ltr" value="${esc(c.relay||'')}" placeholder="https://script.google.com/macros/s/.../exec"><button class="o s" id="pp_save">حفظ</button></div>
-     <p class="muted">${c.pub?'مفاتيح الإرسال جاهزة ✅':'مفاتيح الإرسال لسه متعملتش'} · ${c.relay?'الوسيط متسجل ✅':'الوسيط لسه متسجلش'}</p>
+     <p class="muted">${c.pub?'مفاتيح الإرسال جاهزة ✅':'مفاتيح الإرسال لسه متعملتش'} · ${c.relay?'الوسيط متسجل ✅':'الوسيط لسه متسجلش'}</p>${aiKeyBox()}
      <p class="muted">تذكير التحصيل والمهام المتأخرة بيتبعت تلقائي مرة في اليوم (بين 8 صباحًا و9 مساءً) أول ما أي مدير يفتح التطبيق. ${S.cfg.pushjob?.day?'آخر مرة: '+esc(S.cfg.pushjob.day):'لسه ما اتبعتش'}</p>
      <table><tr><th>الموظف</th><th>الأجهزة</th><th>آخر تسجيل</th><th></th></tr>${[...S.users.values()].filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(u=>{const sb=Object.values((S.push.get(u.id)||{}).subs||{}),last=Math.max(0,...sb.map(x=>x.ts||0));return `<tr><td>${esc(u.name)}</td><td>${sb.length||'<span style="color:var(--r)">مش مفعّل</span>'}</td><td class="muted">${last?fmtD(last):'-'}</td><td>${sb.length&&u.id!==ME?`<button class="l s" data-ptest="${esc(u.id)}">🔔 جرّب</button>`:''}</td></tr>`;}).join('')}</table>`:''}`);
   window._mRefresh=pushPanel;
@@ -7867,6 +8036,7 @@ function pushPanel(force){
     const ok=(r.st||[]).filter(x=>x>=200&&x<300).length; toast(r.err==='off'?'الوسيط لسه متسجلش عند المدير':r.err?'فشل الإرسال: '+r.err:ok?`اتبعت لـ ${ok} جهاز. المفروض يظهرلك دلوقتي`:'مفيش جهاز استلم ('+(r.st||[]).join(',')+')',7000); if($('#pp_test')) $('#pp_test').disabled=false; };
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{ try{ await updateDoc(doc(db,'push',ME),{['subs.'+b.dataset.pdel]:deleteField()}); if(b.dataset.pdel===window._pushId){ PUSH_ON=false; try{ const s=await pushReg.pushManager.getSubscription(); if(s) await s.unsubscribe(); }catch(e){} } }catch(e){err(e)} });
   if($('#pp_save')) $('#pp_save').onclick=async()=>{ const v=$('#pp_relay').value.trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)&&!/^https:\/\/[\w.-]+\//.test(v)) return toast('الرابط مش مظبوط'); try{ await setDoc(doc(db,'settings','push'),{relay:v},{merge:true}); toast('اتحفظ'); }catch(e){err(e)} };
+  if($('#pp_aibox')){ aiKeyBind(); aiCheck(); }
 }
 /* open exactly what a notification is about: the chat, the invoice, the task, or the requests page */
 function pushOpen(d){
