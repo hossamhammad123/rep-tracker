@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="187">
+<meta name="build" content="188">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=187;
+const BUILD=188;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1945,11 +1945,14 @@ function supMgrForm(){ const cur=S.cfg.supply?.mgr||'', U=[...S.users.values()].
     try{ await setDoc(doc(db,'settings','supply'),{mgr:v,by:ME,ts:Date.now()},{merge:true}); log('مسئول التوريدات',v?uname(v):'رقم المدير',''); toast('✅ اتحفظ'); closeM(); if(route==='supply') vSupply(); }catch(x){ ev.target.disabled=false; err(x); } }; }
 function supPdfRows(rows){ const G=new Map(), OT='أصناف تانية';
   for(const r of rows||[]){ const it=(r.id&&S.items.get(r.id))||r.i||{}, cat=String(it.cat||r.i?.cat||'').trim()||OT;
-    if(!G.has(cat)) G.set(cat,[]); G.get(cat).push({name:r.i?.name||it.name||'',code:r.i?.code||it.code||'',unit:r.i?.unit||it.unit||'',br:r.br&&r.br!=='—'?r.br:(it.brand||''),q:+r.need||0}); }
+    if(!G.has(cat)) G.set(cat,[]); G.get(cat).push({name:r.i?.name||it.name||'',code:r.i?.code||it.code||'',unit:r.i?.unit||it.unit||'',br:r.br&&r.br!=='—'?r.br:(it.brand||''),q:+r.need||0,pr:r.pr||null}); }
   return [...G.entries()].sort((x,y)=>x[0]===OT?1:y[0]===OT?-1:x[0].localeCompare(y[0],'ar')).map(([c,L])=>[c,L.sort((x,y)=>String(x.br).localeCompare(String(y.br),'ar')||String(x.name).localeCompare(String(y.name),'ar'))]); }
 const SP_TD=`border:1px solid ${IVC.n};padding:2.2mm 1.6mm;text-align:center;vertical-align:middle;color:${IVC.d};background:#fff`, SP_TH=SP_TD+`;color:${IVC.n};font-weight:800`;
 function supPdfPages(sup,rows,title){ const sp=[...S.sups.values()].find(x=>x.name===sup), G=supPdfRows(rows), M=supMgr(), T=String(title||'طلب توريد'), dt=new Date().toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});
   const tq=G.reduce((x,[,L])=>x+L.reduce((y,l)=>y+l.q,0),0), tn=G.reduce((x,[,L])=>x+L.length,0);
+  /* v188: prices on the order (manager): before discount, discount, after discount, line total */
+  const PRC=G.some(([,L])=>L.some(l=>l.pr)), TD2=SP_TD+';font-size:11px;padding:1.8mm 1mm', mE=v=>+v>0?money(r2(v)):'—', lt=l=>l.pr&&+l.pr.net>0?r2(l.pr.net*l.q):0;
+  const gB=r2(G.reduce((x,[,L])=>x+L.reduce((y,l)=>y+(l.pr?(+l.pr.c0||0)*l.q:0),0),0)), gN=r2(G.reduce((x,[,L])=>x+L.reduce((y,l)=>y+lt(l),0),0)), gD=r2(Math.max(0,gB-gN));
   const host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
   const pg=()=>{ const d=document.createElement('div'); d.className='spg'; d.style.cssText=`width:210mm;height:296mm;padding:12mm 12mm 8mm;box-sizing:border-box;background:#fff;color:${IVC.d};direction:rtl;font-family:Cairo,Tahoma,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden`;
     d.innerHTML=`<div class="spb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div>${cbox}<div class="spf" style="flex:0 0 auto;text-align:center;font-size:9.5px;font-weight:600;color:${IVC.s};padding-top:2mm">`+esc(T)+' · صفحة 9 من 9</div>'; host.appendChild(d); return d; };
@@ -1957,7 +1960,8 @@ function supPdfPages(sup,rows,title){ const sp=[...S.sups.values()].find(x=>x.na
    <div style="margin:4mm 0 1mm;text-align:center"><div style="font-size:11px;font-weight:700;color:${IVC.s}">السادة</div><div class="spsup" style="font-size:26px;font-weight:800;line-height:1.35;color:${IVC.g}">${esc(sup)}</div>${sp?.phone?`<div style="font-size:11px;font-weight:700" dir="ltr">${esc(sp.phone)}</div>`:''}</div>
    <div style="text-align:center;font-size:11.5px;font-weight:700;margin-bottom:1mm">${tn} صنف · إجمالي الكمية ${tq}</div>`;
   const mini=`<div style="display:flex;justify-content:space-between;gap:4mm;font-size:11px;font-weight:800;padding-bottom:1.5mm;border-bottom:1.5px solid ${IVC.g};margin-bottom:1mm;color:${IVC.n}"><span>${esc(T)} (تابع)</span><span>${esc(sup)}</span></div>`;
-  const thead=`<tr><th style="${SP_TH};width:9mm">#</th><th style="${SP_TH}">الصنف</th><th style="${SP_TH};width:26mm">الماركة</th><th style="${SP_TH};width:30mm">كود الصانع</th><th style="${SP_TH};width:19mm">الكمية</th><th style="${SP_TH};width:19mm">تم التحضير</th></tr>`;
+  const thead=PRC?`<tr><th style="${SP_TH};width:8mm">#</th><th style="${SP_TH}">الصنف</th><th style="${SP_TH};width:25mm">كود الصانع</th><th style="${SP_TH};width:14mm">الكمية</th><th style="${SP_TH};width:19mm;font-size:10.5px">السعر قبل الخصم</th><th style="${SP_TH};width:13mm;font-size:10.5px">الخصم</th><th style="${SP_TH};width:19mm;font-size:10.5px">السعر بعد الخصم</th><th style="${SP_TH};width:22mm">الإجمالي</th><th style="${SP_TH};width:14mm;font-size:10.5px">تم التحضير</th></tr>`
+   :`<tr><th style="${SP_TH};width:9mm">#</th><th style="${SP_TH}">الصنف</th><th style="${SP_TH};width:26mm">الماركة</th><th style="${SP_TH};width:30mm">كود الصانع</th><th style="${SP_TH};width:19mm">الكمية</th><th style="${SP_TH};width:19mm">تم التحضير</th></tr>`;
   const box=`<span class="spx" style="display:inline-block;width:6mm;height:6mm;border:1.5px solid ${IVC.n};border-radius:1mm;vertical-align:middle"></span>`;
   /* v186: the contact box is the page footer, pinned at the bottom of every page */
   const cbox=`<div class="spc" style="flex:0 0 auto;margin-top:3mm;border:1.5px solid ${IVC.g};border-radius:3mm;padding:2.5mm 4mm;display:flex;align-items:center;gap:5mm">${M.wa?`<img data-qr="${esc(M.wa)}" src="${ivQR(M.wa,IVC.n)}" alt="" style="width:24mm;height:24mm;flex:0 0 24mm;image-rendering:pixelated">`:''}<div style="flex:1;text-align:center"><div style="font-size:15px;font-weight:800;color:${IVC.n}">للتواصل مع قسم المشتريات</div><div style="font-size:12px;font-weight:700;margin-top:1mm">${esc(M.role)}: ${esc(M.name)}</div><div style="font-size:20px;font-weight:800;margin-top:1mm;color:${IVC.g}" dir="ltr">${esc(M.phone)}</div><div style="font-size:10px;font-weight:600;margin-top:1mm">امسح الكود بكاميرا الموبايل وكلّمنا واتساب</div></div></div>`;
@@ -1968,15 +1972,20 @@ function supPdfPages(sup,rows,title){ const sp=[...S.sups.values()].find(x=>x.na
   page(1); let n=0;
   for(const [cat,L] of G){ let w=table(cat,0), tb=w.querySelector('table'); if(!fits()){ w.remove(); page(0); w=table(cat,0); tb=w.querySelector('table'); }
     const add=tr=>{ tb.appendChild(tr); if(fits()) return; tr.remove(); const only=tb.rows.length===1; if(only) w.remove(); page(0); w=table(cat,only?0:1); tb=w.querySelector('table'); tb.appendChild(tr); };
-    for(const l of L){ n++; const tr=document.createElement('tr'); tr.innerHTML=`<td style="${SP_TD}">${n}</td><td style="${SP_TD};font-weight:700;overflow-wrap:anywhere">${esc(l.name)}</td><td style="${SP_TD};overflow-wrap:anywhere">${esc(l.br)}</td><td style="${SP_TD};overflow-wrap:anywhere" dir="ltr">${esc(l.code)}</td><td style="${SP_TD};font-size:14px;font-weight:800">${l.q}${l.unit?` <span style="font-size:10px;font-weight:600">${esc(l.unit)}</span>`:''}</td><td style="${SP_TD}">${box}</td>`; add(tr); }
-    const tr=document.createElement('tr'); tr.innerHTML=`<td colspan="4" style="${SP_TD};font-weight:800;color:${IVC.n}">إجمالي ${esc(cat)}</td><td style="${SP_TD};font-size:14px;font-weight:800;color:${IVC.n}">${L.reduce((x,l)=>x+l.q,0)}</td><td style="${SP_TD}"></td>`; add(tr); }
-  const fw=document.createElement('div'); fw.innerHTML=foot; B.appendChild(fw); if(!fits()){ fw.remove(); page(0); B.appendChild(fw); }
+    for(const l of L){ n++; const tr=document.createElement('tr'), un=l.unit?` <span style="font-size:10px;font-weight:600">${esc(l.unit)}</span>`:'', pr=l.pr;
+      tr.innerHTML=PRC?`<td style="${SP_TD}">${n}</td><td style="${SP_TD};font-weight:700;overflow-wrap:anywhere">${esc(l.name)}${l.br&&!String(l.name).includes(l.br)?`<div style="font-size:10px;font-weight:600;color:${IVC.s}">${esc(l.br)}</div>`:''}</td><td style="${SP_TD};overflow-wrap:anywhere" dir="ltr">${esc(l.code)}</td><td style="${SP_TD};font-size:14px;font-weight:800">${l.q}${un}</td><td class="spp" style="${TD2}">${pr?mE(pr.c0):'—'}</td><td class="spp" style="${TD2}">${pr?r2(+pr.dp||0)+'٪':'—'}</td><td class="spp" style="${TD2};font-weight:800">${pr?mE(pr.net):'—'}</td><td class="spp" style="${TD2};font-weight:800;color:${IVC.n}">${lt(l)?money(lt(l)):'—'}</td><td style="${SP_TD}">${box}</td>`
+       :`<td style="${SP_TD}">${n}</td><td style="${SP_TD};font-weight:700;overflow-wrap:anywhere">${esc(l.name)}</td><td style="${SP_TD};overflow-wrap:anywhere">${esc(l.br)}</td><td style="${SP_TD};overflow-wrap:anywhere" dir="ltr">${esc(l.code)}</td><td style="${SP_TD};font-size:14px;font-weight:800">${l.q}${un}</td><td style="${SP_TD}">${box}</td>`; add(tr); }
+    const tr=document.createElement('tr'), cq=L.reduce((x,l)=>x+l.q,0), cm=r2(L.reduce((x,l)=>x+lt(l),0));
+    tr.innerHTML=PRC?`<td colspan="3" style="${SP_TD};font-weight:800;color:${IVC.n}">إجمالي ${esc(cat)}</td><td style="${SP_TD};font-size:14px;font-weight:800;color:${IVC.n}">${cq}</td><td colspan="3" style="${SP_TD}"></td><td class="spp" style="${TD2};font-weight:800;color:${IVC.n}">${cm>0?money(cm):'—'}</td><td style="${SP_TD}"></td>`
+     :`<td colspan="4" style="${SP_TD};font-weight:800;color:${IVC.n}">إجمالي ${esc(cat)}</td><td style="${SP_TD};font-size:14px;font-weight:800;color:${IVC.n}">${cq}</td><td style="${SP_TD}"></td>`; add(tr); }
+  const totB=PRC?`<div class="sptot" style="margin-top:4mm;display:flex;justify-content:flex-end"><table style="border-collapse:collapse;min-width:82mm">${[['الإجمالي قبل الخصم',money(gB)],['الخصم',(gD>0?'− ':'')+money(gD)],['الإجمالي بعد الخصم',money(gN)]].map(([k,v],i)=>`<tr><td style="${SP_TD};text-align:right;font-weight:800;color:${IVC.n}">${k}</td><td style="${SP_TD};font-weight:800;white-space:nowrap${i===2?`;font-size:15px;color:${IVC.g}`:''}">${v}</td></tr>`).join('')}</table></div>`:'';
+  const fw=document.createElement('div'); fw.style.cssText='break-inside:avoid'; fw.innerHTML=totB+foot; B.appendChild(fw); if(!fits()){ fw.remove(); page(0); B.appendChild(fw); }
   pages.forEach((p,k)=>{ p.querySelector('.spf').textContent=`${T} · ${sup} · صفحة ${k+1} من ${pages.length}`; });
   return {host,pages}; }
 async function supplyPDF(sup,rows,title){ if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني',5000);
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const {host,pages}=supPdfPages(sup,rows,title), name=`${String(title||'طلب توريد').trim().replace(/\s+/g,'-')}-${String(sup||'').trim().replace(/[\\/:*?"<>|\s]+/g,'-')}.pdf`;
-  try{ const pdf=await ivPdf(pages,{margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()}; pdfShow(pdf,name); }catch(e){ err(e); } finally{ host.remove(); } }
+  try{ const pdf=await ivPdf(pages,{margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight(),pr:(rows||[]).some(r=>r&&r.pr)?1:0}; pdfShow(pdf,name); }catch(e){ err(e); } finally{ host.remove(); } }
 /* ---------------- PURCHASES & SUPPLIERS ---------------- */
 let purTab='sups', pdraft=null;
 let supTab='', supDone='all';
@@ -8323,7 +8332,7 @@ function poView(id,mode){
     if($('#po_snew2')) $('#po_snew2').onclick=()=>supQuick({back:()=>poView(id),cb:setSup});
     if($('#po_pay')) $('#po_pay').onclick=()=>poTerms(id);
     if($('#po_dp')) $('#po_dp').onclick=()=>{ const x=poPay(S.pos.get(id)); if(x.next) duPay(x.sid,x.next.id,false,()=>poView(id)); };
-    const doPdf=()=>supplyPDF(p.supplierName,L.map(l=>({id:l.itemId,br:l.brand||'—',i:{name:l.name,code:l.code,unit:l.unit},need:l.qty})),'أمر شراء PO-'+p.no);
+    const doPdf=()=>supplyPDF(p.supplierName,L.map(l=>({id:l.itemId,br:l.brand||'—',i:{name:l.name,code:l.code,unit:l.unit},need:l.qty,pr:PR?poLc(l):null})),'أمر شراء PO-'+p.no);
     const doWa=()=>{ const s=S.sups.get(p.supplierId)||[...S.sups.values()].find(x=>x.name===p.supplierName), ph=normPhone(s?.phone);
       window.open(`https://wa.me/${ph||''}?text=${encodeURIComponent(`أمر شراء PO-${p.no} من ${CO.name} - ${new Date().toLocaleDateString('ar-EG')}\n`+L.map(l=>`- ${l.name} (${l.code||''}) : ${l.qty} ${l.unit||''}`).join('\n')+'\nشكراً')}`,'_blank'); if(!ph) toast('المورد ملوش رقم، اختار الشات بنفسك'); };
     if($('#po_pdf')) $('#po_pdf').onclick=doPdf; if($('#po_wa')) $('#po_wa').onclick=doWa;
