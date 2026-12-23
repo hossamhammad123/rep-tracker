@@ -105,13 +105,13 @@ function draw(){ if(!D) return; $('#load').classList.add('hide'); $('#main').cla
     $('#drvCard').innerHTML=`<div class="drv"><div class="av">🛵</div><div class="grow"><b>${esc(D.dn)}</b><div class="muted">المندوب اللي جايلك${lv?` · المتابعة شغالة لحد ${tm(D.exp)}`:''}</div></div></div>${ph?`<div class="row" style="margin-top:8px"><a class="btn bt grow" href="tel:${esc(ph)}">📞 اتصل بالمندوب</a><a class="btn bl grow" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a></div>`:''}`; }
   if(lv) drawMap(); else if(map){ try{ map.remove(); }catch(e){} map=null; mk={}; fitDone=false; }
   // location fix
-  const canLoc=!['delivered','collected','cancelled'].includes(D.ost)&&Date.now()<(+D.chatTill||0); $('#locCard').classList.toggle('hide',!canLoc);
+  const canLoc=!EST()&&!['delivered','collected','cancelled'].includes(D.ost)&&Date.now()<(+D.chatTill||0); $('#locCard').classList.toggle('hide',!canLoc);
   if(canLoc&&!$('#lmap')){ const sent=M.filter(x=>x.k==='loc'&&x.f==='c').slice(-1)[0];
     $('#locCard').innerHTML=`<div class="row"><div class="grow"><b>📍 مكانك مظبوط؟</b><div class="muted">${sent?`بعتّ مكانك ${ago(sent.ts)}. تقدر تبعته تاني لو اتغير.`:'لو المندوب محتاج مكانك بالظبط، ابعته من هنا.'}</div></div><button class="btn bo" id="locOpen">📍 ابعت مكاني الصح</button></div><div id="locPane"></div>`;
     $('#locOpen').onclick=openLoc; }
   // chat
   const canChat=Date.now()<(+D.chatTill||0); $('#chatCard').classList.toggle('hide',!canChat&&!M.some(x=>x.tx));
-  $('#chatSub').textContent=D.ost==='out'&&D.dn?`رسايلك بتوصل للمندوب ${D.dn} والإدارة.`:'رسايلك بتوصل لخدمة العملاء.'; drawMsgs(); $('#send').disabled=!canChat; $('#tx').disabled=!canChat;
+  $('#chatSub').textContent=EST()?'عندك سؤال عن عرض السعر؟ اكتبلنا هنا وهنرد عليك.':D.ost==='out'&&D.dn?`رسايلك بتوصل للمندوب ${D.dn} والإدارة.`:'رسايلك بتوصل لخدمة العملاء.'; drawMsgs(); $('#send').disabled=!canChat; $('#tx').disabled=!canChat;
   // invoice
   if(D.inv!==inv){ inv=D.inv||''; $('#invBox').innerHTML=inv?'<div id="invZ">'+clean(inv)+'</div>':'<p class="muted">الفاتورة مش متاحة.</p>'; fitInv(); }
   $('#foot').innerHTML=`${esc(D.co?.n||'EGY FILTER')} · واتساب ${esc(D.co?.p||'')} · <a href="https://${esc(D.co?.s||'egyfilter.com')}" target="_blank" rel="noopener">${esc(D.co?.s||'egyfilter.com')}</a>`;
