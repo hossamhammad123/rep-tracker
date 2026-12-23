@@ -537,14 +537,14 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','cams']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','cams']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
 function visTabs(){ const L=tabsFor(P?.role), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
@@ -581,7 +581,7 @@ function render(){
   if(!P||!$('#main'))return; if(!S._cfgL&&!isFA()){ if(!S._cfgT) S._cfgT=setTimeout(()=>{ S._cfgL=1; render(); },8000); $('#main').innerHTML='<p class="muted">⏳ بيحمّل...</p>'; return; } setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} },0); { const h=$('#hdrRole'), x=P.name+' · '+roleName(P), ph=(S.users.get(ME)||P||{}).ph, k=x+'|'+(phOk(ph)?ph.length+ph.slice(-24):''); if(h&&h.dataset.k!==k){ h.dataset.k=k; h.innerHTML=uAv(ME,22)+' '+esc(x); } }
   if(route==='dash') route='reports'; if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav(); drawSub(); try{ ordBadge(); }catch(e){}
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams,ship:vShip})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -1183,6 +1183,7 @@ function openOrder(id){
       ${o.status==='out'?`<label>اسم المستلم</label><input id="pv_name" placeholder="مين استلم؟"><label>صورة إثبات التسليم (اختياري)</label><input id="pv_ph" type="file" accept="image/*" capture="environment">`:''}
       <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}" ${(a.to==='arrived'||a.to==='ready')&&short.length?'disabled style="opacity:.45"':''}>${a.label}</button>`).join('')}</div>
       ${acts.some(a=>a.to==='arrived'||a.to==='ready')&&short.length?`<div class="muted" style="margin-top:4px">🔒 ${o.status==='supply'?'"وصلت المخزن"':'"جاهزة"'} مقفولة لحد ما التوريد يتستلم في المخزن (الكمية لسه مش كفاية). بعد الاستلام من 📥 بنود اتطلبت ومتوقع وصولها (في المخازن) أو فاتورة مشتريات، الفاتورة بتتحول لوصلت لوحدها.</div>`:''}</div>`:''}
+    ${live&&o.type==='invoice'&&can('admin','sales','warehouse')&&vis('ship')&&(o.ship||(['ready','sorted','out'].includes(o.status)&&!isDelivered(o)))?`<div class="card"><div class="row"><b class="grow">🚚 شحن J&T</b>${o.ship?`<span>${SHS[o.ship.st][0]} ${SHS[o.ship.st][1]}${o.ship.no?' · '+esc(o.ship.no):''}</span><button class="l s" id="shgo">فتح</button>`:'<button class="o s" id="shgo">🚚 جهّز شحنة</button>'}</div></div>`:''}
     ${live&&rem>0.009&&(isDelivered(o)||o.status==='out')&&can('admin','sales','delivery','rep')?`<div class="card"><div class="row"><b class="grow">التحصيل</b><button class="t" id="pcol">💵 تسجيل تحصيل</button></div><div class="muted">التحصيل بيتسجل من شاشة التحصيل بس، عشان يتقيد على خزنة اللي استلم الفلوس.</div></div>`:''}
     ${offBox(o)}
     ${(o.pays||[]).length?`<div class="muted"><b>الدفعات:</b><br>${o.pays.map(payLabel).join('<br>')}</div>`:''}
@@ -1204,6 +1205,7 @@ function openOrder(id){
     if(OUTS&&OUTS.id===o.id&&o.status==='sorted'&&acts.some(x=>x.to==='out')) outStep(o,short,null,true);
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
     if($('#pm')) $('#pm').onchange=e=>$('#chqf').style.display=e.target.value==='cheque'?'flex':'none';
+    if($('#shgo')) $('#shgo').onclick=()=>shipForm(o.id);
     if($('#pcol')) $('#pcol').onclick=()=>collectForm(ME,()=>openOrder(o.id),o.customerId);
     lfBindBox(o); offBind(o);
     if($('#in_make')) $('#in_make').onclick=()=>makeInst(o);
@@ -3624,6 +3626,75 @@ function whForm(id){ if(!isA()) return; const A=whAll(), w0=id?whGet(id):null; i
 /* ---- stock transfers between warehouses (stx/{id}) ---- */
 let stxF='';
 const stxUnits=x=>(x.lines||[]).reduce((a,l)=>a+(+l.q||0),0);
+/* ===== v194: الشحن والتوصيل (J&T مصر): بيانات الشحنة محفوظة على الفاتورة نفسها (o.ship)، بدون تغيير قواعد قاعدة البيانات ===== */
+const SHS={draft:['📝','جاهزة للإرسال'],picked:['📦','اتسلمت لـ J&T'],way:['🚚','في الطريق'],deliv:['✅','اتسلمت للعميل'],ret:['↩️','مرتجعة'],cancel:['❌','ملغية']};
+const shOpenS=s=>['draft','picked','way'].includes(s);
+let shTab='ready', shQ='';
+const shAll=()=>[...S.orders.values()].filter(o=>liveInv(o)&&o.ship);
+const shReady=()=>[...S.orders.values()].filter(o=>liveInv(o)&&(!o.ship||['ret','cancel'].includes(o.ship.st))&&['ready','sorted'].includes(o.status)&&!isDelivered(o));
+const shCodWait=o=>o.ship&&o.ship.st==='deliv'&&(+o.ship.cod||0)>0&&!o.ship.codIn;
+const shNet=s=>Math.max(0,(+s.cod||0)-(+s.fee||0));
+function shText(o){ const s=o.ship||{}; return ['اسم المستلم: '+(s.name||''),'التليفون: '+(s.phone||''),'المحافظة: '+(s.gov||''),'العنوان: '+(s.addr||''),'مبلغ التحصيل COD: '+(+s.cod||0)+' ج.م','عدد الطرود: '+(s.pcs||1),'الوزن: '+(s.wt||'')+' كجم','رقم الفاتورة: '+o.no,'ملاحظات: '+(s.note||'')].join('\n'); }
+async function shSave(o,ship,act){ try{ await updateDoc(doc(db,'orders',o.id),{ship}); log(act,'inv '+o.no,o.customerName||''); return true; }catch(x){ err(x); return false; } }
+function shipForm(id){ const o=S.orders.get(id); if(!o) return; const old=o.ship||{}, c=S.custs.get(o.customerId)||{}; window._mRefresh=null;
+  const redo=['ret','cancel'].includes(old.st), v=(k,d)=>redo?d:(old[k]??d);
+  openM(`<div class="row"><b class="grow" style="font-size:18px">🚚 شحنة J&T · فاتورة #${esc(o.no)}</b><button class="l s" id="sh_x">✕</button></div>
+   <p class="muted">${esc(o.customerName||'')} · إجمالي الفاتورة ${money(o.total)} · المتبقي ${money(dueOf(o))}</p>
+   <div class="row"><div class="grow"><label>اسم المستلم</label><input id="sh_n" maxlength="80" value="${esc(v('name',o.customerName||''))}"></div><div class="grow"><label>التليفون</label><input id="sh_p" inputmode="tel" maxlength="20" value="${esc(v('phone',o.phone||c.phone||''))}"></div></div>
+   <div class="row"><div class="grow"><label>المحافظة</label><input id="sh_g" maxlength="40" value="${esc(v('gov',c.gov||''))}"></div><div class="grow"><label>المنطقة / العنوان بالتفصيل</label><input id="sh_a" maxlength="200" value="${esc(v('addr',c.addr||o.area||''))}"></div></div>
+   <div class="row"><div class="grow"><label>مبلغ التحصيل عند الاستلام COD (0 لو مدفوعة)</label><input id="sh_c" type="number" min="0" step="0.01" value="${v('cod',Math.max(0,Math.round(dueOf(o)*100)/100))}"></div><div class="grow"><label>عدد الطرود</label><input id="sh_k" type="number" min="1" value="${v('pcs',1)}"></div><div class="grow"><label>الوزن (كجم)</label><input id="sh_w" type="number" min="0" step="0.1" value="${v('wt','')}"></div></div>
+   <div class="row"><div class="grow"><label>رقم البوليصة (من J&T)</label><input id="sh_b" maxlength="40" value="${esc(redo?'':old.no||'')}" placeholder="اكتبه بعد ما تسجّل الشحنة على بوابة J&T"></div><div class="grow"><label>رسوم الشحن (ج.م)</label><input id="sh_f" type="number" min="0" step="0.01" value="${v('fee','')}"></div></div>
+   <label>ملاحظات</label><input id="sh_t" maxlength="200" value="${esc(v('note',''))}">
+   <div class="row" style="margin-top:10px"><button class="l" id="sh_cp">📋 نسخ البيانات لبوابة J&T</button><span class="grow"></span><button class="t" id="sh_s">✅ احفظ الشحنة</button></div>`);
+  $('#sh_x').onclick=closeM;
+  const grab=()=>({name:$('#sh_n').value.trim(),phone:$('#sh_p').value.trim(),gov:$('#sh_g').value.trim(),addr:$('#sh_a').value.trim(),cod:Math.max(0,+$('#sh_c').value||0),pcs:Math.max(1,+$('#sh_k').value||1),wt:$('#sh_w').value,no:$('#sh_b').value.trim(),fee:Math.max(0,+$('#sh_f').value||0),note:$('#sh_t').value.trim()});
+  $('#sh_cp').onclick=()=>{ const t=shText({...o,ship:grab()}); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('📋 اتنسخت'),()=>{ prompt('انسخ البيانات:',t); }); };
+  $('#sh_s').onclick=async ev=>{ const g=grab(); if(!g.name||!normPhone(g.phone)) return toast('اكتب اسم المستلم وتليفون صحيح'); if(!g.gov||!g.addr) return toast('اكتب المحافظة والعنوان');
+    const now=Date.now(), base=redo?{}:old; let st=base.st||'draft'; if(g.no&&st==='draft') st='picked'; if(!g.no&&st==='picked') st='draft';
+    const hist=[...(old.hist||[])]; if(st!==base.st) hist.push({st,ts:now,by:ME});
+    ev.target.disabled=true; const ok=await shSave(o,{...base,...g,co:'J&T',st,by:base.by||ME,ts:base.ts||now,hist},old.st&&!redo?'تعديل شحنة J&T':'تجهيز شحنة J&T');
+    if(ok){ toast('✅ اتحفظت الشحنة'); closeM(); if(route==='ship') vShip(); } else ev.target.disabled=false; };
+}
+async function shSet(id,st){ const o=S.orders.get(id); if(!o||!o.ship) return; const s=o.ship;
+  if(st==='picked'&&!s.no){ return shipForm(id), toast('اكتب رقم البوليصة الأول',3500); }
+  if(['ret','cancel'].includes(st)&&!confirm('متأكد؟ '+SHS[st][1])) return;
+  const hist=[...(s.hist||[]),{st,ts:Date.now(),by:ME}]; if(await shSave(o,{...s,st,hist},'شحنة J&T: '+SHS[st][1])){ toast(SHS[st][0]+' '+SHS[st][1]); if(route==='ship') vShip(); } }
+function shCodForm(id){ const o=S.orders.get(id); if(!o||!o.ship) return; const s=o.ship; window._mRefresh=null;
+  openM(`<div class="row"><b class="grow" style="font-size:18px">💵 فلوس COD من J&T · فاتورة #${esc(o.no)}</b><button class="l s" id="sc_x">✕</button></div>
+   <p class="muted">J&T حصّلت ${money(s.cod)} من العميل. اكتب المبلغ اللي وصلك فعلاً (بعد خصم رسوم الشحن).</p>
+   <div class="row"><div class="grow"><label>المبلغ اللي وصل</label><input id="sc_a" type="number" min="0" step="0.01" value="${shNet(s)}"></div><div class="grow"><label>رسوم الشحن</label><input id="sc_f" type="number" min="0" step="0.01" value="${+s.fee||0}"></div></div>
+   <div class="row" style="margin-top:10px"><span class="grow"></span><button class="t" id="sc_s">✅ سجّل وافتح التحصيل</button></div>
+   <p class="muted" style="font-size:12px">بعد الحفظ بتفتح شاشة التحصيل العادية عشان المبلغ يتسجل على الفاتورة وفي الخزينة.</p>`);
+  $('#sc_x').onclick=closeM;
+  $('#sc_s').onclick=async ev=>{ const a=+$('#sc_a').value||0, f=+$('#sc_f').value||0; ev.target.disabled=true;
+    if(await shSave(o,{...s,fee:f,codIn:{ts:Date.now(),amt:a,by:ME}},'استلام COD من J&T '+money(a))){ closeM(); if(can('admin','sales')){ if(isDelivered(o)||o.status==='out') setTimeout(()=>collectForm(ME,closeM,o.customerId),50); else toast('اتسجل. عشان التحصيل يظهر، كمّل مراحل الفاتورة لحد «اتسلمت»',5000); } if(route==='ship') vShip(); } else ev.target.disabled=false; }; }
+function vShip(){
+  const rd=shReady(), all=shAll(), op=all.filter(o=>shOpenS(o.ship.st)), cw=all.filter(shCodWait), dn=all.filter(o=>!shOpenS(o.ship.st)&&!shCodWait(o));
+  const q=shQ.trim().toLowerCase(), hit=o=>!q||[o.no,o.customerName,o.phone,o.ship&&o.ship.no,o.ship&&o.ship.name,o.ship&&o.ship.gov].join(' ').toLowerCase().includes(q);
+  const T=[['ready','جاهزة للشحن',rd],['open','شحنات مفتوحة',op],['cod','COD مستنية',cw],['done','المنتهية',dn]];
+  const L=(T.find(t=>t[0]===shTab)||T[0])[2].filter(hit).sort((a,b)=>(b.ship?.ts||b.createdAt||0)-(a.ship?.ts||a.createdAt||0));
+  const wait=cw.reduce((a,o)=>a+shNet(o.ship),0), way=op.reduce((a,o)=>a+(+o.ship.cod||0),0);
+  const row=o=>{ const s=o.ship; if(!s) return `<div class="card row" style="gap:10px"><b>#${esc(o.no)}</b><span class="grow">${esc(o.customerName||'')}<br><span class="muted">${esc(o.area||'')} · ${money(o.total)} · متبقي ${money(dueOf(o))}</span></span><button class="o s" data-shnew="${esc(o.id)}">🚚 جهّز شحنة</button><button class="l s" data-sho="${esc(o.id)}">الفاتورة</button></div>`;
+    const b=[]; if(s.st==='draft') b.push(`<button class="o s" data-shs="picked" data-id="${esc(o.id)}">📦 اتسلمت لـ J&T</button>`);
+    if(s.st==='picked') b.push(`<button class="o s" data-shs="way" data-id="${esc(o.id)}">🚚 في الطريق</button>`);
+    if(['picked','way'].includes(s.st)) b.push(`<button class="t s" data-shs="deliv" data-id="${esc(o.id)}">✅ اتسلمت</button><button class="l s" data-shs="ret" data-id="${esc(o.id)}">↩️ مرتجعة</button>`);
+    if(shCodWait(o)&&can('admin','sales')) b.push(`<button class="t s" data-shc="${esc(o.id)}">💵 COD وصلت</button>`);
+    if(['draft','picked','way'].includes(s.st)||s.st==='ret') b.push(`<button class="l s" data-shedit="${esc(o.id)}">✏️ بيانات</button>`);
+    if(s.st==='draft') b.push(`<button class="l s" data-shs="cancel" data-id="${esc(o.id)}">❌ إلغاء</button>`);
+    b.push(`<button class="l s" data-sho="${esc(o.id)}">الفاتورة</button>`);
+    return `<div class="card"><div class="row" style="gap:8px"><b>#${esc(o.no)}</b><span class="grow"><b>${esc(s.name||o.customerName||'')}</b> · ${esc(s.gov||'')}<br><span class="muted">${SHS[s.st][0]} ${SHS[s.st][1]}${s.no?' · بوليصة '+esc(s.no):' · من غير رقم بوليصة'} · COD ${money(s.cod||0)}${+s.fee?' · رسوم '+money(s.fee):''}${s.codIn?' · وصل '+money(s.codIn.amt):''}${shCodWait(o)&&!isDelivered(o)?'<br><b style="color:var(--r)">⚠️ الفاتورة لسه مش «اتسلمت»: افتحها وكمّل المراحل قبل التحصيل</b>':''}</span></span><a class="l s" target="_blank" rel="noopener" href="https://wa.me/${esc(normPhone(s.phone))}">💬</a></div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${b.join('')}</div></div>`; };
+  $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">🚚 الشحن والتوصيل · J&T مصر</h2></div>
+   <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><div class="card" style="flex:1;min-width:120px"><div class="muted">شحنات مفتوحة</div><b style="font-size:20px">${op.length}</b></div><div class="card" style="flex:1;min-width:120px"><div class="muted">COD لسه عند العملاء</div><b style="font-size:20px">${money(way)}</b></div><div class="card" style="flex:1;min-width:120px"><div class="muted">COD مستنية تحويل</div><b style="font-size:20px">${money(wait)}</b></div></div>
+   <div class="chips" style="margin-top:8px">${T.map(t=>`<span class="chip ${shTab===t[0]?'on':''}" data-sht="${t[0]}">${t[1]} (${t[2].length})</span>`).join('')}</div>
+   <input id="shq" placeholder="بحث: رقم فاتورة، عميل، تليفون، بوليصة" value="${esc(shQ)}" style="margin-top:6px">
+   <div id="shL" style="margin-top:6px">${L.length?L.slice(0,200).map(row).join(''):'<div class="card center muted">'+(shTab==='ready'?'مفيش فواتير جاهزة للشحن دلوقتي (لازم تكون «جاهزة» أو «اتفرزت»).':'مفيش حاجة هنا.')+'</div>'}</div>`;
+  document.querySelectorAll('[data-sht]').forEach(c=>c.onclick=()=>{ shTab=c.dataset.sht; vShip(); });
+  $('#shq').oninput=e=>{ shQ=e.target.value; const p=e.target.selectionStart; vShip(); const n=$('#shq'); n.focus(); try{ n.setSelectionRange(p,p); }catch(_){} };
+  document.querySelectorAll('[data-shnew],[data-shedit]').forEach(b=>b.onclick=()=>shipForm(b.dataset.shnew||b.dataset.shedit));
+  document.querySelectorAll('[data-shs]').forEach(b=>b.onclick=()=>shSet(b.dataset.id,b.dataset.shs));
+  document.querySelectorAll('[data-shc]').forEach(b=>b.onclick=()=>shCodForm(b.dataset.shc));
+  document.querySelectorAll('[data-sho]').forEach(b=>b.onclick=()=>openOrder(b.dataset.sho));
+}
 function vStx(){ const M=S.stx||new Map(), L=[...M.values()].filter(x=>!stxF||x.from===stxF||x.to===stxF).sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">🔁 التحويل بين المخازن</h2>${whOn()?'<button class="t" id="sxNew">➕ تحويل جديد</button>':''}</div>
    ${whOn()?'':`<div class="card center">محتاج مخزنين على الأقل عشان تحوّل بينهم.${isA()?'<br><button class="t" id="sxWh" style="margin-top:8px">🏬 ضيف مخزن</button>':''}</div>`}
