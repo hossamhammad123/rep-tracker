@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="190">
+<meta name="build" content="191">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=190;
+const BUILD=191;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -342,7 +342,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
   S.stx=new Map(); if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(query(collection(db,'stx'),orderBy('ts','desc'),limit(600)),mapL('stx','stx'),()=>{}));
-  S.nts=new Map(); S.ntSent=new Map(); unsubs.push(onSnapshot(query(collection(db,'notifs'),where('to','==',ME)),mapL('notifs','nts'),()=>{}));
+  S.nts=new Map(); S.ntSent=new Map(); { const ntL=mapL('notifs','nts'); unsubs.push(onSnapshot(query(collection(db,'notifs'),where('to','==',ME)),s=>{ ntL(s); locReqSeen(s); },()=>{})); }
   if(isA()) unsubs.push(onSnapshot(query(collection(db,'notifs'),where('k','==','msg')),mapL('notifs','ntSent'),()=>{}));
   setTimeout(ntPrune,25000);
   if(!isA()){ S.cexpMine=new Map(); unsubs.push(onSnapshot(query(collection(db,'cexp'),where('by','==',ME)),mapL('cexp','cexpMine'),()=>{})); }
@@ -361,6 +361,21 @@ function refresh(){ try{ if(OWNC()) custScope(); }catch(e){ console.warn('custSc
    A driver sees only the customers of the orders he is on. Their invoices and quotes were already only the ones they are on (orders.members),
    so the customers page, pickers, map, reports and the assistant all follow. S.custAll keeps everyone (duplicate checks, new-customer bonus). */
 const OWNC=()=>!!P&&(P.role==='rep'||P.role==='delivery');
+/* v191 (Hossam 12:00 AM): the employee gets a notification for any decision the company takes about him */
+function hrPush(e,t,b,x){ if(!e||e===ME) return; try{ pushTo([e],{t,b:String(b||''),g:'hr'+Date.now(),u:'me',k:'req',...(x||{})}).catch(()=>{}); }catch(z){} }
+const ncbTxt=x=>x.v>0?'مكافأة تكويد العميل الجديد: '+money(x.v)+' عن كل عميل تسجله من يوم '+dTxt(x.f):'مكافأة تكويد العميل الجديد اتوقفت من يوم '+dTxt(x.f);
+/* what changed in the employee's file (salary, role, commission, targets, leave days, work hours) */
+function uDiff(u0,p0,nb){ const ch=[], num=s=>+(($(s)||{}).value||0)||0;
+  const sal=num('#u_sal'); if(sal!==(+p0.salary||0)) ch.push('المرتب بقى '+money(sal));
+  const r1=uRolePut(); if(r1.role&&(r1.role!==(u0.role||'')||(r1.sub||'')!==(u0.sub||'')||(r1.cr||'')!==(u0.cr||''))) ch.push('دورك في التطبيق بقى «'+roleName({...u0,...r1})+'»');
+  const cm=num('#u_comm'); if(cm!==+(u0.comm??2)) ch.push('نسبة العمولة بقت '+cm+'٪');
+  const ts=num('#u_ts'), tc=num('#u_tc'); if(ts!==(+u0.tSales||0)) ch.push('تارجت المبيعات بقى '+money(ts)); if(tc!==(+u0.tColl||0)) ch.push('تارجت التحصيل بقى '+money(tc));
+  const lv=num('#u_leave')+num('#u_lvx'); if((u0.leaveDays!=null||u0.lvExtra!=null)&&lv!==(+u0.leaveDays||0)+(+u0.lvExtra||0)) ch.push('رصيد الإجازات السنوي بقى '+lv+' يوم');
+  let hrs=(($('#u_start')||{}).value||'')!==(u0.start||'')||(($('#u_end')||{}).value||'')!==(u0.end||''); const d0=u0.days||{};
+  for(let k=0;k<7&&!hrs;k++){ const s=($(`[data-ds="${k}"]`)||{}).value||'', en=($(`[data-de="${k}"]`)||{}).value||''; if(s!==((d0[k]||{}).s||'')||en!==((d0[k]||{}).e||'')) hrs=true; }
+  if(hrs) ch.push('مواعيد شغلك اتعدلت');
+  if(nb) ch.push(ncbTxt(nb));
+  return ch.join(' · '); }
 function custScope(){
   if(!OWNC()){ S.custs=S.custAll; return; }
   const rep=P.role==='rep', ids=new Set(), m=new Map(), myA=new Set(); let myN='';
@@ -1732,7 +1747,7 @@ function vColl(){
   document.querySelectorAll('[data-rcv]').forEach(b=>b.onclick=async e=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟ دوس تاني';return;} const v=cust[b.dataset.rcv]; const byO={};
     for(const {o,k} of v.list) (byO[o.id]=byO[o.id]||{o,ks:[]}).ks.push(k);
     try{ const bt=writeBatch(db); const now=Date.now(); for(const {o,ks} of Object.values(byO)) bt.update(doc(db,'orders',o.id),{pays:o.pays.map((p,k)=>ks.includes(k)?{...p,rcv:{ts:now,by:ME}}:p)}); await bt.commit();
-      log('استلام نقدية من '+uname(b.dataset.rcv),'',money(v.sum)); toast('اتسجل استلام '+money(v.sum)); }catch(x){err(x)} });
+      log('استلام نقدية من '+uname(b.dataset.rcv),'',money(v.sum)); hrPush(b.dataset.rcv,'✅ الشركة استلمت منك نقدية',money(v.sum)); toast('اتسجل استلام '+money(v.sum)); }catch(x){err(x)} });
 }
 
 /* ---------------- commission eligibility + rep dues + income ---------------- */
@@ -1790,7 +1805,7 @@ let ntTab='in', ntSel=new Set();
 function ntUnread(){ return [...(S.nts?.values()||[])].filter(x=>!x.r).length; }
 function ntBadge(){ const n=ntUnread(); document.querySelectorAll('a[href="#nt"] .bdg').forEach(b=>{ b.textContent=n||''; b.style.display=n?'':'none'; }); const b=$('#pb'); if(b){ const t=b.textContent.replace(/\d+$/,''); b.textContent=t+(n||''); } }
 async function ntPrune(){ try{ const lim=Date.now()-30*864e5; for(const x of [...S.nts.values()]) if((x.ts||0)<lim) await deleteDoc(doc(db,'notifs',x.id)).catch(()=>{}); }catch(e){} }
-const NTI={task:'✅',order:'🧾',req:'📝',dues:'📅',msg:'📣',po:'🚚'};
+const NTI={task:'✅',order:'🧾',req:'📝',dues:'📅',msg:'📣',po:'🚚',loc:'📍',plan:'🗓️'};
 function vNt(){
   const all=[...(S.nts||new Map()).values()].sort((a,b)=>(b.ts||0)-(a.ts||0)), un=all.filter(x=>!x.r).length;
   if(!isA()&&ntTab!=='in') ntTab='in';
@@ -1902,7 +1917,7 @@ function dedForm(u,month){
   ['dd_k','dd_v','dd_u'].forEach(i=>$('#'+i).addEventListener('input',info)); $('#dd_k').onchange=info; $('#dd_u').onchange=info; info();
   $('#dd_s').onclick=async()=>{ const v=+$('#dd_v').value||0; if(v<=0) return toast('اكتب قيمة الخصم'); const why=$('#dd_w').value.trim(); if(!why) return toast('اكتب السبب');
     const d={u:$('#dd_u').value,kind:$('#dd_k').value,v,month:$('#dd_m').value,why,by:ME,ts:Date.now()};
-    try{ await addDoc(collection(db,'deducts'),d); log('خصم على '+uname(d.u),d.month,(d.kind==='days'?v+' يوم':money(v))+' · '+why); closeM(); toast('اتوقع الخصم'); }catch(e){err(e)} };
+    try{ await addDoc(collection(db,'deducts'),d); log('خصم على '+uname(d.u),d.month,(d.kind==='days'?v+' يوم':money(v))+' · '+why); hrPush(d.u,'⚠️ اتطبق عليك خصم',(d.kind==='days'?v+' يوم'+(dayRateOf(d.u)?' = '+money(v*dayRateOf(d.u)):''):money(v))+' · '+why+' · مرتب شهر '+d.month); closeM(); toast('اتوقع الخصم'); }catch(e){err(e)} };
 }
 
 /* ---------------- CALENDAR (كاليندر التحصيل المتوقع) ---------------- */
@@ -2125,10 +2140,17 @@ let presDrawAt=0;
 function presOn(){ if(presUn) return; presDrawAt=0; presUn=onSnapshot(collection(db,'pres'),s=>{ s.forEach(x=>S.pres[x.id]=x.data());
     if(route==='emap'&&EM.redraw&&Date.now()-presDrawAt>5000){ presDrawAt=Date.now(); try{ EM.redraw(); }catch(e){} } },()=>{}); unsubs.push(presOff);
   clearInterval(presT); presT=setInterval(()=>{ if(route!=='emap') presOff(); },4000); }
+/* v191: ask employees to send their location now */
+async function emAskLoc(ids,all){ ids=[...new Set((ids||[]).filter(e=>e&&e!==ME))]; if(!ids.length) return toast(all?'كل الحاضرين لايف دلوقتي، أو مفيش حد حاضر 👍':'مفيش حد');
+  EM.req=EM.req||{}; const now=Date.now(); ids.forEach(e=>EM.req[e]=now);
+  try{ const r=await pushTo(ids,{t:'📍 المدير محتاج يشوف موقعك',b:'افتح التطبيق وسيبه مفتوح دقيقة لحد ما موقعك يتبعت',g:'locreq',u:'me',k:'loc',f:1,ttl:900});
+    log('طلب لوكيشن موظف',ids.map(uname).join('، '));
+    toast(r&&r.err==='off'?'⚠️ الإشعارات مش متظبطة على السيستم، فالطلب مش هيوصل':(ids.length>1?`📍 اتبعت الطلب لـ ${ids.length} موظفين`:'📍 اتبعت الطلب لـ '+uname(ids[0]))+'. أول ما يفتح التطبيق موقعه هيظهر هنا لوحده.',6000); }catch(x){ err(x); }
+  try{ EM.redraw&&EM.redraw(); }catch(e){} }
 /* the old builds still write presence into chatReads: take the newest of both */
 function presOf(e){ const a=(S.rd||{})[e]||{}, b=(S.pres||{})[e]||{}, nt=(x,y)=>(x&&y)?((+x.ts||0)>=(+y.ts||0)?x:y):(x||y||undefined);
   let gls; if(a.gls||b.gls){ gls={...(a.gls||{})}; for(const [k,v] of Object.entries(b.gls||{})) if(v&&(!gls[k]||(+v.ts||0)>=(+gls[k].ts||0))) gls[k]=v; }
-  return {pr:Math.max(+a.pr||0,+b.pr||0)||undefined,gl:nt(b.gl,a.gl),gle:nt(b.gle,a.gle),gls}; }
+  return {pr:Math.max(+a.pr||0,+b.pr||0)||undefined,ap:Math.max(+a.ap||0,+b.ap||0)||undefined,gl:nt(b.gl,a.gl),gle:nt(b.gle,a.gle),gls,blk:{...(a.blk||{}),...(b.blk||{})}}; }
 async function prAct(e){ const c=prC[e]; if(c&&Date.now()-c.t<30000) return c.pr; let pr=+(S.rd?.[e]?.pr)||0;
   try{ const d=await getDoc(doc(db,'pres',e)); if(d.exists()) pr=Math.max(pr,+d.data().pr||0); }catch(x){}
   prC[e]={t:Date.now(),pr}; return pr; }
@@ -3343,7 +3365,7 @@ const ncbOk=()=>!$('#u_ncb')||ncbDayOk($('#u_ncbf')?.value||'');
 function ncbNext(e,v,f){ const h=[...ncbH(e).filter(x=>x.d<f),{d:f,v}], t=today(); let cur=0; for(const x of h) if(x.d<=t) cur=+x.v||0; return {v:cur,h}; }
 const ncbSame=(e,v,f)=>ncbRate(e,f)===v&&!ncbH(e).some(x=>x.d>f&&(+x.v||0)!==v);
 async function ncbSave(e){ const el=$('#u_ncb'); if(!el) return; const v=Math.max(0,+el.value||0), f=$('#u_ncbf')?.value||today(); if(ncbSame(e,v,f)) return;
-  await setDoc(doc(db,'pay',e),{ncb:ncbNext(e,v,f)},{merge:true}); log('مكافأة تكويد عميل جديد',uname(e)||e,money(v)+' من '+f); }
+  await setDoc(doc(db,'pay',e),{ncb:ncbNext(e,v,f)},{merge:true}); log('مكافأة تكويد عميل جديد',uname(e)||e,money(v)+' من '+f); return {v,f}; }
 /* manager: everybody at once (HR > employees) */
 function ncbAllForm(){ const us=hrUsers(), t=today();
   openM(`<div class="row"><b class="grow">🌟 مكافأة تكويد العملاء الجداد</b><button class="l s" onclick="closeM()">✕</button></div>
@@ -3354,7 +3376,7 @@ function ncbAllForm(){ const us=hrUsers(), t=today();
   window._mRefresh=null;
   $('#nb_go').onclick=async()=>{ const f=$('#nb_f').value; if(!ncbDayOk(f)) return; const ch=[...document.querySelectorAll('[data-nbv]')].map(i=>({e:i.dataset.nbv,v:Math.max(0,+i.value||0)})).filter(x=>!ncbSame(x.e,x.v,f));
     if(!ch.length){ closeM(); return toast('مفيش تغيير'); } const b=$('#nb_go'); b.disabled=true;
-    try{ const bt=writeBatch(db); for(const x of ch) bt.set(doc(db,'pay',x.e),{ncb:ncbNext(x.e,x.v,f)},{merge:true}); await bt.commit(); for(const x of ch) log('مكافأة تكويد عميل جديد',uname(x.e)||x.e,money(x.v)+' من '+f); closeM(); toast(`✅ اتحفظت مكافأة ${ch.length} موظف`); }catch(x){ b.disabled=false; err(x); } }; }
+    try{ const bt=writeBatch(db); for(const x of ch) bt.set(doc(db,'pay',x.e),{ncb:ncbNext(x.e,x.v,f)},{merge:true}); await bt.commit(); for(const x of ch){ log('مكافأة تكويد عميل جديد',uname(x.e)||x.e,money(x.v)+' من '+f); hrPush(x.e,'🌟 مكافأة تكويد العميل الجديد',ncbTxt({v:x.v,f})); } closeM(); toast(`✅ اتحفظت مكافأة ${ch.length} موظف`); }catch(x){ b.disabled=false; err(x); } }; }
 /* manager: performance report card */
 function ncbPerfCard(us,m,card,td){ const R=us.map(u=>({u,N:ncbList(u.id,m),h:ncbH(u.id).length})).filter(x=>x.N.all||x.h);
   return card('🌟 تكويد العملاء الجداد',['الاسم','عملاء جداد سجّلهم','اتحسبتله مكافأة','مااتحسبوش','قيمة العميل','إجمالي المكافأة'],R.map(({u,N})=>td([`<b>${esc(u.name)}</b>`,N.all,N.n,N.skip.length?`${N.skip.length} <span class="muted">(${[...new Set(N.skip.map(s=>s.why))].map(esc).join('، ')})</span>`:0,N.rate?money(N.rate):'—',`<b>${money(N.tot)}</b>`])),'المكافأة على العميل اللي الموظف سجّله بنفسه برقم صح ومش متسجل قبل كده، من يوم ما المدير حدد قيمتها، وبتنزل مع المرتب. العملاء المستوردين وعملاء الموقع والموردين مش محسوبين.'); }
@@ -3900,7 +3922,7 @@ function drawFly(){
 function flyToggle(t){ if(flyOpen&&flyTab===t){ flyOpen=false; drawFly(); return; } if(chatPanel){ chatPanel=false; try{ stopMsgs(); }catch(e){} try{ drawFab(); }catch(e){} } flyTab=t; flyOpen=true; flySig=''; flyRender(); drawFly(); }
 function flyRender(){ const h=document.getElementById('flyHost'); if(!h) return; if(flyTab==='ai') flyAI(h); else flyTasks(h); }
 function flyTasks(h){ const L=flyList(), all=[...S.tasks.values()], mine=flyMine(); flySig=flyTkSig();
-  const F=[['mine',`بتاعتي (${mine.length})`],['over',`⏰ المتأخرة (${mine.filter(taskOver).length})`],...(isA()?[['review',`🔍 للمراجعة (${all.filter(t=>t.status==='review').length})`]]:[]),['byme','اللي طلبتها من حد']];
+  const F=[['mine',`بتاعتي (${mine.length})`],['over',`⏰ المتأخرة (${mine.filter(taskOver).length})`],...(isA()?[['review',`🔍 للمراجعة (${all.filter(t=>t.status==='review').length})`]]:[]),['byme',`اللي طلبتها من حد (${all.filter(t=>t.by===ME&&!t.self&&t.status!=='done').length})`]];
   h.innerHTML=`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="o s" id="flySelf">📝 مهمة لنفسي</button>${isA()?'<button class="t s" id="flyNew">+ مهمة لموظف</button>':''}</div>
    <div class="chips" style="margin-top:6px">${F.map(([k,l])=>`<span class="chip ${flyTkF===k?'on':''}" data-flyf="${k}">${l}</span>`).join('')}</div>
    ${L.slice(0,40).map(taskRow).join('')||'<p class="muted center">مفيش مهام هنا 👍</p>'}`;
@@ -5129,7 +5151,7 @@ function vHR(){
   document.querySelectorAll('[data-huf]').forEach(r=>r.onclick=()=>{ userForm(r.dataset.huf); const f=$('#u_file'); if(f){ f.open=true; f.scrollIntoView({block:'start'}); } });
   document.querySelectorAll('[data-hrt]').forEach(b=>b.onclick=()=>{hrTab=b.dataset.hrt;vHR()}); probBind(); document.querySelectorAll('[data-eov]').forEach(b=>b.onclick=()=>eosView(b.dataset.eov));
   $('#hrm').onchange=e=>{ hrMon=e.target.value||hrMon; vHR(); }; if($('#ncbAll')) $('#ncbAll').onclick=ncbAllForm;
-  const save=async()=>{ try{ const rows=hrRows(m); await setDoc(doc(db,'settings','payroll_'+m),{rows,by:ME,ts:Date.now(),month:m}); log('اعتماد كشف مرتبات',m); toast('✅ اتثبّت كشف '+m); }catch(e){err(e)} };
+  const save=async()=>{ try{ const rows=hrRows(m), had=!!S.cfg['payroll_'+m]; await setDoc(doc(db,'settings','payroll_'+m),{rows,by:ME,ts:Date.now(),month:m}); log('اعتماد كشف مرتبات',m); toast('✅ اتثبّت كشف '+m); for(const r of rows) if(r&&r.e) hrPush(r.e,had?'💰 كشف مرتب شهر '+m+' اتعدل':'💰 مرتب شهر '+m+' اتعتمد','الصافي '+money(r.net)); }catch(e){err(e)} };
   if($('#hrAp')) $('#hrAp').onclick=()=>ask(); if($('#hrRe')) $('#hrRe').onclick=()=>ask();
   function ask(){ if(m<addMonth(today().slice(0,7),-1)) return toast('سجل الحضور للشهر ده مش متحمّل، فماينفعش يتعتمد من جديد',5000); const R=hrRows(m); if(!R.some(r=>r.left>0)) return save();
     openM(`<div class="row"><b class="grow">⚠️ الشهر لسه ماخلصش</b><button class="l s" onclick="closeM()">✕</button></div><p>لو اعتمدت دلوقتي هيتثبّت المستحق لحد النهارده بس: <b>${money(hrSum(R,'net'))}</b>. الأيام الجاية مش هتتحسب إلا لو عملت الكشف من جديد.</p><button class="o" id="hrGo" style="width:100%">اعتمد لحد النهارده</button>`); $('#hrGo').onclick=async()=>{ closeM(); await save(); }; }
@@ -5509,7 +5531,7 @@ function vTeam(){
   document.querySelectorAll('[data-tt]').forEach(c=>c.onclick=()=>{teamTab=c.dataset.tt;vTeam()});
   if($('#dedNew')) $('#dedNew').onclick=()=>dedForm(null,teamMonth); if($('#bonNew')) $('#bonNew').onclick=()=>bonForm(null,teamMonth); if($('#lnNew')) $('#lnNew').onclick=()=>loanForm(null); bindLoanBtns();
   document.querySelectorAll('[data-inc]').forEach(r=>r.onclick=()=>{ openM(`<div class="row"><b class="grow">دخل ${esc(uname(r.dataset.inc))} · ${teamMonth}</b><button class="l s" onclick="closeM()">✕</button></div>${incomeCard(incomeOf(r.dataset.inc,teamMonth),r.dataset.inc,true)}<button class="t" id="dedU">➖ توقيع خصم عليه</button> <button class="o" id="bonU">🎁 مكافأة له</button>`); $('#dedU').onclick=()=>dedForm(r.dataset.inc,teamMonth); $('#bonU').onclick=()=>bonForm(r.dataset.inc,teamMonth); });
-  document.querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;} try{ await updateDoc(doc(db,'deducts',b.dataset.ddel),{cancelled:true,cancelledBy:ME,cancelledAt:Date.now()}); toast('اتلغى الخصم'); }catch(e){err(e)} });
+  document.querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return;} try{ const x=S.deducts.get(b.dataset.ddel); await updateDoc(doc(db,'deducts',b.dataset.ddel),{cancelled:true,cancelledBy:ME,cancelledAt:Date.now()}); toast('اتلغى الخصم'); if(x) hrPush(x.u,x.bon?'↩️ اتلغت مكافأة':'✅ اتلغى خصم عليك',(x.kind==='days'?x.v+' يوم':money(x.v))+(x.why?' · '+x.why:'')+(x.month?' · شهر '+x.month:'')); }catch(e){err(e)} });
   if($('#tdd')) $('#tdd').onchange=e=>{teamDay=e.target.value;vTeam()}; if($('#tmm')) $('#tmm').onchange=e=>{teamMonth=e.target.value;vTeam()};
   document.querySelectorAll('[data-ul]').forEach(r=>r.onclick=()=>attLog(r.dataset.ul,teamTab==='month'?teamMonth:teamDay.slice(0,7)));
   earlyBind(); document.querySelectorAll('[data-la]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.la.split('|'); if(st==='approved') return leaveDecide(id); b.disabled=true;
@@ -6640,7 +6662,8 @@ function userForm(id){
     const days={}; for(let k=0;k<7;k++) days[k]={s:$(`[data-ds="${k}"]`).value||'',e:$(`[data-de="${k}"]`).value||''};
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),...uRolePut(),comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); await ncbSave(e); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    const u0=id?{...(S.users.get(e)||{})}:null, p0=id?{...payOf(e)}:null;
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),...uRolePut(),comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); const nb=await ncbSave(e); const dt=u0?uDiff(u0,p0,nb):''; if(dt) hrPush(e,'💼 الإدارة عدّلت بياناتك',dt); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ================= v139: leave entitlement, probation, custody, end of service, commission on returns ================= */
@@ -6657,7 +6680,7 @@ function probList(){ if(!isA()) return []; return hrUsers().filter(u=>u.role!=='
 function probCard(){ const L=probList(); if(!L.length) return '';
   return `<div class="card noprint" style="border:2px solid #C9A227;background:#FFF9EC"><b>🧪 فترة اختبار قربت تخلص (${L.length})</b>${L.map(({u,p})=>`<div class="row" style="margin-top:8px;flex-wrap:wrap"><div class="grow"><b>${esc(u.name)}</b><div class="muted">${p.left>=0?`فترة اختباره هتخلص يوم ${dTxt(p.end)} · باقي ${nDays(p.left)}`:`فترة اختباره خلصت يوم ${dTxt(p.end)} ومفيش قرار متسجل، فبقى مثبّت`}</div></div><button class="t s" data-pok="${esc(u.id)}">✅ ثبّته</button>${p.left>=0?`<button class="r s" data-pend="${esc(u.id)}">🚪 إنهاء خدمة</button>`:''}</div>`).join('')}
    <p class="muted" style="margin:6px 0 0">خلال فترة الاختبار ينفع إنهاء الخدمة أو الاستقالة في أي وقت، وبعدها بتمشي على بنود الإنهاء في العقد.</p></div>`; }
-function probBind(){ document.querySelectorAll('[data-pok]').forEach(b=>b.onclick=async()=>{ const e=b.dataset.pok; if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ دوس تاني'; return; } try{ await updateDoc(doc(db,'users',e),{probOk:{ts:Date.now(),by:ME}}); log('تثبيت بعد فترة الاختبار',uname(e),''); toast('اتسجل تثبيته'); }catch(x){err(x)} });
+function probBind(){ document.querySelectorAll('[data-pok]').forEach(b=>b.onclick=async()=>{ const e=b.dataset.pok; if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ دوس تاني'; return; } try{ await updateDoc(doc(db,'users',e),{probOk:{ts:Date.now(),by:ME}}); log('تثبيت بعد فترة الاختبار',uname(e),''); hrPush(e,'🎉 مبروك، اتثبّت في الشركة','عدّيت فترة الاختبار بنجاح. بالتوفيق 💪'); toast('اتسجل تثبيته'); }catch(x){err(x)} });
   document.querySelectorAll('[data-pend]').forEach(b=>b.onclick=()=>eosForm(b.dataset.pend)); }
 async function probTick(){ try{ const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21) return; const t=today();
     for(const {u,p} of probList()){ if(p.left<0||u.probN||(!isFA()&&u.role==='admin')) continue; await updateDoc(doc(db,'users',u.id),{probN:t}); await pushTo(pushAdmins(),{t:'🧪 فترة اختبار '+u.name+' قربت تخلص',b:'هتخلص يوم '+dTxt(p.end)+'. قرر تثبيته أو إنهاء خدمته.',g:'prob_'+u.id,u:'hr',k:'req',self:1}); } }catch(e){ console.warn('probTick',e); } }
@@ -6699,7 +6722,7 @@ function cdyView(e,back){ const L=cdyOf(e), T=treasury(e), held=L.filter(x=>!x.r
    <div class="ponly" style="margin-top:34px"><div class="row"><span class="grow">توقيع المستلم: ____________</span><span class="grow">الرقم القومي: ____________</span><span class="grow">توقيع المسلِّم: ____________</span></div></div>`);
   window._mRefresh=()=>cdyView(e,back);
   $('#cu_x').onclick=()=>back?back():closeM(); $('#cu_tr').onclick=()=>{ window._trBack=()=>cdyView(e,back); treasuryView(e); }; $('#cu_add').onclick=()=>cdyForm(e,null,back);
-  const item=id=>L.find(x=>x.id===id), put=async(id,ch,msg)=>{ try{ await cdySave(e,L.map(x=>x.id===id?ch(x):x)); log(msg,uname(e),item(id)?.n||''); toast('اتسجل'); }catch(x){err(x)} };
+  const item=id=>L.find(x=>x.id===id), put=async(id,ch,msg)=>{ try{ await cdySave(e,L.map(x=>x.id===id?ch(x):x)); log(msg,uname(e),item(id)?.n||''); if(msg!=='تراجع عن حالة عهدة') hrPush(e,msg==='استلام عهدة'?'✅ الشركة استلمت منك العهدة':'⚠️ العهدة اتسجلت مفقودة أو تالفة',item(id)?.n||''); toast('اتسجل'); }catch(x){err(x)} };
   document.querySelectorAll('[data-cue]').forEach(b=>b.onclick=()=>cdyForm(e,b.dataset.cue,back));
   document.querySelectorAll('[data-cuu]').forEach(b=>b.onclick=()=>put(b.dataset.cuu,x=>{ const y={...x}; delete y.ret; delete y.lost; return y; },'تراجع عن حالة عهدة'));
   document.querySelectorAll('[data-cur]').forEach(b=>b.onclick=()=>{ const x=item(b.dataset.cur); openM(`<div class="row"><b class="grow">↩️ استلام عهدة: ${esc(x.n)}</b><button class="l s" id="cr_b">رجوع</button></div>
@@ -6721,7 +6744,7 @@ function cdyForm(e,id,back){ const L=cdyOf(e), x=id?L.find(y=>y.id===id):{};
    <div class="row" style="margin-top:10px"><button class="o" id="cf_save">💾 حفظ</button>${id?'<span class="grow"></span><button class="r s" id="cf_del">🗑️ امسحها (اتسجلت غلط)</button>':''}</div>`);
   window._mRefresh=null; $('#cf_b').onclick=()=>cdyView(e,back);
   $('#cf_save').onclick=async()=>{ const n=$('#cf_n').value.trim(); if(!n) return toast('اكتب اسم الصنف'); const d={...(id?x:{id:'c'+Date.now().toString(36),by:ME,ts:Date.now()}),n,sn:$('#cf_s').value.trim(),cond:$('#cf_c').value.trim(),v:+$('#cf_v').value||0,d:$('#cf_d').value||today(),note:$('#cf_o').value.trim()};
-    try{ await cdySave(e,id?L.map(y=>y.id===id?d:y):[...L,d]); log(id?'تعديل عهدة':'تسليم عهدة',uname(e),n+(d.sn?' · '+d.sn:'')); toast('اتحفظت'); cdyView(e,back); }catch(z){err(z)} };
+    try{ await cdySave(e,id?L.map(y=>y.id===id?d:y):[...L,d]); log(id?'تعديل عهدة':'تسليم عهدة',uname(e),n+(d.sn?' · '+d.sn:'')); if(!id) hrPush(e,'🧰 اتسلمتلك عهدة جديدة',n+(d.sn?' · '+d.sn:'')); toast('اتحفظت'); cdyView(e,back); }catch(z){err(z)} };
   if($('#cf_del')) $('#cf_del').onclick=async()=>{ const b=$('#cf_del'); if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ دوس تاني'; return; } try{ await cdySave(e,L.filter(y=>y.id!==id)); log('مسح عهدة',uname(e),x.n); toast('اتمسحت'); cdyView(e,back); }catch(z){err(z)} }; }
 function cdyCard(){ const L=cdyHeld(ME); if(!L.length) return '';
   return `<div class="card"><b>🧰 عهدتك (${L.length})</b><table style="margin-top:6px"><tr><th>الصنف</th><th>الرقم / السيريال</th><th>استلمتها</th></tr>${L.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td dir="ltr" style="text-align:right">${esc(x.sn||'—')}</td><td>${dTxt(x.d)}</td></tr>`).join('')}</table><p class="muted" style="margin:6px 0 0">العهدة أمانة مملوكة للشركة، بتحافظ عليها وبتردّها عند الطلب أو عند انتهاء العمل.</p></div>`; }
@@ -6793,6 +6816,7 @@ function eosForm(e){ const E=eosOf(e)||{}, P=probOf(e), h=hiredOf(e);
   $('#es_ok').onclick=async()=>{ const d=$('#es_d').value, why=$('#es_w').value.trim(); if(!d) return toast('حدد آخر يوم عمل'); if(h&&d<h) return toast('آخر يوم عمل قبل تاريخ التعيين'); if(!why) return toast('اكتب السبب');
     const b=$('#es_ok'); b.disabled=true;
     try{ await setDoc(doc(db,'pay',e),{eos:{st:E.st||'open',type:$('#es_t').value,last:d,why,show:$('#es_s').checked,inProb:!!(P&&!P.ok&&d<=P.end),by:E.by||ME,ts:E.ts||Date.now(),upd:Date.now()}},{merge:true});
+      if($('#es_s').checked&&(!E.show||E.last!==d)) hrPush(e,'📄 إنهاء الخدمة: '+EOST[$('#es_t').value],'آخر يوم عمل '+dTxt(d)+'. افتح صفحتك وشوف المطلوب تسليمه');
       log(E.st?'تعديل إنهاء خدمة':'بدء إنهاء خدمة',uname(e),EOST[$('#es_t').value]+' · آخر يوم '+d); toast('اتسجل'); eosView(e); }catch(x){ b.disabled=false; err(x); } }; }
 function eosRows(list,sign,pdf){ return list.map(x=>`<tr><td>${esc(x.n)}${x.k==='x'&&!pdf?` <button class="l s noprint" data-exd="${x.id}">✕</button>`:''}</td><td class="num" style="color:${sign<0?'var(--r)':'inherit'}">${sign<0?'− ':''}${money(x.a)}</td></tr>`).join(''); }
 function eosView(e){ const E=eosOf(e); if(!E) return eosForm(e); const done=E.st==='done', C=done?null:eosCalc(e), V=done?E.snap:C, u=S.users.get(e)||{}, h=hiredOf(e);
@@ -6873,8 +6897,13 @@ function startChatData(){
   { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>45000){ lastBeat=Date.now(); setDoc(doc(db,'pres',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
     document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat();
-    let lastGl=0; const glPing=()=>{ if(document.visibilityState!=='visible'||!navigator.geolocation||Date.now()-lastGl<55000||devOff()) return; lastGl=Date.now();
-      navigator.geolocation.getCurrentPosition(p=>{ const la=+p.coords.latitude.toFixed(6), ln=+p.coords.longitude.toFixed(6), ac=Math.round(p.coords.accuracy||0); setDoc(doc(db,'pres',ME),{gl:{la,ln,ac,ts:Date.now(),d:DEV},gls:{[DEV]:{la,ln,ac,ts:Date.now(),dn:devLabel()}}},{merge:true}).catch(()=>{}); trailPt(la,ln,ac); },e=>{ lastGl=Date.now()-40000; setDoc(doc(db,'pres',ME),{gle:{c:e.code||0,ts:Date.now()}},{merge:true}).catch(()=>{}); },{enableHighAccuracy:false,timeout:15000,maximumAge:30000}); };
+    let lastGl=0, glBusy=0; const glPing=(force)=>{ force=force===true; if(document.visibilityState!=='visible'||!navigator.geolocation) return;
+      if(devOff()){ if(!force&&Date.now()-lastGl<110000) return; lastGl=Date.now(); setDoc(doc(db,'pres',ME),{ap:Date.now(),blk:{[DEV]:{ts:Date.now(),dn:devLabel()}}},{merge:true}).catch(()=>{}); return; }
+      if(!force&&Date.now()-lastGl<55000) return; if(glBusy&&Date.now()-glBusy<45000) return; glBusy=Date.now(); lastGl=Date.now();
+      const ok=p=>{ glBusy=0; glPut(p.coords.latitude,p.coords.longitude,p.coords.accuracy); };
+      const fail=e=>{ glBusy=0; const w=SL.last&&Date.now()-SL.last.ts<120000?SL.last:null; if(w&&!(e&&e.code===1)) return glPut(w.la,w.ln,w.ac);
+        lastGl=Date.now()-40000; setDoc(doc(db,'pres',ME),{ap:Date.now(),gle:{c:(e&&e.code)||0,ts:Date.now(),d:DEV}},{merge:true}).catch(()=>{}); };
+      navigator.geolocation.getCurrentPosition(ok,e=>{ if(e&&e.code===1) return fail(e); navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}); },{enableHighAccuracy:false,timeout:12000,maximumAge:30000}); };
     setInterval(glPing,30000); document.addEventListener('visibilitychange',glPing); window.addEventListener('focus',glPing); setTimeout(glPing,1500); window.__glPing=glPing; }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
   unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
@@ -7845,19 +7874,39 @@ async function vEmap(){ presOn();
   const ago=ts=>{ const m=Math.round((Date.now()-ts)/60000); return m<1?'الآن':m<60?'من '+m+' د':m<1440?'من '+Math.round(m/60)+' س':'من '+Math.round(m/1440)+' يوم'; };
   const offOf=e=>((S.users.get(e)||{}).offDev||{});
   const devsOf=e=>{ const o=offOf(e), gs=presOf(e).gls||{}; return Object.entries(gs).filter(([k,v])=>v&&v.la&&!o[k]&&Date.now()-(+v.ts||0)<864e5).map(([k,v])=>({k,...v})).sort((a,b)=>b.ts-a.ts); };
-  const posOf=e=>{ let b=null; const ds=devsOf(e), g0=presOf(e).gl, g=ds.length?ds[0]:((g0&&!(offOf(e)[g0.d])&&!presOf(e).gls)?g0:null); if(g&&g.la) b={la:g.la,ln:g.ln,ts:g.ts,ac:g.ac,src:'التطبيق'+(g.dn?' · '+g.dn:'')};
+  const posOf=e=>{ let b=null; const pr=presOf(e), o=offOf(e), c=devsOf(e), g0=pr.gl;
+    if(g0&&g0.la&&(g0.d?(!o[g0.d]&&Date.now()-(+g0.ts||0)<864e5):(!pr.gls||(!Object.values(o).some(Boolean)&&Date.now()-(+g0.ts||0)<864e5)))) c.push(g0);
+    c.sort((x,y)=>(+y.ts||0)-(+x.ts||0)); const g=c[0]; if(g&&g.la) b={la:g.la,ln:g.ln,ts:+g.ts||0,ac:g.ac,src:'التطبيق'+(g.dn?' · '+g.dn:'')};
     const trk=S.pay.get(e)?.trk, t=trk&&(S.trkR||{})[trk]; if(t&&t.lat&&(!b||(+t.ts||0)>b.ts)) b={la:t.lat,ln:t.lng,ts:+t.ts||0,ac:t.acc,src:'التتبع',spd:t.spd};
     return b; };
+  /* devices the manager stopped (users.offDev) that still open the app (pres.blk) or sent before */
+  const blkOf=e=>{ const o=offOf(e), pr=presOf(e), bl=pr.blk||{}, gs=pr.gls||{}, out=[];
+    for(const k of Object.keys(o)) if(o[k]){ const v=bl[k]||gs[k]; if(v&&Date.now()-(+v.ts||0)<7*864e5) out.push({k,dn:v.dn||'جهاز',ts:+v.ts||0,on:!!bl[k]&&Date.now()-(+bl[k].ts||0)<600000}); }
+    return out.sort((x,y)=>y.ts-x.ts); };
+  const attOf=e=>{ const x=S.att.get(e+'_'+today()); return x&&x.ci?x:null; };
   const draw=async()=>{
     const users=[...S.users.values()].filter(u=>u.active!==false);
-    const rows=users.map(u=>({u,p:posOf(u.id),on:(Date.now()-(+(presOf(u.id).pr)||0))<120000})).sort((a,b)=>((b.p?.ts)||0)-((a.p?.ts)||0));
     const tmS=ts=>{ const d=new Date(ts), t=d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); return dayKey(d)===today()?t+' (النهارده)':d.toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'})+' '+t; };
-    const seenOf=r=>Math.max(+(r.p?.ts)||0,+(presOf(r.u.id).pr)||0);
+    const tm=ts=>new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    const rows=users.map(u=>{ const pr=presOf(u.id), at=attOf(u.id); return {u,p:posOf(u.id),pr,at,on:(Date.now()-Math.max(+pr.pr||0,+pr.ap||0))<150000,in:!!(at&&!at.co)}; });
+    const seenOf=r=>Math.max(+(r.p?.ts)||0,+r.pr.pr||0,+r.pr.ap||0);
     const isLive=r=>!!r.p&&Date.now()-r.p.ts<180000;
+    /* Hossam: the ones online on top, offline below, and they move up as soon as they are online */
+    const grp=r=>isLive(r)?0:r.on?1:r.in?2:3;
+    rows.sort((x,y)=>grp(x)-grp(y)||seenOf(y)-seenOf(x));
+    EM.rows=rows.map(r=>({id:r.u.id,live:isLive(r),in:r.in}));
+    const why=r=>{ const bl=blkOf(r.u.id).filter(x=>x.on); if(bl.length) return '⛔ فاتح من موبايل إنت موقّفه ('+esc(bl[0].dn)+'). لو ده موبايله رجّعه من تحت.';
+      const ge=r.pr.gle; if(ge&&(+ge.ts||0)>((r.p&&r.p.ts)||0)&&Date.now()-(+ge.ts||0)<864e5) return ge.c===1?'⚠️ اللوكيشن مقفول أو مش مسموح للتطبيق على موبايله':'⚠️ موبايله مش عارف يحدد مكانه (الـ GPS مقفول أو الإشارة ضعيفة)';
+      return ''; };
     const stTxt=r=>isLive(r)?'🟢 لايف دلوقتي في الموقع ده':(r.on?'🟠 التطبيق مفتوح بس الموقع مش بيتحدث':(seenOf(r)?'⚫ أوفلاين · آخر ظهور '+tmS(seenOf(r)):'⚫ أوفلاين · لسه ما فتحش التطبيق'));
+    const subTxt=r=>{ const w=isLive(r)?'':why(r); if(r.p) return (isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':'')+(w?'<br>'+w:'');
+      return w||(r.on?'التطبيق مفتوح بس من غير موقع':(seenOf(r)?'آخر ظهور '+ago(seenOf(r))+' · مفيش موقع':'لسه ما فتحش النسخة الجديدة')); };
+    const atTxt=r=>{ if(r.u.role==='admin') return ''; const x=r.at; return '<br><span style="font-size:12px;color:'+(!x?'#6b7280':x.co?'#6b7280':'#16a34a')+'">'+(!x?'🏠 مسجّلش حضور النهارده':x.co?'🚪 انصرف '+tm(x.co.ts):'✅ حاضر من '+tm(x.ci.ts))+'</span>'; };
+    const reqB=r=>{ if(isLive(r)||r.u.id===ME) return ''; const q=(EM.req||{})[r.u.id]; return '<div style="margin-top:3px">'+(q&&Date.now()-q<900000?`<span class="muted" style="font-size:12px">⏳ اتطلب لوكيشنه ${ago(q)}</span>`:`<button class="l s" data-emq="${esc(r.u.id)}" style="padding:2px 8px;font-size:12px">📍 اطلب لوكيشنه</button>`)+'</div>'; };
+    const blkB=r=>blkOf(r.u.id).map(x=>`<div style="display:flex;gap:6px;align-items:center;margin-top:3px;font-size:12px"><span class="grow">⛔ موقوف: ${esc(x.dn)} · ${x.on?'فاتح دلوقتي':ago(x.ts)}</span><button class="l s" data-dvr="${esc(r.u.id)}|${esc(x.k)}" style="padding:2px 8px;font-size:12px">↩️ رجّعه</button></div>`).join('');
     const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(roleName(r.u)||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(presOf(r.u.id).gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(presOf(r.u.id).pr?'آخر ظهور '+ago(presOf(r.u.id).pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
-    $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
+    $('#em_list').innerHTML=rows.map((r,ix)=>`${ix&&grp(rows[ix-1])<=1&&grp(r)>1?'<div id="em_offH" class="muted" style="padding:8px 4px 2px;font-size:12px;border-bottom:1px solid var(--line)">⚫ أوفلاين</div>':''}<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(roleName(r.u)||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${subTxt(r)}</span>${atTxt(r)}${reqB(r)}${blkB(r)}</div>`).join('');
+    { const nl=rows.filter(isLive).length, no=rows.filter(r=>!isLive(r)&&r.on).length; $('#em_cnt').textContent=nl+' لايف'+(no?' · '+no+' التطبيق مفتوح':'')+' · من '+rows.length; }
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
     if(!EM.obj||EM.obj._container!==box){ if(EM.obj){ try{EM.obj.remove()}catch(e){} } EM.obj=L.map(box,{preferCanvas:true}).setView([30.05,31.25],8); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(EM.obj); EM.mk={}; EM.fit=true; }
@@ -7871,14 +7920,17 @@ async function vEmap(){ presOn();
       pts.push([r.p.la,r.p.ln]); }
     if(EM.fit&&pts.length){ EM.fit=false; try{ map.fitBounds(pts,{padding:[40,40],maxZoom:14}); }catch(e){} }
     document.querySelectorAll('[data-dvx]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const [u,k]=b.dataset.dvx.split('|'); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟'; return; }
-      try{ await updateDoc(doc(db,'users',u),{['offDev.'+k]:true}); log('مسح جهاز موظف',uname(u)+' · '+k); toast('اتمسح الجهاز، ومش هيبعت لوكيشن تاني'); draw(); }catch(x){ err(x); } });
+      try{ const dn=((presOf(u).gls||{})[k]||{}).dn||'جهاز'; await updateDoc(doc(db,'users',u),{['offDev.'+k]:true}); log('مسح جهاز موظف',uname(u)+' · '+k); hrPush(u,'⛔ المدير وقف إرسال اللوكيشن من جهاز',dn+'. لو ده الموبايل اللي شغال عليه كلّمه يرجّعه'); toast('اتمسح الجهاز، ومش هيبعت لوكيشن تاني'); draw(); }catch(x){ err(x); } });
+    document.querySelectorAll('[data-emq]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); emAskLoc([b.dataset.emq]); });
+    document.querySelectorAll('[data-dvr]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const [u,k]=b.dataset.dvr.split('|'); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟'; return; }
+      try{ await updateDoc(doc(db,'users',u),{['offDev.'+k]:false}); log('رجوع جهاز موظف',uname(u)+' · '+k); hrPush(u,'✅ المدير رجّع موبايلك يبعت اللوكيشن','افتح التطبيق وسيبه مفتوح عشان موقعك يتبعت'); toast('رجع الجهاز، وهيبعت اللوكيشن أول ما التطبيق يتفتح عليه',5000); draw(); }catch(x){ err(x); } });
     document.querySelectorAll('[data-em]').forEach(d=>d.onclick=()=>{ EM.sel=d.dataset.em; const m=EM.mk[EM.sel]; if(m&&(EM.date||today())===today()){ map.setView(m.getLatLng(),15); m.openPopup(); } emTrail(true); });
     if(EM.sel) emTrail(false);
   };
-  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🛰️ خريطة الموظفين (لايف)</b><span class="muted" id="em_cnt"></span></div>
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🛰️ خريطة الموظفين (لايف)</b><span class="muted" id="em_cnt"></span><button class="l s" id="em_all">📍 اطلب لوكيشن الحاضرين</button></div>
     <div class="row" style="margin:4px 0"><label style="margin:0">📅 تاريخ حركة الموظف</label><input type="date" id="em_date" value="${EM.date||today()}" style="width:auto"><span class="muted" id="em_hint">اختار موظف من القايمة عشان يظهر مساره</span></div>
     <div id="em_info" class="card" style="display:none;margin:6px 0"></div>
-    <div class="muted" style="margin:4px 0">الموقع بيتحدث كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#9AA0A6">●</span> أوفلاين (بيظهر آخر ظهور وآخر موقع معروف)</div>
+    <div class="muted" style="margin:4px 0">الموقع بيتحدث لوحده كل دقيقة طول ما التطبيق مفتوح على موبايل الموظف (أي صفحة). لو قفل التطبيق أو الشاشة بيظهر آخر موقع معروف، و«📍 اطلب لوكيشنه» بيبعتله إشعار يفتح التطبيق. اللي التطبيق مفتوح عندهم فوق. <span style="color:#16a34a">●</span> أقل من 3 د · <span style="color:#9AA0A6">●</span> أوفلاين (بيظهر آخر ظهور وآخر موقع معروف)</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><div id="em_box" style="flex:3;min-width:280px;height:62vh;border-radius:10px;overflow:hidden"></div><div id="em_list" style="flex:1;min-width:200px;max-height:62vh;overflow:auto"></div></div></div>`;
   const emTrail=async(fit)=>{ const u=EM.sel; if(!u||!EM.obj) return; const date=EM.date||today(), info=$('#em_info'); if(!info) return;
     const key=u+'|'+date; if(!fit&&EM.tk===key&&date!==today()) return;
@@ -7898,6 +7950,7 @@ async function vEmap(){ presOn();
   const emTick=()=>{ const e=$('#em_tm'); if(!e){ return; } if(!EM.ci){ e.textContent='—'; return; } const end=EM.co||(EM.date2===today()?Date.now():EM.ci); const s=Math.max(0,Math.floor((end-EM.ci)/1000)); e.textContent=String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
   { const dt=$('#em_date'); if(dt) dt.onchange=()=>{ EM.date=dt.value||today(); EM.tk=''; if(EM.sel) emTrail(true); }; }
   clearInterval(EM.t2); EM.t2=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t2); return; } emTick(); },1000);
+  { const b=$('#em_all'); if(b) b.onclick=()=>emAskLoc((EM.rows||[]).filter(r=>r.in&&!r.live).map(r=>r.id),true); }
   EM.redraw=draw; EM.obj=null; EM.fit=true; await draw(); clearInterval(EM.t); EM.t=setInterval(()=>{ if(route!=='emap'||!$('#em_box')){ clearInterval(EM.t); return; } draw(); if(EM.sel&&(EM.date||today())===today()) emTrail(false); },15000);
 }
 async function vMap(){
@@ -8135,9 +8188,9 @@ function vComm(){
   $('#cmM').onchange=e=>{commMonth=e.target.value||thisMonth();vComm()};
   document.querySelectorAll('[data-cmr]').forEach(c=>c.onclick=()=>commReport(c.dataset.cmr,commMonth));
   document.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=async()=>{ const r=rows.find(x=>x.e===b.dataset.cmp); if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent=`متأكد؟ ${money(r.tot)}`; return; } b.disabled=true;
-    try{ await setDoc(doc(db,'pay',r.e),{commPaid:{[commMonth]:{a:r.tot,ts:Date.now(),by:ME}}},{merge:true}); log('صرف عمولة '+commMonth,uname(r.e),money(r.tot)); toast('اتسجل إنها اتصرفت'); }catch(e){err(e)} });
+    try{ await setDoc(doc(db,'pay',r.e),{commPaid:{[commMonth]:{a:r.tot,ts:Date.now(),by:ME}}},{merge:true}); log('صرف عمولة '+commMonth,uname(r.e),money(r.tot)); hrPush(r.e,'💰 اتصرفتلك عمولة شهر '+commMonth,money(r.tot)); toast('اتسجل إنها اتصرفت'); }catch(e){err(e)} });
   document.querySelectorAll('[data-cmu]').forEach(b=>b.onclick=async()=>{ if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='إلغاء الصرف؟'; return; }
-    try{ await setDoc(doc(db,'pay',b.dataset.cmu),{commPaid:{[commMonth]:deleteField()}},{merge:true}); log('إلغاء صرف عمولة '+commMonth,uname(b.dataset.cmu),''); toast('رجعت مستحقة'); }catch(e){err(e)} });
+    try{ await setDoc(doc(db,'pay',b.dataset.cmu),{commPaid:{[commMonth]:deleteField()}},{merge:true}); log('إلغاء صرف عمولة '+commMonth,uname(b.dataset.cmu),''); hrPush(b.dataset.cmu,'↩️ صرف عمولة شهر '+commMonth+' اتلغى','العمولة رجعت مستحقة ليك'); toast('رجعت مستحقة'); }catch(e){err(e)} });
   if($('#cmPdf')) $('#cmPdf').onclick=()=>pdfFrom(pdfWrap('كشف عمولات البياعين','شهر '+commMonth,`<table style="width:100%;border-collapse:collapse;margin-top:10px"><tr>${['البياع','المبيعات','المحصّل','في ميعاده','النسبة','العمولة','حوافز العروض','المستحق','الحالة'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>
     ${rows.map(r=>`<tr>${[esc(uname(r.e)),money(r.sales-r.ret),money(r.I.coll),money(r.I.collE),r.I.rate+'%',money(r.I.comm),money(r.I.promo),'<b>'+money(r.tot)+'</b>',r.paid?'اتصرفت '+money(r.paid.a):'مستحقة'].map(v=>`<td style="${TD}">${v}</td>`).join('')}</tr>`).join('')}
     <tr style="color:${IVC.n}">${['<b>الإجمالي</b>',money(T(r=>r.sales-r.ret)),money(T(r=>r.I.coll)),money(T(r=>r.I.collE)),'',money(T(r=>r.I.comm)),money(T(r=>r.I.promo)),'<b>'+money(T(r=>r.tot))+'</b>',''].map(v=>`<td style="${TD}">${v}</td>`).join('')}</tr></table>`),`عمولات-${commMonth}.pdf`);
@@ -8805,6 +8858,7 @@ function pushPanel(force){
 function pushOpen(d){
   if(!d||!P) return; const k=d.k, i=d.i||(k==='chat'?d.g:'')||'';
   const when=(map,fn,n=0)=>{ if(map.has(i)) return fn(); if(n<40) setTimeout(()=>when(map,fn,n+1),400); };
+  if(k==='loc'){ go('me'); setTimeout(()=>{ try{ window.__glPing&&window.__glPing(true); }catch(e){} },900); return; }
   if(k==='chat'||k==='call'){ if(i&&S.chats.has(i)) return openChat(i); go('chat'); if(i) when(S.chats,()=>openChat(i),1); return; }
   if(k==='order'){ go(ordPg(S.orders.get(i)?.type)); if(i) setTimeout(()=>when(S.orders,()=>openOrder(i)),250); return; }
   if(k==='cust'){ go('custs'); if(i) setTimeout(()=>when(S.custs,()=>custView(i)),250); return; }
@@ -9181,7 +9235,7 @@ async function apEdit(id){
       const to={}; for(const c in mv) if(!apDone(p,c,now)) (to[mv[c]]=to[mv[c]]||[]).push(c);
       for(const tid in to){ const d=S.plans.get(tid); if(!d||!d.appr) throw new Error('اليوم اللي بتنقل له اعتماده اتلغى'); const dl=[...(d.list||[])]; for(const c of to[tid]) if(!dl.some(y=>y.cid===c)){ const x=F.find(y=>y.cid===c); if(x) dl.push(x); }
         noLL+=apRoute(b,d,dl,await apPts(d),!!d.sent).noLL; b.update(doc(db,'plans',tid),{list:dl,ed:true,edBy:ME,edTs:Date.now()}); }
-      await b.commit(); log('تعديل خطة معتمدة',uname(p.rep),p.date); closeM(); toast('اتحفظ واتحدّث خط سير المندوب.'+(noLL?` ${noLL} عميل من غير لوكيشن مش هيظهروا في تطبيق التتبع.`:''),6000); vPlan();
+      await b.commit(); log('تعديل خطة معتمدة',uname(p.rep),p.date); hrPush(p.rep,'🗓️ خطة زياراتك اتعدلت','يوم '+dTxt(p.date),{u:'plan',k:'plan'}); closeM(); toast('اتحفظ واتحدّث خط سير المندوب.'+(noLL?` ${noLL} عميل من غير لوكيشن مش هيظهروا في تطبيق التتبع.`:''),6000); vPlan();
     }catch(e){ busy=false; if($('#ap_s')) $('#ap_s').disabled=false; err(e); } };
   draw();
 }
@@ -9229,7 +9283,7 @@ async function approveMonth(rep,mm){
     if(!list.length){empty++;continue;}
     try{ const p={id,rep,date,list,by:ME,ts:Date.now(),sent:false,appr:{by:ME,ts:Date.now()}}; await setDoc(doc(db,'plans',id),{rep,date,list,by:ME,ts:p.ts,sent:false,appr:p.appr});
       const r=await sendPlan(p,true); if(r?.err) return toast('وقفت عند '+date+'، جرب تاني.',5000); pts+=r.n; noLL+=r.noLL; ok++; }catch(e){ return err(e); } }
-  log('اعتماد خطة شهر',uname(rep),mm+' · '+ok+' يوم · '+pts+' زيارة');
+  log('اعتماد خطة شهر',uname(rep),mm+' · '+ok+' يوم · '+pts+' زيارة'); if(ok) hrPush(rep,'🗓️ خطة زياراتك لشهر '+mm+' اتعتمدت',ok+' يوم · '+pts+' زيارة',{u:'plan',k:'plan'});
   toast(`اتعتمدت. اتبعت ${ok} يوم (${pts} زيارة).${noLL?` ${noLL} عميل من غير لوكيشن ما اتبعتوش.`:''}${empty?` ${empty} يوم من غير عملاء متسجلين.`:''}`,9000); vPlan();
 }
 async function syncMonth(rep,mm){
@@ -9395,6 +9449,16 @@ async function planDay(id){
   window._mRefresh=draw; draw();
 }
 const VISIT_M=100;
+/* v191: the one place that sends my live location (the 1-minute ping, the my-location card, a manager's request).
+   ap = the app is open (also written when location fails), gle cleared once a fix goes through. */
+const GLS={ok:0,err:null};
+function glPut(la,ln,ac){ if(!ME||devOff()) return Promise.resolve(false); const ts=Date.now(), g={la:+(+la).toFixed(6),ln:+(+ln).toFixed(6),ac:Math.round(+ac||0),ts};
+  trailPt(g.la,g.ln,g.ac);
+  return setDoc(doc(db,'pres',ME),{gl:{...g,d:DEV},gls:{[DEV]:{...g,dn:devLabel()}},ap:ts,gle:null},{merge:true}).then(()=>{ GLS.ok=Date.now(); GLS.err=null; try{ selfLocPaint(false); }catch(e){} return true; },e=>{ GLS.err=e; try{ selfLocPaint(false); }catch(x){} return false; }); }
+/* a manager asked for my location (notifs k:'loc'): send it now if the app is open */
+function locReqSeen(s){ try{ s.docChanges().forEach(c=>{ if(c.type!=='added') return; const x=c.doc.data()||{}; if(x.k!=='loc'||x.r||Date.now()-(+x.ts||0)>15*60000) return;
+    updateDoc(doc(db,'notifs',c.doc.id),{r:1}).catch(()=>{});
+    if(document.visibilityState==='visible'&&window.__glPing){ window.__glPing(true); toast(devOff()?'⛔ '+uname(x.by)+' طلب موقعك، بس الموبايل ده موقوف من عنده. كلّمه يرجّعه':'📍 '+uname(x.by)+' طلب يشوف موقعك، وبيتبعتله دلوقتي',6000); } }); }catch(e){} }
 let TR_LAST=null;
 function trailPt(la,ln,ac){ if(devOff()) return; try{ const d=today(), a=S.att.get(ME+'_'+d); if(!a||!a.ci||a.co||ac>150) return;
   const now=Date.now(); if(TR_LAST&&TR_LAST.d===d){ const mv=distM(TR_LAST.la,TR_LAST.ln,la,ln); if(mv<30&&now-TR_LAST.t<300000) return; }
@@ -9926,17 +9990,21 @@ function selfLocCard(){ setTimeout(selfLocStart,80);
   return `<div class="card" id="sl_card"><div class="row"><b class="grow">📍 موقعي</b><button class="l s" id="sl_re">🔄 حدّث</button></div>
    <div id="sl_st" class="muted" style="margin:4px 0">⏳ بحدد مكانك...</div>
    <div id="sl_box" style="height:170px;border-radius:12px;background:#e8eef2;position:relative;z-index:0;isolation:isolate"></div>
-   <p class="muted" style="margin:4px 0 0">لو النقطة الزرقا ظهرت في مكانك يبقى اللوكيشن شغال والمدير شايفك.</p></div>`; }
+   <p class="muted" style="margin:4px 0 0">طول ما التطبيق مفتوح، موقعك بيتبعت للمدير لوحده كل دقيقة من أي صفحة. لو قفلت التطبيق أو الشاشة قفلت، بيقف لحد ما تفتحه تاني.</p></div>`; }
 function selfLocPaint(fit){ const st=$('#sl_st'); if(!st||!SL.obj||!SL.last) return; const {la,ln,ac,ts}=SL.last, ll=[la,ln];
   if(!SL.m||SL.m._map!==SL.obj&&SL.mo!==SL.obj){ SL.m=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(SL.obj); SL.c=L.circle(ll,{radius:ac,color:'#2563eb',weight:1,fillOpacity:.1}).addTo(SL.obj); SL.mo=SL.obj; }
   else { SL.m.setLatLng(ll); SL.c.setLatLng(ll); SL.c.setRadius(ac); }
   if(fit) SL.obj.setView(ll,16);
-  const good=ac<=60;
-  st.innerHTML=`<span style="color:${good?'#16a34a':'#d97706'}">${good?'✅ اللوكيشن شغال':'⚠️ شغال بس الدقة ضعيفة'}</span> · دقة ${ac} م · آخر تحديث ${new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`; }
-function selfLocErr(e){ SL.err=e; const st=$('#sl_st'); if(st) st.innerHTML=`<span style="color:#C0392B">❌ ${e.code===1?'اللوكيشن مقفول أو مش مسموح للتطبيق. افتح إعدادات الموبايل واسمح بالموقع (أثناء الاستخدام).':'مش قادر أحدد مكانك. اطلع مكان مفتوح وجرّب تاني.'}</span>`; }
+  const good=ac<=60, tm=x=>new Date(x).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  if(devOff()){ st.innerHTML=SL_OFF; return; }
+  const sent=GLS.ok&&Date.now()-GLS.ok<150000;
+  st.innerHTML=`<span style="color:${good?'#16a34a':'#d97706'}">${good?'✅ اللوكيشن شغال':'⚠️ شغال بس الدقة ضعيفة'}</span> · دقة ${ac} م · آخر تحديث ${tm(ts)}<br><span id="sl_up" style="color:${sent?'#16a34a':(GLS.err?'#C0392B':'#6b7280')}">${sent?'📡 اتبعت للمدير الساعة '+tm(GLS.ok):(GLS.err?'⚠️ مش بيوصل للمدير، اتأكد من النت':'⏳ بيتبعت للمدير...')}</span>`; }
+const SL_OFF='<span id="sl_off" style="color:#C0392B">⛔ الموبايل ده موقوف من المدير، فموقعك مش بيوصله. كلّم المدير يرجّعه من «خريطة الموظفين».</span>';
+function selfLocErr(e){ SL.err=e; const st=$('#sl_st'); if(st) st.innerHTML=(devOff()?SL_OFF+'<br>':'')+`<span style="color:#C0392B">❌ ${e.code===1?'اللوكيشن مقفول أو مش مسموح للتطبيق. افتح إعدادات الموبايل واسمح بالموقع (أثناء الاستخدام).':'مش قادر أحدد مكانك. اطلع مكان مفتوح وجرّب تاني.'}</span>`; }
 async function selfLocStart(force){
   const st=$('#sl_st'), box=$('#sl_box'); if(!st||!box) return;
   if(!navigator.geolocation){ st.innerHTML='<span style="color:#C0392B">❌ الموبايل مش بيدعم اللوكيشن</span>'; return; }
+  if(devOff()) st.innerHTML=SL_OFF;
   const ok=await loadLeaflet(); if(!ok||!window.L||!$('#sl_box')){ st.textContent='الخريطة محتاجة إنترنت'; return; }
   if(SL.obj){ try{SL.obj.remove()}catch(e){} } SL.obj=null; SL.m=null;
   SL.obj=L.map($('#sl_box'),{zoomControl:false,attributionControl:false}).setView(SL.last?[SL.last.la,SL.last.ln]:[30.05,31.25],SL.last?16:6);
@@ -9946,7 +10014,7 @@ async function selfLocStart(force){
   if(force&&SL.w!=null){ try{navigator.geolocation.clearWatch(SL.w)}catch(e){} SL.w=null; SL.err=null; if(!SL.last) st.textContent='⏳ بحدد مكانك...'; }
   if(SL.w==null){ let first=!SL.last;
     SL.w=navigator.geolocation.watchPosition(p=>{ SL.err=null; SL.last={la:p.coords.latitude,ln:p.coords.longitude,ac:Math.round(p.coords.accuracy||0),ts:Date.now()}; selfLocPaint(first); first=false;
-      if(Date.now()-(SL.send||0)>45000&&!devOff()){ SL.send=Date.now(); const g={la:+SL.last.la.toFixed(6),ln:+SL.last.ln.toFixed(6),ac:SL.last.ac,ts:Date.now()}; setDoc(doc(db,'pres',ME),{gl:{...g,d:DEV},gls:{[DEV]:{...g,dn:devLabel()}}},{merge:true}).catch(()=>{}); } },selfLocErr,{enableHighAccuracy:true,timeout:25000,maximumAge:5000}); }
+      if(Date.now()-(SL.send||0)>45000&&!devOff()){ SL.send=Date.now(); glPut(SL.last.la,SL.last.ln,SL.last.ac); } },selfLocErr,{enableHighAccuracy:true,timeout:25000,maximumAge:5000}); }
   const re=$('#sl_re'); if(re) re.onclick=()=>{ SL.send=0; selfLocStart(true); };
 }
 function myPlanCard168(){
