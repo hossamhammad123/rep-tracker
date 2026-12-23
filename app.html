@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="164">
+<meta name="build" content="165">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -115,6 +115,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 #flyHost{flex:1;min-height:0;overflow:auto;padding:8px}
 @media(max-width:900px){#tkFab{bottom:144px}#aiFab{bottom:198px}#flyPanel{bottom:144px;inset-inline-end:10px;height:min(540px,calc(100dvh - 210px))}}
 @media print{.flyFab,#flyPanel{display:none!important}}
+@media print{#eprRep,#trnRep{filter:grayscale(1)}#trnRep .ponly{display:block!important}}
 .ponly{display:none}
 @media print{header,nav,#side,#bbar,#scrim,#pushBar,.noprint{display:none!important}#page{margin:0!important}main{padding:0}.ponly{display:block!important}}
 /* invoice A5 */
@@ -190,7 +191,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=164;
+const BUILD=165;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -334,7 +335,7 @@ function startData(){
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
 let rT=null;
-function refresh(){ try{ commMemo.clear(); }catch(e){} clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} try{ ntBadge(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
+function refresh(){ try{ commMemo.clear(); }catch(e){} window._sAgeC=null; clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} try{ ntBadge(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
 
 /* ---------------- helpers: money ---------------- */
 const paidOf=o=>(o.pays||[]).filter(p=>p.chq?.st!=='bounced').reduce((a,p)=>a+(+p.a||0),0)+offOf(o);
@@ -1167,7 +1168,7 @@ function vItems(){
   const draw=()=>{ const l=list(); const rm=resMap(), cov=can('admin','sales','warehouse')?poCover():{}; $('#icount').textContent=`${l.length} صنف${IW()?' في مخزن «'+whName(IW())+'»':''}`;
     $('#il').innerHTML=l.length?`<div class="card" style="padding:0;overflow:auto"><table><tr><th>الصنف</th><th>الكود / OEM</th><th>${whCols()?'الإجمالي':'الرصيد'}</th>${whCols()?whColsHead():''}<th>جملة</th><th>${rpLbl(1)}</th>${isA()?'<th>التكلفة</th>':''}${whCols()?'':'<th>المكان</th>'}${isA()&&may('items')?'<th></th>':''}</tr>
      ${l.slice(0,300).map(i=>`<tr data-it="${i.id}" style="cursor:pointer"><td>${i.thumb?`<img src="${i.thumb}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-left:6px">`:''}${esc(i.name)}${webIco(i)}<br><span class="muted">${esc(i.cat||'')} · ${esc(i.brand||'')}${i.web===false?' · مخفي من الموقع':''}</span>${supTxt(i)?`<br><span style="font-size:12px">${supTxt(i)}</span>`:''}</td>
-     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${IW()?`<b>${whQ(i,IW())}</b><br><span class="muted" style="font-size:12px">في كل المخازن ${+i.qty||0}</span>`:`${+i.qty||0}${whCols()?'':whBrk(i)}`}${rm[i.id]?`<br><span class="muted" style="font-size:12px">محجوز ${rm[i.id]} · ${(+i.qty||0)-rm[i.id]<0?`<b style="color:var(--r)">ناقص ${rm[i.id]-(+i.qty||0)}</b>`:'متاح '+((+i.qty||0)-rm[i.id])}</span>`:''}${cov[i.id]?`<br><span style="font-size:12px;color:#b45309">🚚 تحت التوريد ${cov[i.id]}</span>`:''}</td>${whCols()?whColsRow(i):''}<td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}${whCols()?'':`<td>${esc(IW()?whSh(i,IW()):(i.shelf||''))}</td>`}${isA()&&may('items')?`<td><button class="r s" data-idr="${i.id}">🗑️ مسح</button></td>`:''}</tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
+     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${IW()?`<b>${whQ(i,IW())}</b><br><span class="muted" style="font-size:12px">في كل المخازن ${+i.qty||0}</span>`:`${+i.qty||0}${whCols()?'':whBrk(i)}`}${ageTag(i)}${rm[i.id]?`<br><span class="muted" style="font-size:12px">محجوز ${rm[i.id]} · ${(+i.qty||0)-rm[i.id]<0?`<b style="color:var(--r)">ناقص ${rm[i.id]-(+i.qty||0)}</b>`:'متاح '+((+i.qty||0)-rm[i.id])}</span>`:''}${cov[i.id]?`<br><span style="font-size:12px;color:#b45309">🚚 تحت التوريد ${cov[i.id]}</span>`:''}</td>${whCols()?whColsRow(i):''}<td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}${whCols()?'':`<td>${esc(IW()?whSh(i,IW()):(i.shelf||''))}</td>`}${isA()&&may('items')?`<td><button class="r s" data-idr="${i.id}">🗑️ مسح</button></td>`:''}</tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
      :`<div class="card center">${all.length?'مفيش أصناف بالبحث ده.':'لسه مفيش أصناف. دوس "+ صنف جديد" وابدأ.'}</div>`;
     document.querySelectorAll('[data-it]').forEach(r=>r.onclick=()=>itemForm(r.dataset.it));
     document.querySelectorAll('[data-idr]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const id=b.dataset.idr; const u=itemUsage(id);
@@ -1242,7 +1243,7 @@ async function itemForm(id,opt){ opt=opt||{};
         :`<label>المورد الأساسي</label><input value="${esc(F.supplier)}" disabled>${F.sups2.length?`<div class="muted">موردين تانيين: ${esc(F.sups2.join('، '))}</div>`:''}`}
     </div>
     <div class="card"><b>4. المخزن</b>
-      <div class="row"><div class="grow"><label>الكمية${whOn()?' (كل المخازن)':''}</label><input id="f_qty" type="number" value="${+F.qty||0}" ${whOn()?'readonly':edit||qtyOnly?'':'disabled'}></div><div class="grow"><label>حد إعادة الطلب</label><input id="f_reorder" type="number" value="${+F.reorder||0}" ${dis}></div></div>${poComingTxt(id)}${whFormBox(F,edit||qtyOnly)}
+      <div class="row"><div class="grow"><label>الكمية${whOn()?' (كل المخازن)':''}</label><input id="f_qty" type="number" value="${+F.qty||0}" ${whOn()?'readonly':edit||qtyOnly?'':'disabled'}></div><div class="grow"><label>حد إعادة الطلب</label><input id="f_reorder" type="number" value="${+F.reorder||0}" ${dis}></div></div>${poComingTxt(id)}${id?ageLine(S.items.get(id)):''}${whFormBox(F,edit||qtyOnly)}
       <div class="row">${whOn()?'':`<div class="grow"><label>المكان في المخزن (رف / خانة)</label><input id="f_shelf" value="${esc(F.shelf)}" ${edit||qtyOnly?'':'disabled'}></div>`}</div>
       <label>سهولة التوريد (بتظهر في قوائم الأسعار والكتالوج)</label><input type="hidden" id="f_sup" value="${esc(F.sup||'')}"><div class="row" style="gap:6px;flex-wrap:wrap">${[['','عادي'],...Object.entries(SUPL)].map(([k,v])=>`<button type="button" class="${(F.sup||'')===k?'t':'l'} s" data-supb="${k}" ${dis}>${v}</button>`).join('')}</div>
     </div>
@@ -1558,7 +1559,7 @@ async function pushDaily(){
     localStorage.setItem('pjob_'+t,'1');
     await setDoc(doc(db,'settings','pushjob'),{day:t,ts:Date.now(),by:ME});
     let n=0;
-    for(const u of S.users.values()){ if(u.active===false||u.id===ME) continue;
+    for(const u of [...S.users.values()]){ if(u.active===false||u.id===ME) continue;
       const L=duesFor(u.id); if(L.length){ const late=L.filter(x=>x.late>0).length, tot=L.reduce((a,x)=>a+x.a,0);
         await pushTo([u.id],{t:'📅 تحصيلات مستحقة عليك',b:L.length+' تحصيل بإجمالي '+money(tot)+(late?'، منهم '+late+' متأخر':''),g:'dues',u:'me',k:'dues',ttl:43200}); n++; }
       const T=[...S.tasks.values()].filter(x=>(x.to||[]).includes(u.id)&&taskOver(x));
@@ -3538,6 +3539,227 @@ const whCols=()=>whOn()&&!IW();
 const whColsHead=()=>whList().map(w=>`<th title="${esc(w.name)}" style="white-space:nowrap">🏬 <bdi>${esc(w.code)}</bdi><br><span class="muted" style="font-weight:400;font-size:11px">${esc(w.name)}</span></th>`).join('');
 const whColsRow=i=>whList().map(w=>{ const q=whQ(i,w.id), sh=whSh(i,w.id); return `<td class="num" data-whc="${esc(w.id)}" style="white-space:nowrap"><b style="color:${q<0?'var(--r)':q===0?'#9AA5B1':'inherit'}">${q}</b>${sh?`<br><span class="muted" style="font-size:11px">📍 ${esc(sh)}</span>`:''}</td>`; }).join('');
 
+/* ================= v165: reports tabs, employee performance report, inventory turnover, stock age ================= */
+/* ---- reports page tabs: sales (the old dashboard), employee performance, inventory turnover ---- */
+let dshTab='sales';
+function dshTabs(){ const T=[['sales','📈 المبيعات'],['emp',isA()?'👤 أداء الموظفين':'👤 تقرير أدائي']]; if(isA()) T.push(['turn','🔄 دوران المخزون']); return T; }
+function dshBar(){ return `<div class="row noprint" id="dshTabs" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${dshTabs().map(([k,l])=>`<button class="${dshTab===k?'t':'l'} s" data-dtab="${k}">${l}</button>`).join('')}</div>`; }
+function vDash(){ if(!dshTabs().some(x=>x[0]===dshTab)) dshTab='sales';
+  if(dshTab==='emp') vEpr(); else if(dshTab==='turn') vTurn(); else { vDashS(); $('#main').insertAdjacentHTML('afterbegin',dshBar()); }
+  document.querySelectorAll('[data-dtab]').forEach(b=>b.onclick=()=>{ dshTab=b.dataset.dtab; vDash(); window.scrollTo(0,0); }); }
+
+/* ---- stock age: how long the quantity on hand has been in the warehouse.
+   FIFO: what is left is the newest stock, so the stock additions are walked from the newest back until they cover the quantity now.
+   Additions: PO receipts, purchase invoices (only the part not received before, like recvNoInv in the app), customer returns,
+   cancelled invoices whose stock had gone out, cancelled supplier returns. What they don't cover is dated at the item's creation. */
+function sAgeMap(){ if(window._sAgeC) return window._sAgeC; const ev={}, A={};
+  const put=(id,t,q,k)=>{ q=+q||0; t=+t||0; if(id&&t&&q>0) (ev[id]=ev[id]||[]).push({t,q,k}); };
+  for(const p of S.pos.values()) for(const r of p.recv||[]) for(const x of r.items||[]) put(x.itemId,r.ts,x.q,'r');
+  for(const p of S.purch.values()) for(const l of p.lines||[]) put(l.itemId,p.ts||p.createdAt,l.qty,'p');
+  for(const o of S.orders.values()){ for(const r of o.returns||[]) for(const l of r.lines||[]) put(l.itemId,r.ts,l.qty,'a');
+    if(o.status==='cancelled'&&o.stockOut) for(const l of o.lines||[]) put(l.itemId,o.stages?.cancelled?.ts,l.qty,'a'); }
+  for(const s of S.sups.values()) for(const x of s.rets||[]) if(x.cx) for(const l of x.lines||[]) put(l.itemId,x.cx.ts,l.qty,'a');
+  for(const [id,L] of Object.entries(ev)){ L.sort((a,b)=>a.t-b.t); let pool=0; const out=[];
+    for(const e of L){ if(e.k==='r'){ pool+=e.q; out.push({t:e.t,q:e.q}); } else if(e.k==='p'){ const u=Math.min(pool,e.q); pool-=u; if(e.q-u>0) out.push({t:e.t,q:e.q-u}); } else out.push({t:e.t,q:e.q}); }
+    A[id]=out.reverse(); }
+  return window._sAgeC=A; }
+function sAgeOf(i){ const q=+i?.qty||0; if(!(q>0)) return null; const L=sAgeMap()[i.id]||[], t0=today(); let left=q, old=0, w=0;
+  for(const a of L){ if(left<=0) break; const u=Math.min(left,a.q); left-=u; old=a.t; w+=u*dayDiff(dayKey(a.t),t0); }
+  if(left>0){ const c=+i.createdAt||0; if(!c&&!old) return null; const t=c&&(!old||c<old)?c:old; old=t; w+=left*dayDiff(dayKey(t),t0); }
+  const from=dayKey(old); return {d:Math.max(0,dayDiff(from,t0)),from,avg:Math.max(0,Math.round(w/q)),last:L[0]?.t||0}; }
+const fmtM=m=>m===1?'شهر':m===2?'شهرين':m<=10?m+' شهور':m+' شهر';
+function fmtAge(d){ if(d<1) return 'من النهارده'; if(d===1) return 'يوم'; if(d===2) return 'يومين'; if(d<=10) return d+' أيام'; if(d<60) return d+' يوم';
+  if(d<365) return fmtM(Math.floor(d/30)); const y=Math.floor(d/365), r=Math.floor((d-y*365)/30), ys=y===1?'سنة':y===2?'سنتين':y<=10?y+' سنين':y+' سنة'; return r?ys+' و'+fmtM(r):ys; }
+const sAgeCol=d=>d>=180?'var(--r)':d>=90?'#b8923c':'var(--g)';
+function ageTag(i){ const A=isA()&&sAgeOf(i); if(!A) return '';
+  const tip=`أقدم كمية من الموجود دخلت المخزن يوم ${dTxt(A.from)}${A.avg>=1&&A.avg!==A.d?` · متوسط عمر الكمية ${fmtAge(A.avg)}`:''}${A.last&&dayKey(A.last)!==A.from?` · آخر كمية دخلت يوم ${dTxt(dayKey(A.last))}`:''}`;
+  return `<br><span class="sAge" style="font-size:12px;color:${sAgeCol(A.d)}" title="${esc(tip)}">⏳ ${A.d<1?'دخل النهارده':'بقاله '+fmtAge(A.d)}</span>`; }
+function ageLine(i){ const A=isA()&&i&&sAgeOf(i); if(!A) return '';
+  return `<div class="muted" id="f_age" style="margin-top:4px">⏳ ${A.d<1?'الكمية دي دخلت المخزن النهارده':`أقدم كمية من الموجود دخلت المخزن يوم ${dTxt(A.from)}، يعني بقالها <b style="color:${sAgeCol(A.d)}">${fmtAge(A.d)}</b>`}${A.last&&dayKey(A.last)!==A.from?` · آخر كمية دخلت يوم ${dTxt(dayKey(A.last))}`:''}.</div>`; }
+
+/* ---- inventory turnover: sold in the period ÷ the average stock in the period (time weighted, rebuilt back from today's quantity
+   through the recorded stock movements). Items count only from the day they were created. ---- */
+let trnF=null;
+function trnCalc(from,to,F){ F=F||{}; const now=Date.now(), A=new Date(from+'T00:00:00+02:00').getTime(), B=Math.min(new Date(to+'T00:00:00+02:00').getTime()+864e5,now);
+  const add=sAgeMap(), rem={}, sold={}, pr=(id,t,q)=>{ q=+q||0; t=+t||0; if(id&&t&&q>0) (rem[id]=rem[id]||[]).push({t,q}); };
+  for(const o of S.orders.values()){ if(o.type!=='invoice') continue;
+    if(o.stockOut){ const t=o.stages?.out?.ts||o.createdAt; for(const l of o.lines||[]){ pr(l.itemId,t,l.qty); if(o.status!=='cancelled'&&t>=A&&t<B) sold[l.itemId]=(sold[l.itemId]||0)+(+l.qty||0); } }
+    if(o.status!=='cancelled') for(const r of o.returns||[]) if(r.ts>=A&&r.ts<B) for(const l of r.lines||[]) sold[l.itemId]=(sold[l.itemId]||0)-(+l.qty||0); }
+  for(const s of S.sups.values()) for(const x of s.rets||[]) for(const l of x.lines||[]) pr(l.itemId,x.ts,l.qty);
+  const items=[...S.items.values()].filter(i=>i.active!==false&&(!F.cat||i.cat===F.cat)&&(!F.brand||i.brand===F.brand)), rows=[]; let first=Infinity;
+  for(const i of items){ const c=+i.createdAt||0, eA=Math.max(A,c||A); if(eA>=B) continue; if(c) first=Math.min(first,c);
+    const E=[...(add[i.id]||[]).map(x=>({t:x.t,d:x.q})),...(rem[i.id]||[]).map(x=>({t:x.t,d:-x.q}))].filter(x=>x.t<=now).sort((a,b)=>b.t-a.t);
+    let q=+i.qty||0, hi=now, sum=0; const seg=(lo,h,v)=>{ const a=Math.max(lo,eA), b=Math.min(h,B); if(b>a) sum+=Math.max(0,v)*(b-a); };
+    for(const e of E){ if(hi<=eA) break; seg(e.t,hi,q); q-=e.d; hi=e.t; } if(hi>eA) seg(eA,hi,q);
+    const qn=+i.qty||0, sd=Math.max(0,sold[i.id]||0), avg=sum/(B-eA), days=Math.max(1,(B-eA)/864e5); if(!(qn>0)&&!sd&&!(avg>0)) continue;
+    const turn=avg>0?sd/avg:null, yr=turn==null?null:turn*365/days, cover=sd>0?Math.max(0,qn)/(sd/days):null, age=qn>0?sAgeOf(i):null;
+    const cls=qn>0&&!sd?(age&&age.d<30?'new':'dead'):!(qn>0)&&sd?'out':yr==null||yr>=6?'fast':yr>=2?'mid':'slow';
+    rows.push({i,qn,sd,sum,avg,turn,yr,cover,cls,days,cost:+S.costs.get(i.id)?.cost||0,age}); }
+  const eAc=Math.max(A,isFinite(first)?first:A), span=Math.max(1,B-eAc), daysC=Math.max(1,(B-eAc)/864e5);
+  const R={rows,A,B,eAc,daysC,cogs:0,avgV:0,valNow:0,soldU:0,avgU:0,deadN:0,deadV:0,oldN:0,oldV:0,miss:0};
+  for(const r of rows){ const au=r.sum/span; R.cogs+=r.sd*r.cost; R.avgV+=au*r.cost; R.valNow+=Math.max(0,r.qn)*r.cost; R.soldU+=r.sd; R.avgU+=au; r.au=au;
+    if(r.cls==='dead'){ R.deadN++; R.deadV+=r.qn*r.cost; } if(r.age&&r.age.d>=180){ R.oldN++; R.oldV+=r.qn*r.cost; } if(!r.cost&&r.qn>0) R.miss++; }
+  R.turnC=R.avgV>0?R.cogs/R.avgV:0; R.yrC=R.turnC*365/daysC; R.dio=R.cogs>0?R.avgV/(R.cogs/daysC):null;
+  R.turnU=R.avgU>0?R.soldU/R.avgU:0; R.yrU=R.turnU*365/daysC; R.dioU=R.soldU>0?R.avgU/(R.soldU/daysC):null;
+  return R; }
+const TRN_CL={fast:['🔥 سريع','#1E9E78'],mid:['🙂 متوسط','#b8923c'],slow:['🐢 بطيء','#E67E22'],new:['🆕 لسه داخل','#3B6FB6'],dead:['🧊 راكد','#C0392B'],out:['⚠️ خلص وبيتباع','#C0392B']};
+function vTurn(){ const t=today(); trnF=trnF||{from:addDays(t,-89),to:t,cat:'',brand:'',cls:'',sort:'slow'}; const F=trnF, adm=isA(), R=trnCalc(F.from,F.to,F);
+  const all=[...S.items.values()].filter(i=>i.active!==false), cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort(), brands=[...new Set(all.map(i=>i.brand).filter(Boolean))].sort();
+  const q=(f,to,l)=>`<button class="l s" data-tq="${f}|${to}">${l}</button>`, f1=v=>v==null||!isFinite(v)?'—':(Math.round(v*10)/10).toLocaleString('en-US'), dd=v=>v==null?'—':Math.round(v).toLocaleString('en-US')+' يوم';
+  const sel=(id,cur,opts,a)=>`<select id="${id}"><option value="">${a}</option>${opts.map(o=>`<option value="${esc(o)}" ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const SO={slow:['الأبطأ حركة',(a,b)=>((a.yr??1e9)-(b.yr??1e9))||(b.qn*b.cost-a.qn*a.cost)||(b.qn-a.qn)],fast:['الأسرع حركة',(a,b)=>(b.yr??1e9)-(a.yr??1e9)],age:['الأقدم في المخزن',(a,b)=>(b.age?.d??-1)-(a.age?.d??-1)],sold:['الأكتر مبيعًا',(a,b)=>b.sd-a.sd],...(adm?{val:['الأعلى قيمة',(a,b)=>b.qn*b.cost-a.qn*a.cost]}:{})};
+  if(!SO[F.sort]) F.sort='slow';
+  const L=R.rows.filter(r=>!F.cls||r.cls===F.cls).sort(SO[F.sort][1]), cnt=k=>R.rows.filter(r=>r.cls===k).length;
+  const bc={}; for(const r of R.rows){ const k=r.i.cat||'أخرى', x=bc[k]=bc[k]||{k,n:0,sd:0,u:0,cogs:0,v:0,now:0}; x.n++; x.sd+=r.sd; x.u+=r.au; x.cogs+=r.sd*r.cost; x.v+=r.au*r.cost; x.now+=Math.max(0,r.qn)*r.cost; }
+  const catRows=Object.values(bc).map(x=>({...x,yr:adm&&x.v>0?x.cogs/x.v*365/R.daysC:x.u>0?x.sd/x.u*365/R.daysC:0})).sort((a,b)=>b.yr-a.yr);
+  const kpi=(l,v,s)=>`<div class="kpi"><span>${l}</span><b class="num">${v}</b>${s?`<span>${s}</span>`:''}</div>`;
+  const yr=adm?R.yrC:R.yrU, turn=adm?R.turnC:R.turnU, dio=adm?R.dio:R.dioU;
+  $('#main').innerHTML=`${dshBar()}<div id="trnRep"><div class="card"><div class="row"><b class="grow">🔄 دوران المخزون</b><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
+   <div class="row noprint"><div class="grow"><label>من</label><input type="date" id="t_f" value="${F.from}"></div><div class="grow"><label>إلى</label><input type="date" id="t_t" value="${F.to}"></div></div>
+   <div class="row noprint" style="margin-top:6px">${q(t.slice(0,8)+'01',t,'الشهر ده')}${q(addDays(t,-29),t,'آخر 30 يوم')}${q(addDays(t,-89),t,'آخر 3 شهور')}${q(addDays(t,-179),t,'آخر 6 شهور')}${q(t.slice(0,4)+'-01-01',t,'السنة دي')}</div>
+   <div class="row noprint" style="margin-top:6px"><div class="grow"><label>النوع</label>${sel('t_cat',F.cat,cats,'الكل')}</div><div class="grow"><label>الماركة</label>${sel('t_br',F.brand,brands,'الكل')}</div></div>
+   <p class="muted ponly" style="display:none">من ${dTxt(F.from)} إلى ${dTxt(F.to)}${F.cat?' · '+esc(F.cat):''}${F.brand?' · '+esc(F.brand):''}</p>
+   ${R.eAc>R.A+864e5?`<p class="muted" style="margin:6px 0 0">الحساب بيبدأ من ${dTxt(dayKey(R.eAc))}، أول يوم فيه أصناف متسجلة.</p>`:''}</div>
+  <div class="kpis">${adm?kpi('قيمة المخزون دلوقتي (بالتكلفة)',money(R.valNow),R.miss?R.miss+' صنف من غير تكلفة':''):''}${adm?kpi('تكلفة البضاعة اللي اتباعت',money(R.cogs)):kpi('القطع اللي اتباعت',num(R.soldU))}${adm?kpi('متوسط قيمة المخزون',money(R.avgV)):kpi('متوسط الرصيد (قطعة)',f1(R.avgU))}
+   ${kpi('معدل الدوران',f1(turn)+' مرة',`يعني ${f1(yr)} مرة في السنة`)}${kpi('البضاعة بتقعد في المتوسط',dd(dio),'قبل ما تتباع')}
+   ${kpi('🧊 أصناف راكدة',R.deadN,adm&&R.deadN?'قيمتها '+money(R.deadV):'ماتباعش منها ولا قطعة')}${kpi('⏳ بقالها أكتر من 6 شهور',R.oldN,adm&&R.oldN?'قيمتها '+money(R.oldV):'في المخزن')}</div>
+  <div class="card" style="overflow:auto"><b>حسب النوع</b><table><tr><th>النوع</th><th>أصناف</th><th>اتباع (قطعة)</th><th>الدوران في السنة</th><th>البضاعة بتقعد</th>${adm?'<th>قيمة المخزون</th>':''}</tr>
+   ${catRows.map(x=>`<tr><td>${esc(x.k)}</td><td>${x.n}</td><td>${num(x.sd)}</td><td><b>${f1(x.yr)}</b> مرة</td><td>${x.yr>0?dd(365/x.yr):'—'}</td>${adm?`<td class="num">${money(x.now)}</td>`:''}</tr>`).join('')||`<tr><td colspan="6" class="muted">مفيش بيانات.</td></tr>`}</table></div>
+  <div class="card" style="overflow:auto"><div class="row noprint" style="gap:6px;flex-wrap:wrap"><button class="${!F.cls?'t':'l'} s" data-tcl="">الكل (${R.rows.length})</button>${Object.entries(TRN_CL).map(([k,[l]])=>`<button class="${F.cls===k?'t':'l'} s" data-tcl="${k}">${l} (${cnt(k)})</button>`).join('')}<span class="grow"></span><select id="t_so" style="width:auto">${Object.entries(SO).map(([k,[l]])=>`<option value="${k}" ${F.sort===k?'selected':''}>ترتيب: ${l}</option>`).join('')}</select></div>
+   <table id="trnT" style="margin-top:6px"><tr><th>الصنف</th><th>الرصيد دلوقتي</th><th>في المخزن من</th><th>اتباع في الفترة</th><th>متوسط الرصيد</th><th>الدوران في السنة</th><th>يكفي كام يوم</th><th>الحالة</th>${adm?'<th>قيمة المخزون</th>':''}</tr>
+   ${L.slice(0,300).map(r=>`<tr data-ti="${esc(r.i.id)}" style="cursor:pointer"><td>${esc(r.i.name)}<br><span class="muted">${esc(r.i.code||'')}${r.i.cat?' · '+esc(r.i.cat):''}</span></td><td>${num(r.qn)}</td><td>${r.age?`<span style="color:${sAgeCol(r.age.d)}">${r.age.d<1?'النهارده':fmtAge(r.age.d)}</span>`:'—'}</td><td>${num(r.sd)}</td><td>${f1(r.avg)}</td><td>${r.yr==null?'—':`<b>${f1(r.yr)}</b> مرة`}</td><td>${r.cls==='out'?'<b style="color:#C0392B">خلص</b>':r.cover==null?'—':dd(r.cover)}</td><td><span class="pill" style="background:#fff;border:1px solid ${TRN_CL[r.cls][1]};color:${TRN_CL[r.cls][1]}">${TRN_CL[r.cls][0]}</span></td>${adm?`<td class="num">${money(Math.max(0,r.qn)*r.cost)}</td>`:''}</tr>`).join('')||`<tr><td colspan="9" class="muted">مفيش أصناف.</td></tr>`}</table>${L.length>300?`<p class="muted">بيظهر أول 300 من ${L.length}.</p>`:''}</div>
+  <div class="card muted" style="font-size:13px"><b>إزاي بيتحسب؟</b><br>معدل الدوران = اللي اتباع في الفترة ÷ متوسط الرصيد في نفس الفترة${adm?' (بالتكلفة لكل المخزون، وبالقطع لكل صنف)':''}. "في السنة" يعني لو الحركة فضلت كده سنة كاملة.<br>
+   🔥 سريع: بيتباع 6 مرات أو أكتر في السنة (البضاعة بتخلص في أقل من شهرين) · 🙂 متوسط: من 2 لـ 6 مرات · 🐢 بطيء: أقل من مرتين في السنة · 🆕 لسه داخل: الكمية دخلت من أقل من 30 يوم ولسه ماتباعش منها · 🧊 راكد: عندك منه كمية من أكتر من 30 يوم وماتباعش ولا قطعة في الفترة · ⚠️ خلص وبيتباع: الرصيد صفر وفيه مبيعات، محتاج طلب.<br>
+   "في المخزن من" = عمر أقدم كمية لسه موجودة (اللي بيتباع الأول هو الأقدم). متوسط الرصيد بيتحسب من حركة المخزن المتسجلة (استلام ومشتريات ومبيعات ومرتجعات)، وتعديل الكمية باليد مالوش تاريخ، فالأرقام تقريبية.</div></div>`;
+  $('#t_f').onchange=e=>{F.from=e.target.value||F.from;vDash();}; $('#t_t').onchange=e=>{F.to=e.target.value||F.to;vDash();};
+  $('#t_cat').onchange=e=>{F.cat=e.target.value;vDash();}; $('#t_br').onchange=e=>{F.brand=e.target.value;vDash();}; $('#t_so').onchange=e=>{F.sort=e.target.value;vDash();};
+  document.querySelectorAll('[data-tq]').forEach(b=>b.onclick=()=>{[F.from,F.to]=b.dataset.tq.split('|');vDash();});
+  document.querySelectorAll('[data-tcl]').forEach(b=>b.onclick=()=>{F.cls=b.dataset.tcl;vDash();});
+  document.querySelectorAll('[data-ti]').forEach(r=>r.onclick=()=>itemForm(r.dataset.ti)); }
+
+/* ---- employee performance report: one employee, every side of the work, a score out of 100, and the team ranking ---- */
+let eprM='', eprU='', eprTok=0, eprC={m:'',at:0,vis:{},done:new Set(),tele:null,tDone:false};
+const eprUsers=()=>hrUsers().filter(u=>u.id!==ME&&!u.movedTo);
+const eprTeleOn=e=>['sales','admin'].includes(S.users.get(e)?.role);
+function eprReady(m,ids){ return eprC.m===m&&Date.now()-eprC.at<180e3&&ids.every(e=>eprC.done.has(e))&&(eprC.tDone||!ids.some(eprTeleOn)); }
+async function eprLoad(m,ids){ if(eprC.m!==m||Date.now()-eprC.at>=180e3) eprC={m,at:Date.now(),vis:{},done:new Set(),tele:null,tDone:false}; const from=m+'-01', to=m+'-31';
+  for(const e of ids){ if(eprC.done.has(e)) continue; if(trkOf(e)){ try{ const R=perfCalc(e,from,to,await perfPts(e,from,to)); if(R.rows.length) eprC.vis[e]=R; }catch(x){} } eprC.done.add(e); }
+  if(!eprC.tDone&&ids.some(eprTeleOn)){ try{ const T=[]; (await getDocs(query(collection(db,'tele'),where('date','>=',from),where('date','<=',to)))).forEach(d=>{ const x=d.data(); if(x.st!=='plan') T.push(x); }); eprC.tele=T; }catch(x){ eprC.tele=null; } eprC.tDone=true; }
+  return eprC; }
+/* month numbers shared by everyone: net sales per seller (this month and the one before) and each customer's first invoice */
+function eprAgg(m){ const pm=addMonth(m,-1), by={}, byP={}, first={};
+  for(const o of S.orders.values()){ if(o.type!=='invoice') continue; const s=sellerOf(o);
+    if(o.status!=='cancelled'){ if(inMon(o.createdAt,m)) by[s]=(by[s]||0)+(+o.total||0); else if(inMon(o.createdAt,pm)) byP[s]=(byP[s]||0)+(+o.total||0);
+      if(o.customerId){ const f=first[o.customerId]; if(!f||(o.createdAt||0)<(f.createdAt||0)) first[o.customerId]=o; } }
+    for(const r of o.returns||[]){ if(inMon(r.ts,m)) by[s]=(by[s]||0)-(+r.total||0); else if(inMon(r.ts,pm)) byP[s]=(byP[s]||0)-(+r.total||0); } }
+  return {by,byP,first:Object.values(first)}; }
+const eprCol=v=>v==null?'#9AA5B1':v>=80?'#1E9E78':v>=50?'#E67E22':'#C0392B';
+const eprGrade=v=>v==null?'مفيش بيانات كفاية':v>=85?'ممتاز 🌟':v>=70?'كويس جدًا 👍':v>=50?'محتاج تحسين':'ضعيف ⚠️';
+function eprCalc(e,m,X,AG){ X=X||{vis:{},tele:null}; AG=AG||eprAgg(m);
+  const u=S.users.get(e)||{}, role=u.role||'', t=today(), cur=m===t.slice(0,7), nd=+mEnd(m).slice(8), pace=cur?Math.max(1,+t.slice(8))/nd:1, I=incomeOf(e,m), L=lateStats(e,m);
+  const tS=+u.tSales||0, tC=+u.tColl||0, seller=['rep','sales'].includes(role)||tS>0||tC>0, pct=(a,b)=>b>0?Math.round(a/b*100):null, cap=v=>v==null||!isFinite(v)?null:Math.max(0,Math.min(100,Math.round(v)));
+  // attendance
+  const att=[...S.att.values()].filter(x=>x.by===e&&String(x.date).startsWith(m)&&x.ci), av=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
+  const A={days:att.length,abs:L.absNo,perm:r2(L.absPerm+L.absAnn),late:L.late,lateMin:L.lateMin,early:L.early,earlyMin:L.earlyMin,noCo:att.filter(x=>!x.co&&x.date!==t).length,lv:I.DC.lv,
+    ci:av(att.map(x=>cairoMin(x.ci.ts))),co:av(att.filter(x=>x.co).map(x=>cairoMin(x.co.ts))),hrs:att.length?att.reduce((a,x)=>a+attMs(x),0)/att.length:0,otM:I.OT.m||0,otN:I.OT.n||0,egp:I.attEgp};
+  A.score=A.days+A.abs>0?cap(100-10*A.abs-3*A.late-3*A.early-2*A.noCo):null;
+  // sales
+  const inv=[...S.orders.values()].filter(o=>o.type==='invoice'&&sellerOf(o)===e&&inMon(o.createdAt,m)), live=inv.filter(o=>o.status!=='cancelled');
+  let sales=0,gross=0,prof=0,miss=0,ret=0; const cu=new Set(), it={};
+  for(const o of live){ sales+=+o.total||0; if(o.customerId) cu.add(o.customerId); gross+=(o.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.price||0),0); const ratio=invRatio(o);
+    for(const l of o.lines||[]){ const x=it[l.itemId]=it[l.itemId]||{k:l.name,q:0,v:0}; x.q+=+l.qty||0; x.v+=lineNet(l)*ratio; if(isA()){ const c=+S.costs.get(l.itemId)?.cost||0; if(!c) miss++; prof+=lineNet(l)*ratio-c*(+l.qty||0); } } }
+  for(const o of S.orders.values()) if(o.type==='invoice'&&sellerOf(o)===e) for(const r of o.returns||[]) if(inMon(r.ts,m)){ ret+=+r.total||0; if(isA()) for(const l of r.lines||[]) prof-=((+l.price||0)-(+S.costs.get(l.itemId)?.cost||0))*(+l.qty||0); }
+  const net=r2(sales-ret), prev=r2(AG.byP[e]||0);
+  const SX={n:live.length,canc:inv.length-live.length,sales:r2(sales),ret:r2(ret),net,prev,chg:prev>0?Math.round((net-prev)/prev*100):null,avg:live.length?sales/live.length:0,cust:cu.size,
+    newB:AG.first.filter(o=>sellerOf(o)===e&&inMon(o.createdAt,m)).length,disc:gross>0?Math.max(0,(gross-sales)/gross*100):0,prof:r2(prof),miss,top:Object.values(it).sort((a,b)=>b.v-a.v).slice(0,5),tS,pS:pct(net,tS),exp:Math.round(pace*100)};
+  SX.score=tS>0?cap(net/(tS*pace)*100):null;
+  if(isA()&&SX.n){ const arr=Object.entries(AG.by).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]); SX.rank=arr.findIndex(x=>x[0]===e)+1; SX.of=arr.length; }
+  // collection
+  let bounced=0; for(const o of S.orders.values()) if(o.type==='invoice'&&sellerOf(o)===e) for(const p of o.pays||[]) if(p.chq?.st==='bounced'&&inMon(p.ts,m)) bounced++;
+  const FU=seller?followUps(e):[];
+  const C={coll:r2(I.coll),onTime:pct(I.collE,I.coll),lost:I.lostComm,bounced,lapsed:FU.filter(f=>f.lapsed).length,lateAmt:r2(FU.reduce((a,f)=>a+(+f.late||0),0)),tC,pC:pct(I.coll,tC)};
+  C.score=tC>0?cap(I.coll/(tC*pace)*100):null;
+  // visits
+  const VR=X.vis&&X.vis[e], V=VR?{planned:VR.planned,visited:VR.visited,sold:VR.sold,missed:VR.missed,closed:VR.closed,adh:VR.adh,pending:VR.pending}:null; if(V) V.score=V.planned>0?V.adh:null;
+  const found=foundOf(e,m+'-01',m+'-31').length, NB=ncbList(e,m);
+  // telesales
+  let TL=null; const TD=(X.tele||[]).filter(x=>x.by===e);
+  if(TD.length){ const R=TD.map(teStat), sm=k=>R.reduce((a,x)=>a+(+x[k]||0),0); TL={days:TD.length,n:sm('n'),ans:sm('ans'),deals:sm('deals'),sales:r2(sm('sales')),talk:sm('talk'),done:sm('done'),q:sm('q')};
+    TL.rate=pct(TL.ans,TL.n); TL.suc=TL.ans?Math.round(TL.deals/TL.ans*1000)/10:0; TL.score=TL.q>0?cap(TL.done/TL.q*100):null; }
+  // tasks
+  const mine=[...S.tasks.values()].filter(x=>(x.to||[]).includes(e)&&!x.self); let ass=0,done=0,late=0,rev=0,over=0; const dur=[];
+  for(const x of mine){ if(inMon(x.ts,m)) ass++; if(x.status==='review') rev++; if(cur&&taskOver(x)) over++;
+    const h=x.hist||[]; if(h.length){ for(const y of h) if(inMon(y.ok,m)){ done++; if(y.late) late++; if(!x.recur||x.recur==='none') dur.push(y.sub-(x.ts||y.sub)); } }
+    else if(x.status==='done'&&inMon(x.doneAt,m)){ done++; if(x.due&&x.doneAt>new Date(x.due).getTime()) late++; if(!x.recur||x.recur==='none') dur.push(x.doneAt-(x.ts||x.doneAt)); } }
+  const TK={ass,done,late,rev,over,open:mine.filter(x=>!['done','review'].includes(x.status)).length,avg:dur.length?dur.reduce((a,b)=>a+b,0)/dur.length:null};
+  TK.score=done+over>0?cap((done-late)/(done+over)*100):null;
+  // warehouse and delivery
+  let rn=0,rc=0; for(const p of S.pos.values()) for(const r of p.recv||[]) if(r.by===e&&inMon(r.ts,m)){ rn++; rc+=(r.items||[]).reduce((a,x)=>a+(+x.q||0),0); }
+  for(const p of S.purch.values()) if(p.by===e&&inMon(p.ts||p.createdAt,m)&&!p.poId){ rn++; rc+=(p.lines||[]).reduce((a,x)=>a+(+x.qty||0),0); }
+  const stg=k=>[...S.orders.values()].filter(o=>o.stages?.[k]?.by===e&&inMon(o.stages[k].ts,m)), prep=stg('ready'), out=stg('out'), del=stg('delivered');
+  const dl=del.map(o=>o.stages.out?.ts?o.stages.delivered.ts-o.stages.out.ts:null).filter(x=>x!=null&&x>=0), tx=[...(S.stx?.values()||[])].filter(x=>x.by===e&&!x.cx&&inMon(x.ts,m));
+  const WH={rn,rc,prep:prep.length,prepQ:prep.reduce((a,o)=>a+lineQty(o),0),out:out.length,outQ:out.reduce((a,o)=>a+lineQty(o),0),del:del.length,delQ:del.reduce((a,o)=>a+lineQty(o),0),dl:dl.length?dl.reduce((a,b)=>a+b,0)/dl.length:null,tx:tx.length,txU:tx.reduce((a,x)=>a+(+x.units||0),0)};
+  WH.any=['warehouse','delivery'].includes(role)||WH.rn+WH.prep+WH.out+WH.del+WH.tx>0;
+  // office follow-up
+  let steps=0; const fol=new Set(); if(['admin','sales'].includes(role)) for(const o of S.orders.values()){ if(o.type!=='invoice') continue; for(const [k,x] of Object.entries(o.stages||{})) if(k!=='new'&&x?.by===e&&inMon(x.ts,m)){ steps++; fol.add(o.id); } }
+  const OF={inv:fol.size,steps};
+  // money (manager or the employee himself)
+  const ex=[...S.rcash.values()].filter(x=>x.u===e&&x.type==='exp'&&inMon(x.ts,m));
+  const MN={I,bal:r2(treasury(e).bal),exN:ex.length,exA:r2(ex.filter(x=>x.st==='approved').reduce((a,x)=>a+(+x.a||0),0)),exP:ex.filter(x=>x.st==='pending').length,exR:ex.filter(x=>x.st==='rejected').length};
+  // score and notes
+  const sc={att:A.score,sales:SX.score,coll:C.score,vis:V?V.score:null,tele:TL?TL.score:null,tasks:TK.score}, vals=Object.values(sc).filter(v=>v!=null), tot=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
+  const good=[], bad=[], f1=v=>Math.round(v*10)/10;
+  if(SX.pS!=null){ if(SX.pS>=100) good.push(`حقق ${SX.pS}% من تارجت البيع`); else if(SX.score<60) bad.push(`البيع ${SX.pS}% من التارجت${cur?`، والمفروض لحد النهارده ${SX.exp}%`:''}`); }
+  if(C.pC!=null){ if(C.pC>=100) good.push(`حقق ${C.pC}% من تارجت التحصيل`); else if(C.score<60) bad.push(`التحصيل ${C.pC}% من التارجت${cur?`، والمفروض لحد النهارده ${SX.exp}%`:''}`); }
+  if(A.days>=5&&!A.abs&&!A.late&&!A.early) good.push('ملتزم في الحضور: مفيش غياب ولا تأخير');
+  if(A.abs) bad.push(`${A.abs} يوم غياب من غير إذن`); if(A.late>=3) bad.push(`اتأخر ${A.late} مرات (${fmtMin(A.lateMin)})`); if(A.early>=2) bad.push(`انصرف بدري ${A.early} مرات`); if(A.noCo>=2) bad.push(`نسي يسجل الانصراف ${A.noCo} مرات`);
+  if(C.onTime!=null){ if(C.onTime>=90) good.push(`${C.onTime}% من التحصيل في ميعاده`); else if(C.onTime<70) bad.push(`${100-C.onTime}% من التحصيل اتأخر عن ميعاده`); }
+  if(C.bounced) bad.push(`${C.bounced} شيك اترفض`); if(C.lapsed>=3) bad.push(`${C.lapsed} عملاء بطّلوا يشتروا منه`); if(C.lateAmt>0) bad.push(`مديونية متأخرة عند عملائه ${money(C.lateAmt)}`);
+  if(V&&V.planned){ if(V.adh>=90) good.push(`التزم بـ ${V.adh}% من الزيارات`); else if(V.adh<70) bad.push(`فوّت ${V.missed+V.closed} زيارة من ${V.planned} (التزام ${V.adh}%)`); }
+  if(SX.newB>=3) good.push(`${SX.newB} عملاء اشتروا لأول مرة`); if(found>=3) good.push(`لقى ${found} عملاء جداد في الزيارات`);
+  if(SX.sales>0&&SX.ret/SX.sales>0.1) bad.push(`المرتجعات ${Math.round(SX.ret/SX.sales*100)}% من المبيعات`); if(SX.disc>5) bad.push(`متوسط الخصم ${f1(SX.disc)}%`); if(SX.canc>=2) bad.push(`${SX.canc} فواتير اتلغت`);
+  if(TK.over) bad.push(`${TK.over} مهمة متأخرة دلوقتي`); if(TK.late) bad.push(`خلّص ${TK.late} مهمة بعد ميعادها`); if(TK.done>=3&&!TK.late&&!TK.over) good.push(`خلّص ${TK.done} مهام كلها في ميعادها`);
+  if(TL&&TL.q){ if(TL.score>=95) good.push(`خلّص قوايم التيلي سيلز (${TL.done} من ${TL.q})`); else if(TL.score<80) bad.push(`ماكمّلش قوايم التيلي سيلز: ${TL.done} من ${TL.q}`); }
+  return {e,u,role,m,cur,seller,A,SX,C,V,found,NB,TL,TK,WH,OF,MN,sc,tot,good,bad}; }
+const EPR_SC=[['att','🕘 الحضور'],['sales','🛒 البيع'],['coll','💵 التحصيل'],['vis','🚗 الزيارات'],['tele','🎧 التيلي سيلز'],['tasks','✅ المهام']];
+function eprHTML(R){ const {A,SX,C,V,TL,TK,WH,OF,MN,u}=R, adm=isA(), self=R.e===ME, f1=v=>v==null||!isFinite(v)?'—':(Math.round(v*10)/10).toLocaleString('en-US');
+  const kp=(l,v,s,c)=>`<div class="kpi"><span>${l}</span><b class="num"${c?` style="color:${c}"`:''}>${v}</b>${s?`<span>${s}</span>`:''}</div>`, sec=(t,h,x)=>`<div class="card"><b>${t}</b><div class="kpis" style="margin-top:6px">${h}</div>${x||''}</div>`;
+  const how={att:'100 − 10 لكل يوم غياب − 3 لكل تأخير أو انصراف بدري − 2 لكل نسيان انصراف',sales:R.cur?'صافي البيع ÷ المفروض يتحقق من التارجت لحد النهارده':'صافي البيع ÷ التارجت',coll:R.cur?'التحصيل ÷ المفروض يتحقق من التارجت لحد النهارده':'التحصيل ÷ التارجت',vis:'الزيارات اللي اتعملت ÷ الزيارات المخططة',tele:'العملاء اللي كلمهم ÷ قوايم الأيام',tasks:'المهام اللي خلصت في ميعادها ÷ (اللي خلصت + المتأخرة دلوقتي)'};
+  const hd=hiredOf(R.e), I=MN.I, chg=SX.chg==null?'':SX.chg>=0?`<span style="color:#1E9E78">▲ ${SX.chg}% عن الشهر اللي فات</span>`:`<span style="color:#C0392B">▼ ${-SX.chg}% عن الشهر اللي فات</span>`;
+  let h=`<div id="eprRep"><div class="card"><div class="row" style="align-items:center"><div class="grow"><b style="font-size:20px">👤 ${esc(u.name||uname(R.e))}</b><div class="muted">${esc(roleName(u))} · تقرير أداء شهر ${esc(R.m)}${R.cur?' (لحد النهارده)':''}${hd?` · في الشركة من ${dTxt(hd)}`:''}</div></div>
+    <div style="text-align:center;min-width:110px"><b class="num" id="eprTot" style="font-size:44px;line-height:1;color:${eprCol(R.tot)}">${R.tot==null?'—':R.tot}</b><div style="font-size:12px">من 100</div><b style="color:${eprCol(R.tot)}">${eprGrade(R.tot)}</b></div></div>
+   <div class="kpis" style="margin-top:8px">${EPR_SC.map(([k,l])=>R.sc[k]==null?'':`<div class="kpi" data-esc="${k}"><span>${l}</span><b class="num" style="color:${eprCol(R.sc[k])}">${R.sc[k]}%</b><span style="font-size:11px">${how[k]}</span></div>`).join('')}</div>
+   <p class="muted" style="margin:4px 0 0;font-size:12px">التقييم العام = متوسط الأجزاء اللي فوق. الجزء اللي مالوش بيانات مش بيدخل في الحساب.</p></div>
+  ${R.good.length||R.bad.length?`<div class="card"><div class="dgrid">${R.good.length?`<div><b style="color:#1E9E78">✅ نقط قوة</b>${R.good.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}${R.bad.length?`<div><b style="color:#C0392B">⚠️ نقط محتاجة مناقشة</b>${R.bad.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}</div></div>`:''}
+  ${sec('🕘 الحضور والالتزام',kp('أيام حضور',A.days)+kp('غياب من غير إذن',A.abs,'',A.abs?'#C0392B':'')+kp('إجازات وأذونات',r2(A.lv+A.perm))+kp('أيام تأخير',A.late,A.late?fmtMin(A.lateMin):'',A.late?'#E67E22':'')+kp('انصراف بدري',A.early,A.early?fmtMin(A.earlyMin):'')+kp('نسي الانصراف',A.noCo)+kp('متوسط الحضور',A.ci==null?'—':t12(hmm(A.ci)))+kp('متوسط الانصراف',A.co==null?'—':t12(hmm(A.co)))+kp('متوسط ساعات اليوم',A.days?hrs(A.hrs):'—')+(A.otM?kp('أوفر تايم معتمد',fmtMin(A.otM),A.otN+' يوم'):'')+((adm||self)&&A.egp?kp('خصم الغياب والتأخير',money(A.egp),'','#C0392B'):''),'<p class="muted" style="margin:4px 0 0;font-size:12px">الحضور محفوظ للشهر الحالي والشهر اللي قبله بس.</p>')}`;
+  if(R.seller||SX.n) h+=sec('🛒 المبيعات',kp('صافي المبيعات',money(SX.net),chg)+kp('عدد الفواتير',SX.n,SX.canc?SX.canc+' اتلغت':'')+kp('متوسط الفاتورة',money(SX.avg))+kp('المرتجعات',money(SX.ret),SX.sales?Math.round(SX.ret/SX.sales*100)+'% من المبيعات':'')+kp('عملاء اشتروا',SX.cust)+kp('🌟 أول مرة يشتروا',SX.newB)+kp('متوسط الخصم',f1(SX.disc)+'%')+(adm?kp('مجمل الربح',money(SX.prof),SX.miss?SX.miss+' بند من غير تكلفة':(SX.sales?f1(SX.prof/SX.sales*100)+'%':'')):'')+(SX.rank?kp('ترتيبه بين البياعين',`${SX.rank} من ${SX.of}`):''),
+    (SX.tS?tgtBar('تارجت البيع',SX.net,SX.tS)+(R.cur?`<p class="muted" style="margin:2px 0;font-size:12px">المفروض لحد النهارده ${SX.exp}% من التارجت.</p>`:''):'<p class="muted" style="margin:4px 0 0">مفيش تارجت بيع متحدد.</p>')+(SX.top.length?`<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">أكتر الأصناف اللي باعها</summary>${bars(SX.top.map(x=>({k:x.k,v:x.v,q:x.q})),0,x=>`${money(x.v)}<br><span class="muted">${num(x.q)} قطعة</span>`)}</details>`:''));
+  if(R.seller||C.coll) h+=sec('💵 التحصيل',kp('المحصّل',money(C.coll))+kp('في ميعاده',C.onTime==null?'—':C.onTime+'%','',C.onTime==null?'':C.onTime>=90?'#1E9E78':C.onTime<70?'#C0392B':'')+(C.lost?kp('عمولة ضاعت بسبب التأخير',money(C.lost),'','#C0392B'):'')+kp('شيكات اترفضت',C.bounced,'',C.bounced?'#C0392B':'')+(R.seller?kp('عملاء بطّلوا يشتروا',C.lapsed,'حالتهم دلوقتي',C.lapsed?'#E67E22':'')+kp('مديونية متأخرة عند عملائه',money(C.lateAmt),'دلوقتي',C.lateAmt?'#C0392B':''):''),
+    C.tC?tgtBar('تارجت التحصيل',C.coll,C.tC):'<p class="muted" style="margin:4px 0 0">مفيش تارجت تحصيل متحدد.</p>');
+  if(V) h+=sec('🚗 الزيارات',kp('مخططة (لحد النهارده)',V.planned)+kp('اتزارت',V.visited)+kp('باع فيها',V.sold)+kp('اتفوّتت',V.missed,'',V.missed?'#C0392B':'')+kp('لقاه مقفول',V.closed)+kp('الالتزام',V.adh+'%','',eprCol(V.adh))+kp('🌟 عملاء جداد لقاهم',R.found)+kp('عملاء سجّلهم بنفسه',R.NB.all,R.NB.tot?'مكافأة '+money(R.NB.tot):''),V.pending?`<p class="muted" style="margin:4px 0 0">فيه ${V.pending} زيارة النهارده لسه مش محسوبة.</p>`:'');
+  else if(R.found||R.NB.all) h+=sec('🌟 العملاء الجداد',kp('عملاء جداد لقاهم في الزيارات',R.found)+kp('عملاء سجّلهم بنفسه',R.NB.all,R.NB.tot?'مكافأة '+money(R.NB.tot):''));
+  if(TL) h+=sec('🎧 التيلي سيلز',kp('أيام الشغل',TL.days)+kp('مكالمات',TL.n)+kp('ردوا',TL.ans,TL.rate==null?'':TL.rate+'%')+kp('خلّص من القوايم',`${TL.done} من ${TL.q}`)+kp('ديلز',TL.deals)+kp('نسبة النجاح',TL.suc+'%')+kp('مبيعات التيلي سيلز',money(TL.sales))+kp('وقت الكلام',teSec(TL.talk)));
+  if(WH.any) h+=sec('📦 المخزن والتوصيل',kp('استلام بضاعة',WH.rn,num(WH.rc)+' قطعة')+kp('فواتير جهّزها',WH.prep,num(WH.prepQ)+' قطعة')+kp('فواتير خرّجها',WH.out,num(WH.outQ)+' قطعة')+kp('فواتير سلّمها',WH.del,num(WH.delQ)+' قطعة')+(WH.dl!=null?kp('متوسط وقت التوصيل',hrs(WH.dl),'من الخروج للتسليم'):'')+kp('تحويلات بين المخازن',WH.tx,WH.tx?num(WH.txU)+' قطعة':''));
+  if(OF.steps) h+=sec('🧾 المتابعة في المكتب',kp('فواتير تابعها',OF.inv)+kp('خطوات نفّذها',OF.steps));
+  h+=sec('✅ المهام',kp('اتكلّف بيها الشهر ده',TK.ass)+kp('خلّصها',TK.done)+kp('خلّصها متأخر',TK.late,'',TK.late?'#E67E22':'')+kp('متأخرة دلوقتي',TK.over,'',TK.over?'#C0392B':'')+kp('مستنية مراجعة',TK.rev)+kp('لسه مفتوحة',TK.open)+kp('متوسط وقت التنفيذ',TK.avg==null?'—':hrs(TK.avg)),'<p class="muted" style="margin:4px 0 0;font-size:12px">المهام الشخصية مش محسوبة.</p>');
+  if(adm||self) h+=sec('💰 الدخل والفلوس',kp(R.cur?'المستحق لحد النهارده':'صافي المستحق',money(I.net),R.cur&&I.rest?'لو كمّل الشهر: '+money(I.netF):'',I.net<0?'#C0392B':'#1E9E78')+kp('الأساسي',money(I.base),I.paidDays+' يوم مدفوع')+kp('العمولة',money(I.comm))+(I.promo?kp('العروض',money(I.promo)):'')+(I.nb?kp('عملاء جداد',money(I.nb)):'')+(I.ot?kp('أوفر تايم',money(I.ot)):'')+(I.bonEgp?kp('مكافآت',money(I.bonEgp)):'')+kp('الخصومات',money(r2(I.attEgp+I.manEgp)),'','#C0392B')+(I.lnEgp?kp('أقساط سلف',money(I.lnEgp)):'')+kp('عهدة معاه دلوقتي',money(MN.bal))+kp('مصروفات قدّمها',MN.exN,MN.exN?`اتصرف ${money(MN.exA)}${MN.exP?` · ${MN.exP} مستنية`:''}${MN.exR?` · ${MN.exR} اترفضت`:''}`:''));
+  return h+`</div>`; }
+function eprRank(m,X){ const AG=eprAgg(m), L=eprUsers().map(u=>eprCalc(u.id,m,X,AG)).sort((a,b)=>(b.tot??-1)-(a.tot??-1)||String(a.u.name||'').localeCompare(String(b.u.name||''),'ar'));
+  const cell=v=>v==null?'<td class="muted">—</td>':`<td><b style="color:${eprCol(v)}">${v}%</b></td>`;
+  return `<div class="card" style="overflow:auto" id="eprRank"><b>🏆 ترتيب الموظفين · شهر ${esc(m)}${m===thisMonth()?' (لحد النهارده)':''}</b><table style="margin-top:6px"><tr><th>#</th><th>الموظف</th><th>التقييم</th>${EPR_SC.map(([,l])=>`<th>${l}</th>`).join('')}<th>أهم ملاحظة</th></tr>
+   ${L.map((R,k)=>`<tr data-epr="${esc(R.e)}" style="cursor:pointer"><td>${R.tot==null?'':k+1}</td><td><b>${esc(R.u.name||uname(R.e))}</b><br><span class="muted">${esc(roleName(R.u))}</span></td><td><b class="num" style="font-size:18px;color:${eprCol(R.tot)}">${R.tot==null?'—':R.tot}</b><br><span style="font-size:11px;color:${eprCol(R.tot)}">${R.tot==null?'':eprGrade(R.tot)}</span></td>${EPR_SC.map(([k])=>cell(R.sc[k])).join('')}<td style="font-size:12px">${R.bad[0]?`<span style="color:#C0392B">⚠️ ${esc(R.bad[0])}</span>`:R.good[0]?`<span style="color:#1E9E78">✅ ${esc(R.good[0])}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="muted">مفيش موظفين.</td></tr>'}</table>
+   <p class="muted" style="margin:6px 0 0;font-size:12px">دوس على أي موظف عشان تشوف تقريره بالتفصيل. "—" يعني الجزء ده مش بيتحسب للموظف ده (مثلًا مفيش تارجت أو مفيش زيارات).</p></div>`; }
+function eprBody(m,X){ return eprU?eprHTML(eprCalc(eprU,m,X)):eprRank(m,X); }
+function eprBind(){ document.querySelectorAll('[data-epr]').forEach(r=>r.onclick=()=>{ eprU=r.dataset.epr; vDash(); window.scrollTo(0,0); }); }
+function vEpr(){ const adm=isA(); eprM=eprM||thisMonth(); if(!adm) eprU=ME; else if(eprU&&!S.users.has(eprU)) eprU='';
+  const m=eprM, ids=eprU?[eprU]:eprUsers().map(u=>u.id), ok=eprReady(m,ids), us=eprUsers();
+  $('#main').innerHTML=`${dshBar()}<div class="card noprint"><div class="row"><b class="grow">👤 ${adm?'تقرير أداء الموظفين':'تقرير أدائي'}</b>${adm&&eprU?'<button class="l s" id="ep_all">🏆 الترتيب</button>':''}<button class="l s" onclick="print()">🖨️ طباعة</button></div>
+   <div class="row"><div class="grow"><label>الشهر</label><input type="month" id="ep_m" value="${m}"></div>${adm?`<div class="grow"><label>الموظف</label><select id="ep_u"><option value="">🏆 كل الموظفين (الترتيب)</option>${us.map(u=>`<option value="${esc(u.id)}" ${eprU===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:''}</div></div>
+   <div id="eprBox">${ok?eprBody(m,eprC):'<div class="card muted">⏳ بحسب الأداء...</div>'}</div>`;
+  $('#ep_m').onchange=e=>{ eprM=e.target.value||eprM; vDash(); }; if($('#ep_u')) $('#ep_u').onchange=e=>{ eprU=e.target.value; vDash(); }; if($('#ep_all')) $('#ep_all').onclick=()=>{ eprU=''; vDash(); };
+  if(ok) return eprBind(); const tok=++eprTok;
+  eprLoad(m,ids).then(X=>{ const b=$('#eprBox'); if(tok!==eprTok||!b||dshTab!=='emp') return; b.innerHTML=eprBody(m,X); eprBind(); }).catch(x=>{ const b=$('#eprBox'); if(b) b.innerHTML='<div class="card muted">مقدرتش أحسب الأداء: '+esc(x.message||x)+'</div>'; }); }
+
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -4050,13 +4272,14 @@ async function hrPerfFill(m){
     pend=mine.filter(t=>!['done','review'].includes(t.status)).length;
     return td([`<b>${esc(u.name)}</b>`,ass,done,late?`<span style="color:var(--r)">${late}</span>`:0,dur.length?hrs(dur.reduce((a,b)=>a+b,0)/dur.length):'—',rev,pend,over?`<span style="color:var(--r)">${over}</span>`:0]); });
   const el=document.getElementById('hrPerf'); if(!el||tok!==hrTok) return;
-  el.innerHTML=`<h3 style="margin:6px 4px">📈 أداء شهر ${esc(m)}</h3>
+  el.innerHTML=`<div class="row" style="align-items:center"><h3 class="grow" style="margin:6px 4px">📈 أداء شهر ${esc(m)}</h3><button class="o s noprint" id="hrEpr">👤 تقرير كل موظف بالتفصيل والترتيب</button></div>
    ${card('🕘 الحضور والانصراف (كل الموظفين)',['الاسم','أيام حضور','متوسط الحضور','متوسط الانصراف','متوسط ساعات اليوم','أيام تأخير','غياب بدون إذن','نسي الانصراف'],attR,'الحضور محفوظ للشهر الحالي والشهر اللي قبله بس.')}
    ${card('🧑‍💼 البياعين والمناديب',['الاسم','زيارات (اتزار من المخطط)','باع في الزيارات','زيارات فاتت','فواتير','المبيعات','التحصيل','تحصيل في ميعاده','عملاء بطّلوا يشتروا','مديونية متأخرة عند عملائه'],selR,'الزيارات من خطة المندوب المعتمدة. "عملاء بطّلوا" و"المديونية المتأخرة" حالتهم دلوقتي مش مرتبطة بالشهر.')}
    ${ncbPerfCard(us,m,card,td)}
    ${card('📦 المخازن والتوصيل',['الاسم','عمليات استلام بضاعة','كميات مستلمة','فواتير جهّزها','كميات جهّزها','فواتير خرّجها','كميات خرّجها','فواتير سلّمها','كميات سلّمها'],wr)}
    ${card('🧾 الإدارة والمتابعة',['الاسم','فواتير تابعها','عدد الخطوات اللي نفّذها','قيمة الفواتير'],off,'الفاتورة بتتحسب متابَعة لو الموظف نفّذ فيها أي خطوة في الشهر.')}
    ${card('✅ المهام (الكل)',['الاسم','اتكلّف بيها','اتعتمدت','خلصها متأخر','متوسط وقت التنفيذ','مستنية مراجعة','لسه مفتوحة','متأخرة دلوقتي'],tk,'التأخير = الموظف سجّل الخلاص بعد آخر ميعاد. متوسط الوقت من تكليف المهمة لحد تسجيل الموظف الخلاص (للمهام غير المتكررة). المهام الشخصية مش محسوبة.')}`;
+  if($('#hrEpr')) $('#hrEpr').onclick=()=>{ dshTab='emp'; eprM=m; eprU=''; go('reports'); };
 }
 
 
@@ -6465,7 +6688,7 @@ function cleanupCall(){
 /* ---------- dashboard ---------- */
 let dsh=null;
 function bars(list,max,fmt,color){ max=max||Math.max(1,...list.map(x=>x.v)); return list.map(x=>`<div class="dbr"><div class="dbl" title="${esc(x.k)}">${esc(x.k)}</div><div class="dbt"><div style="width:${Math.max(1,x.v/max*100)}%;background:${color||'var(--o)'}"></div></div><div class="dbv">${fmt(x)}</div></div>`).join('')||'<p class="muted">مفيش بيانات.</p>'; }
-function vDash(){
+function vDashS(){
   const t=today(); dsh=dsh||{from:t.slice(0,8)+'01',to:t,rep:'',cat:'',brand:'',cust:'',pay:''};
   const F=dsh, inR=ts=>{const k=dayKey(ts);return k>=F.from&&k<=F.to;}, lineF=!!(F.cat||F.brand);
   const lineOk=l=>{ const it=S.items.get(l.itemId)||{}; return (!F.cat||it.cat===F.cat)&&(!F.brand||it.brand===F.brand); };
