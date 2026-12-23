@@ -32,7 +32,7 @@ header .sub{opacity:.85;font-size:12px}
 input,textarea{font:inherit;border:1px solid #d5dbe1;border-radius:10px;padding:9px;width:100%}
 .hide{display:none!important}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14213D;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;font-size:14px;max-width:90%}
-#invBox{overflow:auto;background:#eef1f4;border-radius:10px;padding:6px}#invZ{width:max-content;margin:0 auto}
+#invBox{overflow:auto;background:#eef1f4;border-radius:10px;padding:6px}#invZ{width:max-content;margin:0 auto}#invZ .inv+.inv{margin-top:8px!important}
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#14213D;font-size:11px;direction:rtl;margin:0 auto}
 .inv .hd{display:flex;justify-content:space-between;border-bottom:3px solid #F28C28;padding-bottom:6px;margin-bottom:6px}
 .inv table{width:100%;border-collapse:collapse}
@@ -136,10 +136,23 @@ async function openLoc(){ const pane=$('#locPane'); pane.innerHTML=`<div id="lma
   setTimeout(()=>{ try{ lmap.invalidateSize(); }catch(e){} },200); }
 function fitInv(){ const z=$('#invZ'), el=$('#invBox .inv'); if(!z||!el) return; z.style.zoom=''; const w=el.offsetWidth, bw=$('#invBox').clientWidth-12; z.style.zoom=w>bw&&bw>0?String(Math.max(.4,bw/w)):''; }
 window.addEventListener('resize',fitInv);
-async function getPdf(){ const el=$('#invBox .inv'); if(!el) return toast('الفاتورة مش متاحة'); const b=$('#pdfBtn'); b.disabled=true; b.textContent='بيجهز...';
+/* html2canvas loses the spaces between Arabic words and puts ":" on the wrong side; a span per word, per number and per mark keeps each one where the browser put it */
+const IV_TOK=/[\u0621-\u065F\u066E-\u06D3\u06D5-\u06FF]+|[A-Za-z0-9\u0660-\u0669](?:[A-Za-z0-9\u0660-\u0669.,\/\-+]*[A-Za-z0-9\u0660-\u0669])?|\S/gu;
+function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), L=[]; while(tw.nextNode()) L.push(tw.currentNode);
+  for(const t of L){ const s=t.nodeValue; if(!s||!/\S/.test(s)) continue; const tk=[];
+    for(const p of s.split(/(\s+)/)){ if(!p) continue; if(/^\s+$/.test(p)) tk.push([0,p]); else for(const x of (p.match(IV_TOK)||[p])) tk.push([1,x]); }
+    if(tk.length===1) continue; const fr=document.createDocumentFragment();
+    for(const [k,x] of tk){ if(!k) fr.appendChild(document.createTextNode(x)); else { const sp=document.createElement('span'); sp.textContent=x; fr.appendChild(sp); } }
+    t.parentNode.replaceChild(fr,t); }
+  return root; }
+/* every page of the invoice drawn on its own and added to one PDF */
+async function getPdf(){ const src=[...document.querySelectorAll('#invBox .inv')]; if(!src.length) return toast('الفاتورة مش متاحة'); const b=$('#pdfBtn'); b.disabled=true; b.textContent='بيجهز...';
+  const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(w);
   try{ if(!window.html2pdf) await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
-    await window.html2pdf().set({margin:0,filename:`فاتورة-${D.no}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}}).from(el).save(); }
-  catch(e){ toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }
+    const opt={margin:0,filename:`فاتورة-${D.no}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a5',orientation:'portrait'}};
+    let wk=null; for(const s0 of src){ const el=s0.cloneNode(true); w.appendChild(el); ivWords(el); wk=!wk?window.html2pdf().set(opt).from(el).toPdf():wk.get('pdf').then(p=>{ p.addPage(); }).from(el).toContainer().toCanvas().toPdf(); await wk; }
+    const pdf=await wk.get('pdf'); window._tPdf={pages:pdf.internal.getNumberOfPages()}; pdf.save(opt.filename); }
+  catch(e){ toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ w.remove(); b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }
 $('#pdfBtn').onclick=getPdf;
 $('#send').onclick=async()=>{ const tx=$('#tx').value.trim(); if(!tx) return; $('#send').disabled=true; if(await sendMsg({tx:tx.slice(0,500)})) $('#tx').value=''; $('#send').disabled=false; };
 $('#tx').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#send').click(); } };
