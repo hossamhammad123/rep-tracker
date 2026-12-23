@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="160">
+<meta name="build" content="161">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -161,6 +161,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .dbr{display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:6px;align-items:center;margin:5px 0;font-size:13px}.dbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbt{background:#f1efe8;border-radius:6px;height:14px;overflow:hidden}.dbt div{height:100%;border-radius:6px}.dbv{text-align:left;font-size:12px;white-space:nowrap}
 .dcol{display:flex;align-items:flex-end;gap:2px;height:170px;margin-top:8px;overflow-x:auto}.dcol div{flex:1;min-width:14px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.dcol i{display:block;width:100%;background:var(--o);border-radius:4px 4px 0 0;min-height:1px}.dcol span{font-size:10px;color:#888}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}tr.today td{background:#FFF8DC}
+.rlGs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.rlG{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}.rlGh{font-weight:700;font-size:13px;color:#555;margin-bottom:2px}.rlP{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--n);margin:3px 0;cursor:pointer}.rlP input{width:auto;margin:0;flex:none}.rlC{padding-inline-start:18px;font-size:13px}.rlX{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -180,7 +181,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=160;
+const BUILD=161;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -303,7 +304,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'leaves'),orderBy('ts','desc'),limit(400)):query(collection(db,'leaves'),where('by','==',ME)),mapL('leaves','leaves'),err));
   if(!isA()) unsubs.push(onSnapshot(query(collection(db,'leaves'),where('sub','==',ME)),mapL('leaves','leaves'),err));
   if(isA()){ S.lvD=new Map(); unsubs.push(onSnapshot(query(collection(db,'leaves'),where('type','in',['day','half'])),mapL('leaves','lvD'),()=>{})); }
-  unsubs.push(onSnapshot(collection(db,'settings'),s=>{s.forEach(d=>S.cfg[d.id]=d.data());refresh('cfg')},err));
+  unsubs.push(onSnapshot(collection(db,'settings'),s=>{s.forEach(d=>S.cfg[d.id]=d.data());S._cfgL=1;refresh('cfg')},e=>{ S._cfgL=1; err(e); refresh('cfg'); }));
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
@@ -361,9 +362,12 @@ const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['التيل�
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={orders:['new'],coll:['cal'],plan:['vdone'],map:['track']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
-function visTabs(){ return TABS.filter(([k])=> ['settings','purch','team','prof','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? isA() : k==='tele'? can('admin','sales') : k==='home'? P?.role!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? isA() : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='stx')? can('admin','sales','warehouse') : true); }
+/* pages each built-in role can reach (r = users.role) */
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='stx')? can('admin','sales','warehouse') : true); }
+/* pages this account sees: its base role's pages minus the pages its role hides (v161) */
+function visTabs(){ const L=tabsFor(P?.role), d=roleDef(P), off=new Set((d&&d.off)||[]); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
-  $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small>${esc(P.name)} · ${ROLES[roleKey(P)]||P.role}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
+  $('#app').innerHTML=`<header><button class="l s" id="mb" title="القايمة">☰</button><b>${CO.name}</b><span class="sp"></span><small id="hdrRole">${esc(P.name)} · ${esc(roleName(P))}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>القايمة</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
   <div id="page"><div id="inBar" class="noprint"></div><div id="pushBar"></div><div id="subBar" class="noprint"></div><main id="main"></main></div><div id="bbar"></div>`;
   $('#so').onclick=()=>signOut(auth); $('#pb').onclick=pushPanel; drawPushBar();
@@ -390,10 +394,10 @@ function drawNav(){
   const at=nav.querySelector(`a[href="#${route}"]`)?route:PARN[route]||route;   // a page inside another one lights its parent in the menu
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+at)); document.querySelectorAll('#bbar a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+route));
 }
-function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
+function go(r){ if(P&&TL[r]&&!vis(r)) return toast('الصفحة دي مش من صلاحيات دورك'); if(location.hash==='#'+r) render(); else location.hash=r; }
 window.go=go;
 function render(){
-  if(!P||!$('#main'))return; setTimeout(()=>{ try{ drawFab(); }catch(e){} },0);
+  if(!P||!$('#main'))return; if(!S._cfgL&&!isFA()){ if(!S._cfgT) S._cfgT=setTimeout(()=>{ S._cfgL=1; render(); },8000); $('#main').innerHTML='<p class="muted">⏳ بيحمّل...</p>'; return; } setTimeout(()=>{ try{ drawFab(); }catch(e){} },0); { const h=$('#hdrRole'), x=P.name+' · '+roleName(P); if(h&&h.textContent!==x) h.textContent=x; }
   if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav(); drawSub();
   ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vReports,prof:vProfit,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,stx:vStx})[route]();
@@ -644,7 +648,7 @@ function orderCards(list){
 function bindOrderCards(){document.querySelectorAll('[data-o]').forEach(c=>c.onclick=()=>openOrder(c.dataset.o));}
 function vOrders(){
   const fl=[['open','المفتوحة'],['vip','🚨 VIP'],['late','⛔ متأخرة عن ميعادها'],['est','عروض الأسعار'],...Object.entries(ST),['all','الكل']]; if(!fl.some(([k])=>k===ordFilter)) ordFilter='open';
-  $('#main').innerHTML=`<div class="row">${can('admin','sales','rep')?`<button class="o" id="onew">➕ طلبية جديدة</button>`:''}<input id="oq" class="grow" style="width:auto;min-width:180px" placeholder="بحث برقم الفاتورة أو اسم العميل أو التليفون"><button class="l s" onclick="bulkPrint({k:ordFilterK(),rep:window.ordRepK?ordRepK():''})">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
+  $('#main').innerHTML=`<div class="row">${can('admin','sales','rep')&&vis('new')?`<button class="o" id="onew">➕ طلبية جديدة</button>`:''}<input id="oq" class="grow" style="width:auto;min-width:180px" placeholder="بحث برقم الفاتورة أو اسم العميل أو التليفون"><button class="l s" onclick="bulkPrint({k:ordFilterK(),rep:window.ordRepK?ordRepK():''})">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
   <div class="chips">${fl.map(([k,l])=>`<span class="chip ${ordFilter===k?'on':''}" data-k="${k}">${l}</span>`).join('')}</div>
   <div class="row" style="margin-bottom:6px"><div class="grow"><label>رص حسب</label><select id="ogrp"><option value="status">الحالة</option><option value="rep">البائع</option><option value="area">المنطقة</option><option value="">من غير تجميع</option></select></div>
    <div class="grow"><label>البائع</label><select id="orep"><option value="">الكل</option>${[...new Set([...S.orders.values()].map(o=>o.rep||o.createdBy).filter(Boolean))].map(e=>[e,uname(e)]).sort((a,b)=>a[1].localeCompare(b[1],'ar')).map(([e,n])=>`<option value="${esc(e)}" ${ordRep===e?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
@@ -682,7 +686,7 @@ function vNew(){
        <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>
        ${(()=>{const u=usualItems(c.id,12); return u.length?`<label>⭐ بيشتري عادةً (دوس للإضافة)</label><div class="chips">${u.map(x=>`<span class="chip" data-ui="${x.id}">${esc(x.name)} <span class="muted">×${x.n}</span></span>`).join('')}</div>`:'';})()}`
      :`<div class="row"><input id="cq" class="grow" placeholder="اكتب اسم العميل أو تليفونه"><button class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div>`}
-   ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${ROLES[roleKey(u)]})</option>`).join('')}</select>`:''}
+   ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
   </div>
   ${promoStrip()}
   <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
@@ -950,7 +954,7 @@ function openOrder(id){
     ${o.stockOut&&o.wh&&whAll().length>1?`<p class="muted">🏬 طلعت من مخزن «${esc(whName(o.wh))}»</p>`:''}${o.note?`<p class="muted">ملاحظات: ${esc(o.note)}</p>`:''}
     ${o.proof?`<div class="ok">اتسلمت لـ ${esc(o.proof.name||'—')} · ${fmtD(o.proof.ts)}${o.proof.photo?`<br><img src="${o.proof.photo}" style="max-width:160px;border-radius:8px;margin-top:4px">`:''}</div>`:''}
     ${acts.length&&!pkCan(o)?`<div class="card" style="margin-top:8px"><b>الخطوة الجاية</b>
-      ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${ROLES[roleKey(u)]})</option>`).join('')}</select>`:''}
+      ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
       ${o.status==='sorted'?whOutBox(o):''}
       ${o.status==='out'?`<label>اسم المستلم</label><input id="pv_name" placeholder="مين استلم؟"><label>صورة إثبات التسليم (اختياري)</label><input id="pv_ph" type="file" accept="image/*" capture="environment">`:''}
       <div class="row" style="margin-top:6px">${acts.map((a,k)=>`<button class="${a.to==='notready'?'o':'t'}" data-a="${k}" ${(a.to==='arrived'||a.to==='ready')&&short.length?'disabled style="opacity:.45"':''}>${a.label}</button>`).join('')}</div>
@@ -967,9 +971,9 @@ function openOrder(id){
     <div class="row" style="margin-top:10px">
       <button class="o" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
       ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
-      ${editable&&can('admin','sales','rep')?'<button class="l" id="edit">✏️ تعديل</button>':''}
+      ${editable&&can('admin','sales','rep')&&vis('new')?'<button class="l" id="edit">✏️ تعديل</button>':''}
       ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
-      ${o.status!=='cancelled'&&can('admin','sales')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
+      ${o.status!=='cancelled'&&can('admin','sales')&&may('ordx')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
     </div>`);
     if(!ordShow(o,H,again,LB)) return; pkBind(o);
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(o,acts[+b.dataset.a].to,short));
@@ -1147,14 +1151,14 @@ function vItems(){
    <select id="ibr" style="width:auto"><option value="">كل الماركات</option>${brands.map(c=>`<option ${c===ibrand?'selected':''}>${esc(c)}</option>`).join('')}</select>
    ${whOn()?`<select id="iwh" style="width:auto"><option value="">🏬 كل المخازن</option>${whOpts(IW())}</select>`:''}
    <label style="margin:0"><input type="checkbox" id="ilow" ${ilow?'checked':''} style="width:auto"> محتاج طلب (تحت حد الطلب)</label><span class="grow"></span>
-   ${isA()?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button><button class="l s" id="iren">🔤 حدّث الأسماء</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
+   ${isA()&&may('items')?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button><button class="l s" id="iren">🔤 حدّث الأسماء</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
    <p class="muted" id="icount"></p><div id="il"></div>`;
   const list=()=>{ const q=iq.trim().toLowerCase(), tk=q?q.split(/\s+/):[];
     const w=IW(); return all.filter(i=>(!icat||i.cat===icat)&&(!ibrand||i.brand===ibrand)&&(!ilow||lowOf(i))&&(!w||whQ(i,w)!==0||!!whSh(i,w))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
   const draw=()=>{ const l=list(); const rm=resMap(), cov=can('admin','sales','warehouse')?poCover():{}; $('#icount').textContent=`${l.length} صنف${IW()?' في مخزن «'+whName(IW())+'»':''}`;
-    $('#il').innerHTML=l.length?`<div class="card" style="padding:0;overflow:auto"><table><tr><th>الصنف</th><th>الكود / OEM</th><th>الرصيد</th><th>جملة</th><th>قطاعي</th>${isA()?'<th>التكلفة</th>':''}<th>المكان</th>${isA()?'<th></th>':''}</tr>
+    $('#il').innerHTML=l.length?`<div class="card" style="padding:0;overflow:auto"><table><tr><th>الصنف</th><th>الكود / OEM</th><th>الرصيد</th><th>جملة</th><th>قطاعي</th>${isA()?'<th>التكلفة</th>':''}<th>المكان</th>${isA()&&may('items')?'<th></th>':''}</tr>
      ${l.slice(0,300).map(i=>`<tr data-it="${i.id}" style="cursor:pointer"><td>${i.thumb?`<img src="${i.thumb}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-left:6px">`:''}${esc(i.name)}${webIco(i)}<br><span class="muted">${esc(i.cat||'')} · ${esc(i.brand||'')}${i.web===false?' · مخفي من الموقع':''}</span>${supTxt(i)?`<br><span style="font-size:12px">${supTxt(i)}</span>`:''}</td>
-     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${IW()?`<b>${whQ(i,IW())}</b> ${esc(i.unit||'')}<br><span class="muted" style="font-size:12px">في كل المخازن ${+i.qty||0}</span>`:`${+i.qty||0} ${esc(i.unit||'')}${whBrk(i)}`}${rm[i.id]?`<br><span class="muted" style="font-size:12px">محجوز ${rm[i.id]} · ${(+i.qty||0)-rm[i.id]<0?`<b style="color:var(--r)">ناقص ${rm[i.id]-(+i.qty||0)}</b>`:'متاح '+((+i.qty||0)-rm[i.id])}</span>`:''}${cov[i.id]?`<br><span style="font-size:12px;color:#b45309">🚚 تحت التوريد ${cov[i.id]}</span>`:''}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}<td>${esc(IW()?whSh(i,IW()):(i.shelf||''))}</td>${isA()?`<td><button class="r s" data-idr="${i.id}">🗑️ مسح</button></td>`:''}</tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
+     <td>${esc(i.code||'')}<br><span class="muted">${esc((i.oems||[]).join('، '))}</span></td><td class="${lowOf(i)?'qty0':''}">${IW()?`<b>${whQ(i,IW())}</b> ${esc(i.unit||'')}<br><span class="muted" style="font-size:12px">في كل المخازن ${+i.qty||0}</span>`:`${+i.qty||0} ${esc(i.unit||'')}${whBrk(i)}`}${rm[i.id]?`<br><span class="muted" style="font-size:12px">محجوز ${rm[i.id]} · ${(+i.qty||0)-rm[i.id]<0?`<b style="color:var(--r)">ناقص ${rm[i.id]-(+i.qty||0)}</b>`:'متاح '+((+i.qty||0)-rm[i.id])}</span>`:''}${cov[i.id]?`<br><span style="font-size:12px;color:#b45309">🚚 تحت التوريد ${cov[i.id]}</span>`:''}</td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td>${isA()?`<td class="num">${money(S.costs.get(i.id)?.cost)}</td>`:''}<td>${esc(IW()?whSh(i,IW()):(i.shelf||''))}</td>${isA()&&may('items')?`<td><button class="r s" data-idr="${i.id}">🗑️ مسح</button></td>`:''}</tr>`).join('')}</table></div>${l.length>300?'<p class="muted">بيظهر أول 300. ضيّق البحث.</p>':''}`
      :`<div class="card center">${all.length?'مفيش أصناف بالبحث ده.':'لسه مفيش أصناف. دوس "+ صنف جديد" وابدأ.'}</div>`;
     document.querySelectorAll('[data-it]').forEach(r=>r.onclick=()=>itemForm(r.dataset.it));
     document.querySelectorAll('[data-idr]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const id=b.dataset.idr; const u=itemUsage(id);
@@ -1162,7 +1166,7 @@ function vItems(){
       if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني'; return; }
       try{ const w=writeBatch(db); w.delete(doc(db,'items',id)); w.delete(doc(db,'itemCosts',id)); w.delete(doc(db,'itemPhotos',id)); await w.commit(); log('مسح صنف',S.items.get(id)?.name||id); toast('اتمسح الصنف'); }catch(x){ err(x); } }); };
   $('#iq2').oninput=e=>{iq=e.target.value;draw()}; $('#icat').onchange=e=>{icat=e.target.value;draw()}; $('#ibr').onchange=e=>{ibrand=e.target.value;draw()}; $('#ilow').onchange=e=>{ilow=e.target.checked;draw()}; if($('#iwh')) $('#iwh').onchange=e=>{iwh=e.target.value;draw()};
-  $('#iscan').onclick=()=>scanBarcode(code=>{ const hit=all.find(i=>i.barcode===code); if(hit) itemForm(hit.id); else { iq=code; $('#iq2').value=code; draw(); toast('مفيش صنف بالباركود ده'+(isA()?'، ممكن تضيفه':'')); } });
+  $('#iscan').onclick=()=>scanBarcode(code=>{ const hit=all.find(i=>i.barcode===code); if(hit) itemForm(hit.id); else { iq=code; $('#iq2').value=code; draw(); toast('مفيش صنف بالباركود ده'+(isA()&&may('items')?'، ممكن تضيفه':'')); } });
   if($('#inew')) $('#inew').onclick=()=>itemForm(null); if($('#iimp')) $('#iimp').onclick=itemImport; if($('#iren')) $('#iren').onclick=itemRename;
   $('#iprint').onclick=()=>printStock(list(),IW());
   draw();
@@ -1203,7 +1207,7 @@ async function itemForm(id,opt){ opt=opt||{};
   const i=id?{...blank,...S.items.get(id)}:{...blank,...(opt.pre||{})}; const c=id?(S.costs.get(id)||{}):{};
   const F={...i,cars:(i.cars||[]).map(x=>({...x})),oems:[...(i.oems||[])],sups2:[...(i.sups2||[])],cost:c.cost||0,photos:[]};
   if(id){ try{ const ps=await getDoc(doc(db,'itemPhotos',id)); F.photos=ps.exists()?(ps.data().list||[]):[]; }catch(e){} }
-  const edit=isA(), qtyOnly=!edit&&can('warehouse');
+  const edit=isA()&&may('items'), qtyOnly=!edit&&can('warehouse')&&may('items');
   const all=[...S.items.values()];
   const dl=(idd,arr)=>`<datalist id="${idd}">${[...new Set(arr.filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   const dis=edit?'':'disabled';
@@ -1452,7 +1456,7 @@ function custView(id){
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
      ${tops.length?`<b>أكتر أصناف بياخدها</b><div class="muted">${tops.map(([n,q])=>`${esc(n)} (${q})`).join('، ')}</div>`:''}
      <div class="row" style="margin:10px 0"><button class="l" id="cedit">✏️ تعديل</button>${normPhone(c.phone)?`<a href="https://wa.me/${normPhone(c.phone)}" target="_blank"><button class="l">💬 واتساب</button></a>`:''}
-      ${c.loc?`<a href="${esc(c.loc)}" target="_blank"><button class="l">📍 اللوكيشن</button></a>`:''}<button class="t" id="cneworder">➕ طلب جديد</button><button class="o" id="cstmt">📄 كشف حساب</button></div>
+      ${c.loc?`<a href="${esc(c.loc)}" target="_blank"><button class="l">📍 اللوكيشن</button></a>`:''}${vis('new')?'<button class="t" id="cneworder">➕ طلب جديد</button>':''}<button class="o" id="cstmt">📄 كشف حساب</button></div>
      ${orderCards(os.slice(0,30))}`);
     $('#cedit').onclick=()=>custForm(id,()=>custView(id));
     { const showPh=async()=>{ const box=$('#cph_img'); if(!box||!c.hasPh) return; try{ const sn=await getDoc(doc(db,'custPhotos',id)); const d=sn.exists()?sn.data().d:''; if(d&&!c.th2){ thumbOf(d).then(th2=>{ if(th2) updateDoc(doc(db,'customers',id),{th2,th:deleteField()}).catch(()=>{}); }); } if(!$('#cph_img')) return; $('#cph_img').innerHTML=d?`<img src="${d}" style="max-width:100%;max-height:300px;border-radius:12px;display:block;margin:auto;box-shadow:0 1px 6px #0003" id="cph_im"><div class="muted" style="margin-top:4px;text-align:center">${sn.data().by?esc(uname(sn.data().by))+' · ':''}${sn.data().ts?esc(new Date(sn.data().ts).toLocaleDateString('en-CA')):''}${isA()?' · <a href="#" id="cph_rm">شيل الصورة</a>':''}</div>`:'مفيش صورة'; const im=$('#cph_im'); if(im) im.onclick=()=>{ const w=window.open(); if(w){ w.document.write('<img src="'+d+'" style="max-width:100%">'); } }; const rm=$('#cph_rm'); if(rm) rm.onclick=async e=>{ e.preventDefault(); if(!rm.dataset.s){ rm.dataset.s=1; rm.textContent='متأكد؟ اضغط تاني'; return; } try{ const b=writeBatch(db); b.delete(doc(db,'custPhotos',id)); b.update(doc(db,'customers',id),{hasPh:deleteField(),th:deleteField(),th2:deleteField()}); await b.commit(); toast('اتشالت الصورة'); }catch(x){err(x)} }; }catch(e){ if($('#cph_img')) $('#cph_img').textContent='مقدرتش أحمّل الصورة'; } };
@@ -1460,7 +1464,7 @@ function custView(id){
       $('#cph_add').onclick=()=>$('#cph_f').click();
       $('#cph_f').onchange=async ev=>{ const f=ev.target.files[0]; if(!f) return; const bt=$('#cph_add'); bt.disabled=true; bt.textContent='بحفظ...';
         try{ const d=await resizeImg(f,900,.75); const b=writeBatch(db); b.set(doc(db,'custPhotos',id),{d,by:ME,ts:Date.now()}); b.update(doc(db,'customers',id),{hasPh:1,th2:await thumbOf(d)}); await b.commit(); log('صورة عميل',c.name); toast('اتحفظت الصورة ✓'); }catch(x){ err(x); bt.disabled=false; bt.textContent='➕ أضف صورة'; } }; }
-    $('#cneworder').onclick=()=>{draft=newDraft();draft.customerId=id;closeM();go('new')};
+    if($('#cneworder')) $('#cneworder').onclick=()=>{draft=newDraft();draft.customerId=id;closeM();go('new')};
     $('#cstmt').onclick=()=>can('admin','sales')?openStmt('c',id):statement(id);
     bindOrderCards();
   };
@@ -2393,7 +2397,7 @@ let cmkF='', cmdF='';
 /* ---------------- new item from the order page / catalog, admins only (v151) ---------------- */
 async function itemWait(id){ for(let k=0;k<50&&!S.items.has(id);k++) await new Promise(r=>setTimeout(r,100)); return S.items.has(id); }
 const itemPreQ=q=>{ const t=String(q||'').trim(); return !t?{}:(/\d/.test(t)&&!/\s/.test(t))?{code:t}:{name:t,autoName:false}; };
-function itemQuick(pre,cb){ if(!isA()) return toast('تكويد الأصناف للمديرين بس');
+function itemQuick(pre,cb){ if(!isA()||!may('items')) return toast(isA()?'تكويد الأصناف مش من صلاحيات دورك':'تكويد الأصناف للمديرين بس');
   itemForm(null,{pre,after:async nid=>{ if(await itemWait(nid)){ log('تكويد صنف من الطلبية',S.items.get(nid)?.name||nid,''); cb(nid); } else toast('الصنف اتحفظ بس ماقدرتش أضيفه، ضيفه من البحث',4500); }}); }
 
 /* ---------------- supplier returns v152: from a purchase invoice or free items, refund or balance, print, cancel ----------------
@@ -2862,7 +2866,7 @@ function drawSub(){ const el=$('#subBar'); if(!el) return; const L=subTabs(); el
 /* treasury page: what each employee holds */
 function trRepView(){ const R=[...S.users.values()].map(u=>({u,T:treasury(u.id)})).filter(x=>x.T.col||x.T.en.length).sort((a,b)=>b.T.bal-a.T.bal), tot=r2(R.reduce((a,x)=>a+(+x.T.bal||0),0));
   return `<div class="card"><div class="row"><b class="grow">🧳 خزاين المناديب</b><b class="num">${money(tot)}</b></div><p class="muted">العهدة + التحصيلات الكاش − المصروفات − اللي اتسلم. دوس على الاسم تفتح خزينته.</p>
-   ${R.length?`<table><tr><th>مع مين</th><th>معاه</th><th>مصروفات مستنية</th></tr>${R.map(x=>`<tr data-tr="${esc(x.u.id)}" style="cursor:pointer"><td><b>${esc(x.u.name)}</b> <span class="muted">${ROLES[roleKey(x.u)]||''}</span></td><td class="num"><b>${money(x.T.bal)}</b></td><td>${x.T.pend||''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش فلوس مع حد دلوقتي.</p>'}</div>`; }
+   ${R.length?`<table><tr><th>مع مين</th><th>معاه</th><th>مصروفات مستنية</th></tr>${R.map(x=>`<tr data-tr="${esc(x.u.id)}" style="cursor:pointer"><td><b>${esc(x.u.name)}</b> <span class="muted">${roleName(x.u)||''}</span></td><td class="num"><b>${money(x.T.bal)}</b></td><td>${x.T.pend||''}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش فلوس مع حد دلوقتي.</p>'}</div>`; }
 
 /* ===== v158 (Hossam, Dec 23): receiving a purchase order line by line or all at once (item, code, brand and quantity checked); what is not received stays under supply ===== */
 /* pos.chk = {itemId:{q,ts,by}}: lines the warehouse checked and that wait for "into the stock" */
@@ -2967,7 +2971,7 @@ function ncbAllForm(){ const us=hrUsers(), t=today();
   openM(`<div class="row"><b class="grow">🌟 مكافأة تكويد العملاء الجداد</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted">اكتب قيمة المكافأة لكل عميل جديد قصاد كل موظف. 0 أو فاضي = مفيش مكافأة. الموظف بياخدها على كل عميل يسجّله بنفسه برقم تليفون صح ومش متسجل قبل كده، وبتنزل مع مرتبه.</p>
    <label>التغيير يبدأ من</label><input id="nb_f" type="date" value="${t}" min="${t.slice(0,8)}01" style="width:auto">
-   <div style="overflow:auto"><table><tr><th>الموظف</th><th>دلوقتي</th><th>القيمة الجديدة (ج.م)</th></tr>${us.map(u=>{ const v=ncbNow(u.id); return `<tr><td><b>${esc(u.name)}</b><br><span class="muted">${ROLES[roleKey(u)]||''}</span></td><td class="num">${v?money(v):'—'}</td><td><input type="number" min="0" step="any" data-nbv="${esc(u.id)}" value="${v||''}" style="max-width:130px"></td></tr>`; }).join('')}</table></div>
+   <div style="overflow:auto"><table><tr><th>الموظف</th><th>دلوقتي</th><th>القيمة الجديدة (ج.م)</th></tr>${us.map(u=>{ const v=ncbNow(u.id); return `<tr><td><b>${esc(u.name)}</b><br><span class="muted">${roleName(u)||''}</span></td><td class="num">${v?money(v):'—'}</td><td><input type="number" min="0" step="any" data-nbv="${esc(u.id)}" value="${v||''}" style="max-width:130px"></td></tr>`; }).join('')}</table></div>
    <button class="o" id="nb_go" style="width:100%;margin-top:8px">💾 حفظ</button>`);
   window._mRefresh=null;
   $('#nb_go').onclick=async()=>{ const f=$('#nb_f').value; if(!ncbDayOk(f)) return; const ch=[...document.querySelectorAll('[data-nbv]')].map(i=>({e:i.dataset.nbv,v:Math.max(0,+i.value||0)})).filter(x=>!ncbSame(x.e,x.v,f));
@@ -3159,6 +3163,97 @@ function stxPrint(x){ const w=window.open('','_blank'); if(!w) return toast('ا�
    ${x.note?`<p><b>ملاحظات:</b> ${esc(x.note)}</p>`:''}<p style="font-size:12px;color:#555">سجّله: ${esc(uname(x.by))}${x.drv?` · نقل البضاعة: ${esc(x.drv)}`:''}</p>
    <div class="sg"><div>أمين المخزن اللي طالع منه<br>${esc(Fw.name||'')}</div><div>اللي نقل البضاعة<br>${esc(x.drv||'')}</div><div>أمين المخزن اللي استلم<br>${esc(Tw.name||'')}</div></div>
    <p style="margin-top:20px"><button onclick="print()">🖨️ اطبع</button></p></body></html>`); w.document.close(); }
+/* ---------------- v161: roles and permissions ---------------- */
+/* settings/roles = {list:[custom roles {id,name,base,off,acts,disc,ts,by}], bi:{built-in role key with '_' for '.':{off,acts,ts,by}}}
+   A custom role sits on a built-in role (base). The base decides what data the account reaches (users.role/sub = base, users.cr = role id).
+   off = pages hidden (a page added later shows until it is unticked). acts[k]===false = that action is not allowed.
+   The manager role (admin without cr) is never limited, and only it can change employees' roles or the roles themselves (rules: fullAdmin). */
+const PG_ALWAYS=['me','chat','nt'];
+const RL_ACTS=[['items','يضيف ويعدّل الأصناف والأسعار',['admin','warehouse'],'لمسئول المخزن: الكمية والمكان'],['ordx','يلغي الفواتير',['admin','sales'],'']];
+const rlCfg=()=>S.cfg.roles||{};
+const rlBk=k=>String(k||'').replace('.','_');
+const crList=()=>(rlCfg().list||[]).filter(r=>r&&r.id&&r.name&&ROLES[r.base]);
+const crGet=id=>id?crList().find(r=>r.id===id)||null:null;
+function roleDef(u){ if(!u) return null; const c=u.cr&&crGet(u.cr); if(c) return c; const k=roleKey(u); return k==='admin'?null:((rlCfg().bi||{})[rlBk(k)]||null); }
+const roleName=u=>{ if(!u) return ''; const c=u.cr&&crGet(u.cr); return c?c.name:(ROLES[roleKey(u)]||u.role||''); };
+const isFA=()=>P?.role==='admin'&&!P?.cr;
+const may=k=>{ const d=roleDef(P); return !(d&&d.acts&&d.acts[k]===false); };
+const vis=k=>visTabs().some(t=>t[0]===k);
+const rlBaseR=b=>String(b||'').split('.')[0];
+const rlPages=b=>new Set(tabsFor(rlBaseR(b)).map(t=>t[0]));
+const rlShown=(b,d)=>{ const off=new Set((d&&d.off)||[]); PG_ALWAYS.forEach(k=>off.delete(k)); return [...rlPages(b)].filter(k=>!off.has(k)).length; };
+const rlNorm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+const rlUs=f=>[...S.users.values()].filter(u=>!u.movedTo&&f(u));
+const rlOfC=id=>rlUs(u=>u.cr===id);
+const rlOfB=k=>rlUs(u=>!(u.cr&&crGet(u.cr))&&roleKey(u)===k);
+const rlEdited=d=>!!(d&&((d.off||[]).length||Object.values(d.acts||{}).includes(false)));
+function discCap(){ const has=v=>v!==''&&v!=null&&!isNaN(+v), rd=P?.cr?roleDef(P):null, d=(rd&&rd.disc)||{}, b=isA()?{}:(S.cfg.disc?.[P?.role]||{});
+  const c={line:has(d.line)?d.line:b.line, total:has(d.total)?d.total:b.total}; return has(c.line)||has(c.total)?c:null; }
+function uRolePut(){ if(!isFA()) return {}; const v=$('#u_role').value, c=v.startsWith('cr:')?crGet(v.slice(3)):null, b=c?c.base:v; return {role:b.split('.')[0],sub:b.split('.')[1]||'',cr:c?c.id:''}; }
+const uRoleOpts=()=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')+(crList().length?`<optgroup label="أدوار انت عملتها">${crList().map(r=>`<option value="cr:${esc(r.id)}">${esc(r.name)} (بيبدأ من ${esc(ROLES[r.base])})</option>`).join('')}</optgroup>`:'');
+function rlCard(){ if(!isFA()) return ''; const B=rlCfg().bi||{}, C=crList(), cnt=n=>n||'<span class="muted">—</span>';
+  return `<div class="card" id="rlCard"><div class="row"><b class="grow">🛡️ الأدوار والصلاحيات</b><button class="t s" id="rlNew">➕ دور جديد</button></div>
+   <p class="muted">اعمل دور بالاسم اللي تحبه، واختار الصفحات اللي يشوفها والحاجات اللي يقدر يعملها. وتقدر تعدّل صفحات الأدوار الموجودة كمان. دور «مدير» بيشوف كل حاجة ومبيتعدّلش.</p>
+   <div style="overflow:auto"><table><tr><th>الدور</th><th>بيبدأ من</th><th>الصفحات</th><th>الموظفين</th></tr>
+   ${Object.keys(ROLES).map(k=>`<tr${k==='admin'?'':` data-rlb="${k}" style="cursor:pointer"`}><td><b>${esc(ROLES[k])}</b>${k==='admin'?'':' <span class="muted">✏️</span>'}</td><td class="muted">${k==='admin'?'كل الصلاحيات':'دور أساسي'}${rlEdited(B[rlBk(k)])?' · <span style="color:#b26a00">متعدّل</span>':''}</td><td class="num">${k==='admin'?TABS.length:rlShown(k,B[rlBk(k)])}</td><td class="num">${cnt(rlOfB(k).filter(u=>u.active!==false).length)}</td></tr>`).join('')}
+   ${C.map(r=>`<tr data-rlc="${esc(r.id)}" style="cursor:pointer;background:#F4F8FF"><td><b>${esc(r.name)}</b> <span class="muted">✏️</span></td><td>${esc(ROLES[r.base])}</td><td class="num">${rlShown(r.base,r)}</td><td class="num">${cnt(rlOfC(r.id).filter(u=>u.active!==false).length)}</td></tr>`).join('')}
+   </table></div>${C.length?'':'<p class="muted" style="margin:6px 0 0">لسه مفيش أدوار جديدة. دوس «➕ دور جديد».</p>'}</div>`; }
+function rlBind(){ if($('#rlNew')) $('#rlNew').onclick=()=>rlForm('c',''); document.querySelectorAll('[data-rlb]').forEach(r=>r.onclick=()=>rlForm('b',r.dataset.rlb)); document.querySelectorAll('[data-rlc]').forEach(r=>r.onclick=()=>rlForm('c',r.dataset.rlc)); }
+function rlForm(kind,key){ if(!isFA()) return toast('الأدوار والصلاحيات للمدير بس');
+  const isC=kind==='c', B=rlCfg().bi||{}; if(!isC&&(key==='admin'||!ROLES[key])) return;
+  const cur=isC?(crGet(key)||{id:'',name:'',base:'sales',off:[],acts:{},disc:{}}):{...(B[rlBk(key)]||{}),base:key};
+  const st={base:cur.base,off:new Set(cur.off||[]),acts:{...(cur.acts||{})}}, users=(isC?(cur.id?rlOfC(cur.id):[]):rlOfB(key)).filter(u=>u.active!==false);
+  const pgs=()=>{ const ok=rlPages(st.base); let lk=0;
+    const h=MENU.map(([g,ks])=>{ const L=ks.flatMap(k=>[[k,''],...(SUBP[k]||[]).map(x=>[x,k])]);
+      return `<div class="rlG"><div class="rlGh">${esc(g)}</div>${L.map(([k,par])=>{ const al=PG_ALWAYS.includes(k), av=ok.has(k), pOff=!!par&&(st.off.has(par)||!ok.has(par)); if(!av) lk++;
+        return `<label class="rlP${par?' rlC':''}${av?'':' rlX'}"><input type="checkbox" data-rp="${k}" ${av&&!pOff&&(al||!st.off.has(k))?'checked':''} ${!av||al||pOff?'disabled':''}> <span>${esc(TL[k])}${al?' <span class="muted">(دايماً)</span>':av?'':' 🔒'}</span></label>`; }).join('')}</div>`; }).join('');
+    return (lk?`<p class="muted" style="margin:4px 0">🔒 = الصفحة دي مش متاحة لـ«${esc(ROLES[st.base])}». لو محتاجها اختار دور أساسي تاني.</p>`:'')+`<div class="rlGs">${h}</div>`; };
+  const actsH=()=>{ const b=rlBaseR(st.base), L=RL_ACTS.filter(a=>a[2].includes(b));
+    return L.length?`<div class="rlG" style="margin-top:8px"><div class="rlGh">صلاحيات جوه الصفحات</div>${L.map(([k,l,,h])=>`<label class="rlP"><input type="checkbox" data-ra="${k}" ${st.acts[k]===false?'':'checked'}> <span>${esc(l)}${h&&b==='warehouse'?` <span class="muted">(${esc(h)})</span>`:''}</span></label>`).join('')}</div>`:''; };
+  const capTxt=()=>{ const b=rlBaseR(st.base), c=S.cfg.disc?.[b], has=v=>v!==''&&v!=null; if(b==='admin'||!c) return 'مفيش حد'; return [has(c.line)?`على الصنف ${c.line}%`:'',has(c.total)?`على الفاتورة ${c.total}%`:''].filter(Boolean).join(' و')||'مفيش حد'; };
+  const dhTxt=()=>`فاضي = زي «${ROLES[st.base]}»: ${capTxt()}.`;
+  const warnH=()=>rlBaseR(st.base)==='admin'?`<div class="warn" style="margin:6px 0">⚠️ الدور ده مبني على «مدير»، فبيوصل لبيانات المدير. التطبيق هيخفي عنه الصفحات اللي انت شلتها، ومش هيقدر يعدّل الموظفين ولا الأدوار. اديه بس لحد واثق فيه.</div>`:'';
+  openM(`<div class="row"><b class="grow">${isC?(cur.id?'✏️ تعديل دور «'+esc(cur.name)+'»':'➕ دور جديد'):'✏️ صلاحيات «'+esc(ROLES[key])+'»'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   ${isC?`<label>اسم الدور</label><input id="rl_n" value="${esc(cur.name)}" placeholder="مثلاً: محاسب، مسئول مشتريات" maxlength="40">
+   <label>بيبدأ من دور</label><select id="rl_b">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${st.base===k?'selected':''}>${esc(v)}</option>`).join('')}</select>
+   <p class="muted" style="margin:2px 0 0">الدور اللي بيبدأ منه بيحدد البيانات اللي يوصلها. مثلاً «مسئول مبيعات» بيشوف عملاءه وطلبياته بس، و«مدير مبيعات» بيشوف الكل. وبعدين انت بتختار الصفحات.</p>`:`<p class="muted">اختار الصفحات اللي «${esc(ROLES[key])}» يشوفها والحاجات اللي يقدر يعملها. صفحتي والمحادثات والإشعارات بتفضل ظاهرة دايماً.</p>`}
+   <div id="rl_w">${warnH()}</div>
+   <div class="row" style="margin-top:8px;align-items:center"><b class="grow">الصفحات اللي يشوفها</b><button class="l s" id="rl_all">علّم الكل</button><button class="l s" id="rl_none">شيل الكل</button></div>
+   <div id="rl_pg">${pgs()}</div><div id="rl_ac">${actsH()}</div>
+   ${isC?`<div class="rlG" style="margin-top:8px"><div class="rlGh">🏷️ أقصى خصم للدور ده</div><div class="row"><div class="grow"><label>على الصنف الواحد %</label><input type="number" id="rl_dl" min="0" max="100" step="any" value="${esc(cur.disc?.line??'')}"></div><div class="grow"><label>على الفاتورة كلها %</label><input type="number" id="rl_dt" min="0" max="100" step="any" value="${esc(cur.disc?.total??'')}"></div></div><p class="muted" id="rl_dh" style="margin:2px 0 0">${esc(dhTxt())}</p></div>`:''}
+   ${users.length?`<p class="muted" style="margin-top:8px">👥 على الدور ده: ${users.map(u=>esc(u.name||u.id)).join('، ')}</p>`:''}
+   <div class="row" style="margin-top:10px"><button class="o" id="rl_s">💾 حفظ</button>${isC&&cur.id?'<button class="r" id="rl_d">🗑️ امسح الدور</button>':''}${!isC&&rlEdited(B[rlBk(key)])?'<button class="l" id="rl_r">↩️ رجّعه زي الأول</button>':''}</div>`);
+  const grab=()=>{ document.querySelectorAll('[data-rp]').forEach(x=>{ if(!x.disabled) x.checked?st.off.delete(x.dataset.rp):st.off.add(x.dataset.rp); }); document.querySelectorAll('[data-ra]').forEach(x=>st.acts[x.dataset.ra]=x.checked); };
+  const bindPg=()=>document.querySelectorAll('[data-rp]').forEach(x=>x.onchange=()=>{ grab(); if(SUBP[x.dataset.rp]) redraw(); });
+  const redraw=()=>{ $('#rl_pg').innerHTML=pgs(); $('#rl_ac').innerHTML=actsH(); $('#rl_w').innerHTML=warnH(); if($('#rl_dh')) $('#rl_dh').textContent=dhTxt(); bindPg(); };
+  bindPg();
+  if($('#rl_b')) $('#rl_b').onchange=e=>{ grab(); st.base=e.target.value; redraw(); };
+  $('#rl_all').onclick=()=>{ grab(); st.off.clear(); redraw(); };
+  $('#rl_none').onclick=()=>{ grab(); MENU.forEach(([,ks])=>ks.forEach(k=>[k,...(SUBP[k]||[])].forEach(x=>{ if(!PG_ALWAYS.includes(x)) st.off.add(x); }))); redraw(); };
+  $('#rl_s').onclick=async()=>{ grab(); const btn=$('#rl_s');
+    const off=[...st.off].filter(k=>TL[k]&&!PG_ALWAYS.includes(k)); for(const [p,l] of Object.entries(SUBP)) if(off.includes(p)) l.forEach(c=>{ if(!off.includes(c)) off.push(c); });
+    const b=rlBaseR(st.base), acts={}; RL_ACTS.filter(a=>a[2].includes(b)).forEach(([k])=>acts[k]=st.acts[k]!==false);
+    try{
+      if(isC){ const name=($('#rl_n').value||'').trim().replace(/\s+/g,' '), n=rlNorm(name);
+        if(name.length<2) return toast('اكتب اسم الدور');
+        if(Object.values(ROLES).some(v=>rlNorm(v)===n)||crList().some(r=>r.id!==cur.id&&rlNorm(r.name)===n)) return toast('فيه دور بنفس الاسم. اختار اسم تاني.');
+        const dv=s=>{ const v=String($(s).value||'').trim(); return v===''||isNaN(+v)?'':Math.min(100,Math.max(0,+v)); };
+        const id=cur.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
+        const rec={id,name,base:st.base,off,acts,disc:{line:dv('#rl_dl'),total:dv('#rl_dt')},ts:Date.now(),by:ME};
+        const L=crList(), list=L.some(r=>r.id===id)?L.map(r=>r.id===id?rec:r):[...L,rec];
+        btn.disabled=true; const wb=writeBatch(db); wb.set(doc(db,'settings','roles'),{list},{merge:true});
+        let mv=0; if(cur.id&&cur.base!==st.base) for(const u of rlOfC(id)){ wb.update(doc(db,'users',u.id),{role:b,sub:st.base.split('.')[1]||''}); mv++; }
+        await wb.commit(); log(cur.id?'تعديل دور':'دور جديد',name,`بيبدأ من ${ROLES[st.base]} · ${rlShown(st.base,rec)} صفحة`+(mv?` · ${mv} موظف اتغيّر دورهم الأساسي`:''));
+        toast(cur.id?'اتحفظ الدور'+(mv?`. ${mv} موظف هيشتغلوا بيه من أول ما يفتحوا التطبيق تاني.`:''):'الدور اتعمل. اختاره للموظف من «الدور» في بيانات الموظف.',5000);
+      } else { btn.disabled=true; await setDoc(doc(db,'settings','roles'),{bi:{[rlBk(key)]:{off,acts,ts:Date.now(),by:ME}}},{merge:true}); log('تعديل صلاحيات دور',ROLES[key],`${rlShown(key,{off})} صفحة`); toast('اتحفظت صلاحيات «'+ROLES[key]+'»'); }
+      closeM(); if(route==='settings') vSettings(); }catch(e){ btn.disabled=false; err(e); } };
+  if($('#rl_d')) $('#rl_d').onclick=async e=>{ const act=rlOfC(cur.id).filter(u=>u.active!==false);
+    if(act.length) return toast(`فيه ${act.length} موظف شغال على الدور ده (${act.map(u=>u.name||u.id).join('، ')}). غيّر دورهم الأول من بيانات الموظف.`,6000);
+    if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='متأكد؟ دوس تاني'; return; }
+    try{ e.target.disabled=true; const wb=writeBatch(db); wb.set(doc(db,'settings','roles'),{list:crList().filter(r=>r.id!==cur.id)},{merge:true}); for(const u of rlOfC(cur.id)) wb.update(doc(db,'users',u.id),{cr:''}); await wb.commit(); log('مسح دور',cur.name,''); toast('الدور اتمسح'); closeM(); if(route==='settings') vSettings(); }catch(x){ e.target.disabled=false; err(x); } };
+  if($('#rl_r')) $('#rl_r').onclick=async()=>{ try{ await updateDoc(doc(db,'settings','roles'),{['bi.'+rlBk(key)]:deleteField()}); log('رجوع صلاحيات دور زي الأول',ROLES[key],''); toast('رجع زي الأول'); closeM(); if(route==='settings') vSettings(); }catch(x){ err(x); } };
+}
+
 /* ---------------- REPORTS ---------------- */
 let rFrom='', rTo='';
 function vReports(){
@@ -3457,7 +3552,7 @@ function vMe(){
   <div class="card"><b>😴 عملاء بطّلوا يشتروا منك (أكتر من 30 يوم)</b>
    ${lapsed.length?`<table><tr><th>العميل</th><th>آخر فاتورة</th><th>بيشتري عادةً</th><th></th></tr>${lapsed.map(([cid,v])=>`<tr><td>${esc(v.name)}</td><td>${Math.floor((Date.now()-v.ts)/864e5)} يوم</td><td class="muted">${usualItems(cid,3).map(x=>esc(x.name)).join('، ')}</td><td><button class="o s" data-lo="${esc(cid)}">طلب جديد</button></td></tr>`).join('')}</table>`:'<p class="muted">مفيش. كل عملائك اشتروا في آخر 30 يوم 👍</p>'}</div>
   ${myLv.length?`<div class="card"><b>طلباتي (إجازات وانصراف وأوفر تايم)</b><table>${myLv.map(l=>`<tr><td>${LV[l.type]}</td><td>${esc(l.from)}${l.to&&l.to!==l.from?' ← '+esc(l.to):''}${l.type==='perm'?` (${esc(l.hFrom||'')}-${esc(l.hTo||'')})`:l.type==='early'?` (قبل الميعاد بـ ${fmtMin(l.mins||0)})`:''}</td><td>${l.type==='early'?ESL[earlySt(l.by,l.from)]:l.type==='ot'?otTxt(l.by,l.from):LVS[l.status]}${l.dec?`<br><span class="muted">${esc(decTxt(l))}</span>`:''}${l.sub?`<br><span class="muted">🤝 ${esc(uname(l.sub))}: ${({pending:'مستني موافقته',accepted:'وافق ✅',declined:'اعتذر ❌'})[l.subSt]||''}</span>${l.status==='pending'&&l.subSt==='declined'?`<br><button class="o s" data-lsp="${l.id}">اختار بديل تاني</button>`:''}`:''}${(l.vres||[]).length?`<br><span class="muted">🗺️ ${l.vres.length} زيارة اتنقلت</span>`:''}</td><td>${l.status==='pending'&&l.type!=='early'&&l.type!=='ot'?`<button class="l s" data-lc="${l.id}">إلغاء</button>`:''}</td></tr>`).join('')}</table></div>`:''}
-  <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
+  <div class="card"><b>👥 زملائي</b><table>${mates.map(u=>{const p=normPhone(u.phone);return `<tr><td><b>${esc(u.name)}</b> <span class="muted">${roleName(u)||''}</span></td><td style="white-space:nowrap"><span class="chip" data-mdm="${esc(u.id)}">🗨️ شات</span> <span class="chip" data-mcall="${esc(u.id)}">📞 نت</span> ${u.phone?`<a class="chip" href="tel:${esc(u.phone)}">☎️ موبايل</a> <a class="chip" href="https://wa.me/${p}" target="_blank">💬 واتساب</a>`:''}</td></tr>`}).join('')}</table>
    <p class="muted">"📞 نت" مكالمة من جوه التطبيق ببلاش على الإنترنت، والتاني لازم يكون فاتح التطبيق.</p></div>`;
   annBind(); if($('#otGo')) $('#otGo').onclick=endAsk; if($('#ciBtn')) $('#ciBtn').onclick=checkIn; if($('#coBtn')) $('#coBtn').onclick=()=>checkOut();
   document.querySelectorAll('[data-dcol]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); collectForm(ME,()=>{closeM();},b.dataset.dcol);});
@@ -3522,7 +3617,7 @@ function leaveHO(by,from,to,visits){
 }
 const hoCount=ho=>ho?(ho.tasks||[]).length+(ho.dues||[]).length:0;
 function hoHtml(ho){ if(!ho) return ''; return `${(ho.tasks||[]).length?`<div>✅ ${ho.tasks.length} تاسك: ${ho.tasks.slice(0,4).map(x=>esc(x.t)).join('، ')}${ho.tasks.length>4?'…':''}</div>`:''}${(ho.dues||[]).length?`<div>💵 ${ho.dues.length} تحصيل مجدول (${money(ho.dues.reduce((a,x)=>a+x.a,0))}): ${ho.dues.slice(0,3).map(x=>esc(x.c)+' '+x.d).join('، ')}${ho.dues.length>3?'…':''}</div>`:''}${(ho.visits||[]).length?`<div>🗺️ زيارات في ${ho.visits.length} يوم (${ho.visits.reduce((a,x)=>a+x.n,0)} عميل): الإدارة هتحدد أيام بديلة</div>`:''}`; }
-function subPicker(by,sel){ return `<select id="lv_sub"><option value="">اختار الموظف البديل...</option>${[...S.users.values()].filter(u=>u.active!==false&&u.id!==by).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(u=>`<option value="${esc(u.id)}" ${sel===u.id?'selected':''}>${esc(u.name)}${u.role?' · '+esc(ROLES[roleKey(u)]||u.role):''}</option>`).join('')}</select>`; }
+function subPicker(by,sel){ return `<select id="lv_sub"><option value="">اختار الموظف البديل...</option>${[...S.users.values()].filter(u=>u.active!==false&&u.id!==by).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(u=>`<option value="${esc(u.id)}" ${sel===u.id?'selected':''}>${esc(u.name)}${u.role?' · '+esc(roleName(u)||u.role):''}</option>`).join('')}</select>`; }
 window.coverAns=async(id,ok)=>{ const l=S.leaves.get(id); if(!l) return; try{ await updateDoc(doc(db,'leaves',id),{subSt:ok?'accepted':'declined',subAt:Date.now()}); log(ok?'قبول تغطية إجازة':'رفض تغطية إجازة',uname(l.by)); pushTo([l.by,...pushAdmins()],{t:ok?'🤝 '+uname(ME)+' وافق يغطيك':'❌ '+uname(ME)+' اعتذر عن التغطية',b:'إجازة '+l.from,g:'req',u:ok?'team':'me',k:'req'}); toast(ok?'اتقبلت التغطية':'اتبلّغ الموظف'); }catch(e){err(e)} };
 function coverCard(){ const L=[...S.leaves.values()].filter(l=>l.sub===ME&&l.status==='pending'&&l.subSt==='pending'); const A=[...S.leaves.values()].filter(l=>l.sub===ME&&l.status==='approved'&&l.subSt==='accepted'&&today()<=(l.to||l.from));
   if(!L.length&&!A.length) return '';
@@ -3605,18 +3700,18 @@ function vHR(){
   hrMon=hrMon||today().slice(0,7); const m=hrMon, T=[['emp','👥 الموظفين'],['pay','🧾 كشف المرتبات'],['perf','📈 الأداء']];
   const head=`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${T.map(([k,l])=>`<button class="${hrTab===k?'t':'l'} s" data-hrt="${k}">${l}</button>`).join('')}<span class="grow"></span><input type="month" id="hrm" value="${m}" style="width:auto"><button class="l s" onclick="print()">🖨️ طباعة</button></div>`;
   let body='';
-  if(hrTab==='emp'){ const rows=hrRows(m), by={}; rows.forEach(r=>by[r.role]=(by[r.role]||0)+1);
+  if(hrTab==='emp'){ const rows=hrRows(m), by={}; rows.forEach(r=>{ const k=roleName(S.users.get(r.e)||{role:r.role}); by[k]=(by[k]||0)+1; });
     const kp=(v,l,c)=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:20px;color:${c||'inherit'}">${v}</b><div class="muted">${l}</div></div>`;
     body=probCard()+`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(r2(hrSum(rows,'promo')+hrSum(rows,'nb'))),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
-     <div class="row noprint" style="margin:4px 0"><p class="muted grow" style="margin:0">${Object.entries(by).map(([r,n])=>`${ROLES[r]||r}: ${n}`).join(' · ')}</p><button class="l s" id="ncbAll">🌟 مكافأة تكويد العملاء الجداد</button></div>
+     <div class="row noprint" style="margin:4px 0"><p class="muted grow" style="margin:0">${Object.entries(by).map(([r,n])=>`${esc(r)}: ${n}`).join(' · ')}</p><button class="l s" id="ncbAll">🌟 مكافأة تكويد العملاء الجداد</button></div>
      <div class="card" style="overflow:auto"><table><tr><th>الاسم</th><th>الوظيفة</th><th>تاريخ التعيين</th><th>المرتب</th><th>رصيد الإجازات</th><th>خصم غياب وتأخير</th><th>خصومات يدوية</th><th>سلف</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>الصافي</th></tr>
-     ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${hrTag(r.e)}</td><td>${ROLES[r.role]||''}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvBal==null?'<span class="muted">—</span>':!r.lvOk?`<span class="muted">يتفتح ${dTxt(r.lvOkD)}</span>`:`${Math.max(0,r.lvBal)} من ${r.lvTot}`}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo||r.nb?money(r2((+r.promo||0)+(+r.nb||0))):'—'}${r.nb?`<br><span class="muted">🌟 ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
+     ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${hrTag(r.e)}</td><td>${esc(roleName(S.users.get(r.e)||{role:r.role}))}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvBal==null?'<span class="muted">—</span>':!r.lvOk?`<span class="muted">يتفتح ${dTxt(r.lvOkD)}</span>`:`${Math.max(0,r.lvBal)} من ${r.lvTot}`}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo||r.nb?money(r2((+r.promo||0)+(+r.nb||0))):'—'}${r.nb?`<br><span class="muted">🌟 ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
      <p class="muted">دوس على أي موظف يفتح بياناته وملفه. الأرقام محسوبة للشهر المختار.</p></div>`+eosList();
   } else if(hrTab==='pay'){ const {snap,rows}=hrPayRows(m), part=rows.some(r=>r.left>0), noSal=rows.filter(r=>!r.dr&&r.role!=='admin'), old=!snap&&m<addMonth(today().slice(0,7),-1);
     body=`${old?'<div class="warn noprint">سجل الحضور للشهر ده مش متحمّل في التطبيق، فالأرقام دي مش صحيحة وماينفعش تتعتمد.</div>':''}${noSal.length?`<div class="warn noprint">مفيش مرتب متسجل لـ: ${noSal.map(r=>esc(r.name)).join('، ')}. سجّل المرتب من ⚙️ الإعدادات عشان يتحسبوا.</div>`:''}<p class="muted noprint">🕒 محسوب من سجل الحضور والانصراف${part&&!snap?' لحد النهارده':''}. دوس على أي موظف تشوف حساب كل يوم.</p><div class="noprint row" style="margin-bottom:8px">${snap?`<span class="pill" style="background:#E6F6F3">✅ معتمد ${fmtD(snap.ts)} · ${esc(uname(snap.by))}</span><button class="l s" id="hrRe">🔄 اعمل الكشف من جديد</button>`:'<span class="muted grow">الكشف ده لسه محسوب على الأرقام الحالية. اعتمده عشان يتثبّت.</span><button class="o s" id="hrAp">✅ اعتمد وثبّت كشف الشهر</button>'}</div>
      <div class="card" id="hrPrt"><div style="text-align:center;margin-bottom:8px"><b style="font-size:18px">${esc(CO.name)}</b><br><b>كشف مرتبات شهر ${esc(m)}</b><br><span class="muted">${snap?'معتمد':'غير معتمد'} · اتطبع ${fmtD(Date.now())}</span></div>
      <div style="overflow:auto"><table><tr><th>#</th><th>الاسم</th><th>الوظيفة</th><th>المرتب الأساسي</th><th>قيمة اليوم</th><th>أيام حضور</th><th>إجازة أسبوعية/رسمية</th><th>غياب</th><th>أيام مدفوعة</th><th>أجر الحضور</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>إجمالي الاستحقاق</th><th>غياب وتأخير</th><th>خصومات</th><th>سلف</th><th>إجمالي الخصم</th><th>الصافي</th>${part?'<th>لو حضروا باقي الشهر</th>':''}<th>التوقيع</th></tr>
-     ${rows.map((r,i)=>`<tr data-pd="${esc(r.e)}" style="cursor:pointer"><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${ROLES[r.role]||''}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r2((+r.promo||0)+(+r.nb||0)))}${r.nb?`<br><span class="muted">منها ${money(r.nb)} مكافأة ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${money(r.ot||0)}${r.otM?`<br><span class="muted">${fmtMin(r.otM)}</span>`:''}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td>${part?`<td class="num muted">${money(r.netF??r.net)}</td>`:''}<td style="min-width:90px"></td></tr>`).join('')}
+     ${rows.map((r,i)=>`<tr data-pd="${esc(r.e)}" style="cursor:pointer"><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${esc(roleName(S.users.get(r.e)||{role:r.role}))}</td><td class="num">${money(r.sal)}</td><td class="num">${money(r.dr)}</td><td class="num">${r.dAtt??''}</td><td class="num">${r.dOff??''}</td><td class="num">${r.dAbs??''}</td><td class="num">${r.dPaid??''}</td><td class="num">${money(r.base??r.sal)}</td><td class="num">${money(r.comm)}</td><td class="num">${money(r2((+r.promo||0)+(+r.nb||0)))}${r.nb?`<br><span class="muted">منها ${money(r.nb)} مكافأة ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${money(r.ot||0)}${r.otM?`<br><span class="muted">${fmtMin(r.otM)}</span>`:''}</td><td class="num">${money(r.earn)}</td><td class="num">${money(r.att)}</td><td class="num">${money(r.man)}</td><td class="num">${money(r.ln)}</td><td class="num">${money(r.ded)}</td><td class="num"><b>${money(r.net)}</b></td>${part?`<td class="num muted">${money(r.netF??r.net)}</td>`:''}<td style="min-width:90px"></td></tr>`).join('')}
      <tr style="font-weight:700;background:#f4f4f4"><td></td><td>الإجمالي</td><td></td><td class="num">${money(hrSum(rows,'sal'))}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${money(rows.reduce((a,r)=>a+(+(r.base??r.sal)||0),0))}</td><td class="num">${money(hrSum(rows,'comm'))}</td><td class="num">${money(r2(hrSum(rows,'promo')+hrSum(rows,'nb')))}</td><td class="num">${money(hrSum(rows,'ot'))}</td><td class="num">${money(hrSum(rows,'earn'))}</td><td class="num">${money(hrSum(rows,'att'))}</td><td class="num">${money(hrSum(rows,'man'))}</td><td class="num">${money(hrSum(rows,'ln'))}</td><td class="num">${money(hrSum(rows,'ded'))}</td><td class="num">${money(hrSum(rows,'net'))}</td>${part?`<td class="num">${money(hrSum(rows,'netF'))}</td>`:''}<td></td></tr></table></div>
      <div class="row" style="margin-top:30px"><span class="grow">إعداد: ____________</span><span class="grow">مراجعة: ____________</span><span class="grow">اعتماد المدير: ____________</span></div></div>`;
   } else body=`<div id="hrPerf"><p class="muted">⏳ بيتحسب الأداء...</p></div>`;
@@ -3976,7 +4071,7 @@ function vTeam(){
   if(teamTab==='att'){
     body=missCard()+`<div class="card"><div class="row"><b class="grow">الحضور يوم</b><input type="date" id="tdd" value="${teamDay}" style="width:auto"></div>
      <table><tr><th>الاسم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${us.map(u=>{const a=S.att.get(u.id+'_'+teamDay); const lv=[...S.leaves.values()].find(l=>l.by===u.id&&lvCovers(l,teamDay));
-       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${ROLES[roleKey(u)]||''}</span>${servLine(u.id)}${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+(a.co.man?'✍️':locA(a.co.loc)):`<span class="muted">${teamDay===today()?'لسه':'مسجلش'}</span>`}${isEarly(u.id,a)?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}${u.role!=='admin'&&earlyActive(teamDay)?'<br>'+ESL[earlySt(u.id,teamDay)]:''}</span>`:''}${hasOt(u.id,teamDay)?`<br><span style="color:var(--t)">${otTxt(u.id,teamDay)}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
+       return `<tr data-ul="${esc(u.id)}" style="cursor:pointer"><td><b>${esc(u.name)}</b> <span class="muted">${roleName(u)||''}</span>${servLine(u.id)}${(x=>x.sp?`<br><span class="muted">ميعاد اليوم ده: ${t12(x.s)} لـ ${t12(x.e)}</span>`:'')(shiftOf(u.id,teamDay))}</td>${a?`<td>${tm(a.ci?.ts)} ${locA(a.ci?.loc)}${lateOf(u.id,a)>+hrCfg().grace?`<br><span style="color:var(--r)">متأخر ${fmtMin(lateOf(u.id,a))}</span>`:''}</td><td>${a.co?tm(a.co.ts)+' '+(a.co.man?'✍️':locA(a.co.loc)):`<span class="muted">${teamDay===today()?'لسه':'مسجلش'}</span>`}${isEarly(u.id,a)?`<br><span style="color:#b26a00">انصرف بدري ${fmtMin(earlyOf(u.id,a))}${u.role!=='admin'&&earlyActive(teamDay)?'<br>'+ESL[earlySt(u.id,teamDay)]:''}</span>`:''}${hasOt(u.id,teamDay)?`<br><span style="color:var(--t)">${otTxt(u.id,teamDay)}</span>`:''}</td><td class="num">${hrs(attMs(a))}</td>`:`<td colspan="3" class="muted">${lv?'🏖️ إجازة ('+LV[lv.type]+')':'مسجلش حضور'}</td>`}</tr>`}).join('')}</table>
      <p class="muted">دوس على أي اسم يفتح سجله الشهري. 📍 بيفتح المكان على الخريطة، و⚠️ يعني اتسجل من غير موقع.</p></div>`;
   } else if(teamTab==='month'){
     body=`<div class="card"><div class="row"><b class="grow">ملخص الشهر</b><input type="month" id="tmm" value="${teamMonth}" style="width:auto"><button class="l s noprint" onclick="print()">🖨️ طباعة</button></div>
@@ -5070,9 +5165,10 @@ window.siteOrders=siteOrders;
 /* ---------------- SETTINGS ---------------- */
 function vSettings(){
   const us=[...S.users.values()].sort((a,b)=>a.role.localeCompare(b.role));
-  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">المستخدمين</b><button class="t s" id="unew">+ مستخدم</button></div>
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">المستخدمين</b>${isFA()?'<button class="t s" id="unew">+ مستخدم</button>':''}</div>
    <p class="muted">كل واحد بيدخل بحساب جوجل بتاعه. ضيف الإيميل والدور، وابعتله لينك الصفحة دي.</p>
-   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.filter(u=>!u.movedTo).map(u=>`<tr data-u="${esc(u.id)}" class="nb" style="cursor:pointer"><td><b>${esc(u.name)}</b></td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${ROLES[roleKey(u)]||u.role}</td><td>${u.movingTo?'⚠️ نقل الإيميل ماخلصش':u.active===false?(u.left?'انتهت خدمته '+dTxt(u.left.d):'موقوف'):'شغال'}</td></tr><tr data-u="${esc(u.id)}" style="cursor:pointer"><td colspan="4" style="padding-top:0">${servLine(u.id)}</td></tr>`).join('')}</table></div>
+   <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.filter(u=>!u.movedTo).map(u=>`<tr data-u="${esc(u.id)}" class="nb" style="cursor:pointer"><td><b>${esc(u.name)}</b></td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${roleName(u)||u.role}</td><td>${u.movingTo?'⚠️ نقل الإيميل ماخلصش':u.active===false?(u.left?'انتهت خدمته '+dTxt(u.left.d):'موقوف'):'شغال'}</td></tr><tr data-u="${esc(u.id)}" style="cursor:pointer"><td colspan="4" style="padding-top:0">${servLine(u.id)}</td></tr>`).join('')}</table></div>
+   ${rlCard()}
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
    <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    ${discCard()}
@@ -5081,7 +5177,7 @@ function vSettings(){
    ${waCard()}
    ${backupCard()}
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
-  $('#unew').onclick=()=>userForm(null); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
+  if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
   $('#locsw').onclick=async()=>{ const off=!S.cfg.loc?.off; try{ await setDoc(doc(db,'settings','loc'),{off,ts:Date.now(),by:ME}); S.cfg.loc={off}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
@@ -5089,7 +5185,7 @@ function vSettings(){
 function userForm(id){
   const u=id?S.users.get(id):{name:'',role:'rep',active:true,phone:''};
   openM(`<div class="row"><b class="grow">${id?'تعديل مستخدم':'مستخدم جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
-   <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>${id&&id!==ME?`<button class="l s" id="u_mail" style="margin-top:6px">✉️ ${u.movingTo?'كمّل تغيير الإيميل':'تغيير الإيميل'}</button>`:''}
+   <label>إيميل جوجل</label><input id="u_email" dir="ltr" value="${esc(id||'')}" ${id?'disabled':''}>${id&&id!==ME&&isFA()?`<button class="l s" id="u_mail" style="margin-top:6px">✉️ ${u.movingTo?'كمّل تغيير الإيميل':'تغيير الإيميل'}</button>`:''}
    <label>الاسم</label><input id="u_name" value="${esc(u.name)}"><label>التليفون</label><input id="u_phone" value="${esc(u.phone||'')}">
    <label>نسبة العمولة على المحصّل %</label><input id="u_comm" type="number" step="0.5" value="${u.comm??2}">
    ${ncbField(id||'')}
@@ -5107,18 +5203,18 @@ function userForm(id){
     <div style="margin-top:10px"><b>العقد والمستندات</b><p class="muted">صورة أو PDF لحد 5 ميجا. المدير بس هو اللي يقدر يشوفها أو يمسحها.</p><div id="edocs">${id?'<p class="muted">⏳ بيحمّل...</p>':'<p class="muted">احفظ الموظف الأول، وبعدها افتحه تاني وارفع مستنداته.</p>'}</div></div></details>
    <label>حساب التتبع (المندوب في خريطة التتبع)</label><select id="u_trk"><option value="">—</option></select>
    <label>رصيد سنوي مخصوص (أيام، اختياري)</label><input id="u_leave" type="number" min="0" value="${u.leaveDays||''}" placeholder="فاضي = حسب العقد"><p class="muted" style="margin:2px 0 0">سيبها فاضية والتطبيق يحسب من تاريخ التعيين حسب العقد: ${hrCfg().lvY1} يوم في السنة الأولى بعد ${hrCfg().lvWait} شهور، و${hrCfg().lvY2} من السنة التانية، و${hrCfg().lvY3} بعد ${hrCfg().lvY3y} سنين. لو كتبت رقم هيتحسب هو بدل العقد.</p>
-   <label>الدور</label><select id="u_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+   <label>الدور</label><select id="u_role" ${isFA()?'':'disabled'}>${uRoleOpts()}</select>${isFA()?'':'<p class="muted" style="margin:2px 0 0">تغيير الدور للمدير بس.</p>'}
    <label><input type="checkbox" id="u_act" style="width:auto" ${u.active!==false?'checked':''}> شغال</label><p class="muted" style="margin:2px 0 0">لو الموظف هيسيب الشغل استخدم «إنهاء خدمة ومخالصة» من ملف الموظف، عشان العهد والمستحقات تتصفى قبل ما حسابه يتوقف.</p>
-   <div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>`);
-  $('#u_sal').oninput=()=>{ const s=+$('#u_sal').value||0; $('#u_rate').value=s>0?r2(s/30):(+payOf(id||'').dayRate||''); }; if($('#u_mail')) $('#u_mail').onclick=()=>emailForm(id); if($('#u_cust')) $('#u_cust').onclick=()=>cdyView(id); if($('#u_eos')) $('#u_eos').onclick=()=>eosView(id); $('#u_role').value=roleKey(u); if(id){ let ld=0; $('#u_file').ontoggle=()=>{ if($('#u_file').open&&!ld){ ld=1; empDocsDraw(id); } }; }
+   ${!isFA()&&id&&u.role==='admin'?'<p class="muted" style="margin-top:10px">ده حساب مدير، وبيتعدّل من المدير بس.</p>':'<div class="row" style="margin-top:10px"><button class="o" id="usave">💾 حفظ</button></div>'}`);
+  $('#u_sal').oninput=()=>{ const s=+$('#u_sal').value||0; $('#u_rate').value=s>0?r2(s/30):(+payOf(id||'').dayRate||''); }; if($('#u_mail')) $('#u_mail').onclick=()=>emailForm(id); if($('#u_cust')) $('#u_cust').onclick=()=>cdyView(id); if($('#u_eos')) $('#u_eos').onclick=()=>eosView(id); $('#u_role').value=u.cr&&crGet(u.cr)?'cr:'+u.cr:roleKey(u); if(id){ let ld=0; $('#u_file').ontoggle=()=>{ if($('#u_file').open&&!ld){ ld=1; empDocsDraw(id); } }; }
   getDocs(collection(db,'reps')).then(sn=>{ const cur=payOf(id||'').trk||''; $('#u_trk').innerHTML='<option value="">—</option>'+sn.docs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.data().name||d.id)}</option>`).join(''); }).catch(()=>{});
-  $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
-    if(e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
+  if($('#usave')) $('#usave').onclick=async()=>{ const e=(id||$('#u_email').value).trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('اكتب إيميل صح');
+    if(isFA()&&e===ME&&$('#u_role').value!=='admin') return toast('مينفعش تشيل صلاحية المدير من نفسك');
     if(!ncbOk()) return;
     const days={}; for(let k=0;k<7;k++) days[k]={s:$(`[data-ds="${k}"]`).value||'',e:$(`[data-de="${k}"]`).value||''};
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),role:$('#u_role').value.split('.')[0],sub:$('#u_role').value.split('.')[1]||'',comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); await ncbSave(e); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),...uRolePut(),comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); await ncbSave(e); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ================= v139: leave entitlement, probation, custody, end of service, commission on returns ================= */
@@ -5138,7 +5234,7 @@ function probCard(){ const L=probList(); if(!L.length) return '';
 function probBind(){ document.querySelectorAll('[data-pok]').forEach(b=>b.onclick=async()=>{ const e=b.dataset.pok; if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ دوس تاني'; return; } try{ await updateDoc(doc(db,'users',e),{probOk:{ts:Date.now(),by:ME}}); log('تثبيت بعد فترة الاختبار',uname(e),''); toast('اتسجل تثبيته'); }catch(x){err(x)} });
   document.querySelectorAll('[data-pend]').forEach(b=>b.onclick=()=>eosForm(b.dataset.pend)); }
 async function probTick(){ try{ const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21) return; const t=today();
-    for(const {u,p} of probList()){ if(p.left<0||u.probN) continue; await updateDoc(doc(db,'users',u.id),{probN:t}); await pushTo(pushAdmins(),{t:'🧪 فترة اختبار '+u.name+' قربت تخلص',b:'هتخلص يوم '+dTxt(p.end)+'. قرر تثبيته أو إنهاء خدمته.',g:'prob_'+u.id,u:'hr',k:'req',self:1}); } }catch(e){ console.warn('probTick',e); } }
+    for(const {u,p} of probList()){ if(p.left<0||u.probN||(!isFA()&&u.role==='admin')) continue; await updateDoc(doc(db,'users',u.id),{probN:t}); await pushTo(pushAdmins(),{t:'🧪 فترة اختبار '+u.name+' قربت تخلص',b:'هتخلص يوم '+dTxt(p.end)+'. قرر تثبيته أو إنهاء خدمته.',g:'prob_'+u.id,u:'hr',k:'req',self:1}); } }catch(e){ console.warn('probTick',e); } }
 /* ----- annual leave entitlement from the hiring date (contract: 15 days in year 1 after 6 months and pro rata, 21 from year 2, 30 after 10 years) ----- */
 const lvPol=()=>{ const H=hrCfg(); return {wait:Math.max(0,Math.round(+H.lvWait||0)),y1:+H.lvY1||0,y2:+H.lvY2||0,y3:+H.lvY3||0,y3y:Math.max(1,+H.lvY3y||10)}; };
 function lvAll(){ if(!S.lvD||!S.lvD.size) return S.leaves; const m=new Map(S.lvD); for(const [k,v] of S.leaves) m.set(k,v); return m; }
@@ -5436,7 +5532,7 @@ function bindChatList(){ document.querySelectorAll('[data-ch]').forEach(e=>e.onc
 function chatHeadHTML(c){
   const mem=(c.members||[]);
   return `<button class="l s chback" id="chBack">→</button><div class="grow" style="min-width:0"><b>${esc(chatTitle(c))}</b>
-   <div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.type==='dm'?(ROLES[roleKey(S.users.get(mem.find(e=>e!==ME)))]||''):mem.map(uname).join('، ')}</div></div>
+   <div class="muted" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.type==='dm'?(roleName(S.users.get(mem.find(e=>e!==ME)))||''):mem.map(uname).join('، ')}</div></div>
    ${mem.includes(ME)?`<button class="l s" data-call="0" title="مكالمة صوتية">📞</button><button class="l s" data-call="1" title="مكالمة فيديو">📹</button>`:''}
    ${c.type==='order'&&c.oid?`<button class="l s" id="chOrd">فتح الفاتورة</button>`:''}
    ${c.type==='group'&&(c.by===ME||isA())?`<button class="l s" id="chEdit">⚙️</button>`:''}
@@ -5614,7 +5710,7 @@ function expReqForm(){ openM(`<h3>🧾 طلب مصروف</h3><p class="muted">ا
     try{ await addDoc(collection(db,'cexp'),{a,cat,payee:$('#er_p').value.trim(),date:today(),m:$('#er_m').value,note:$('#er_n').value.trim(),by:ME,ts:Date.now(),st:'pending'}); log('طلب مصروف',cat,money(a));
       pushTo(pushAdmins(),{t:'🧾 مصروف مستني موافقتك',b:`${uname(ME)}: ${cat} · ${money(a)}`,g:'req',u:'cpay',k:'req'}); closeM(); toast('اتبعت للمدير'); }catch(e){err(e)} }; }
 /* ---- discount caps ---- */
-function discCheck(){ if(isA()) return ''; const cap=S.cfg.disc?.[P.role]; if(!cap) return '';
+function discCheck(){ const cap=discCap(); if(!cap) return '';
   const gross=draftGross(), tot=draftTotal(), pct=gross?(gross-tot)/gross*100:0, lm=Math.max(0,...draft.lines.map(l=>+l.disc||0));
   const has=v=>v!==''&&v!=null&&!isNaN(+v);
   if(has(cap.line)&&lm>+cap.line+0.001) return `أقصى خصم على الصنف الواحد ${cap.line}% (انت كاتب ${lm}%). لو محتاج أكتر اطلب من المدير.`;
@@ -5692,7 +5788,7 @@ let annBusy=false;
 async function annTick(){ if(!P||!ME||annBusy||!S.users.size) return; const t=today();
   if(annYears(ME)&&!localStorage.getItem('annMe_'+ME+'_'+t)&&!modalOpen()){ localStorage.setItem('annMe_'+ME+'_'+t,'1'); openM(`<div class="center" style="padding:20px 10px"><div style="font-size:70px">🎂</div><h2 style="margin:8px 0">عيد ميلاد تعيينك في الشركة</h2><p>كمّلت <b>${yTxt(annYears(ME))}</b> معانا يا ${esc(uname(ME))}. شكراً على تعبك، وعقبال سنين كتير 🎉</p><button class="o" onclick="closeM()">شكراً ❤️</button></div>`); }
   if(!isA()) return; annBusy=true; try{
-    for(const [e,p] of S.pay){ const u=S.users.get(e); if(u&&!u.movedTo&&p.hired&&u.hired==null) await updateDoc(doc(db,'users',e),{hired:p.hired}); }
+    for(const [e,p] of S.pay){ const u=S.users.get(e); if(u&&!u.movedTo&&p.hired&&u.hired==null&&(isFA()||u.role!=='admin')) await updateDoc(doc(db,'users',e),{hired:p.hired}); }
     await probTick();
     const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21||S.cfg.anniv?.day===t) return; const L=annToday(); if(!L.length) return;
     await setDoc(doc(db,'settings','anniv'),{day:t,ts:Date.now(),by:ME}); S.cfg.anniv={day:t}; const all=[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo).map(u=>u.id);
@@ -5784,7 +5880,7 @@ async function openOrderChat(o){
 function newDMForm(){
   const us=[...S.users.entries()].filter(([k,u])=>k!==ME&&u.active!==false).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ar'));
   openM(`<div class="row"><b class="grow">محادثة جديدة</b><button class="l s" onclick="closeM()">✕</button></div>
-   ${us.map(([k,u])=>`<div class="chi" data-dm="${esc(k)}"><div class="chav">${esc((u.name||'?').charAt(0))}</div><div class="grow"><b>${esc(u.name)}</b><div class="muted">${ROLES[roleKey(u)]||''}</div></div></div>`).join('')||'<p class="muted">مفيش زملاء متسجلين.</p>'}`);
+   ${us.map(([k,u])=>`<div class="chi" data-dm="${esc(k)}"><div class="chav">${esc((u.name||'?').charAt(0))}</div><div class="grow"><b>${esc(u.name)}</b><div class="muted">${roleName(u)||''}</div></div></div>`).join('')||'<p class="muted">مفيش زملاء متسجلين.</p>'}`);
   document.querySelectorAll('[data-dm]').forEach(e=>e.onclick=()=>openDM(e.dataset.dm));
 }
 function groupForm(c){
@@ -5794,7 +5890,7 @@ function groupForm(c){
    <label>اسم الجروب</label><input id="g_name" value="${esc(c?.name||'')}" placeholder="مثال: المناديب، المخزن، الإدارة">
    <div class="chips" style="margin-top:8px"><span class="chip" data-gall="rep">كل المناديب</span><span class="chip" data-gall="*">الكل</span></div>
    <label>الأعضاء</label>
-   ${us.map(([k,u])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--n);font-size:15px"><input type="checkbox" style="width:auto" data-gm="${esc(k)}" ${sel.has(k)?'checked':''} ${k===ME?'disabled':''}> ${esc(u.name)} <span class="muted">${ROLES[roleKey(u)]||''}</span></label>`).join('')}
+   ${us.map(([k,u])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--n);font-size:15px"><input type="checkbox" style="width:auto" data-gm="${esc(k)}" ${sel.has(k)?'checked':''} ${k===ME?'disabled':''}> ${esc(u.name)} <span class="muted">${roleName(u)||''}</span></label>`).join('')}
    <div class="row" style="margin-top:10px"><button class="o" id="g_save">💾 حفظ</button></div>`);
   document.querySelectorAll('[data-gall]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-gm]').forEach(x=>{ const r=S.users.get(x.dataset.gm)?.role; if(b.dataset.gall==='*'||r===b.dataset.gall) x.checked=true; }));
   $('#g_save').onclick=async()=>{
@@ -6309,7 +6405,7 @@ async function vEmap(){ presOn();
     const isLive=r=>!!r.p&&Date.now()-r.p.ts<180000;
     const stTxt=r=>isLive(r)?'🟢 لايف دلوقتي في الموقع ده':(r.on?'🟠 التطبيق مفتوح بس الموقع مش بيتحدث':(seenOf(r)?'⚫ أوفلاين · آخر ظهور '+tmS(seenOf(r)):'⚫ أوفلاين · لسه ما فتحش التطبيق'));
     const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(ROLES[roleKey(r.u)]||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(presOf(r.u.id).gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(presOf(r.u.id).pr?'آخر ظهور '+ago(presOf(r.u.id).pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
+    $('#em_list').innerHTML=rows.map(r=>`<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(roleName(r.u)||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${r.p?(isLive(r)?'':'آخر موقع معروف '+ago(r.p.ts)+' · ')+r.p.src+(r.p.spd>1?' · '+Math.round(r.p.spd*3.6)+' كم/س':''):(presOf(r.u.id).gle?'⚠️ اللوكيشن مش مسموح على جهازه':r.on?'التطبيق مفتوح بس من غير موقع':(presOf(r.u.id).pr?'آخر ظهور '+ago(presOf(r.u.id).pr)+' · مفيش موقع (محتاج يفتح التطبيق بعد التحديث)':'لسه ما فتحش النسخة الجديدة'))}</span></div>`).join('');
     $('#em_cnt').textContent=rows.filter(r=>r.p&&Date.now()-r.p.ts<180000).length+' شغالين دلوقتي من '+rows.length;
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
@@ -6494,7 +6590,7 @@ function vPromos(){
   const row=p=>{ const i=p.scope==='item'?S.items.get(p.key):null, left=promoLeft(p);
     return `<tr><td><b>${esc(p.name||promoScopeTxt(p))}</b><br><span class="muted">${esc(promoScopeTxt(p))}</span>${can('admin','sales')&&promoCars(p).length?`<br><button class="l s" data-prcm="${esc(p.id)}" style="margin-top:4px">👥 العملاء المتخصصين في عربياته</button>`:''}</td><td>${esc(p.from||'—')}<br>${esc(p.to||'مفتوح')}${cdSpan(p)?'<br>'+cdSpan(p):''}</td>
      <td>${left===Infinity?(i?'المخزن: '+Math.max(0,avOf(i)):'—'):`<b>${left}</b> من ${p.maxQty}`}</td><td class="num">${i?money(tierPrice(i)):'—'}</td><td class="num"><b style="color:var(--o)">${promoOfferTxt(p)}</b></td><td>${esc(promoIncTxt(p))}</td>
-     <td>${isA()?`${stateTxt(p)}<br><span class="muted">${(p.who||[]).length?p.who.map(uname).map(esc).join('، '):'كل البياعين'}</span>`:(i&&can('admin','sales','rep')?`<button class="o s" data-pradd="${esc(i.id)}">➕ ضيفه لطلب</button>`:'')}</td>
+     <td>${isA()?`${stateTxt(p)}<br><span class="muted">${(p.who||[]).length?p.who.map(uname).map(esc).join('، '):'كل البياعين'}</span>`:(i&&can('admin','sales','rep')&&vis('new')?`<button class="o s" data-pradd="${esc(i.id)}">➕ ضيفه لطلب</button>`:'')}</td>
      ${isA()?`<td><button class="l s" data-pred="${p.id}">✏️</button></td>`:''}</tr>`; };
   const PE=promoEarn(ME,thisMonth());
   let rep='';
