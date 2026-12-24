@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="239">
+<meta name="build" content="240">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=239;
+const BUILD=240;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -278,7 +278,7 @@ const today=()=>dayKey(Date.now());
 const toast=(m,ms=2200)=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',ms)};
 const isA=()=>P?.role==='admin';
 const can=(...r)=>r.includes(P?.role);
-const uname=e=>e==='web'?'الموقع':S.users.get(e)?.name||e?.split('@')[0]||'';
+const uname=e=>e==='web'?'الموقع':e==='cust'?'العميل مباشرة':S.users.get(e)?.name||e?.split('@')[0]||'';
 function openM(h){$('#mbox').innerHTML=h;$('#modal').style.display='block';$('#modal').scrollTop=0}
 function closeM(){$('#modal').style.display='none';$('#mbox').innerHTML='';window._mRefresh=null;window._trBack=null;if(P&&$('#main'))render();}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
@@ -721,7 +721,7 @@ function lfBindBox(o){ document.querySelectorAll('#lfBig [data-vip]').forEach(b=
     $('#lfEdBox').innerHTML=`<div class="row" style="margin-top:6px"><input type="datetime-local" id="lfDt" class="grow" value="${d}"><button class="t s" id="lfSv">💾 حفظ الميعاد</button></div>`;
     $('#lfSv').onclick=async()=>{ const t=new Date($('#lfDt').value).getTime(); if(!t) return toast('اختار التاريخ والساعة'); try{ await updateDoc(doc(db,'orders',o.id),{dueAt:t,dueBy:ME}); log('تغيير ميعاد تسليم فاتورة','inv '+o.no,fmtD(t)); toast('اتحفظ ميعاد التسليم'); }catch(x){err(x)} }; };
   const r=document.getElementById('lfRs'); if(r) r.onclick=async()=>{ try{ await updateDoc(doc(db,'orders',o.id),{dueAt:deleteField(),dueBy:deleteField()}); toast('رجع للحساب التلقائي'); }catch(x){err(x)} }; }
-const vipWho=o=>[...new Set([...[...S.users.values()].filter(u=>u.active!==false&&['admin','sales','warehouse','delivery'].includes(u.role)).map(u=>u.id),o.rep,o.driver,...(o.members||[])].filter(x=>x&&x!=='web'))];
+const vipWho=o=>[...new Set([...[...S.users.values()].filter(u=>u.active!==false&&['admin','sales','warehouse','delivery'].includes(u.role)).map(u=>u.id),o.rep,o.driver,...(o.members||[])].filter(x=>x&&x!=='web'&&x!=='cust'))];
 function vipPush(o){ if(!o||!o.vip||o.type!=='invoice') return; try{ pushTo(vipWho(o),{t:'🚨 فاتورة VIP #'+o.no+' · لازم توصل '+(+o.vip.d?'بكرة بالكتير':'النهارده'),b:(o.customerName||'')+(o.area?' · '+o.area:'')+' · '+money(o.total)+' · ليها الأولوية قبل أي فاتورة',g:'vip'+o.id,u:'orders',k:'order',i:o.id}); }catch(e){} }
 async function setVip(o,d){ try{ if(d==='x'){ await updateDoc(doc(db,'orders',o.id),{vip:deleteField()}); log('إلغاء علامة VIP',(o.type==='estimate'?'est ':'inv ')+o.no,o.customerName||''); toast('اتشالت علامة VIP'); return; }
     const vip={d:+d?1:0,by:ME,ts:Date.now()}; await updateDoc(doc(db,'orders',o.id),{vip,dueAt:deleteField(),dueBy:deleteField()});
@@ -865,7 +865,7 @@ window.ordFilterK=()=>ordFilter==='est'?'est':ordFilter==='nd'?'nd':['delivered'
 function orderCards(list){
   if(!list.length) return '<p class="muted">مفيش طلبيات.</p>';
   return list.map(o=>{const rem=dueOf(o);return `<div class="card" data-o="${o.id}" style="${lfCardSt(o)}">
-   ${lfTop(o)}${apptPill(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow"><b class="cnm">${esc(o.customerName)}</b> <span class="muted">${esc(o.area||'')}</span></span>
+   ${lfTop(o)}${olPill(o)}${apptPill(o)}<div class="row"><b>${ordLbl(o)}</b><span class="grow"><b class="cnm">${esc(o.customerName)}</b> <span class="muted">${esc(o.area||'')}</span></span>
    <b class="num">${retOf(o)?`<s class="muted" style="font-weight:400">${money(o.total)}</s> ${money((+o.total||0)-retOf(o))}`:money(o.total)}</b></div>
    ${barHTML(o)}
    <div class="row muted"><span>${o.type==='invoice'?ST[o.status]:''}</span>${pkPill(o)}<span>${fmtD(o.createdAt)}</span>${o.rep?`<span>المندوب: ${esc(uname(o.rep))}</span>`:''}
@@ -885,7 +885,8 @@ function vOrders(){ ordList(false); }
 function vQuotes(){ ordList(true); }
 function ordList(E){
   const C=ordCounts();
-  const fl=E?[['open',`المفتوحة (${C.est})`],['dec','العميل رفضها'],['conv','اتحولت لفواتير'],['all','الكل']]
+  const nCu=E?[...S.orders.values()].filter(o=>o.src==='cust'&&o.type==='estimate'&&!o.declined&&o.status!=='cancelled').length:0;
+  const fl=E?[['open',`المفتوحة (${C.est})`],['cust',`🛒 من العميل مباشرة (${nCu})`],['dec','العميل رفضها'],['conv','اتحولت لفواتير'],['all','الكل']]
     :[['open','المفتوحة'],['nd',`🚚 لسه ماوصلتش (${C.inv})`],['vip','🚨 VIP'],['late','⛔ متأخرة عن ميعادها'],...Object.entries(ST),['all','الكل']];
   if(E){ if(!fl.some(([k])=>k===qtFilter)) qtFilter='open'; } else if(!fl.some(([k])=>k===ordFilter)) ordFilter='open';
   const F=E?qtFilter:ordFilter; let G=E?qtGrp:ordGrp, Rp=E?qtRep:ordRep, Ar=E?qtArea:ordArea;
@@ -901,7 +902,7 @@ function ordList(E){
    <div class="grow"><label>المنطقة</label><select id="oarea"><option value="">الكل</option>${areas.map(a=>`<option ${Ar===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div></div><div id="ol"></div>`;
   if(keepQ){ const qi=$('#oq'); qi.value=keepQ; if(had){ try{ qi.focus(); qi.setSelectionRange(pos,pos); }catch(e){} } }
   const vq=o=>o.type==='estimate'&&o.vip&&!o.declined?1:0;
-  const keep=o=>E?(F==='open'?(o.type==='estimate'&&!o.declined&&o.status!=='cancelled'):F==='dec'?(o.type==='estimate'&&!!o.declined):F==='conv'?o.type==='invoice':true)
+  const keep=o=>E?(F==='open'?(o.type==='estimate'&&!o.declined&&o.status!=='cancelled'):F==='cust'?(o.type==='estimate'&&o.src==='cust'&&!o.declined&&o.status!=='cancelled'):F==='dec'?(o.type==='estimate'&&!!o.declined):F==='conv'?o.type==='invoice':true)
     :(F==='vip'?vipOpen(o):F==='late'?lfLate(o):F==='all'?true:F==='open'?!['collected','cancelled'].includes(o.status):F==='nd'?(o.status!=='cancelled'&&!isDelivered(o)):o.status===F);
   const sk=o=>[o.no,o.type==='estimate'?'q'+o.no:'',o.estNo!=null?'q'+o.estNo:'',o.customerName||'',o.phone||''].join(' ').toLowerCase();
   const draw=()=>{ const q=$('#oq').value.trim().toLowerCase();
@@ -1237,7 +1238,7 @@ function openOrder(id){
     <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${isA()&&o.status!=='cancelled'?` · <a href="#" id="o_rep" style="white-space:nowrap">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
     <div style="margin:6px 0"><b class="cnm" style="font-size:22px">${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
     ${o.type==='invoice'?stepsHTML(o):''}
-    ${LB}
+    ${olBox(o)}${LB}
     ${o.creditHold?`<div class="warn">العميل هيعدّي حد الائتمان بالفاتورة دي. محتاجة موافقة المدير.${isA()?' <button class="t s" id="approve">موافقة</button>':''}</div>`:''}
     ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
@@ -2130,7 +2131,7 @@ function custView(id){ if(!S.custs.get(id)&&S.custAll.get(id)) return toast('�
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
      ${tops.length?`<b>أكتر أصناف بياخدها</b><div class="muted">${tops.map(([n,q])=>`${esc(n)} (${q})`).join('، ')}</div>`:''}
      <div class="row" style="margin:10px 0"><button class="l" id="cedit">✏️ تعديل</button>${normPhone(c.phone)?`<a href="https://wa.me/${normPhone(c.phone)}" target="_blank"><button class="l">💬 واتساب</button></a>`:''}
-      ${c.loc?`<a href="${esc(c.loc)}" target="_blank"><button class="l">📍 اللوكيشن</button></a>`:''}${vis('new')?'<button class="t" id="cneworder">➕ طلب جديد</button>':''}<button class="o" id="cstmt">📄 كشف حساب</button>${can('admin','sales')&&!c.arch?'<button class="l" id="carch">🗄️ أرشفة</button>':''}${isA()?'<button class="l" id="cdel" style="color:var(--r)">🗑️ مسح العميل</button>':''}</div>
+      ${c.loc?`<a href="${esc(c.loc)}" target="_blank"><button class="l">📍 اللوكيشن</button></a>`:''}${vis('new')?'<button class="t" id="cneworder">➕ طلب جديد</button><button class="l" id="colink">🛒 لينك يطلب بنفسه</button>':''}<button class="o" id="cstmt">📄 كشف حساب</button>${can('admin','sales')&&!c.arch?'<button class="l" id="carch">🗄️ أرشفة</button>':''}${isA()?'<button class="l" id="cdel" style="color:var(--r)">🗑️ مسح العميل</button>':''}</div>
      ${orderCards(os.slice(0,30))}`);
     $('#cedit').onclick=()=>custForm(id,()=>custView(id));
     { const showPh=async()=>{ const box=$('#cph_img'); if(!box||!c.hasPh) return; try{ const sn=await getDoc(doc(db,'custPhotos',id)); const d=sn.exists()?sn.data().d:''; if(d&&!c.th2){ thumbOf(d).then(th2=>{ if(th2) updateDoc(doc(db,'customers',id),{th2,th:deleteField()}).catch(()=>{}); }); } if(!$('#cph_img')) return; $('#cph_img').innerHTML=d?`<img src="${d}" style="max-width:100%;max-height:300px;border-radius:12px;display:block;margin:auto;box-shadow:0 1px 6px #0003" id="cph_im"><div class="muted" style="margin-top:4px;text-align:center">${sn.data().by?esc(uname(sn.data().by))+' · ':''}${sn.data().ts?esc(new Date(sn.data().ts).toLocaleDateString('en-CA')):''}${isA()?' · <a href="#" id="cph_rm">شيل الصورة</a>':''}</div>`:'مفيش صورة'; const im=$('#cph_im'); if(im) im.onclick=()=>{ const w=window.open(); if(w){ w.document.write('<img src="'+d+'" style="max-width:100%">'); } }; const rm=$('#cph_rm'); if(rm) rm.onclick=async e=>{ e.preventDefault(); if(!rm.dataset.s){ rm.dataset.s=1; rm.textContent='متأكد؟ اضغط تاني'; return; } try{ const b=writeBatch(db); b.delete(doc(db,'custPhotos',id)); b.update(doc(db,'customers',id),{hasPh:deleteField(),th:deleteField(),th2:deleteField()}); await b.commit(); toast('اتشالت الصورة'); }catch(x){err(x)} }; }catch(e){ if($('#cph_img')) $('#cph_img').textContent='مقدرتش أحمّل الصورة'; } };
@@ -2139,6 +2140,7 @@ function custView(id){ if(!S.custs.get(id)&&S.custAll.get(id)) return toast('�
       $('#cph_f').onchange=async ev=>{ const f=ev.target.files[0]; if(!f) return; const bt=$('#cph_add'); bt.disabled=true; bt.textContent='بحفظ...';
         try{ const d=await resizeImg(f,900,.75); const b=writeBatch(db); b.set(doc(db,'custPhotos',id),{d,by:ME,ts:Date.now()}); b.update(doc(db,'customers',id),{hasPh:1,th2:await thumbOf(d)}); await b.commit(); log('صورة عميل',c.name); toast('اتحفظت الصورة ✓'); }catch(x){ err(x); bt.disabled=false; bt.textContent='➕ أضف صورة'; } }; }
     if($('#cneworder')) $('#cneworder').onclick=()=>{draft=newDraft();draft.customerId=id;closeM();go('new')};
+    if($('#colink')) $('#colink').onclick=()=>olForm(id);
     $('#cstmt').onclick=()=>can('admin','sales')?openStmt('c',id):statement(id);
     if($('#cunarch')) $('#cunarch').onclick=()=>custUnarch(c);
     if($('#carch')) $('#carch').onclick=()=>custArch(c);
@@ -3046,6 +3048,78 @@ function wcBtns(){ const b=$('#wc_b'), x=WC.m.get(WC.open); if(!b||!x) return; c
 document.head.insertAdjacentHTML("beforeend","<style>.wcb{display:inline-block;background:#fff;color:var(--n);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:700;text-decoration:none}</style>");
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-wch]'); if(a){ e.preventDefault(); wcChat(a.dataset.wch); } });
 setInterval(wcSync,4000);
+/* ===== v240 (Hossam Dec 24 3:53 PM): a link from the customer's page where he builds his own order (o.html): retail under rpCfg().q pieces of an item, wholesale from there, public offers, a delivery day by our lag and days off, PDF.
+   oln/{key} = his link (customers.oln keeps the key). olc/{secret}_i, _c0.., _t0.. = the published catalog as JSON text (no cost, no quantity, no incentive), written again only when it changes. olc/_m = what is published now, staff only.
+   olr/{key}_{minute} = an order request, st 'n' = new. The first open office device prices it again from our items (the customer's own prices are never used) and makes the quote orders/ol_{id}, src:'cust'. ===== */
+const OL={sub:null,busy:false,last:0,meta:null,t0:Date.now(),run:new Set()}, OL_URL='https://hossamhammad123.github.io/rep-tracker/o.html', CUST_SRC='cust';
+const olLink=t=>OL_URL+'?k='+t, olMay=()=>can('admin','sales'), olReady=()=>((S._ld||0)&15)===15&&S.items.size>0;
+const olHash=t=>{ let h=2166136261; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+t.length.toString(36); };
+/* offers a customer may see: open to every seller, with a price or a percentage, on now or later */
+const olOffers=()=>promoAll().filter(p=>p.on!==false&&!(p.who||[]).length&&(!p.to||p.to>=today())&&promoLeft(p)>0&&((p.scope==='item'&&+p.price>0)||+p.offPct>0));
+function olPrice(i,q){ const Q=rpCfg().q, w=+i.priceW||0, r=+i.priceR||0, ret=(q<Q&&r>0)||!w, base=ret?r:w, l=olOffers().filter(p=>promoOn(p)&&promoHit(p,i)), p=l.find(x=>x.scope==='item')||l[0];
+  const out={price:base,pt:ret?'r':'w'}; if(p){ const x=promoPrice(p,i,base); if(x>0&&x<base) return {...out,price:x,promo:p.id}; } return ret&&w>0&&r>w&&q<Q?{...out,tq:Q,pw:w}:out; }
+function olBuild(N){ const L=[...S.items.values()].filter(i=>i.active!==false&&(+i.priceW>0||+i.priceR>0)).sort((a,b)=>a.id<b.id?-1:1), parts={}, C=plCfg(), H=hrCfg();
+  let n=0, cur=[], len=0; const put=()=>{ if(cur.length){ parts['c'+n]=JSON.stringify(cur); n++; cur=[]; len=0; } };
+  for(const i of L){ const m=[], sn=new Set(); let x=(i.oems||[]).join(' '); for(const c of i.cars||[]){ if(!c) continue; if(typeof c==='string'){ x+=' '+c; continue; } if(!c.make) continue; const y=catYrs(c), a=[mkAr(catML(c.make)?.mk||c.make),catFam(c.make,c.model),y?y.f:0,y?y.t:0], k=a.join('|'); x+=' '+c.make+' '+(c.model||''); if(!sn.has(k)){ sn.add(k); m.push(a); } }
+    const o={i:i.id,n:String(i.name||''),c:String(i.code||''),b:String(i.brand||''),t:String(i.cat||''),w:+i.priceW||0,r:+i.priceR||0,a:avOf(i)>0?1:0,x:[...new Set(x.split(/\s+/))].join(' ').trim(),...(m.length?{m}:{}),...(i.allCars?{al:1}:{})}, j=JSON.stringify(o).length; if(len+j>250000) put(); cur.push(o); len+=j; } put();
+  const th=L.filter(i=>/^(data:image\/|https:\/\/)/.test(i.thumb||'')), tot=th.reduce((a,i)=>a+i.thumb.length,0), hb=id=>{ let h=7; for(const c of id) h=(h*31+c.charCodeAt(0))>>>0; return h; };
+  const pack=k=>{ const b=Array.from({length:k},()=>({})); for(const i of th) b[hb(i.id)%k][i.id]=i.thumb; return b.map(x=>JSON.stringify(x)); }; let T=N?pack(N):[]; if(!N||T.some(x=>x.length>850000)){ N=Math.max(1,Math.ceil(tot/400000)); do{ T=pack(N); if(!T.some(x=>x.length>850000)) break; N++; }while(N<200); } T.forEach((x,k)=>{ parts['t'+k]=x; });
+  const h={}; for(const k in parts) h[k]=olHash(parts[k]); const pick=c=>Object.fromEntries(Object.entries(h).filter(([k])=>k[0]===c));
+  const lg=l=>[Math.max(0,+l.d||0),l.in?1:0], gs=new Map(); for(const g of [...Object.keys(C.govLag),...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).map(a=>a&&a.gov)]) if(g&&!gs.has(plNorm(plGov(g)))) gs.set(plNorm(plGov(g)),plGov(g));
+  const info=JSON.stringify({q:rpCfg().q,lag:lg({d:C.lag,in:C.lagIn}),gl:Object.fromEntries(Object.entries(C.govLag).map(([g,l])=>[plGov(g),lg(l)])),off:[...new Set([...C.off,...(H.off||[])])].map(Number).sort(),hol:[...new Set([...C.hol,...holAll()])].filter(d=>d>=today()).sort(),gv:[...gs.values()].sort((a,b)=>a.localeCompare(b,'ar')),sl:TRK_SLOTS,
+    of:olOffers().map(p=>({i:p.id,s:p.scope,k:p.key,n:promoScopeTxt(p),p:p.scope==='item'?+p.price||0:0,o:+p.offPct||0,f:p.from||'',u:p.to||''})),C:pick('c'),T:pick('t')});
+  h.i=olHash(info); parts.i=info; return {N,h,parts,n:L.length}; }
+/* publish what changed. first=true makes the catalog when a link is made for the first time */
+async function olPub(first){ if(OL.busy||!olMay()||!olReady()) return false; OL.busy=true; OL.last=Date.now();
+  try{ let M=OL.meta, B=null; if(M){ B=olBuild(M.N); if(Object.keys(B.h).every(k=>M.h[k]===B.h[k])) return true; }
+    const s=await getDoc(doc(db,'olc','_m')); M=s.exists()?s.data():null; OL.meta=M; if(!M&&!first) return false; const N=M?M.N:0; B=!B||B.N!==N?olBuild(N):B;
+    if(M&&!first&&B.n<M.n*0.6&&Date.now()-OL.t0<9e5) return false;   // the items are still arriving on this device
+    const sec=M?M.s:trkTok(), old=M?M.h:{}, ks=Object.keys(B.h).filter(k=>old[k]!==B.h[k]).sort((a,b)=>(a==='i')-(b==='i')); for(const k of ks) await setDoc(doc(db,'olc',sec+'_'+k),{j:B.parts[k],ts:Date.now()});
+    M={s:sec,N:B.N,h:B.h,n:B.n,ts:Date.now()}; if(ks.length||!s.exists()) await setDoc(doc(db,'olc','_m'),M); OL.meta=M; return true; }
+  finally{ OL.busy=false; } }
+function olTick(){ if(!ME||!P||!olMay()) return; olSync(); if(Date.now()-OL.t0>90000&&Date.now()-OL.last>600000&&navigator.onLine!==false) olPub().catch(e=>console.warn('olc',e)); }
+function olSync(){ if(OL.sub||!olReady()) return; OL.sub=onSnapshot(query(collection(db,'olr'),where('st','==','n'),limit(20)),s=>{ s.docChanges().forEach(c=>{ if(c.type!=='removed') olTake({id:c.doc.id,...c.doc.data()}); }); },e=>{ console.warn('olr',e); setTimeout(()=>{ OL.sub=null; },300000); }); }
+/* the earliest day we may deliver to a governorate for an order made now */
+function olFirst(gov,ts){ const l=lagOf(gov), n=Math.max(0,+l.d||0), C=plCfg(), ok=d=>!C.off.map(Number).includes(new Date(d+'T12:00:00').getDay())&&!C.hol.includes(d)&&!offWhy(d); let st=dayKey(ts), g=0; if(cairoMin(ts)>=17*60) st=addDays(st,1); let d=addDays(st,n); if(l.in) while(!ok(d)&&d>st) d=addDays(d,-1); if(l.in&&n&&d<=st) d=addDays(st,n); while(!ok(d)&&g++<60) d=addDays(d,1); return d; }
+async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
+  try{ const s=await getDoc(doc(db,'oln',String(r.t||''))), k=s.exists()?s.data():null, c=k&&S.custAll.get(k.cid), rr=doc(db,'olr',r.id); if(!c){ await updateDoc(rr,{st:'x'}); return; }
+    const T=(v,n)=>String(v==null?'':v).trim().slice(0,n), by=new Map(), gone=[]; for(const x of Array.isArray(r.L)?r.L.slice(0,150):[]){ const q=Math.min(9999,Math.floor(+(x&&x.q)||0)), id=String(x&&x.i||''); if(q<1) continue; if(!S.items.has(id)||S.items.get(id).active===false){ gone.push(id); continue; } by.set(id,(by.get(id)||0)+q); }
+    const lines=[...by].map(([id,q])=>{ const i=S.items.get(id); return {itemId:id,name:i.name,code:i.code||'',qty:q,...olPrice(i,q)}; }); if(!lines.length){ await updateDoc(rr,{st:'x'}); return; }
+    const total=r2(lines.reduce((a,l)=>a+r2(l.price*l.qty),0)), now=Date.now(), ts=+r.ts||now, ph=/^01[0125]\d{8}$/.test(T(r.ph,11))?T(r.ph,11):'', ll=isFinite(r.la)&&isFinite(r.ln)&&r.la!=null&&r.ln!=null?`https://www.google.com/maps?q=${+r.la},${+r.ln}`:/^https?:\/\/\S+$/.test(T(r.lu,300))?T(r.lu,300):'', gov=T(r.gv,40), ad=T(r.ad,200);
+    const okD=/^\d{4}-\d\d-\d\d$/.test(r.d||'')&&r.d>=today(), appt=okD?{d:r.d,s:TRK_SLOTS.includes(r.s)?r.s:'',ts,src:'c'}:null, first=olFirst(gov||c.gov||olGov(c),ts), nt=T(r.nt,400);
+    const ol={id:r.id,ts,tot:r2(r.tot),...(ph?{ph}:{}),...(ll?{loc:ll}:{}),...(ad?{ad}:{}),...(gov?{gov}:{}),...(nt?{nt}:{}),...(gone.length?{gone:gone.length}:{}),...(appt&&appt.d<first?{early:first}:{})};
+    const oref=doc(db,'orders','ol_'+r.id), eref=doc(db,'counters','est');
+    const no=await runTransaction(db,async tx=>{ const o=await tx.get(oref), e=await tx.get(eref), q=await tx.get(rr); if(o.exists()||!q.exists()||q.data().st!=='n') return 0; const no=(e.exists()?+e.data().n||0:0)+1;
+      tx.set(eref,{n:no}); tx.set(oref,{type:'estimate',customerId:c.id,customerName:c.name,phone:c.phone||ph,area:c.area||'',lines,discount:0,discType:'amt',discVal:0,discPct:0,total,pay:'cash',note:['طلب من العميل مباشرة',nt?'ملاحظة العميل: '+nt:'',ad?'عنوان التوصيل: '+[gov,ad].filter(Boolean).join('، '):'',ph?'رقم التواصل: '+ph:''].filter(Boolean).join(' · '),rep:'',
+        no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[...new Set([CUST_SRC,c.rep].filter(Boolean))],src:CUST_SRC,ol,...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
+    if(!no) return; const up={}; if(ph&&!normPhone(c.phone)) up.phone=ph; else if(ph&&!c.phone2&&normPhone(c.phone)!==normPhone(ph)) up.phone2=ph; if(ll&&!c.loc) up.loc=ll; if(Object.keys(up).length) updateDoc(doc(db,'customers',c.id),up).catch(()=>{}); if(c.arch) custUnarch(c,'عمل طلب بنفسه من اللينك',1);
+    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`, to=[...new Set([...pushOffice(),...(c.rep&&S.users.get(c.rep)?.active!==false?[c.rep]:[])])];
+    pushTo(to,{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} }
+  catch(e){ console.warn('cust order',e); setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },60000); } }
+const olGov=c=>{ if(c.gov) return plGov(c.gov); const a=Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).find(x=>x&&plNorm(x.area)===plNorm(c.area||'')); return a&&a.gov?plGov(a.gov):''; };
+const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now()}; };
+/* the window behind the button on the customer's page */
+function olForm(id){ const c=S.custs.get(id); if(!c) return; window._mRefresh=null; const o=c.oln||{}, has=!!o.t&&o.on!==false, u=o.t?olLink(o.t):'', wa=ivWa(c.phone), tx=`أهلاً ${c.name}، ده لينك تعمل منه طلبك بنفسك من كتالوج ${CO.name}: تختار الأصناف والكميات وتشوف السعر، وتحدد ميعاد التوصيل اللي يناسبك.\n${u}`;
+  openM(`<div class="row"><b class="grow" style="font-size:18px">🛒 لينك الطلب: ${esc(c.name)}</b><button class="l s" id="ol_x">✕</button></div>
+   <p class="muted">العميل بيختار من الكتالوج بنفسه. قطاعي لأقل من ${rpCfg().q} قطع من الصنف، وجملة من ${rpCfg().q} قطع. الطلب بيوصل في عروض الأسعار «من العميل مباشرة»، وبعدها تحدد الخصم والأجل والبائع.</p>
+   ${has?`<input id="ol_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px">${wa?`<a href="${wa}?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a>`:'<span class="muted">مفيش رقم واتساب للعميل.</span>'}<button class="l" id="ol_c">📋 انسخ اللينك</button><a href="${esc(u)}" target="_blank" rel="noopener"><button class="l">👁️ افتح الصفحة</button></a><button class="l" id="ol_off" style="color:var(--r)">وقف اللينك</button></div>`
+     :`<button class="o" id="ol_on">${o.t?'شغّل اللينك تاني':'اعمل لينك للعميل'}</button>`}<p class="muted" id="ol_m"></p>`);
+  $('#ol_x').onclick=()=>custView(id); const set=async(on)=>{ const b=$(on?'#ol_on':'#ol_off'); b.disabled=true; $('#ol_m').textContent=on?'بنجهز الكتالوج واللينك...':'';
+    try{ if(on){ if(olMay()){ if(!olReady()) throw new Error('البيانات لسه بتحمّل. استنى لحظة وجرّب تاني.'); if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.'); } else if(!OL.meta){ const s=await getDoc(doc(db,'olc','_m')); OL.meta=s.exists()?s.data():null; if(!OL.meta) throw new Error('أول لينك لازم يتعمل من حساب مدير أو مبيعات.'); } }
+      const t=o.t||trkTok(), v={t,on,ts:Date.now()}; if(on) await setDoc(doc(db,'oln',t),olData(c,true)); else await updateDoc(doc(db,'oln',t),{on:false}); await updateDoc(doc(db,'customers',id),{oln:v}); c.oln=v; log(on?'لينك طلب للعميل':'وقف لينك طلب العميل',c.name,''); olForm(id); }
+    catch(e){ console.warn(e); b.disabled=false; if($('#ol_m')) $('#ol_m').textContent=/permission/i.test(e.code||e.message||'')?'صلاحيات اللينك لسه ما اتنشرتش على قاعدة البيانات.':e.message||'ماقدرناش نعمل اللينك'; } };
+  if($('#ol_on')) $('#ol_on').onclick=()=>set(true); if($('#ol_off')) $('#ol_off').onclick=e=>{ const b=e.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent='متأكد؟ دوس تاني'; return; } set(false); };
+  if($('#ol_c')) $('#ol_c').onclick=()=>{ try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ لينك الطلب')).catch(()=>{ $('#ol_u').select(); toast('انسخ اللينك من الخانة'); }); }catch(e){ $('#ol_u').select(); } }; }
+const olPill=o=>o&&o.src===CUST_SRC?'<div style="margin:2px 0"><span class="pill" style="background:#FFF1D1;color:#6b4a00;font-weight:700">🛒 من العميل مباشرة</span></div>':'';
+/* inside the quote or the invoice: what the customer added, and saving it in his file */
+function olBox(o){ if(!o||o.src!==CUST_SRC) return ''; const x=o.ol||{}, c=S.custs.get(o.customerId), L=[]; if(o.type==='estimate') L.push('حدد البائع من «حدد البائع» فوق، والخصم ومواعيد الأجل من «تعديل».');
+  if(x.early) L.push(`⚠️ الميعاد اللي اختاره قبل أقل مدة توصيل عندنا للمنطقة دي (${esc(x.early)}).`); if(x.tot&&Math.abs(x.tot-(+o.total||0))>0.01&&!o.updatedAt) L.push(`الإجمالي اللي شافه العميل ${money(x.tot)}، والأسعار دلوقتي مختلفة.`); if(x.gone) L.push(`⚠️ ${x.gone} صنف من طلبه مبقاش موجود عندنا.`);
+  if(x.ph) L.push(`📞 رقم تواصل جديد: <span dir="ltr">${esc(x.ph)}</span>${c&&normPhone(c.phone)!==normPhone(x.ph)&&normPhone(c.phone2)!==normPhone(x.ph)?` <button class="l s" data-olp="${esc(o.id)}">احفظه رقم تاني للعميل</button>`:' ✓ محفوظ عند العميل'}`);
+  if(x.loc||x.ad) L.push(`📍 مكان توصيل جديد: ${esc([x.gov,x.ad].filter(Boolean).join('، '))}${x.loc?` <a href="${esc(x.loc)}" target="_blank" rel="noopener">افتح الخريطة</a>`:''}${x.loc&&c?(c.loc===x.loc?' ✓ هو لوكيشن العميل':` <button class="l s" data-oll="${esc(o.id)}">خليه لوكيشن العميل</button>`):''}`);
+  return `<div class="card" style="margin-top:6px;background:#FFFBF0;line-height:1.9"><b>🛒 طلب من العميل مباشرة</b> <span class="muted">${fmtD(x.ts||o.createdAt)}</span>${L.map(t=>`<div>${t}</div>`).join('')}</div>`; }
+document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('[data-olp],[data-oll]'); if(!a) return; const o=S.orders.get(a.dataset.olp||a.dataset.oll), c=o&&S.custs.get(o.customerId); if(!c) return; a.disabled=true;
+  try{ const d=a.dataset.olp?{phone2:o.ol.ph}:{loc:o.ol.loc}; await updateDoc(doc(db,'customers',c.id),d); Object.assign(c,d); log(a.dataset.olp?'رقم تاني للعميل من طلبه':'لوكيشن العميل من طلبه',c.name,''); toast('اتحفظ ✓'); if(window._mRefresh) window._mRefresh(); else openOrder(o.id); }catch(x){ err(x); a.disabled=false; } });
+setInterval(olTick,5000);
 /* --- customer messages: every message is written twice (track/{t}/msgs for the customer's page, tin/{id} for staff). Staff devices keep ONE listener on tin (last 10 days) --- */
 const TC={sub:null,m:{},open:'',first:true,ids:new Set(),seen:(()=>{ try{ return JSON.parse(localStorage.getItem('tcSeen')||'{}'); }catch(e){ return {}; } })(),done:{}};
 const tcOrder=t=>[...S.orders.values()].find(o=>(o.trk&&o.trk.t===t)||(o.qtrk&&o.qtrk.t===t));
@@ -4388,7 +4462,7 @@ const pfPill=(v,pc)=>`<span style="background:${pfClr(pc)};color:#fff;border-rad
 function profOf(lines,total,seller,retOfL){ const PM=S.cfg.promos?.m||{}, gross=(lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, ratio=(+total||0)/gross; let cost=0, miss=0, inc=0, net=0;
   for(const l of lines||[]){ const q=Math.max(0,(+l.qty||0)-(retOfL?retOfL(l):0)); if(!q) continue; const c=+S.costs.get(l.itemId)?.cost||0; if(!c&&l.itemId) miss++; cost+=c*q;
     const amt=lineNet(l)*ratio*q/(+l.qty||1); net+=amt; const p=l.promo&&PM[l.promo]; if(p) inc+=p.incKind==='pct'?amt*(+p.incV||0)/100:p.incKind==='egp'?q*(+p.incV||0):0; }
-  const rate=seller&&seller!=='web'?+(payOf(seller).comm??2):0, comm=r2(net*rate/100), p=r2(net-cost), p2=r2(p-comm-inc);
+  const rate=seller&&seller!=='web'&&seller!=='cust'?+(payOf(seller).comm??2):0, comm=r2(net*rate/100), p=r2(net-cost), p2=r2(p-comm-inc);
   return {net:r2(net),cost:r2(cost),p,pp:net>0?p/net*100:0,rate,comm,inc:r2(inc),p2,pp2:net>0?p2/net*100:0,miss}; }
 function profHtml(R,seller,title){ return `<div class="row" style="flex-wrap:wrap;gap:6px 14px;align-items:center"><b>${title||'💹 ربحية الفاتورة'}</b>
     <span>الربح ${pfPill(R.p,R.pp)}</span>
@@ -4403,7 +4477,7 @@ function ordProfRow(o){ if(!isA()||o.type!=='invoice'||!(o.lines||[]).length) re
 /* v185 (Hossam 9:46 PM): the profit sits at the very bottom of the invoice / quote window, under the print and PDF buttons */
 function ordProfCard(o){ if(!isA()||!['invoice','estimate'].includes(o.type)||o.status==='cancelled'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,o.total,seller,o.type==='invoice'?l=>retQty(o,l.itemId):null);
   return `<div id="ordProf" style="margin-top:14px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'')}</div>`; }
-function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
+function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&e!=='cust'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
   return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${v.c-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
 
 /* ---------------- v163 (Hossam, Dec 23 3:51-3:56 AM): the small-quantity price goes on invoice lines by itself, with an "order 10 pieces" line,
