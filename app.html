@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="212">
+<meta name="build" content="213">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=212;
+const BUILD=213;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -7120,12 +7120,13 @@ const siteSlug=(txt,D)=>{ let s=String(txt).toLowerCase().replace(/[^a-z0-9]+/g,
 const siteProdOf=(it,D,sku)=>{ const e=siteMapM()[it.id], p=e&&e.p&&D.byP.get(e.p); return p||(it.code?sku.get(sKey(it.code)):null)||null; };
 function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.filter(c=>!c.pid), kids=id=>D.cats.filter(c=>c.pid===id);
   const sku=new Map(); for(const p of D.prods) for(const s of p.skus){ const k=sKey(s); if(k&&!sku.has(k)) sku.set(k,p); }
-  const rows=[], makes=[], taken=new Map(), mkOnly=new Set(), mkOf={}; let same=0;
+  const rows=[], makes=[], taken=new Map(), mkOnly=new Set(), mkOf={}, lg=[], lgSeen=new Set(); let same=0;
   for(const it of siteItems()){ if(it.web===false) continue; for(const c of it.cars||[]) if(c.make&&!c.model) mkOnly.add(c.make); }   // v207: items that fit a whole make
   for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length&&!mkOnly.has(M.mk)) continue;
     const mkK='mk:'+M.mk, pk=sitePick[mkK]; let mc=null, how='';
     if(pk&&pk!=='new'&&byId.get(pk)&&!byId.get(pk).pid){ mc=byId.get(pk); how='pick'; } else if(pk!=='new'){ if(M.yc&&byId.get(M.yc)){ mc=byId.get(M.yc); how='saved'; } else { mc=top.find(c=>[M.ar,M.mk].some(x=>x&&sN(x)===sN(c.name)))||null; how=mc?'name':''; } }
     const mk={M,mc,key:mkK,how,opts:top}; mkOf[M.mk]=mk; if(how!=='saved'&&how!=='name') makes.push(mk);
+    if(mc&&!mc.img&&!lgSeen.has(mc.id)){ const u=mkLogoSrc(M.mk); if(u){ lgSeen.add(mc.id); const key='lg:'+M.mk; lg.push({key,M,mc,u,on:key in siteTick?!!siteTick[key]:true}); } }   // v213
     for(const m of ms){ const k=carKey(M.mk,m.n), nm=carSiteName(m), want=m.web===true, cand=mc?kids(mc.id):[], pk2=sitePick[k];
       let cat=null, isNew=false, sure=true;
       if(pk2==='new') isNew=true; else if(pk2&&byId.get(pk2)) cat=byId.get(pk2); else if(m.yc&&byId.get(m.yc)) cat=byId.get(m.yc);
@@ -7139,7 +7140,7 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
       r.work=r.isNew||!!r.ren||r.img||r.show!==null||r.ds||(!!cat&&m.yc!==cat.id);
       if(!r.work){ same++; continue; }
       r.on=r.dup?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
-  return {rows,makes,mkOf,same,sku,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
+  return {rows,makes,mkOf,same,sku,lg,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
 /* the brand section and the item-type section of a product: an existing top section with the same name, the one chosen before, or a choice the manager makes in the review */
 function siteTop(kind,name,D){ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk, top=D.cats.filter(c=>!c.pid), byId=id=>top.find(c=>c.id===id), pk=sitePick[key], sv=(siteCfg()[kind==='br'?'bmap':'tmap']||{})[nk];
   const t={key,kind,nk,name:String(name).trim(),n:0,opts:top,mode:'ask',how:'',cat:null,hint:null};
@@ -7204,7 +7205,8 @@ function siteBrSel(){ const bc=new Map(); for(const it of siteItems()){ if(it.we
 async function siteReview(reload){ window._mRefresh=null;
   if(reload||!siteD){ openM(`<div class="center" style="padding:30px"><div style="font-size:34px">⏳</div><b>بقرا الأقسام والمنتجات من ${esc(CO.site)}...</b><p class="muted">ممكن ياخد لحد دقيقة.</p></div>`);
     try{ await siteLoad(); }catch(e){ openM(`<div class="row"><b class="grow">🔄 تحديث الموقع</b><button class="l s" onclick="closeM()">✕</button></div><div class="warn">⚠️ ${esc(e.message)}</div>`); if(e.code==='nolink'){ siteSt=null; siteCheck(true); } return; } }
-  const D=siteD, P0=sitePlan(D), PP=siteProdPlan(D,P0), onM=P0.rows.filter(r=>r.on), onP=PP.rows.filter(r=>r.on), ask=PP.tops.filter(t=>t.mode==='ask');
+  await mkLogosLoad();
+  const D=siteD, P0=sitePlan(D), PP=siteProdPlan(D,P0), onM=P0.rows.filter(r=>r.on), onP=PP.rows.filter(r=>r.on), ask=PP.tops.filter(t=>t.mode==='ask'), onL=P0.lg.filter(x=>x.on);
   const opt=(id,k,l)=>`<label style="display:flex;gap:6px;align-items:center;margin:4px 0;font-weight:400"><input type="checkbox" id="${id}" data-sopt="${k}" ${siteOpt[k]?'checked':''} style="width:auto">${l}</label>`;
   const sel=r=>r.mk.mc||r.cand.length?`<select data-spk="${esc(r.k)}" style="min-width:150px"><option value="new" ${r.isNew?'selected':''}>➕ قسم جديد</option>${r.cand.map(c=>`<option value="${esc(c.id)}" ${r.cat&&r.cat.id===c.id?'selected':''}>${esc(c.name)}${c.show?'':' (مخفي)'}</option>`).join('')}</select>${r.sure?'':'<br><span style="color:#B25E00;font-size:12px">⚠️ راجع الاختيار ده</span>'}`:'<span class="muted">قسم جديد</span>';
   const topLine=t=>{ const kn=t.kind==='br'?'ماركة':'نوع', v=t.mode==='cat'?t.cat.id:t.mode;
@@ -7212,6 +7214,7 @@ async function siteReview(reload){ window._mRefresh=null;
   const pl=PP.rows.filter(r=>sitePIs(r,sitePF)), plShow=pl.slice(0,200), topsShown=PP.tops.filter(t=>t.how!=='name'&&t.how!=='saved');
   const tabM=`${opt('so_ren','ren','غيّر اسم القسم على الموقع ليبقى زي اسم الموديل هنا')}
    ${P0.makes.map(x=>`<div class="warn">ماركة <b>${esc(x.M.ar||x.M.mk)}</b>${x.how==='pick'?' مربوطة بقسم':' مش لاقيها على الموقع'}: <select data-spk="${esc(x.key)}"><option value="new" ${x.mc?'':'selected'}>➕ اعملها قسم جديد</option>${x.opts.map(c=>`<option value="${esc(c.id)}" ${x.mc&&x.mc.id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`).join('')}
+   ${P0.lg.length?`<div class="card" style="margin:6px 0;padding:8px 10px"><b>🖼 لوجو الماركة على الموقع</b> <span class="muted" style="font-size:12px">أقسام ماركات على الموقع مالهاش صورة. اللوجو بيتاخد من «لوجوهات الماركات» في التطبيق.</span>${P0.lg.map(x=>`<label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:400"><input type="checkbox" data-slg="${esc(x.key)}" ${x.on?'checked':''} style="width:auto"><img src="${esc(x.u)}" alt="" style="height:24px;width:38px;object-fit:contain;background:#fff;flex:none">🖼 لوجو <b>${esc(x.M.ar||x.M.mk)}</b> <span class="muted">على قسم «${esc(x.mc.name)}»</span></label>`).join('')}</div>`:''}
    ${P0.rows.length?`<div style="overflow:auto;max-height:44vh"><table><tr><th style="width:34px"></th><th>الموديل</th><th>القسم على الموقع</th><th>اللي هيتعمل</th></tr>${P0.rows.map(r=>`<tr><td><input type="checkbox" data-stk="${esc(r.k)}" ${r.on?'checked':''} ${r.dup||r.noop?'disabled':''} style="width:auto"></td><td><b>${esc(r.nm)}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${r.want?'يظهر':'مخفي'}</span></td><td>${sel(r)}</td><td>${siteTags(r)}</td></tr>`).join('')}</table></div>`:'<div class="ok">✅ مفيش تغييرات في الموديلات المحددة.</div>'}
    <p class="muted">${P0.same?`موديلات مطابقة ومفيهاش تغيير: ${P0.same}.`:''}</p>
    ${P0.rows.length?'<div class="row"><button class="l s" id="sr_all">علّم الكل</button><button class="l s" id="sr_none">شيل العلامات</button></div>':''}`;
@@ -7225,15 +7228,16 @@ async function siteReview(reload){ window._mRefresh=null;
    ${pl.length?'<div class="row"><button class="l s" id="sp_all">علّم المعروض</button><button class="l s" id="sp_none">شيل علامات المعروض</button></div>':''}`;
   openM(`<div class="row"><b class="grow">🔄 مراجعة قبل تحديث ${esc(CO.site)}</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted">الموقع عليه دلوقتي ${D.cats.length} قسم و ${D.prods.length} منتج. اللي تحت هو اللي هيتغير لما تدوس "نفّذ". مفيش حاجة بتتمسح من الموقع.</p>
-   <div class="chips"><span class="chip ${siteTab==='m'?'on':''}" data-stab="m">🚗 الموديلات (${onM.length})</span><span class="chip ${siteTab==='p'?'on':''}" data-stab="p">📦 الأصناف (${onP.length})</span></div>
+   <div class="chips"><span class="chip ${siteTab==='m'?'on':''}" data-stab="m">🚗 الموديلات (${onM.length+onL.length})</span><span class="chip ${siteTab==='p'?'on':''}" data-stab="p">📦 الأصناف (${onP.length})</span></div>
    <div>${siteTab==='p'?tabP:tabM}</div>
    ${ask.length?`<div class="warn" style="margin-top:6px">فيه ${ask.length} قسم ماركة أو نوع محتاج اختيار في تبويب الأصناف. الأصناف مش هتدخله لحد ما تختار.</div>`:''}
-   <div class="row" style="margin-top:8px"><button class="o" id="sr_go" ${onM.length+onP.length?'':'disabled'}>✅ نفّذ على الموقع (${onM.length} موديل · ${onP.length} صنف)</button><button class="l s" id="sr_re">🔄 اقرا الموقع تاني</button></div>`);
+   <div class="row" style="margin-top:8px"><button class="o" id="sr_go" ${onM.length+onP.length+onL.length?'':'disabled'}>✅ نفّذ على الموقع (${onM.length} موديل · ${onP.length} صنف${onL.length?' · '+onL.length+' لوجو':''})</button><button class="l s" id="sr_re">🔄 اقرا الموقع تاني</button></div>`);
   const re=()=>siteReview(false);
   document.querySelectorAll('[data-stab]').forEach(c=>c.onclick=()=>{ siteTab=c.dataset.stab; re(); });
   document.querySelectorAll('[data-sopt]').forEach(c=>c.onchange=()=>{ siteOpt[c.dataset.sopt]=c.checked; re(); });
   document.querySelectorAll('[data-spk]').forEach(s=>s.onchange=()=>{ sitePick[s.dataset.spk]=s.value; if(!/^(mk|br|ty):/.test(s.dataset.spk)) siteTick[s.dataset.spk]=true; re(); });
   document.querySelectorAll('[data-stk]').forEach(c=>c.onchange=()=>{ siteTick[c.dataset.stk]=c.checked; re(); });
+  document.querySelectorAll('[data-slg]').forEach(c=>c.onchange=()=>{ siteTick[c.dataset.slg]=c.checked; re(); });
   document.querySelectorAll('[data-ptk]').forEach(c=>c.onchange=()=>{ sitePTick[c.dataset.ptk]=c.checked; re(); });
   document.querySelectorAll('[data-spf]').forEach(c=>c.onclick=()=>{ sitePF=c.dataset.spf; re(); }); if($('#sp_br')) $('#sp_br').onchange=e=>{ sitePB=e.target.value; re(); };
   if($('#sr_all')) $('#sr_all').onclick=()=>{ P0.rows.forEach(r=>{ if(!r.dup&&!r.noop) siteTick[r.k]=true; }); re(); };
@@ -7247,6 +7251,14 @@ async function siteReview(reload){ window._mRefresh=null;
 async function carPatchMany(ps){ if(!ps.length) return true; const list=JSON.parse(JSON.stringify(carList()));
   for(const x of ps){ const M=list.find(y=>y.mk===x.mk); if(!M) continue; const t=x.n==null?M:(M.models||[]).find(y=>y.n===x.n); if(!t) continue; Object.assign(t,x.patch); for(const k of Object.keys(t)) if(t[k]==null) delete t[k]; }
   try{ await setDoc(doc(db,'settings','cars'),{list,upd:Date.now(),by:ME}); S.cfg.cars={...(S.cfg.cars||{}),list}; return true; }catch(e){ err(e); return false; } }
+/* v213: a make's logo for its section on the site: the one the manager uploaded in «لوجوهات الماركات», else the bundled one; '' when there is none */
+function mkLogoSrc(mk){ const c=mkLg(mk); if(c&&lgUrlOk(c.u)) return c.u; const s=mkSlug(mk); return PL_LOGO.has(s)?'logos/'+s+'.png':''; }
+/* drawn in the middle of a white 400x400 square like the old make pictures on the site (the size the manager set for it counts), JPEG base64 without the data: part */
+async function mkLogoJpg(mk){ try{ await mkLogosLoad(); const u=mkLogoSrc(mk); if(!u) return '';
+    const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('logo')); i.src=u; });
+    const N=400, c=mkLg(mk), k=Math.max(.4,Math.min(.92,.8*(+(c&&c.s)||1))), w0=im.naturalWidth||1, h0=im.naturalHeight||1, f=Math.min(N*k/w0,N*k/h0), w=w0*f, h=h0*f;
+    const cv=document.createElement('canvas'); cv.width=N; cv.height=N; const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,N,N); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(im,(N-w)/2,(N-h)/2,w,h);
+    return cv.toDataURL('image/jpeg',.92).split(',')[1]||''; }catch(e){ console.warn('make logo',mk,e); return ''; } }
 async function siteCat(cat,o){   // create (cat null) or update one category; o: {name, slug, parent, show, img: base64 jpeg}
   const f={name:o.name};
   if(cat){ f.slug=cat.slug; if(cat.pid) f.parent_id=cat.pid; if(cat.desc) f.description=cat.desc; } else { if(o.slug) f.slug=o.slug; if(o.parent) f.parent_id=o.parent; } if(o.desc) f.description=o.desc;
@@ -7269,15 +7281,15 @@ async function siteItemImages(it){   // sends the item's photos to the store's p
   const r=await siteCall('yc',{m:'POST',p:'/store-images/upload',f:{},files}); if(!r.ok) throw new Error('رفع الصور: '+siteMsg(r));
   const src=(sArr(r.body)||[]).map(x=>x&&(x.src||x.url||x.key)).filter(Boolean); if(src.length<list.length) throw new Error('الموقع ماقبلش كل الصور ('+src.length+' من '+list.length+')');
   return {images:src.map((u,i)=>({name:u,type:1,order:i+1})),sig:list.map(d=>d.length).join('.')}; }
-async function siteApply(P0,PP){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.dup&&!r.noop), prow=(PP?PP.rows:[]).filter(r=>r.on); if(!rows.length&&!prow.length) return toast('مفيش حاجة متعلّم عليها');
-  const res={cats:0,made:0,prods:0,newP:0,fail:[]}, patches=[], mkId={}, newCat={}, hard=e=>e&&(e.stop||e.code==='nolink'||e.code==='cap'||e.code==='auth');
+async function siteApply(P0,PP){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.dup&&!r.noop), prow=(PP?PP.rows:[]).filter(r=>r.on), lgs=(P0.lg||[]).filter(x=>x.on); if(!rows.length&&!prow.length&&!lgs.length) return toast('مفيش حاجة متعلّم عليها');
+  const res={cats:0,made:0,prods:0,newP:0,lg:0,fail:[]}, patches=[], mkId={}, newCat={}, hard=e=>e&&(e.stop||e.code==='nolink'||e.code==='cap'||e.code==='auth');
   siteStop=false; let done=0, stopMsg='', pd=0;
   const show=(t,n)=>{ if($('#sa_t')) $('#sa_t').textContent=t||''; if($('#sa_n')) $('#sa_n').textContent=n||''; };
   openM(`<div class="center" style="padding:26px"><div style="font-size:34px">⏳</div><b>بحدّث ${esc(CO.site)}</b><p id="sa_n" class="muted"></p><p id="sa_t"></p><p class="muted">ماتقفلش الصفحة لحد ما يخلص.</p><button class="l s" id="sa_stop">وقّف</button></div>`);
   $('#sa_stop').onclick=e=>{ siteStop=true; e.target.disabled=true; e.target.textContent='هيقف بعد الخطوة دي'; };
   for(const r of rows){ if(siteStop) break; const lab=(r.M.ar||r.M.mk)+' '+r.nm; show(lab,'الموديلات: '+(done+1)+' من '+rows.length);
     try{ let pid=r.mk.mc?r.mk.mc.id:mkId[r.M.mk];
-      if(!pid){ const j=await siteCat(null,{name:r.M.ar||r.M.mk,slug:siteSlug(r.M.mk,D),show:true}); pid=mkId[r.M.mk]=j.id; newCat['k:'+r.M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); patches.push({mk:r.M.mk,patch:{yc:j.id}}); res.made++; }
+      if(!pid){ const lgi=await mkLogoJpg(r.M.mk), j=await siteCat(null,{name:r.M.ar||r.M.mk,slug:siteSlug(r.M.mk,D),show:true,img:lgi}); if(lgi) res.lg++; pid=mkId[r.M.mk]=j.id; newCat['k:'+r.M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); patches.push({mk:r.M.mk,patch:{yc:j.id}}); res.made++; }
       else if(r.M.yc!==pid&&!patches.some(x=>x.mk===r.M.mk&&x.n==null)) patches.push({mk:r.M.mk,patch:{yc:pid}});
       let img=''; if(r.img){ const s=await getDoc(doc(db,'itemPhotos','car_'+r.k)), d=s.exists()?(s.data().list||[])[0]:''; img=d&&d.includes(',')?d.split(',')[1]:''; if(!img) throw new Error('صورة الموديل مش موجودة في التطبيق. ارفعها تاني.'); }
       let cid;
@@ -7290,9 +7302,13 @@ async function siteApply(P0,PP){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.
   // v207: a make section that only items fitting the whole make need (no model row made it above)
   const kPat=[];
   for(const t of new Set(prow.flatMap(r=>(r.pend||[]).filter(x=>String(x).startsWith('k:'))))){ if(newCat[t]||siteStop) continue; const M=carList().find(x=>x.mk===t.slice(2)); if(!M) continue; show(M.ar||M.mk,'أقسام الماركات');
-    try{ const j=await siteCat(null,{name:M.ar||M.mk,slug:siteSlug(M.mk,D),show:true}); newCat[t]=j.id; mkId[M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); kPat.push({mk:M.mk,patch:{yc:j.id}}); res.made++; }
+    try{ const lgi=await mkLogoJpg(M.mk), j=await siteCat(null,{name:M.ar||M.mk,slug:siteSlug(M.mk,D),show:true,img:lgi}); if(lgi) res.lg++; newCat[t]=j.id; mkId[M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); kPat.push({mk:M.mk,patch:{yc:j.id}}); res.made++; }
     catch(e){ res.fail.push('قسم '+(M.ar||M.mk)+': '+e.message); if(hard(e)){ siteStop=true; stopMsg=e.message; } } }
   if(kPat.length) await carPatchMany(kPat);
+  // v213: the make logo on linked make sections that have no picture on the site
+  for(const x of lgs){ if(siteStop) break; show(x.M.ar||x.M.mk,'لوجوهات الماركات');
+    try{ const img=await mkLogoJpg(x.M.mk); if(!img) throw new Error('مفيش لوجو للماركة دي في التطبيق'); const j=await siteCat(x.mc,{name:x.mc.name,show:x.mc.show,img}); x.mc.img=(j&&j.image)||x.mc.img||'1'; res.lg++; }
+    catch(e){ res.fail.push('لوجو '+(x.M.ar||x.M.mk)+': '+e.message); if(hard(e)){ siteStop=true; stopMsg=e.message; } } }
   // the brand and type sections the manager chose; new ones are made only when a ticked item needs them
   const maps={bmap:{...(siteCfg().bmap||{})},tmap:{...(siteCfg().tmap||{})}}, used=new Set(prow.flatMap(r=>r.pend||[]));
   for(const t of (PP?PP.tops:[])){ const mp=t.kind==='br'?maps.bmap:maps.tmap;
@@ -7333,10 +7349,10 @@ async function siteApply(P0,PP){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.
     let i=0; const worker=async()=>{ while(i<rest.length&&!siteStop){ await one(rest[i++]); } }; await Promise.all([worker(),worker(),worker()]); }
   dirty++; await saveMap(); try{ await siteUrls(D,map); }catch(e){ console.warn('siteUrls',e); }
   try{ await setDoc(doc(db,'settings','site'),{on:true,at:Date.now(),bmap:maps.bmap,tmap:maps.tmap,last:{ts:Date.now(),by:ME,cats:res.cats,prods:res.prods,newP:res.newP,fail:res.fail.length}},{merge:true}); }catch(e){}
-  log('تحديث الموقع من التطبيق','',`${res.cats} موديل · ${res.newP} صنف جديد · ${res.prods} صنف اتحدّث${res.fail.length?' · '+res.fail.length+' مشكلة':''}`);
+  log('تحديث الموقع من التطبيق','',`${res.cats} موديل · ${res.newP} صنف جديد · ${res.prods} صنف اتحدّث${res.lg?' · '+res.lg+' لوجو ماركة':''}${res.fail.length?' · '+res.fail.length+' مشكلة':''}`);
   siteTick={}; sitePick={}; sitePTick={};
   openM(`<div class="row"><b class="grow">${res.fail.length?'⚠️ التحديث خلص وفيه مشاكل':'✅ الموقع اتحدّث'}</b><button class="l s" onclick="closeM()">✕</button></div>
-   <p>اتحدّث ${res.cats} موديل${res.made?` (واتعمل ${res.made} قسم جديد)`:''}، واتعمل ${res.newP} صنف جديد، واتحدّث ${res.prods} صنف على ${esc(CO.site)}.${siteStop&&!stopMsg?' انت وقّفته قبل ما يكمل.':''}</p>
+   <p>اتحدّث ${res.cats} موديل${res.made?` (واتعمل ${res.made} قسم جديد)`:''}، واتعمل ${res.newP} صنف جديد، واتحدّث ${res.prods} صنف على ${esc(CO.site)}.${res.lg?` واتحط لوجو على ${res.lg} قسم ماركة.`:''}${siteStop&&!stopMsg?' انت وقّفته قبل ما يكمل.':''}</p>
    ${stopMsg?`<div class="warn">وقف قبل ما يكمل: ${esc(stopMsg)}</div>`:''}
    ${res.fail.length?`<div class="warn" style="max-height:200px;overflow:auto"><b>اللي ماتمش (${res.fail.length}):</b><br>${res.fail.slice(0,60).map(esc).join('<br>')}</div>`:''}
    <div class="row" style="margin-top:8px"><a href="https://${esc(CO.site)}" target="_blank" rel="noopener" class="muted">افتح الموقع</a><button class="l s" id="sa_re">🔄 راجع تاني</button></div>`);
