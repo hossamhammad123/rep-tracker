@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="219">
+<meta name="build" content="220">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -182,7 +182,7 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 .popx{background:none;color:var(--g);padding:0 4px;font-size:14px}
 .dbr{display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:6px;align-items:center;margin:5px 0;font-size:13px}.dbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbt{background:#f1efe8;border-radius:6px;height:14px;overflow:hidden}.dbt div{height:100%;border-radius:6px}.dbv{text-align:left;font-size:12px;white-space:nowrap}
 .dcol{display:flex;align-items:flex-end;gap:2px;height:170px;margin-top:8px;overflow-x:auto}.dcol div{flex:1;min-width:14px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.dcol i{display:block;width:100%;background:var(--o);border-radius:4px 4px 0 0;min-height:1px}.dcol span{font-size:10px;color:#888}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}tr.today td{background:#FFF8DC}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}tr.today td{background:#FFF8DC}.attNow td,.attNow th{font-size:13px;padding:5px 4px}.attNow tr.ovr td{background:#FDE1E1;color:#b00020;font-weight:700}body:has(#inLock) #toast{z-index:100}
 .rlGs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.rlG{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}.rlGh{font-weight:700;font-size:13px;color:#555;margin-bottom:2px}.rlP{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--n);margin:3px 0;cursor:pointer}.rlP input{width:auto;margin:0;flex:none}.rlC{padding-inline-start:18px;font-size:13px}.rlX{opacity:.5;cursor:default}
 </style>
 </head>
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=219;
+const BUILD=220;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -615,7 +615,7 @@ function vHome(){
     ${can('admin','sales')?`<div class="kpi"><span>مديونيات العملاء</span><b class="num">${money(debt)}</b></div>`:''}
     <div class="kpi"><span>أصناف محتاجة طلب</span><b class="num">${low}</b></div>
   </div>
-  <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
+  ${attNowCard()}<div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
   ${annCard()}${probCard()}${dxCard()}${isA()?'':myDocsCard(1)}${missCard()}${earlyCard()}${otCard()}
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
@@ -1145,7 +1145,7 @@ function locGuard(){ if(!P||P.role!=='rep'||window._lgOn) return; window._lgOn=t
   setInterval(()=>locCheck(false),20000);
   const back=()=>{ if(!document.hidden) locCheck(true); }; document.addEventListener('visibilitychange',back); window.addEventListener('focus',back); window.addEventListener('online',back);
   try{ navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{ r.onchange=()=>locCheck(true); }).catch(()=>{}); }catch(e){} }
-function log(a,ref,d=''){ addDoc(collection(db,'audit'),{a,ref:String(ref||''),d:String(d).slice(0,240),by:ME,ts:Date.now()}).catch(()=>{}); }
+function log(a,ref,d=''){ addDoc(collection(db,'audit'),{a,ref:String(ref||''),d:String(d).slice(0,240),by:ME,ts:Date.now()}).catch(()=>{}); noCiOp(a); }
 function instDue(o){ // installments with unpaid part, cumulative coverage by payments + returns
   let pool=paidOf(o)+retOf(o); return (o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{const cov=Math.min(+x.a||0,Math.max(0,pool)); pool-=cov; return {...x,left:(+x.a||0)-cov};});
 }
@@ -3394,7 +3394,7 @@ function servLine(e){ const u=S.users.get(e)||{}, s=servOf(e); return s?`<div cl
 
 /* ---- check-in / check-out reminders ---- */
 /* 'in' = should check in now, 'out' = the shift is over and he is still checked in, '' = nothing to remind */
-function attNeed(){ if(!P||!ME||isA()) return ''; const ds=today(); if(isOffDay(ds)) return '';
+function attNeed(){ if(!P||!ME||P.noAtt) return ''; const ds=today(); if(isOffDay(ds)) return '';
   const a=S.att.get(ME+'_'+ds), sh=shiftOf(ME,ds), now=cairoMin(Date.now());
   if(a?.ci){ if(a.co||now<toMin(sh.e)) return ''; const l=S.leaves.get(otId(ME,ds)); return l&&l.status!=='rejected'&&l.status!=='cancelled'?'':'out'; }
   if(now<toMin(sh.s)-120||now>=toMin(sh.e)) return '';
@@ -3411,28 +3411,59 @@ function inAsk(){ const sh=shiftOf(ME,today()), m=cairoMin(Date.now()), late=m-t
    <button class="t" id="in_ok" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🟢 سجّل حضور دلوقتي</button><button class="l" id="in_no" style="width:100%;margin-top:8px">مش دلوقتي</button>`);
   $('#in_no').onclick=closeM;
   $('#in_ok').onclick=async()=>{ const b=$('#in_ok'); b.disabled=true; b.textContent='بيحدد مكانك...'; await checkIn(); if($('#in_ok')){ if(attNeed()!=='in') closeM(); else { b.disabled=false; b.textContent='🟢 سجّل حضور دلوقتي'; } } }; }
-let inShown=0;
-function inTick(){ try{ inBar(); endLater(); if(!attKnown()||attNeed()!=='in'||document.hidden||modalOpen()||$('#locGate')||$('#callUI')||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')) return;
-    const k='inR_'+ME+'_'+today(); let last=0; try{ last=+localStorage.getItem(k)||0; }catch(e){} if(Date.now()-last<(inShown?30:5)*60000) return;
-    inShown=1; try{ localStorage.setItem(k,String(Date.now())); }catch(e){} inAsk(); }catch(e){ console.warn('inTick',e); } }
+/* v220 (Hossam 12:39 PM): the app locks until he checks in or chooses to go on without it: on the first open of the day, at his start time, then every 15 minutes until his end time. Managers too */
+const IN_EVERY=15, inSkipK=()=>'inSkip_'+ME+'_'+today();
+function inDue(){ let last=0; try{ last=+localStorage.getItem(inSkipK())||0; }catch(e){} if(!last) return 'first'; const ds=today(), st=cairoTs(ds,shiftOf(ME,ds).s), next=last<st?st:last+IN_EVERY*60000; return Date.now()>=next?'again':''; }
+const inLockHide=()=>{ const d=document.getElementById('inLock'); if(d) d.remove(); };
+function inLockShow(why){ if(document.getElementById('inLock')) return; const sh=shiftOf(ME,today()), m=cairoMin(Date.now()), late=m-toMin(sh.s);
+  try{ if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); }catch(e){}
+  const d=document.createElement('div'); d.id='inLock'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.style.cssText='position:fixed;inset:0;z-index:88;background:rgba(17,32,58,.94);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+  d.innerHTML=`<div class="card" style="max-width:440px;width:100%;margin:0;text-align:center;padding:18px"><div style="font-size:44px;line-height:1.2">${why==='first'?'☀️':'🔒'}</div>
+    <b style="font-size:20px">${why==='first'?(m<720?'صباح الخير':'أهلاً')+' يا '+esc(String(P.name||'').trim().split(/\s+/)[0]):'التطبيق مقفول لحد ما تختار'}</b>
+    <p style="font-size:16px;margin:8px 0 2px">لسه ماسجلتش حضورك النهارده.</p><p class="muted" style="margin:0">ميعاد حضورك ${t12(sh.s)}${late>0?` · عدّى عليه ${fmtMin(late)}`:''}</p>
+    <button class="t" id="il_in" style="width:100%;padding:14px;font-size:17px;margin-top:12px">🟢 سجّل حضور دلوقتي</button><button class="l" id="il_go" style="width:100%;margin-top:8px">أكمّل من غير تسجيل حضور</button>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">لو كمّلت من غير تسجيل، التطبيق هيتقفل تاني ${late<0?'في ميعاد حضورك':'بعد ربع ساعة'}، ولو اشتغلت عليه في مواعيد شغلك من غير حضور، المدير هيعرف.</p></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#il_in').onclick=async()=>{ const b=d.querySelector('#il_in'); b.disabled=true; b.textContent='بيحدد مكانك...'; await checkIn(); inTry=Date.now(); inLockHide(); };
+  d.querySelector('#il_go').onclick=()=>{ try{ localStorage.setItem(inSkipK(),String(Date.now())); }catch(e){} inLockHide(); inLater(); toast('تمام. التطبيق هيتقفل تاني '+(late<0?'في ميعاد حضورك ('+t12(sh.s)+')':'بعد ربع ساعة')+' لو ماسجلتش حضور',5000); };
+  if(why==='again'){ try{ chatBeep(); }catch(e){} if(document.hidden&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('⏰ سجّل حضورك',{body:'لسه ماسجلتش حضورك النهارده. التطبيق مقفول لحد ما تختار',tag:'in_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} } } }
+let inTry=0;   // just pressed check-in: the saved check-in can take a moment to come back
+function inTick(){ try{ inBar(); endLater(); if(!(attKnown()&&attNeed()==='in')){ inLockHide(); return; } if(Date.now()-inTry<20000||document.getElementById('inLock')||$('#locGate')||$('#callUI')) return; const w=inDue(); if(w) inLockShow(w); }catch(e){ console.warn('inTick',e); } }
 setInterval(inTick,5000);
+/* he went on without checking in: the relay reminds his devices at the next lock time and 15 minutes after it, even with the app closed (checking in drops them; the end-of-shift reminders take their place) */
+async function inLater(){ try{ if(!endCfg()) return; const ds=today(), sh=shiftOf(ME,ds), now=Date.now(), st=cairoTs(ds,sh.s), en=cairoTs(ds,sh.e), t1=Math.max(st,now+IN_EVERY*60000);
+    const subs=Object.entries((S.push.get(ME)||{}).subs||{}).filter(([,s])=>s&&s.e&&now-(+s.ts||0)<60*864e5).sort((x,y)=>(+y[1].ts||0)-(+x[1].ts||0)).slice(0,5); if(!subs.length) return;
+    const items=[]; for(const [k,when] of [['end',t1],['end2',t1+IN_EVERY*60000]]){ if(when>=en) continue; const pl=pTe.encode(JSON.stringify({t:'⏰ سجّل حضورك',b:'لسه ماسجلتش حضورك النهارده. دوس هنا وسجّل حضور',g:'in',u:'me',k:'req',i:'',s:'',f:0,ts:when})), list=[];
+      for(const [,s] of subs){ try{ list.push({e:s.e,a:await vapidAuth(s.e,Math.floor(when/1000)+3*3600),b:pB64(await pushEncrypt(s,pl)),ttl:3600,u:'high'}); }catch(x){ console.warn('in later enc',x); } } if(list.length) items.push({k,at:when,list}); }
+    if(!items.length) return; const j=await relayOp('later',{items}); if(j&&j.ok) localStorage.setItem('inRel_'+ME+'_'+ds,'1'); }catch(e){ console.warn('inLater',e); } }
+let inDropP=null;   // the end-of-shift reminders wait for this drop, so it can never land after them
+function inRelDrop(){ try{ const k='inRel_'+ME+'_'+today(); if(!localStorage.getItem(k)) return; localStorage.removeItem(k); inDropP=relayOp('drop').catch(()=>{}); }catch(e){} }
+/* he works on the app in his hours without checking in: the managers are told, once a day (only what he did himself: a tap or a key in the last minute) */
+let inGest=0; ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{ inGest=Date.now(); },true));
+function noCiOp(act){ try{ if(!P||!ME||/^(حضور|انصراف)/.test(String(act||''))||Date.now()-inGest>60000||!attKnown()||attNeed()!=='in') return; const ds=today(); if(cairoMin(Date.now())<toMin(shiftOf(ME,ds).s)) return;
+    const k='noCi_'+ME+'_'+ds; if(localStorage.getItem(k)) return; localStorage.setItem(k,'1'); const to=pushAdmins().filter(e=>e!==ME); if(!to.length) return;
+    pushTo(to,{t:'⚠️ '+uname(ME)+' شغال على التطبيق من غير تسجيل حضور',b:'عمل «'+String(act||'').slice(0,60)+'» الساعة '+tm(Date.now())+' ولسه ماسجلش حضور النهارده',g:'noci_'+ME,u:'home',k:'req',s:'att'}); }catch(e){ console.warn('noCiOp',e); } }
 /* the end-of-shift reminder for a closed app: written and encrypted now for this employee's own devices, kept by the relay, sent by its timer at the end of the shift and again 30 minutes later */
 const END_K='endL_', endCfg=()=>{ const c=pushCfg(); return c.pub&&c.jwk&&c.relay&&window.crypto&&crypto.subtle?c:null; };
 let endBusy=0, endTry=0;
 async function relayOp(op,o){ const u=auth.currentUser, tok=u&&u.getIdToken?await u.getIdToken():(window.__siteTok||''); const r=await fetch(pushCfg().relay,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op,tok,...(o||{})})}); return r.json(); }
-async function endLater(){ if(endBusy||!P||!ME||isA()||!endCfg()) return; const ds=today(), a=S.att.get(ME+'_'+ds); if(!a?.ci||a.co||isOffDay(ds)||S.leaves.has(otId(ME,ds))) return;
+async function endLater(){ if(endBusy||!P||!ME||isA()||!endCfg()) return; const ds=today(), a=S.att.get(ME+'_'+ds); if(a?.co){ endDrop(); return; } if(!a?.ci||isOffDay(ds)||S.leaves.has(otId(ME,ds))) return;
   const sh=shiftOf(ME,ds), at=cairoTs(ds,sh.e), now=Date.now(); if(at-now<4*60000) return;
-  const subs=Object.entries((S.push.get(ME)||{}).subs||{}).filter(([,s])=>s&&s.e&&now-(+s.ts||0)<60*864e5).sort((x,y)=>(+y[1].ts||0)-(+x[1].ts||0)).slice(0,5); if(!subs.length) return;
-  const sig=ds+'|'+sh.e+'|'+subs.map(x=>x[0]).sort().join(','); try{ if(localStorage.getItem(END_K+ME)===sig) return; }catch(e){ return; }
+  const fresh=([,s])=>s&&s.e&&now-(+s.ts||0)<60*864e5, newer=(x,y)=>(+y[1].ts||0)-(+x[1].ts||0);
+  const subs=Object.entries((S.push.get(ME)||{}).subs||{}).filter(fresh).sort(newer).slice(0,5);
+  const adm=pushAdmins().filter(e=>e!==ME).flatMap(e=>Object.entries((S.push.get(e)||{}).subs||{}).filter(fresh)).sort(newer).slice(0,3), mine2=subs.slice(0,5-adm.length);
+  if(!subs.length&&!adm.length) return;
+  const sig=ds+'|'+sh.e+'|'+subs.map(x=>x[0]).sort().join(',')+'|'+adm.map(x=>x[0]).sort().join(','); try{ if(localStorage.getItem(END_K+ME)===sig) return; }catch(e){ return; }
   if(now-endTry<20*60000) return; endTry=now; endBusy=1;
-  try{ const items=[]; for(const [k,add,t,b] of [['end',0,'⏰ ماتنساش تسجّل انصرافك',`ميعاد انصرافك جه (${t12(sh.e)}). دوس هنا وسجّل انصراف${hrCfg().otOn?'، أو سجّل أوفر تايم لو مكمّل':''}`],['end2',30*60000,'⏰ لسه ماسجلتش انصرافك','عدّى نص ساعة على ميعادك. دوس هنا وسجّل انصرافك']]){
-      const when=at+add, pl=pTe.encode(JSON.stringify({t,b,g:'end',u:'me',k:'req',i:'',s:'',f:0,ts:when})), list=[]; for(const [,s] of subs){ try{ list.push({e:s.e,a:await vapidAuth(s.e,Math.floor(when/1000)+3*3600),b:pB64(await pushEncrypt(s,pl)),ttl:7200,u:'high'}); }catch(x){ console.warn('later enc',x); } }
+  try{ const items=[], mgr=pTe.encode(JSON.stringify({t:'🔴 '+uname(ME)+' عدّى ميعاد انصرافه',b:`ميعاده ${t12(sh.e)} وعدّى عليه نص ساعة ولسه ماسجلش انصراف`,g:'ov_'+ME,u:'home',k:'att',i:'',s:'',f:0,ts:at+OV_ALERT*60000})); for(const [k,add,t,b] of [['end',0,'⏰ ماتنساش تسجّل انصرافك',`ميعاد انصرافك جه (${t12(sh.e)}). دوس هنا وسجّل انصراف${hrCfg().otOn?'، أو سجّل أوفر تايم لو مكمّل':''}`],['end2',30*60000,'⏰ لسه ماسجلتش انصرافك','عدّى نص ساعة على ميعادك. دوس هنا وسجّل انصرافك']]){
+      const when=at+add, pl=pTe.encode(JSON.stringify({t,b,g:'end',u:'me',k:'req',i:'',s:'',f:0,ts:when})), list=[];
+      for(const [subs2,pl2] of k==='end'?[[subs,pl]]:[[adm,mgr],[mine2,pl]]) for(const [,s] of subs2){ try{ list.push({e:s.e,a:await vapidAuth(s.e,Math.floor(when/1000)+3*3600),b:pB64(await pushEncrypt(s,pl2)),ttl:7200,u:'high'}); }catch(x){ console.warn('later enc',x); } }
       if(list.length) items.push({k,at:when,list}); }
-    if(!items.length) return; const j=await relayOp('later',{items});
+    if(!items.length) return; if(inDropP){ const p=inDropP; inDropP=null; await p; } const j=await relayOp('later',{items});
     if(j&&j.ok&&j.timer){ localStorage.setItem(END_K+ME,sig); await setDoc(doc(db,'push',ME),{endAt:{d:ds,at}},{merge:true}); } }
   catch(e){ console.warn('endLater',e); } finally{ endBusy=0; } }
 /* he checked out (or went on as overtime): the waiting reminder is dropped */
-function endDrop(){ try{ const v=localStorage.getItem(END_K+ME)||''; if(!v.startsWith(today()+'|')) return; localStorage.setItem(END_K+ME,today()+'|out'); relayOp('drop').catch(()=>{}); }catch(e){} }
+function endDrop(){ try{ if(isA()||!endCfg()) return; const v=localStorage.getItem(END_K+ME)||''; if(v===today()+'|out') return; localStorage.setItem(END_K+ME,today()+'|out'); relayOp('drop').catch(()=>{}); }catch(e){} }
 
 /* ---- a new supplier without leaving the purchase ---- */
 const supSame=n=>{ const k=itemNameKey(n); return k?[...S.sups.values()].find(s=>itemNameKey(s.name)===k):null; };
@@ -5476,7 +5507,7 @@ function attMs(a){ if(!a?.ci) return 0; const end=a.co?.ts||(a.date===today()?Da
 function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return res(null);
   navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); }); }
 async function checkIn(){ const b=$('#ciBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
-  try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع');
+  try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع'); inRelDrop();
     toast(loc?'✅ اتسجل حضورك':'اتسجل حضورك من غير موقع. شغّل الـ GPS المرة الجاية',3500); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🟢 تسجيل حضور';} } }
 async function checkOut(why,ot){ const m=earlyNow(); if(m&&typeof why!=='string') return earlyWarn(m);
   const oH=hrCfg(), oid=otId(ME,today()), oReq=S.leaves.get(oid), oNow=isA()||!oH.otOn||m?null:otCalc(ME,today(),cairoMin(Date.now()));
@@ -6590,22 +6621,44 @@ function missing(a){ if(!a?.ci||a.co||a.date<MISS_FROM) return false; const u=S.
   const l=S.leaves.get(otId(a.by,a.date)), run=l&&l.status!=='rejected'; return cairoMin(Date.now())-toMin(shiftOf(a.by,a.date).e)>=MISS_MIN+(run?Math.round((+hrCfg().otMax||0)*60):0); }
 const missList=()=>isA()?[...S.att.values()].filter(missing).sort((a,b)=>b.date.localeCompare(a.date)):[];
 const missCard=()=>{ const L=missList(); return L.length?`<div class="card" style="border:2px solid var(--r)"><b>❓ ماسجلوش انصراف (${L.length})</b>${L.slice(0,30).map(a=>`<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(a.by))}</b><div class="muted">${esc(a.date)} · حضر ${tm(a.ci.ts)}${isOffDay(a.date)?' · يوم إجازة':' · ميعاد انصرافه '+t12(shiftOf(a.by,a.date).e)}${hasOt(a.by,a.date)?' · طلب أوفر تايم':''}</div></div><button class="o s" data-cos="${esc(a.by)}|${a.date}">حدّد وقت الانصراف</button></div>`).join('')}</div>`:''; };
+/* v220 (Hossam 12:31 PM): a table on the home page with the employees checked in now and how long they have been in; red once someone is past his end time, and the manager is alerted */
+const OV_ALERT=30;   // minutes after the end time: the manager's alert (in his open app, and the push the relay sends with the employee's second reminder)
+function attNowRows(){ const ds=today(), now=Date.now(), nm=cairoMin(now), off=isOffDay(ds), R=[];
+  for(const a of S.att.values()){ if(a.date!==ds||!a.ci||a.co) continue; const u=S.users.get(a.by); if(!u||u.active===false||a.by===ME) continue;
+    const sh=shiftOf(a.by,ds), el=Math.max(0,(now-a.ci.ts)/6e4), l=S.leaves.get(otId(a.by,ds)), ot=l&&l.status!=='rejected'&&l.status!=='cancelled'?l:null;
+    const over=off?el-Math.round(stdHours(a.by)*60):nm-toMin(sh.e);   // on a day off: past a normal day's hours
+    R.push({a,u,sh,el,over,off,ot}); }
+  return R.sort((x,y)=>(y.over>0)-(x.over>0)||y.over-x.over||x.a.ci.ts-y.a.ci.ts); }
+function attNowSt(r){ const ot=r.ot?` · ⏱️ أوفر تايم ${r.ot.status==='pending'?'مستني موافقتك':r.ot.status==='approved'?'موافَق عليه':''}`:'';
+  if(r.over>0) return `🔴 ${r.off?'يوم إجازة · عدّى ساعات اليوم':'عدّى ميعاده'} بـ ${fmtMin(r.over)}${ot}`;
+  return `${r.off?'يوم إجازة · ':''}باقي ${fmtMin(-r.over)}${ot}`; }
+function attNowCard(){ if(!isA()) return ''; const R=attNowRows(), red=R.filter(r=>r.over>0).length;
+  const head=`<b>🟢 الحاضرين دلوقتي (${R.length})</b>${red?` <span class="pill" style="background:#b00020;color:#fff;font-weight:700">🔴 ${red} عدّى ميعاده</span>`:''}`;
+  const body=R.length?`<div style="overflow-x:auto"><table class="attNow"><thead><tr><th>الموظف</th><th>حضر</th><th>بقاله</th><th>ميعاد الانصراف</th><th>الحالة</th><th></th></tr></thead><tbody>${R.map(r=>`<tr data-an="${esc(r.a.by)}"${r.over>0?' class="ovr"':''}><td><b>${esc(uname(r.a.by))}</b></td><td>${tm(r.a.ci.ts)}</td><td class="num">${fmtMin(r.el)}</td><td>${r.off?'—':t12(r.sh.e)}</td><td>${attNowSt(r)}</td><td><button class="o s" data-cos="${esc(r.a.by)}|${r.a.date}|now" title="إنهاء ساعات العمل">⏹️ إنهاء</button></td></tr>`).join('')}</tbody></table></div><p class="muted" style="margin:6px 0 0">بيتحدث كل نص دقيقة. لو حد عدّى ميعاد انصرافه بـ ${OV_ALERT} دقيقة ولسه ماسجلش انصراف، بيوصلك تنبيه. «⏹️ إنهاء» بيسجّل انصرافه دلوقتي، وتختار تخصم ولا تحسبه يوم كامل، وتصرف أوفر تايم ولا لا.</p>`:'<div class="muted">مفيش حد مسجل حضور دلوقتي.</div>';
+  return foldCard('attNow',head,body,{open:true,id:'attNow',style:red?'border:2px solid #b00020':''}); }
+/* the manager's open app: alert once a day per employee, 30 minutes after his end time (an overtime request already told the manager) */
+function attNowAlert(){ if(!isA()||!P||!ME) return; const ds=today(), L=[];
+  for(const r of attNowRows()){ if(r.ot||r.over<OV_ALERT) continue; const k='ovA_'+r.a.by+'_'+ds; try{ if(localStorage.getItem(k)) continue; localStorage.setItem(k,'1'); }catch(e){ continue; } L.push(r); }
+  if(!L.length) return; try{ chatBeep(); }catch(e){}
+  toast(L.length===1?`🔴 ${uname(L[0].a.by)} عدّى ${L[0].off?'ساعات اليوم':'ميعاد انصرافه'} بـ ${fmtMin(L[0].over)} ولسه ماسجلش انصراف`:`🔴 ${L.length} عدّوا ميعاد انصرافهم ولسه ماسجلوش انصراف: ${L.map(r=>uname(r.a.by)).join('، ')}`,10000); }
+function attNowTick(){ try{ if(!isA()||!P) return; const c=document.getElementById('attNow'); if(c&&route==='home'){ const w=document.createElement('div'); w.innerHTML=attNowCard(); if(w.firstElementChild) c.replaceWith(w.firstElementChild); cosBind(); } attNowAlert(); }catch(e){ console.warn('attNowTick',e); } }
+setInterval(attNowTick,30000);
 const cairoTs=(ds,hm)=>{ let t=Date.parse(ds+'T'+hm+':00Z'); let d=cairoMin(t)-toMin(hm); if(d<-720) d+=1440; if(d>720) d-=1440; return t-d*60000; };
-function coSet(e,ds,done){ const a=S.att.get(e+'_'+ds); if(!a?.ci) return; const sh=shiftOf(e,ds), off=isOffDay(ds), H=hrCfg(), l=S.leaves.get(otId(e,ds));
-  const def=a.co?new Date(a.co.ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}):off?'':sh.e;
-  openM(`<div class="row"><b class="grow">✍️ وقت انصراف ${esc(uname(e))}</b><button class="l s" onclick="closeM()">✕</button></div>
+function coSet(e,ds,done,nowM){ const a=S.att.get(e+'_'+ds); if(!a?.ci) return; const sh=shiftOf(e,ds), off=isOffDay(ds), H=hrCfg(), l=S.leaves.get(otId(e,ds));
+  const hm=ts=>new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}), def=nowM?hm(Date.now()):a.co?hm(a.co.ts):off?'':sh.e, df=v=>nowM?false:v;   // nowM: «إنهاء ساعات العمل» from the home table, nothing picked for him
+  openM(`<div class="row"><b class="grow">${nowM?'⏹️ إنهاء ساعات عمل':'✍️ وقت انصراف'} ${esc(uname(e))}</b><button class="l s" onclick="closeM()">✕</button></div>
    <p class="muted">${esc(ds)} · حضر ${tm(a.ci.ts)}${off?' · يوم إجازة':` · ميعاد انصرافه ${t12(sh.e)}`}${l?.reason?' · أوفر تايم: '+esc(l.reason):''}</p>
    <label>انصرف الساعة</label><input type="time" id="cs_t" value="${def}"><div id="cs_x" style="margin-top:10px"></div>
-   <div class="row" style="margin-top:12px"><button class="o grow" id="cs_ok">💾 حفظ</button></div>`);
+   <div class="row" style="margin-top:12px"><button class="o grow" id="cs_ok">${nowM?'⏹️ إنهاء ساعات العمل':'💾 حفظ'}</button></div>`);
   const kind=()=>{ const v=$('#cs_t').value; if(!v) return {}; const m=toMin(v); if(cairoTs(ds,v)<=a.ci.ts) return {bad:1}; const em=off?0:toMin(sh.e)-m; if(em>=Math.max(1,+H.earlyMin||15)) return {k:'early',m:em,d:earlyDed(em)}; const c=otCalc(e,ds,m); return c.m&&H.otOn?{k:'ot',c}:{k:'ok',raw:c.raw}; };
   const opt=(v,t,on)=>`<label class="chip" style="display:block;margin:6px 0;cursor:pointer"><input type="radio" name="cs_r" value="${v}" ${on?'checked':''} style="width:auto"> ${t}</label>`;
-  const draw=()=>{ const x=kind(); $('#cs_x').innerHTML=x.bad?'<div class="warn">الوقت ده قبل ميعاد حضوره.</div>':x.k==='early'?`<div class="warn">انصرف بدري ${fmtMin(x.m)}.</div>${opt('y',`طبّق الخصم (${x.d} يوم = ${money(x.d*dayRateOf(e))})`,a.eok!==true)}${opt('n','من غير خصم',a.eok===true)}`:x.k==='ot'?`<div class="ok">${off?'شغل يوم إجازة':'كمّل بعد ميعاده'} ${fmtMin(x.c.raw)}${x.c.raw>x.c.m?`، وأقصى حد يتحسب ${fmtMin(x.c.m)}`:''}.</div>${opt('y',`احسبه أوفر تايم (${fmtMin(x.c.m)} = ${money(x.c.egp)})`,a.otok!==false)}${opt('n','من غير أوفر تايم',a.otok===false)}`:x.k==='ok'?`<div class="ok">${x.raw>0?'أقل من الحد الأدنى للأوفر تايم، ':''}اليوم كامل من غير خصم انصراف.</div>`:''; };
+  const draw=()=>{ const x=kind(); $('#cs_x').innerHTML=x.bad?'<div class="warn">الوقت ده قبل ميعاد حضوره.</div>':x.k==='early'?`<div class="warn">انصرف بدري ${fmtMin(x.m)}.</div>${opt('y',`يتخصم من المرتب (${x.d} يوم = ${money(x.d*dayRateOf(e))})`,df(a.eok!==true))}${opt('n','يتحسب يوم كامل من غير خصم',df(a.eok===true))}`:x.k==='ot'?`<div class="ok">${off?'شغل يوم إجازة':'كمّل بعد ميعاده'} ${fmtMin(x.c.raw)}${x.c.raw>x.c.m?`، وأقصى حد يتحسب ${fmtMin(x.c.m)}`:''}.</div>${opt('y',`اصرف أوفر تايم (${fmtMin(x.c.m)} = ${money(x.c.egp)})`,df(a.otok!==false))}${opt('n','من غير أوفر تايم',df(a.otok===false))}`:x.k==='ok'?`<div class="ok">${x.raw>0?'أقل من الحد الأدنى للأوفر تايم، ':''}اليوم كامل من غير خصم انصراف.</div>`:''; };
   $('#cs_t').oninput=draw; draw();
-  $('#cs_ok').onclick=async()=>{ const x=kind(), v=$('#cs_t').value; if(!v) return toast('اكتب وقت الانصراف'); if(x.bad) return toast('الوقت ده قبل ميعاد حضوره'); const ts=cairoTs(ds,v); if(ts>Date.now()) return toast('الوقت ده لسه ماجاش'); const yes=document.querySelector('[name=cs_r]:checked')?.value==='y'; $('#cs_ok').disabled=true;
+  $('#cs_ok').onclick=async()=>{ const x=kind(), v=$('#cs_t').value; if(!v) return toast('اكتب وقت الانصراف'); if(x.bad) return toast('الوقت ده قبل ميعاد حضوره'); const ts=cairoTs(ds,v); if(ts>Date.now()) return toast('الوقت ده لسه ماجاش'); const pick=document.querySelector('[name=cs_r]:checked')?.value; if(nowM&&(x.k==='early'||x.k==='ot')&&!pick) return toast(x.k==='early'?'اختار: يتخصم من المرتب ولا يتحسب يوم كامل':'اختار: تصرف أوفر تايم ولا لا'); const yes=pick==='y'; $('#cs_ok').disabled=true;
     try{ const bt=writeBatch(db), okOt=x.k==='ot'&&yes; bt.update(doc(db,'attendance',e+'_'+ds),{co:{ts,loc:null,man:ME,at:Date.now()},eok:x.k==='early'?!yes:null,otok:x.k==='ot'?yes:l?false:null}); if(l) bt.update(doc(db,'leaves',l.id),{status:okOt?'approved':'rejected',decidedBy:ME,decidedAt:Date.now()}); await bt.commit();
-      const res=x.k==='early'?(yes?'خصم '+x.d+' يوم':'من غير خصم'):x.k==='ot'?(yes?'أوفر تايم '+fmtMin(x.c.m):'من غير أوفر تايم'):'من غير خصم'; log('تحديد انصراف يدوي',uname(e),ds+' '+v+' · '+res);
-      pushTo([e],{t:'✍️ المدير حدّد وقت انصرافك',b:'يوم '+ds+' الساعة '+t12(v)+' · '+res,g:'req',u:'me',k:'req'}); closeM(); toast('اتحفظ وقت الانصراف: '+res,4000); if(done) setTimeout(done,400); }catch(er){ err(er); if($('#cs_ok')) $('#cs_ok').disabled=false; } }; }
-const cosBind=done=>document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [e,ds]=b.dataset.cos.split('|'); coSet(e,ds,done); });
+      const res=x.k==='early'?(yes?'خصم '+x.d+' يوم':'من غير خصم'):x.k==='ot'?(yes?'أوفر تايم '+fmtMin(x.c.m):'من غير أوفر تايم'):'من غير خصم'; log(nowM?'إنهاء ساعات عمل':'تحديد انصراف يدوي',uname(e),ds+' '+v+' · '+res);
+      pushTo([e],{t:nowM?'⏹️ المدير أنهى ساعات عملك':'✍️ المدير حدّد وقت انصرافك',b:'يوم '+ds+' الساعة '+t12(v)+' · '+res,g:'req',u:'me',k:'req'}); closeM(); toast((nowM?'اتنهت ساعات عمل '+uname(e)+': ':'اتحفظ وقت الانصراف: ')+res,4000); if(done) setTimeout(done,400); }catch(er){ err(er); if($('#cs_ok')) $('#cs_ok').disabled=false; } }; }
+const cosBind=done=>document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const [e,ds,n]=b.dataset.cos.split('|'); coSet(e,ds,done,n==='now'); });
 const missMsg=(e,ds)=>({t:'❓ '+uname(e)+' ماسجلش انصراف',b:'يوم '+ds+' · حدّد وقت انصرافه والخصم أو الأوفر تايم',g:'miss_'+e+'_'+ds,i:'miss_'+e+'_'+ds,u:'team',k:'req',s:'att'});
 /* tells the managers once per missing checkout: from a manager's open app, or from the employee's own app */
 async function missPush(){ if(!P||!ME) return; const h=Math.floor(cairoMin(Date.now())/60);
@@ -7541,6 +7594,7 @@ function userForm(id){
    ${ncbField(id||'')}
    <div class="row"><div class="grow"><label>🎯 تارجت المبيعات الشهري (ج.م)</label><input id="u_ts" type="number" min="0" value="${u.tSales||''}"></div><div class="grow"><label>🎯 تارجت التحصيل الشهري (ج.م)</label><input id="u_tc" type="number" min="0" value="${u.tColl||''}"></div></div>
    <div class="row"><div class="grow"><label>ميعاد حضوره (لو مختلف عن العام)</label><input type="time" id="u_start" value="${esc(u.start||'')}"></div><div class="grow"><label>ميعاد انصرافه (لو مختلف عن العام)</label><input type="time" id="u_end" value="${esc(u.end||'')}"></div></div>
+   <label style="margin-top:6px"><input type="checkbox" id="u_noatt" style="width:auto" ${u.noAtt?'checked':''}> 🚫 معفي من قفل الحضور (التطبيق مايتقفلش عليه لو ماسجلش حضور)</label>
    <details class="card" style="margin:8px 0;padding:10px" ${spDays(u)?'open':''}><summary style="cursor:pointer"><b>📅 مواعيد خاصة لأيام معينة</b></summary>
     <p class="muted">اكتب الميعاد في اليوم المختلف بس. اليوم بيتحسب كامل في المرتب، والتأخير بيتحسب على الميعاد الجديد. الخانة الفاضية بتمشي على ميعاده العادي (${t12(u.start||hrCfg().start)} لـ ${t12(u.end||hrCfg().end)}).</p>
     <table><tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th></tr>${[6,0,1,2,3,4,5].map(k=>{const x=(u.days||{})[k]||{}, off=(hrCfg().off||[]).includes(k); return `<tr><td>${DWN[k]}${off?' <span class="muted">(إجازة)</span>':''}</td><td><input type="time" data-ds="${k}" value="${esc(x.s||'')}" ${off?'disabled':''}></td><td><input type="time" data-de="${k}" value="${esc(x.e||'')}" ${off?'disabled':''}></td></tr>`;}).join('')}</table></details>
@@ -7565,7 +7619,7 @@ function userForm(id){
     const bs=$('#u_start').value||hrCfg().start, be=$('#u_end').value||hrCfg().end; if(toMin(be)<=toMin(bs)) return toast('ميعاد الانصراف لازم يكون بعد الحضور');
     for(let k=0;k<7;k++) if((days[k].s||days[k].e)&&toMin(days[k].e||be)<=toMin(days[k].s||bs)) return toast(`راجع مواعيد ${DWN[k]}: الانصراف لازم يكون بعد الحضور`);
     const u0=id?{...(S.users.get(e)||{})}:null, p0=id?{...payOf(e)}:null;
-    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),...uRolePut(),comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); const nb=await ncbSave(e); const dt=u0?uDiff(u0,p0,nb):''; if(dt) hrPush(e,'💼 الإدارة عدّلت بياناتك',dt); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
+    try{ await setDoc(doc(db,'users',e),{name:$('#u_name').value.trim()||e.split('@')[0],phone:$('#u_phone').value.trim(),...uRolePut(),comm:+$('#u_comm').value||0,tSales:+$('#u_ts').value||0,tColl:+$('#u_tc').value||0,leaveDays:+$('#u_leave').value||0,lvExtra:+$('#u_lvx').value||0,probM:$('#u_prob').value===''?'':Math.min(3,Math.max(0,Math.round(+$('#u_prob').value||0))),hired:$('#u_hired').value||'',start:$('#u_start').value||'',end:$('#u_end').value||'',days,noAtt:!!($('#u_noatt')&&$('#u_noatt').checked),dayRate:0,active:$('#u_act').checked,...(id?{}:{createdAt:Date.now()})},{merge:true}); await setDoc(doc(db,'pay',e),{hired:$('#u_hired').value||'',salary:+$('#u_sal').value||0,dayRate:+$('#u_sal').value>0?0:(+payOf(e).dayRate||0),...($('#u_trk').options.length>1?{trk:$('#u_trk').value}:{})},{merge:true}); const nb=await ncbSave(e); const dt=u0?uDiff(u0,p0,nb):''; if(dt) hrPush(e,'💼 الإدارة عدّلت بياناتك',dt); closeM(); toast('اتحفظ'); }catch(x){err(x)} };
 }
 
 /* ================= v139: leave entitlement, probation, custody, end of service, commission on returns ================= */
