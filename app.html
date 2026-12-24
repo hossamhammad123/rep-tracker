@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="225">
+<meta name="build" content="226">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=225;
+const BUILD=226;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -9165,18 +9165,40 @@ function planOf(rep,date){ return S.plans.get(rep+'_'+date); }
 /* ===== v223 (Hossam, Dec 24 1:07 PM): the suggested delivery plan. Every ready invoice, and every invoice whose missing items are on an open purchase order:
    the supplier is visited first to collect them, then the customers that wait for them, in the shortest order that fits the day.
    A customer without a location is placed on the middle of his area's known customers (marked as approximate); with no area either he is listed apart. Computed here, nothing is sent before the manager approves. ===== */
-const DP={date:'',s:'',e:'',drv:null,off:{},force:{},man:{},obj:null,sig:'',R:null,html:''};
+const DP={date:'',s:'',e:'',from:'',to:'',pl:[],drv:null,off:{},force:{},man:{},obj:null,sig:'',R:null,html:''};
 const DP_SV_C=12, DP_SV_S=20, DP_FAR=70, DP_WIN=[[600,720],[720,900],[900,1080],[1080,1260]];
 const dpHM=m=>{ m=Math.round(m/5)*5; const h=Math.floor(m/60)%24, x=m%60; return `${h%12||12}:${String(x).padStart(2,'0')} ${h<12?'ص':'م'}`; };
 const dpMin=s=>{ const [h,m]=String(s||'').split(':').map(Number); return (h||0)*60+(m||0); };
 const dpKm=(a,b)=>a&&b?distM(a.lat,a.lng,b.lat,b.lng)*1.35/1000:null;
 const dpTrip=(a,b)=>{ const k=dpKm(a,b); return k===null?30:k<.05?1:3+(k<=15?k/22:15/22+(k-15)/45)*60; };
-function dpCfg(){ if(!DP.s){ let c={}; try{ c=JSON.parse(localStorage.getItem('dpCfg')||'{}')||{}; }catch(e){} DP.s=c.s||'10:00'; DP.e=c.e||'18:00'; if(Array.isArray(c.drv)) DP.drv=c.drv; }
+function dpCfg(){ if(!DP.s){ let c={}; try{ c=JSON.parse(localStorage.getItem('dpCfg')||'{}')||{}; }catch(e){} DP.s=c.s||'10:00'; DP.e=c.e||'18:00'; if(Array.isArray(c.drv)) DP.drv=c.drv; DP.pl=(Array.isArray(c.pl)?c.pl:[]).filter(p=>p&&p.id&&isFinite(p.lat)&&isFinite(p.lng)); DP.from=c.from||''; DP.to=c.to||''; }
+  if(!dpHas(DP.from)) DP.from='w:'+WH_M; if(DP.to&&!dpHas(DP.to)) DP.to='';
   if(!DP.date||DP.date<today()){ const t=today(); DP.date=!offWhy(t)&&cairoMin(Date.now())<dpMin(DP.e)-120?t:wdNext(t); DP.man={}; } }
-const dpCfgPut=()=>{ try{ localStorage.setItem('dpCfg',JSON.stringify({s:DP.s,e:DP.e,drv:DP.drv})); }catch(e){} };
+const dpCfgPut=()=>{ try{ localStorage.setItem('dpCfg',JSON.stringify({s:DP.s,e:DP.e,drv:DP.drv,from:DP.from,to:DP.to,pl:DP.pl})); }catch(e){} };
 function dpDrivers(){ const L=[...S.users.values()].filter(u=>u.active!==false&&['delivery','rep','warehouse','sales','admin'].includes(u.role)), w={delivery:0,rep:1}; return L.sort((a,b)=>(w[a.role]??2)-(w[b.role]??2)||String(a.name||'').localeCompare(String(b.name||''),'ar')); }
 function dpDrv(){ const L=dpDrivers(), ids=(DP.drv||[]).filter(e=>L.some(u=>u.id===e)); if(ids.length) return ids; const d=L.filter(u=>u.role==='delivery'); return (d.length?[d[0].id]:L.length?[L[0].id]:['']); }
-function dpStart(){ const w=whGet(WH_M); if(whHasLL(w)) return {lat:+w.lat,lng:+w.lng,n:w.name}; const x=w&&parseLL(w.map); return x?{...x,n:w.name}:null; }
+/* where the day starts and ends: a warehouse, a place the manager saved, or (end only) the last customer */
+function dpHas(k){ return k.startsWith('w:')?k==='w:'+WH_M||!!whGet(k.slice(2)):DP.pl.some(p=>'p:'+p.id===k); }
+function dpPt(k){ if(!k) return null; if(k.startsWith('p:')){ const p=DP.pl.find(x=>'p:'+x.id===k); return p?{lat:+p.lat,lng:+p.lng,n:p.n}:null; }
+  const w=whGet(k.slice(2)); if(whHasLL(w)) return {lat:+w.lat,lng:+w.lng,n:w.name,w:1}; const x=w&&parseLL(w.map); return x?{...x,n:w.name,w:1}:null; }
+const dpStart=()=>dpPt(DP.from), dpEnd=()=>dpPt(DP.to);
+const dpPtN=k=>k.startsWith('p:')?(DP.pl.find(p=>'p:'+p.id===k)||{}).n||'':(whGet(k.slice(2))||{}).name||'المخزن الرئيسي';
+function dpPtSel(id,v,last){ const ws=whAll().filter(w=>!w.off||'w:'+w.id===v), o=(k,t)=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`;
+  return `<select id="${id}" style="width:100%">${last?o('','🏁 عند آخر عميل'):''}${ws.map(w=>o('w:'+w.id,'🏬 '+w.name+(dpPt('w:'+w.id)?'':' (من غير لوكيشن)'))).join('')}${DP.pl.map(p=>o('p:'+p.id,'📍 '+p.n)).join('')}<option value="+">➕ مكان تاني...</option></select>`; }
+/* a new start or end place: press on the map, use the present location, or paste the numbers */
+function dpPlace(which){ window._mRefresh=null; let mk=null, map=null; openM(`<div class="row"><b class="grow">📍 ${which==='from'?'هنبدأ من فين؟':'هننهي اليوم فين؟'}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <label>اسم المكان</label><input id="dpp_n" maxlength="40" placeholder="مثلا: بيت السواق، فرع مدينة نصر">
+   <label>حدد المكان: دوس على الخريطة، أو الصق لينك جوجل ماب أو الإحداثيات</label><div class="row" style="gap:6px"><input id="dpp_v" class="grow" dir="ltr" placeholder="30.0444,31.2357"><button class="l s" id="dpp_g">🎯 مكاني دلوقتي</button></div>
+   <div id="dpp_m" style="height:240px;border-radius:12px;background:#e8eef2;margin:8px 0;position:relative;z-index:0;isolation:isolate"></div>
+   <button class="t" id="dpp_s" style="width:100%">💾 حفظ واختيار</button>`);
+  const show=(ll,mv)=>{ if(!map||!ll) return; if(mk) mk.setLatLng([ll.lat,ll.lng]); else mk=L.circleMarker([ll.lat,ll.lng],{radius:10,color:'#fff',weight:3,fillColor:'#b00020',fillOpacity:1}).addTo(map); if(mv) map.setView([ll.lat,ll.lng],15,{animate:false}); };
+  const put=(la,ln,mv)=>{ const b=$('#dpp_v'); if(!b) return; b.value=(+la).toFixed(6)+','+(+ln).toFixed(6); show({lat:+la,lng:+ln},mv); };
+  loadLeaflet().then(ok=>{ const bx=$('#dpp_m'); if(!bx) return; if(!ok||!window.L){ bx.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت. الصق الإحداثيات بدلها.</div>'; return; }
+    const c=dpStart()||{lat:30.05,lng:31.25}; map=L.map(bx).setView([c.lat,c.lng],11); L.tileLayer(OSM_T,{maxZoom:19,attribution:'© OSM'}).addTo(map); map.on('click',e=>put(e.latlng.lat,e.latlng.lng)); show(parseLL($('#dpp_v').value),1); });
+  $('#dpp_v').onchange=()=>show(parseLL($('#dpp_v').value),1);
+  $('#dpp_g').onclick=()=>{ if(!navigator.geolocation) return toast('الجهاز ده مش بيدّي الموقع'); toast('بجيب الموقع...'); navigator.geolocation.getCurrentPosition(p=>put(p.coords.latitude,p.coords.longitude,1),()=>toast('مقدرتش أجيب الموقع. اسمح باللوكيشن أو دوس على الخريطة',4500),{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); };
+  $('#dpp_s').onclick=()=>{ const n=$('#dpp_n').value.trim(), ll=parseLL($('#dpp_v').value); if(!n) return toast('اكتب اسم المكان'); if(!ll) return toast('حدد المكان على الخريطة أو الصق الإحداثيات',4500); if(ll.lat<21.5||ll.lat>32||ll.lng<24.5||ll.lng>37) return toast('المكان ده بره مصر، راجعه',4500);
+    const p={id:Date.now().toString(36),n,lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6)}; DP.pl=[...DP.pl,p].slice(-12); DP[which]='p:'+p.id; DP.man={}; dpCfgPut(); closeM(); toast('✅ اتحفظ، والخطة اترتبت من جديد'); setTimeout(()=>{ if(route==='dplan'){ DP.html=''; vDplan(); } },80); }; }
 /* the middle of an area = the median of its customers that have a location; areas spread wider than 12 km say nothing */
 function dpAreas(){ const g=new Map(); const put=(a,ll)=>{ a=plNorm(a); if(a&&ll){ if(!g.has(a)) g.set(a,[]); g.get(a).push(ll); } };
   for(const c of S.custs.values()) if(c.area) put(c.area,parseLL(c.loc)); for(const s of S.sups.values()) if(s.area) put(s.area,supLL(s));
@@ -9211,13 +9233,14 @@ function dpData(){ const st=dpStart(), AR=dpAreas(), ND=dpNeeds(), N=new Map(), 
     const x=N.get(k); x.os.push({o,need:nd.need}); sup.forEach(z=>{ if(!x.sup.includes(z)) x.sup.push(z); }); if(vipOpen(o)) x.vip=true;
     if(o.appt&&o.appt.d===DP.date){ const w=DP_WIN[TRK_SLOTS.indexOf(o.appt.s)]; if(w&&!x.win) x.win=w; x.ad=true; }
     const lf=lfInfo(o); if(lf&&!lf.done){ const d=dayKey(lf.end); const m=d<DP.date?0:d===DP.date?cairoMin(lf.end):0; if(d<=DP.date){ x.due=true; if(m) x.dl=x.dl?Math.min(x.dl,m):m; } } }
-  return {st,N,later,noloc}; }
+  return {st,en:dpEnd(),N,later,noloc}; }
 /* follow one driver's list: arrival times, kilometres and what it costs. lim: a stop after the end of the day is not allowed */
 function dpWalk(D,L,T0,E,o={}){ let t=T0, at=D.st, km=0, cost=0, ok=true; const seen=new Set(), out=[];
   for(const k of L){ const x=D.N.get(k), d=dpKm(at,x.ll), mv=dpTrip(at,x.ll); t+=mv; km+=d||0; const arr=t; let wait=0; if(x.win&&t<x.win[0]){ wait=x.win[0]-t; t=x.win[0]; }
     if(x.t==='s') seen.add(k); else { if(!o.any&&x.sup.some(s=>!seen.has(s))) ok=false; if(!o.free&&t>Math.max(E,x.win?x.win[1]:0)) ok=false; if(x.win&&t>x.win[1]) cost+=(t-x.win[1])*3; if(x.vip) cost+=(t-T0)*.5; if(x.dl&&t>x.dl) cost+=(t-x.dl)*.5; }
     out.push({k,x,arr:t,km:d,mv,wait,late:t>Math.max(E,x.win?x.win[1]:0),wl:!!(x.win&&t>x.win[1])}); t+=x.sv; if(x.ll) at=x.ll; if(!ok) return {ok,cost:1e9,out,km,end:t}; }
-  return {ok,cost:cost+t-T0,out,km,end:t}; }
+  let bk=null; if(D.en&&out.length){ const z=out[out.length-1].x, d=dpKm(at,D.en), mv=dpTrip(at,D.en); t+=mv; km+=d||0; bk={km:d,arr:t,late:t>Math.max(E,z.win?z.win[1]+z.sv+mv:0)}; if(bk.late&&!o.free) return {ok:false,cost:1e9,out,km,end:t,bk}; }
+  return {ok,cost:cost+t-T0,out,km,end:t,bk}; }
 function dpSolve(D,n,T0,E){ const C=[...D.N.values()].filter(x=>x.t==='c'), R=[...Array(n)].map(()=>[]), left=[], W=(L,o)=>dpWalk(D,L,T0,E,o), t9=Date.now()+900;
   const clean=L=>L.filter((k,i)=>D.N.get(k).t==='c'||L.slice(i+1).some(q=>D.N.get(q).t==='c'&&D.N.get(q).sup.includes(k)));
   const tot=P=>{ let s=0,m=0; for(const L of P){ if(!L.length) continue; const c=W(L).cost; s+=c; m=Math.max(m,c); } return s+m*.4; };
@@ -9234,7 +9257,7 @@ function dpSolve(D,n,T0,E){ const C=[...D.N.values()].filter(x=>x.t==='c'), R=[.
   return {R,left}; }
 function dpT0(){ let t=dpMin(DP.s); if(DP.date===today()) t=Math.max(t,Math.ceil((cairoMin(Date.now())+15)/15)*15); return t; }
 function dpBuild(){ dpCfg(); const drv=dpDrv(), T0=dpT0(), E=dpMin(DP.e);
-  const sig=JSON.stringify([DP.date,T0,E,drv,DP.off,DP.force,DP.man,dpStart(),[...S.orders.values()].filter(o=>liveInv(o)&&!isDelivered(o)).map(o=>{ const c=S.custs.get(o.customerId)||{}; return [o.id,o.status,o.stockOut?1:0,o.appt,o.vip,o.dueAt,o.ship&&o.ship.st,(o.lines||[]).map(l=>[l.itemId,l.qty,Math.max(0,sellQ(S.items.get(l.itemId)))]),c.loc,c.area,c.name]; }),poOpenList().map(p=>[p.id,p.eta,p.supplierId,p.supplierName,(p.lines||[]).map(l=>[l.itemId,poRem(l)])]),[...S.sups.values()].map(s=>[s.id,s.name,s.loc,s.area,s.sd]),S.custs.size]);
+  const sig=JSON.stringify([DP.date,T0,E,drv,DP.off,DP.force,DP.man,dpStart(),dpEnd(),DP.from,DP.to,[...S.orders.values()].filter(o=>liveInv(o)&&!isDelivered(o)).map(o=>{ const c=S.custs.get(o.customerId)||{}; return [o.id,o.status,o.stockOut?1:0,o.appt,o.vip,o.dueAt,o.ship&&o.ship.st,(o.lines||[]).map(l=>[l.itemId,l.qty,Math.max(0,sellQ(S.items.get(l.itemId)))]),c.loc,c.area,c.name]; }),poOpenList().map(p=>[p.id,p.eta,p.supplierId,p.supplierName,(p.lines||[]).map(l=>[l.itemId,poRem(l)])]),[...S.sups.values()].map(s=>[s.id,s.name,s.loc,s.area,s.sd]),S.custs.size]);
   if(DP.R&&DP.sig===sig) return DP.R; const D=dpData(), Z=dpSolve(D,drv.length,T0,E);
   const rt=drv.map((e,i)=>{ const m=DP.man[e]; let L=Z.R[i]; if(m&&m.length===L.length&&m.every(k=>L.includes(k))&&dpWalk(D,m,T0,E,{free:1}).ok) L=m; return {e,L,W:dpWalk(D,L,T0,E,{free:1})}; });
   DP.sig=sig; return DP.R={D,rt,left:Z.left,T0,E}; }
@@ -9247,7 +9270,7 @@ function dpAskTxt(o){ return `أهلاً ${o.customerName||''}، معاك ${CO.n
 const dpAsk=o=>{ const c=S.custs.get(o.customerId)||{}, ph=normPhone(o.phone||c.phone); return ph?`<a class="l s" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${esc(ph)}?text=${encodeURIComponent(dpAskTxt(o))}">📲 اطلب منه اللوكيشن</a>`:''; };
 const dpSet=c=>c&&c.id?`<button class="l s" data-dpl="${esc(c.id)}">📍 سجّل اللوكيشن</button>`:'';
 function dpSay(r,D){ const S1=[]; r.L.forEach((k,i)=>{ const x=D.N.get(k); if(x.t==='s'){ const p=dpPick(r,i,D), q=p.L.reduce((a,l)=>a+l.q,0); S1.push(`نروح للمورد <b>${esc(x.n)}</b> نستلم ${num(q)} قطعة عشان ${p.who.length>2?p.who.length+' عملاء':p.who.map(esc).join(' و')}`); } });
-  const n=r.L.filter(k=>D.N.get(k).t==='c').length, ap=r.L.filter(k=>D.N.get(k).ap).length; return (S1.length?S1.join('، وبعدها ')+'، ':'')+`${S1.length?'وفي الطريق ':''}نوصّل لـ ${n} ${n>10||n<3?'عميل':'عملاء'}، ونخلص حوالي ${dpHM(r.W.end)}.${ap?` فيه ${ap} مكانه تقريبي، كلّموه قبل ما تتحركوا.`:''}`; }
+  const n=r.L.filter(k=>D.N.get(k).t==='c').length, ap=r.L.filter(k=>D.N.get(k).ap).length; return (S1.length?S1.join('، وبعدها ')+'، ':'')+`${S1.length?'وفي الطريق ':''}نوصّل لـ ${n} ${n>10||n<3?'عميل':'عملاء'}، ${r.W.bk?`ونوصل ${esc(D.en.n)}`:'ونخلص'} حوالي ${dpHM(r.W.end)}.${ap?` فيه ${ap} مكانه تقريبي، كلّموه قبل ما تتحركوا.`:''}`; }
 function dpStop(r,i,D){ const w=r.W.out[i], x=w.x, u=`data-dpm="${esc(r.e)}|${i}`; const mv=`<button class="l s" ${u}|-1" ${i?'':'disabled'} title="قدّمه">▲</button><button class="l s" ${u}|1" ${i<r.L.length-1?'':'disabled'} title="أخّره">▼</button>`;
   const col=x.t==='s'?'#C9A227':x.ap?'#E67E22':'#14213D', b=(t,bg,c)=>`<span class="pill" style="background:${bg};color:${c};font-weight:700">${t}</span>`;
   const head=`<div class="row" style="gap:10px;align-items:flex-start"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:${col};color:#fff;font-weight:800;text-align:center;line-height:32px">${i+1}</div><div class="grow" style="min-width:0"><div class="row" style="gap:6px"><b class="grow">${x.t==='s'?'🏭 استلام من المورد: ':'📦 توصيل: '}<bdi>${esc(x.n)}</bdi></b><b class="num" style="${w.late?'color:var(--r)':''}">${dpHM(w.arr)}</b></div>`;
@@ -9258,6 +9281,7 @@ function dpStop(r,i,D){ const w=r.W.out[i], x=w.x, u=`data-dpm="${esc(r.e)}|${i}
   else body=x.os.map(y=>`<div style="margin-top:4px;font-size:14px"><a href="#" data-so="${esc(y.o.id)}"><b>#${esc(y.o.no)}</b></a> ${y.need.length?`<span style="color:#8A4B00">⏳ ${num(y.need.reduce((a,n)=>a+n.q,0))} قطعة هتتستلم من المورد الأول</span>`:y.o.status==='arrived'?'<span style="color:#8A4B00">وصلت المخزن، محتاجة تتجهز</span>':'<span style="color:#08795f">✅ جاهزة</span>'}${dpDue(y.o)>.009?` · المطلوب تحصيله <b class="num">${money(dpDue(y.o))}</b>`:''} <button class="l s" data-dpx="${esc(y.o.id)}" title="شيلها من الخطة">✕</button></div>`).join('');
   const act=x.t==='s'?(!supLL(x.s)&&x.s?`<button class="l s" data-dps="${esc(x.s.id)}">📍 سجّل لوكيشن المورد</button>`:''):x.ap?dpAsk(x.os[0].o)+dpSet(x.c):'';
   return `<div class="card" data-dpk="${esc(x.k)}" style="margin:6px 0;border-right:4px solid ${col}">${head}${meta}${P.length?`<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:3px">${P.join('')}</div>`:''}${body}<div class="row noprint" style="gap:6px;margin-top:6px;flex-wrap:wrap">${x.ll&&!x.ap?`<a class="l s" style="text-decoration:none" target="_blank" rel="noopener" href="${dpGm(x.ll)}">🧭 وصّلني</a>`:''}${act}<span class="grow"></span>${mv}</div></div></div></div>`; }
+const dpEdge=(ic,t,tm,sub,late)=>`<div class="card" style="margin:6px 0;border-right:4px solid #6b7785;padding:9px 12px"><div class="row" style="gap:8px"><b class="grow">${ic} ${t}</b><b class="num" style="${late?'color:var(--r)':''}">${tm}</b></div>${sub?`<div class="muted" style="font-size:12px">${sub}</div>`:''}</div>`;
 function dpSentAt(e){ try{ return (JSON.parse(localStorage.getItem('dpSent')||'{}'))[DP.date+'|'+e]||null; }catch(x){ return null; } }
 function vDplan(){ const R=dpBuild(), {D,rt,left}=R, drv=dpDrv(), t=today(), nx=wdNext(t), us=dpDrivers(), fold=(id,h,b,op)=>`<details class="card" id="${id}" ${op||$('#'+id)?.open?'open':''}><summary style="cursor:pointer;font-weight:700">${h}</summary>${b}</details>`;
   const nC=rt.reduce((a,r)=>a+r.L.filter(k=>D.N.get(k).t==='c').length,0), nO=rt.reduce((a,r)=>a+r.L.reduce((s,k)=>s+(D.N.get(k).os||[]).length,0),0), nS=rt.reduce((a,r)=>a+r.L.filter(k=>D.N.get(k).t==='s').length,0), km=rt.reduce((a,r)=>a+r.W.km,0);
@@ -9267,14 +9291,16 @@ function vDplan(){ const R=dpBuild(), {D,rt,left}=R, drv=dpDrv(), t=today(), nx=
    <p class="muted" style="margin:4px 0">بتترتب لوحدها من لوكيشن المخزن والموردين والعملاء: المورد الأول لو فيه بضاعة هنستلمها، وبعده العملاء. مفيش حاجة بتتبعت للسواق غير لما المدير يعتمدها.</p>
    <div class="card noprint"><div class="chips">${[[t,'النهارده'],[nx,nx===addDays(t,1)?'بكرة':dwTxt(nx)]].map(([d,l])=>`<span class="chip ${DP.date===d?'on':''}" data-dpd="${d}">${l}</span>`).join('')}<input type="date" id="dp_d" value="${DP.date}" min="${t}" style="width:auto"></div>
     <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><label style="margin:0">من <input type="time" id="dp_s" value="${DP.s}" style="width:auto"></label><label style="margin:0">لحد <input type="time" id="dp_e" value="${DP.e}" style="width:auto"></label></div>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">${[['from','🚩 نقطة البداية'],['to','🏁 نقطة النهاية']].map(([k,l])=>`<div style="flex:1;min-width:150px"><label style="margin:0">${l}</label>${dpPtSel('dp_'+k,DP[k],k==='to')}${DP[k].startsWith('p:')?`<button class="l s" data-dpdel="${k}" style="margin-top:4px">🗑️ امسح المكان ده من القايمة</button>`:''}</div>`).join('')}</div>
     ${fold('dp_dv',`🛵 هيوصّل: ${drv.map(e=>esc(uname(e))).join('، ')||'محدش'}`,`<div class="chips" style="margin-top:6px">${us.map(u=>`<span class="chip ${drv.includes(u.id)?'on':''}" data-dpv="${esc(u.id)}">${esc(u.name||u.id)}</span>`).join('')}</div><p class="muted" style="margin:4px 0 0;font-size:12px">لو اخترت أكتر من واحد، الفواتير بتتقسم عليهم حسب الأماكن.</p>`)}</div>
-   ${D.st?'':`<div class="warn">📍 المخزن الرئيسي مش متسجل له لوكيشن، فالخطة مش عارفة هتبدأ منين. ${vis('whs')?'<button class="l s" id="dp_wh">سجّله من المخازن</button>':''}</div>`}
+   ${D.st?'':`<div class="warn">📍 ${esc(dpPtN(DP.from))} مش متسجل له لوكيشن، فالخطة مش عارفة هتبدأ منين. ${vis('whs')?'<button class="l s" id="dp_wh">سجّله من المخازن</button>':''} أو اختار مكان تاني من «نقطة البداية».</div>`}
+   ${DP.to&&!D.en&&DP.to!==DP.from?`<div class="warn">📍 ${esc(dpPtN(DP.to))} مش متسجل له لوكيشن، فمشوار الرجوع مش محسوب.</div>`:''}
    ${offWhy(DP.date)?`<div class="warn">${dwTxt(DP.date)} ${dTxt(DP.date)}: ${esc(offWhy(DP.date))}</div>`:''}
    <div class="row" style="gap:8px;flex-wrap:wrap">${[['فواتير',nO],['عملاء',nC],['موردين',nS],['كم تقريبا',Math.round(km)]].map(([a,b])=>`<div class="card" style="flex:1;min-width:76px;margin:4px 0;text-align:center"><b class="num" style="font-size:20px">${b}</b><div class="muted">${a}</div></div>`).join('')}</div>
    ${nC?'<div id="dp_map" style="height:300px;border-radius:14px;background:#e8eef2;margin:8px 0;position:relative;z-index:0;isolation:isolate"></div>':'<div class="card center muted">مفيش فواتير تنفع تتوصل في اليوم ده.</div>'}
    ${rt.map(r=>{ if(!r.L.length) return drv.length>1?`<div class="card muted">🛵 ${esc(uname(r.e))}: مفيش مشاوير محتاجاه.</div>`:''; const sn=dpSentAt(r.e), ll=r.L.map(k=>D.N.get(k)).filter(x=>x.ll).map(x=>x.ll);
      return `<div class="card" style="border:2px solid var(--g,#C9A227)" data-dpr="${esc(r.e)}"><div class="row"><b class="grow" style="font-size:17px">🛵 ${esc(uname(r.e))}</b><span class="muted">${dpHM(R.T0)} لحد ${dpHM(r.W.end)} · ${Math.round(r.W.km)} كم</span></div><p style="margin:6px 0">${dpSay(r,D)}</p>
-      ${isA()?`<div class="row noprint" style="gap:6px;flex-wrap:wrap"><button class="t" data-dpok="${esc(r.e)}">✅ اعتمد وابعت لخط سيره</button>${DP.man[r.e]?`<button class="l s" data-dpz="${esc(r.e)}">↩️ رجّع الترتيب المقترح</button>`:''}${ll.length&&ll.length<=9?`<a class="l s" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${[...(D.st?[D.st]:[]),...ll].map(p=>p.lat+','+p.lng).join('/')}">🗺️ الطريق كله على جوجل</a>`:''}</div>${sn?`<div class="muted" style="margin-top:4px">✅ اتبعتت ${fmtD(sn)}. لو غيّرت حاجة ابعتها تاني وهتتحدث.</div>`:''}`:''}</div>${r.L.map((k,i)=>dpStop(r,i,D)).join('')}`; }).join('')}
+      ${isA()?`<div class="row noprint" style="gap:6px;flex-wrap:wrap"><button class="t" data-dpok="${esc(r.e)}">✅ اعتمد وابعت لخط سيره</button>${DP.man[r.e]?`<button class="l s" data-dpz="${esc(r.e)}">↩️ رجّع الترتيب المقترح</button>`:''}${ll.length&&ll.length<=9?`<a class="l s" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${[...(D.st?[D.st]:[]),...ll,...(D.en?[D.en]:[])].map(p=>p.lat+','+p.lng).join('/')}">🗺️ الطريق كله على جوجل</a>`:''}</div>${sn?`<div class="muted" style="margin-top:4px">✅ اتبعتت ${fmtD(sn)}. لو غيّرت حاجة ابعتها تاني وهتتحدث.</div>`:''}`:''}</div>${D.st?dpEdge('🚩','البداية من: <bdi>'+esc(D.st.n)+'</bdi>',dpHM(R.T0)):''}${r.L.map((k,i)=>dpStop(r,i,D)).join('')}${r.W.bk?dpEdge('🏁','النهاية في: <bdi>'+esc(D.en.n)+'</bdi>',dpHM(r.W.bk.arr),r.W.bk.km===null?'':'حوالي '+Math.round(r.W.bk.km*10)/10+' كم من آخر مشوار'+(r.W.bk.late?' · بعد نهاية اليوم':''),r.W.bk.late):''}`; }).join('')}
    ${D.noloc.length?fold('dp_nl',`📍 من غير لوكيشن ولا منطقة معروفة (${D.noloc.length})`,`<p class="muted" style="margin:6px 0">دول مش عارف أحطهم في الترتيب. اطلب من العميل مكانه أو سجّله، وهيدخل الخطة لوحده.</p>${D.noloc.map(x=>lr(x.o,(x.c.area||x.o.area||'من غير منطقة')+(/^https?:/.test(String(x.c.loc||'').trim())?' · فيه لينك متسجل بس من غير إحداثيات':''),dpAsk(x.o)+dpSet(x.c))).join('')}`,true):''}
    ${late.length?fold('dp_lt',`⏸️ مش داخلة في اليوم ده (${late.length})`,late.map(x=>lr(x.o,x.w,['appt','eta','far'].includes(x.k)?`<button class="l s" data-dpf="${esc(x.o.id)}">➕ ضيفها برضه</button>`:x.k==='off'?`<button class="l s" data-dpb="${esc(x.o.id)}">↩️ رجّعها</button>`:'')).join('')):''}
    <p class="muted" style="font-size:12px">الأوقات والمسافات تقديرية: خط مستقيم متزوّد عليه نسبة للشوارع، ومتوسط سرعة المدينة، و${DP_SV_C} دقيقة عند العميل و${DP_SV_S} عند المورد. الزحمة مش محسوبة.</p>`;
@@ -9288,12 +9314,15 @@ function dpBind(R){ const re=()=>{ dpCfgPut(); vDplan(); }, q=(s,f)=>document.qu
   q('[data-dpz]',b=>b.onclick=()=>{ delete DP.man[b.dataset.dpz]; re(); });
   q('[data-dpm]',b=>b.onclick=()=>{ const [e,i,d]=b.dataset.dpm.split('|'), r=R.rt.find(x=>x.e===e), L=r.L.slice(), a=+i, z=a+ +d; [L[a],L[z]]=[L[z],L[a]]; if(!dpWalk(R.D,L,R.T0,R.E,{free:1}).ok) return toast('العميل ده بضاعته لسه عند المورد، فلازم نروح للمورد الأول',4500); DP.man={...DP.man,[e]:L}; re(); });
   q('[data-dpl]',b=>b.onclick=()=>dpLoc(b.dataset.dpl)); q('[data-dps]',b=>b.onclick=()=>supForm(b.dataset.dps)); q('[data-dpok]',b=>b.onclick=()=>dpSend(b.dataset.dpok,b));
+  for(const k of ['from','to']) $('#dp_'+k).onchange=e=>{ const v=e.target.value; if(v==='+'){ e.target.value=DP[k]; return dpPlace(k); } DP[k]=v; DP.man={}; re(); };
+  q('[data-dpdel]',b=>b.onclick=()=>{ const v=DP[b.dataset.dpdel]; DP.pl=DP.pl.filter(p=>'p:'+p.id!==v); if(DP.from===v) DP.from='w:'+WH_M; if(DP.to===v) DP.to=''; DP.man={}; re(); });
   if($('#dp_wh')) $('#dp_wh').onclick=()=>go('whs'); }
 async function dpMap(R){ const ok=await loadLeaflet(), bx=$('#dp_map'); if(!bx) return; if(!ok||!window.L){ bx.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت.</div>'; return; }
   if(DP.obj){ try{ DP.obj.remove(); }catch(e){} } const m=DP.obj=L.map(bx).setView([30.05,31.25],10), all=[], COL=['#14213D','#1a9c88','#8e44ad','#2E86DE','#b00020']; L.tileLayer(OSM_T,{maxZoom:19,attribution:'© OSM'}).addTo(m);
   const pin=(t,c,sq)=>L.divIcon({className:'',html:`<div style="background:${c};color:#fff;border:2px solid #fff;border-radius:${sq?'6px':'50%'};width:28px;height:28px;line-height:24px;text-align:center;font-weight:800;box-shadow:0 1px 4px #0006">${t}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
-  if(R.D.st){ all.push([R.D.st.lat,R.D.st.lng]); L.marker(all[0],{icon:pin('🏬','#fff',1)}).addTo(m).bindTooltip(esc(R.D.st.n||'المخزن')); }
-  R.rt.forEach((r,j)=>{ const c=COL[j%COL.length], ln=R.D.st?[[R.D.st.lat,R.D.st.lng]]:[]; r.L.forEach((k,i)=>{ const x=R.D.N.get(k); if(!x.ll) return; const p=[x.ll.lat,x.ll.lng]; ln.push(p); all.push(p); L.marker(p,{icon:pin(i+1,x.t==='s'?'#C9A227':x.ap?'#E67E22':c,x.t==='s')}).addTo(m).bindTooltip(esc(x.n)).on('click',()=>document.querySelector(`[data-dpk="${CSS.escape(k)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})); }); if(ln.length>1) L.polyline(ln,{color:c,weight:3,opacity:.75,dashArray:'6 6'}).addTo(m); });
+  if(R.D.st){ all.push([R.D.st.lat,R.D.st.lng]); L.marker(all[0],{icon:pin(R.D.st.w?'🏬':'🚩','#fff',1)}).addTo(m).bindTooltip('البداية: '+esc(R.D.st.n||'المخزن')); }
+  if(R.D.en){ const p=[R.D.en.lat,R.D.en.lng]; all.push(p); if(!R.D.st||dpKm(R.D.st,R.D.en)>.05) L.marker(p,{icon:pin('🏁','#fff',1)}).addTo(m).bindTooltip('النهاية: '+esc(R.D.en.n)); }
+  R.rt.forEach((r,j)=>{ const c=COL[j%COL.length], ln=R.D.st?[[R.D.st.lat,R.D.st.lng]]:[]; r.L.forEach((k,i)=>{ const x=R.D.N.get(k); if(!x.ll) return; const p=[x.ll.lat,x.ll.lng]; ln.push(p); all.push(p); L.marker(p,{icon:pin(i+1,x.t==='s'?'#C9A227':x.ap?'#E67E22':c,x.t==='s')}).addTo(m).bindTooltip(esc(x.n)).on('click',()=>document.querySelector(`[data-dpk="${CSS.escape(k)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})); }); if(R.D.en&&r.L.length) ln.push([R.D.en.lat,R.D.en.lng]); if(ln.length>1) L.polyline(ln,{color:c,weight:3,opacity:.75,dashArray:'6 6'}).addTo(m); });
   if(all.length) m.fitBounds(all,{padding:[30,30],maxZoom:14,animate:false}); }
 /* a customer's location typed by hand: a Google Maps link with coordinates, or lat,lng */
 function dpLoc(cid){ const c=S.custs.get(cid); if(!c) return; window._mRefresh=null; openM(`<div class="row"><b class="grow">📍 لوكيشن <bdi>${esc(c.name||'العميل')}</bdi></b><button class="l s" onclick="closeM()">✕</button></div>
@@ -9306,7 +9335,8 @@ async function dpSend(e,btn){ if(!isA()) return; const R=dpBuild(), r=R.rt.find(
   if(btn) btn.disabled=true; try{ const D=R.D, now=Date.now(), col=collection(db,'reps',trk,'points'), ex=(await getDocs(query(col,where('date','==',DP.date)))).docs.map(d=>({ref:d.ref,...d.data()})), mine=v=>v.oid||v.pk;
     let seq=ex.filter(v=>!mine(v)||v.status!=='pending').reduce((m,v)=>Math.max(m,+v.seq||0),0), n=0; const b=writeBatch(db), keep=new Set(), sk=[];
     const put=(id,o)=>{ const old=ex.find(v=>mine(v)===id); keep.add(id); if(old&&old.status!=='pending') return; seq++; n++; if(old) b.update(old.ref,{seq,note:o.note,lat:o.lat,lng:o.lng,name:o.name,dp:1}); else b.set(doc(col),{...o,date:DP.date,seq,status:'pending',statusTs:0,repNote:'',created:now,dp:1}); };
-    r.L.forEach((k,i)=>{ const x=D.N.get(k), at='المتوقع '+dpHM(r.W.out[i].arr); if(!x.ll){ sk.push(x.n); return; } const ap=x.ap?' · ⚠️ المكان تقريبي، كلّمه قبل ما تتحرك':'';
+    const zl=r.L.reduce((m,k,i)=>D.N.get(k).ll?i:m,-1), z0=r.L.findIndex(k=>D.N.get(k).ll);
+    r.L.forEach((k,i)=>{ const x=D.N.get(k), at=(i===z0&&D.st&&DP.from!=='w:'+WH_M?'البداية من '+D.st.n+' · ':'')+'المتوقع '+dpHM(r.W.out[i].arr)+(i===zl&&r.W.bk?` · وبعد آخر مشوار: ${D.en.n} حوالي ${dpHM(r.W.bk.arr)}`:''); if(!x.ll){ sk.push(x.n); return; } const ap=x.ap?' · ⚠️ المكان تقريبي، كلّمه قبل ما تتحرك':'';
       if(x.t==='s'){ const p=dpPick(r,i,D); put(k,{pk:k,kind:'pickup',name:'🏭 استلام من المورد · '+x.n,addr:(x.s&&x.s.area)||'',phone:(x.s&&x.s.phone)||'',note:(at+ap+' · نستلم: '+p.L.map(l=>`${l.n} × ${l.q} (PO-${l.p.no})`).join('، ')).slice(0,900),lat:x.ll.lat,lng:x.ll.lng}); }
       else for(const {o,need} of x.os) put(o.id,{oid:o.id,kind:'delivery',name:'🛵 توصيل فاتورة #'+o.no+' · '+(o.customerName||x.n),addr:x.c.addr||x.area||'',phone:o.phone||x.c.phone||'',note:(o.vip?'🚨 VIP · ':'')+at+ap+(need.length?' · بعد استلام بضاعتها من المورد':'')+(o.pay==='sup'?' · مقاصة توريد: ماتحصّلش فلوس':dueOf(o)>.009?' · المطلوب تحصيله '+money(dueOf(o)):''),lat:x.ll.lat,lng:x.ll.lng}); });
     let gone=0; for(const v of ex) if(v.dp&&v.status==='pending'&&!keep.has(mine(v))){ b.delete(v.ref); gone++; }
