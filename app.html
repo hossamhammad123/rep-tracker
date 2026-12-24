@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="203">
+<meta name="build" content="204">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=203;
+const BUILD=204;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -5990,7 +5990,7 @@ function acInc(m){ const R={m,inv:0,sales:0,ret:0,cogs:0,cogsRet:0,miss:0,exp:{}
     for(const r of o.returns||[]) if(inMon(r.ts,m)){ R.ret+=+r.total||0; for(const l of r.lines||[]){ R.cogsRet+=(+S.costs.get(l.itemId)?.cost||0)*(+l.qty||0); } } }
   for(const x of S.cexp.values()){ if(x.st==='pending'||x.st==='rejected') continue; const dk=x.date||(x.ts?dayKey(x.ts):''); if(!dk.startsWith(m)) continue; if((x.cat||'')==='مرتبات وعمولات') continue; const k=x.cat||'أخرى'; R.exp[k]=(R.exp[k]||0)+(+x.a||0); R.expT+=+x.a||0; }
   try{ const rows=hrRows(m); R.comm=r2(rows.reduce((a,r)=>a+(+r.comm||0)+(+r.promo||0),0)); R.sal=r2(rows.reduce((a,r)=>a+(+r.net||0),0)-R.comm); }catch(e){}
-  R.sales=r2(R.sales); R.ret=r2(R.ret); R.cogs=r2(R.cogs-R.cogsRet); R.net=r2(R.sales-R.ret); R.gp=r2(R.net-R.cogs); R.expT=r2(R.expT); R.profit=r2(R.gp-R.expT-R.sal-R.comm);
+  R.sales=r2(R.sales); R.ret=r2(R.ret); R.cogs=r2(R.cogs-R.cogsRet); R.net=r2(R.sales-R.ret); R.gp=r2(R.net-R.cogs); R.expT=r2(R.expT); R.dep=acDep(m); R.profit=r2(R.gp-R.expT-R.sal-R.comm-R.dep);
   return R; }
 function acCsv(name,rows){ const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"'; const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
 const acCust=id=>S.custs.get(id)?.name||'';
@@ -6002,12 +6002,12 @@ const acFiles={
   cbal:()=>[['العميل','التليفون','الرصيد','0-30','31-60','61-90','+90'],...acAgeCust().map(c=>[c.name,c.phone,c.bal,...c.b])],
   sbal:()=>[['المورد','التليفون','الرصيد','0-30','31-60','61-90','+90'],...acAgeSup().map(c=>[c.name,c.phone,c.bal,...c.b])],
   stock:()=>[['الصنف','الكود','الكمية','التكلفة','القيمة'],...[...S.items.values()].filter(i=>i.active!==false&&(+i.qty||0)!==0).map(i=>{ const c=+S.costs.get(i.id)?.cost||0, q=+i.qty||0; return [i.name,i.code||'',q,c,r2(c*q)]; })],
-  inc:m=>{ const R=acInc(m); return [['البند','المبلغ'],['المبيعات',R.sales],['المرتجعات',-R.ret],['صافي المبيعات',R.net],['تكلفة البضاعة المباعة',-R.cogs],['مجمل الربح',R.gp],...Object.entries(R.exp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>['مصروف: '+k,-r2(v)]),['المرتبات',-R.sal],['العمولات والحوافز',-R.comm],['صافي الربح',R.profit]]; }
+  inc:m=>{ const R=acInc(m); return [['البند','المبلغ'],['المبيعات',R.sales],['المرتجعات',-R.ret],['صافي المبيعات',R.net],['تكلفة البضاعة المباعة',-R.cogs],['مجمل الربح',R.gp],...Object.entries(R.exp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>['مصروف: '+k,-r2(v)]),['المرتبات',-R.sal],['العمولات والحوافز',-R.comm],['إهلاك الأصول',-R.dep],['صافي الربح',R.profit]]; }
 };
 function acPrevM(m){ const d=new Date(m+'-15T12:00:00'); d.setMonth(d.getMonth()-1); return d.toLocaleDateString('en-CA').slice(0,7); }
 function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(!acMon) acMon=thisMonth();
-  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب'],['cls','🔒 الإقفال والمراجعة']];
+  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب'],['ast','🏢 الأصول والإهلاك'],['bud','🎯 الموازنة'],['rec','🏦 تسوية البنك'],['cls','🔒 الإقفال والمراجعة']];
   const bar=`<div class="row" style="flex-wrap:wrap;gap:6px">${T.map(([k,l])=>`<button class="${acTab===k?'o':'l'} s" data-act="${k}">${l}</button>`).join('')}</div>`;
   const mpick=`<div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>الشهر</label><input type="month" id="ac_m" value="${acMon}"></div>`;
   let body='';
@@ -6024,9 +6024,12 @@ function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدي�
     body=mpick+`<div class="kpis"><div class="kpi"><span>صافي المبيعات</span><b class="num">${money(R.net)}</b><span>${R.inv} فاتورة</span></div><div class="kpi"><span>مجمل الربح</span><b class="num">${money(R.gp)}</b><span>${R.net>0?'هامش '+(R.gp/R.net*100).toFixed(1)+'%':''}</span></div><div class="kpi"><span>صافي الربح</span><b class="num" style="color:${R.profit<0?'var(--r)':'var(--t)'}">${money(R.profit)}</b><span>${R.net>0?(R.profit/R.net*100).toFixed(1)+'% من المبيعات':''}</span></div></div>
     <div style="overflow:auto"><table><tr><th>البند</th><th>${acMon}</th><th>${acPrevM(acMon)}</th><th>الفرق</th></tr>
     ${ln('المبيعات',R.sales,P.sales)}${ln('المرتجعات',-R.ret,-P.ret)}${ln('صافي المبيعات',R.net,P.net,{b:1})}${ln('تكلفة البضاعة المباعة',-R.cogs,-P.cogs)}${ln('مجمل الربح',R.gp,P.gp,{b:1})}
-    ${cats.map(k=>ln('مصروف: '+esc(k),-(R.exp[k]||0),-(P.exp[k]||0))).join('')}${ln('المرتبات (من الموارد البشرية)',-R.sal,-P.sal)}${ln('العمولات والحوافز',-R.comm,-P.comm)}${ln('صافي الربح',R.profit,P.profit,{b:1})}</table></div>
+    ${cats.map(k=>ln('مصروف: '+esc(k),-(R.exp[k]||0),-(P.exp[k]||0))).join('')}${ln('المرتبات (من الموارد البشرية)',-R.sal,-P.sal)}${ln('العمولات والحوافز',-R.comm,-P.comm)}${ln('إهلاك الأصول',-R.dep,-P.dep)}${ln('صافي الربح',R.profit,P.profit,{b:1})}</table></div>
     <p class="muted">المصروفات هنا المعتمدة بتاريخ الشهر (مش الثابتة المجدولة). المرتبات والعمولات من صفحة الموارد البشرية للشهر ده، ومش بتتحسب تاني من المصروفات.${R.miss?` ⚠️ ${R.miss} بند مبيع من غير تكلفة متسجلة، فتكلفتهم صفر.`:''}</p>
     <div class="row"><button class="l s" id="ac_csv">📥 تحميل Excel</button></div>`; }
+  else if(acTab==='ast') body=acAstTab();
+  else if(acTab==='bud') body=acBudTab();
+  else if(acTab==='rec') body=acRecTab();
   else if(acTab==='cls') body=acCloseTab();
   else { const F=[['sales','فواتير المبيعات',1],['coll','التحصيلات',1],['purch','فواتير الشراء',1],['exp','المصروفات',1],['inc','قائمة الدخل',1],['cbal','أرصدة العملاء وأعمارها',0],['sbal','أرصدة الموردين وأعمارها',0],['stock','قيمة المخزون بالتكلفة',0]];
     body=mpick+`<p class="muted">كل زرار بينزّل ملف بيفتح في Excel. ${'الملفات المرتبطة بشهر بتاخد الشهر اللي فوق، والباقي صورة النهارده.'}</p><div class="row" style="flex-wrap:wrap;gap:8px">${F.map(([k,l,mo])=>`<button class="l" data-acf="${k}">📥 ${l}${mo?' ('+acMon+')':''}</button>`).join('')}</div>`; }
@@ -6034,6 +6037,12 @@ function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدي�
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ acTab=b.dataset.act; vAcct(); });
   if($('#ac_m')) $('#ac_m').onchange=e=>{ acMon=e.target.value||thisMonth(); vAcct(); };
   document.querySelectorAll('[data-acf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.acf; acCsv('egy-'+k+'-'+(acFiles[k].length?acMon:'')+'-'+today(),acFiles[k](acMon)); });
+  document.querySelectorAll('[data-aae]').forEach(b=>b.onclick=()=>acAstForm(b.dataset.aae));
+  if($('#ac_bs')) $('#ac_bs').onclick=async()=>{ const c={}; document.querySelectorAll('[data-bc]').forEach(i=>{ const v=+i.value||0; if(v>0) c[i.dataset.bc]=v; }); try{ await setDoc(doc(db,'settings','budget'),{c,ts:Date.now(),by:ME}); S.cfg.budget={...(S.cfg.budget||{}),c}; log('الموازنة الشهرية','',Object.keys(c).length+' بند'); toast('اتحفظت'); vAcct(); }catch(e){ err(e); } };
+  if($('#rc_a')){ const sy=()=>{ acRecS.acc=$('#rc_a').value; acRecS.f=$('#rc_f').value||acRecS.f; acRecS.t=$('#rc_t').value||acRecS.t; acRecS.close=$('#rc_c').value; }; ['rc_a','rc_f','rc_t','rc_c'].forEach(i=>$('#'+i).onchange=sy);
+    $('#rc_file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; sy(); acRecS.L=acStmtLines(await f.text()); acRecS.res=null; if(!acRecS.L.length) toast('مقدرتش أقرا سطور من الملف. لازم فيه عمود تاريخ وعمود مبلغ',6000); vAcct(); };
+    $('#rc_go').onclick=()=>{ sy(); if(!acRecS.L) return toast('ارفع ملف الكشف الأول'); acRecS.res=acRecRun(); vAcct(); };
+    if($('#rc_csv')) $('#rc_csv').onclick=()=>{ const R=acRecS.res; acCsv('egy-bank-diff-'+today(),[['النوع','التاريخ','المبلغ','البيان'],...R.bankOnly.map(b=>['في البنك ومش عندنا',b.d,b.a,b.t]),...R.appOnly.map(e=>['عندنا ومش في البنك',e.d,e.a,e.t||''])]); }; }
   if($('#ac_cl')) $('#ac_cl').onclick=async()=>{ const ym=$('#ac_cm').value; if(!ym) return; if(!confirm('تقفل كل الشهور لحد '+ym+'؟ بعدها أي تعديل على فاتورة أو مصروف فيها هيحتاج سبب منك.')) return; try{ await acCloseTo(ym); vAcct(); }catch(e){ err(e); } };
   if($('#ac_ro')) $('#ac_ro').onclick=async()=>{ try{ await acReopen(); vAcct(); }catch(e){ err(e); } };
   if($('#ac_ls')) $('#ac_ls').onclick=async()=>{ const v=+$('#ac_lim').value||0; if(v<=0) return toast('اكتب مبلغ'); try{ await setDoc(doc(db,'settings','close'),{lim:v},{merge:true}); log('حد المراجعة','',money(v)); toast('اتحفظ'); vAcct(); }catch(e){ err(e); } };
@@ -6069,6 +6078,62 @@ function acCloseTab(){ const C=acCfg(), cur=thisMonth(), prev=acPrevM(cur), lock
    ${ms.length?`<div class="card" style="overflow:auto"><b>📌 الأرقام المحفوظة وقت الإقفال</b><table><tr><th>الشهر</th><th>صافي المبيعات</th><th>مجمل الربح</th><th>صافي الربح</th><th>الآن</th></tr>${ms.map(m=>{ const s=sn[m], L=acInc(m), d=r2(L.profit-(+s.profit||0)); return `<tr><td>${m}</td><td class="num">${num(r2(s.sales-s.ret))}</td><td class="num">${num(s.gp)}</td><td class="num"><b>${num(s.profit)}</b></td><td class="num" style="color:${Math.abs(d)<0.5?'#7A7F8C':'var(--r)'}">${Math.abs(d)<0.5?'مطابق':'فرق '+num(d)}</td></tr>`; }).join('')}</table></div>`:''}
    ${(C.log||[]).length?`<div class="card"><b>سجل الإقفال والفتح</b>${[...C.log].reverse().slice(0,15).map(e=>`<div class="muted">${fmtD(e.ts)} · ${esc(uname(e.by))} · ${e.k==='close'?'قفل لحد '+e.ym:'فتح '+e.ym+' ('+esc(e.why||'')+')'}</div>`).join('')}</div>`:''}
    <div class="row"><button class="l s" id="ac_aud">📜 سجل المراجعة</button></div>`; }
+/* ---------------- v204: assets + depreciation, budget vs actual, bank reconciliation ---------------- */
+const acAssets=()=>S.fin?.get('assets')?.l||[];
+/* monthly depreciation of month m: cost / (life years x 12), from the month after the purchase month, for the life */
+function acDepRows(m){ const out=[]; for(const a of acAssets()){ const p=+a.p||0, y=+a.y||0, d=a.d||''; if(p<=0||y<=0||!d) continue; const s=d.slice(0,7), n=(+m.slice(0,4)-(+s.slice(0,4)))*12+(+m.slice(5,7)-(+s.slice(5,7))), life=Math.round(y*12); out.push({a,mo:r2(p/life),on:n>=1&&n<=life,used:Math.max(0,Math.min(life,n)),life}); } return out; }
+const acDep=m=>r2(acDepRows(m).filter(x=>x.on).reduce((s,x)=>s+x.mo,0));
+function acAstTab(){ const L=acAssets(), m=thisMonth(), R=acDepRows(m), by=Object.fromEntries(R.map(x=>[x.a.id,x]));
+  let tc=0,tacc=0,tbook=0,tmo=0;
+  const rows=L.map(a=>{ const x=by[a.id], p=+a.p||0, acc=x?r2(x.mo*x.used):0, book=x?r2(p-acc):(+a.v||0); if(x){ tc+=p; tacc+=acc; tbook+=book; if(x.on) tmo+=x.mo; } else tbook+=(+a.v||0);
+    return `<tr><td><b>${esc(a.n)}</b><div class="muted">${esc(a.cat||'')}${a.d?' · اشترى '+esc(a.d):''}</div></td><td class="num">${x?num(p):'-'}</td><td class="num">${x?(+a.y)+' سنة':'-'}</td><td class="num">${x?num(x.mo):'-'}</td><td class="num">${x?num(acc):'-'}</td><td class="num"><b>${num(book)}</b></td><td><button class="l s" data-aae="${esc(a.id)}">✏️ ${x?'عدّل':'اضبط الإهلاك'}</button></td></tr>`; }).join('');
+  return `<div class="kpis"><div class="kpi"><span>إهلاك الشهر ده</span><b class="num">${money(r2(tmo))}</b><span>بيدخل في قائمة الدخل</span></div><div class="kpi"><span>مجمع الإهلاك</span><b class="num">${money(r2(tacc))}</b></div><div class="kpi"><span>القيمة الدفترية</span><b class="num">${money(r2(tbook))}</b></div></div>
+  <p class="muted">الأصول بتتسجل من صفحة 🏛️ الوضع المالي. هنا بتحدد تكلفة الأصل وعمره بالسنين، والإهلاك بيتحسب شهريا من الشهر اللي بعد الشراء (قسط ثابت) ويدخل في قائمة الدخل. لازم الأصل يكون له تاريخ شراء.</p>
+  <div style="overflow:auto"><table><tr><th>الأصل</th><th>التكلفة</th><th>العمر</th><th>إهلاك شهري</th><th>المجمع</th><th>الدفترية</th><th></th></tr>${rows||'<tr><td colspan=7 class="muted">مفيش أصول متسجلة</td></tr>'}</table></div>`; }
+function acAstForm(id){ const L=acAssets(), a=L.find(x=>x.id===id); if(!a) return;
+  openM(`<h3>🏢 إهلاك: ${esc(a.n)}</h3>${a.d?'':'<p class="warn">الأصل ده من غير تاريخ شراء. عدّله من الوضع المالي الأول.</p>'}<label>تكلفة الشراء (ج.م)</label><input id="aa_p" type="number" min="0" value="${a.p||a.v||''}"><label>العمر الإنتاجي (سنين)</label><input id="aa_y" type="number" min="0" step="0.5" value="${a.y||''}" placeholder="مثلا 5"><p class="muted">سيب العمر فاضي لو الأصل مش بيتهلك.</p><div class="row" style="margin-top:10px"><button class="t grow" id="aa_s">حفظ</button><button class="l" onclick="closeM()">إلغاء</button></div>`);
+  $('#aa_s').onclick=async()=>{ const p=r2(+$('#aa_p').value||0), y=+$('#aa_y').value||0; const NL=L.map(x=>x.id===id?{...x,p,y}:x); try{ await setDoc(doc(db,'fin','assets'),{l:NL,ts:Date.now(),by:ME}); log('إهلاك أصل',a.n,(a.p?num(a.p)+' / '+(a.y||0)+' سنة ← ':'')+num(p)+' / '+y+' سنة'); closeM(); toast('اتحفظ'); vAcct(); }catch(e){ err(e); } }; }
+/* budget per expense category and month */
+function acBudTab(){ const B=S.cfg?.budget?.c||{}, R=acInc(acMon), cats=[...new Set([...Object.keys(B),...Object.keys(R.exp)])].sort((a,b)=>(R.exp[b]||0)-(R.exp[a]||0));
+  let tb=0,ta=0; const rows=cats.map(c=>{ const b=+B[c]||0, a=r2(R.exp[c]||0), p=b>0?a/b*100:null; tb+=b; ta+=a; const col=p===null?'#7A7F8C':p>100?'var(--r)':p>80?'#B8860B':'var(--t)';
+    return `<tr><td>${esc(c)}</td><td><input type="number" min="0" data-bc="${esc(c)}" value="${b||''}" style="width:110px"></td><td class="num">${num(a)}</td><td class="num" style="color:${col}"><b>${p===null?'بدون موازنة':p.toFixed(0)+'%'}</b></td></tr>`; }).join('');
+  const over=cats.filter(c=>(+B[c]||0)>0&&(R.exp[c]||0)>(+B[c]));
+  return `<div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>الشهر</label><input type="month" id="ac_m" value="${acMon}"></div>
+  ${over.length?`<div class="card" style="background:#FBEAEA"><b>🔴 عدّى الموازنة:</b> ${over.map(c=>esc(c)+' (+'+num(r2((R.exp[c]||0)-(+B[c])))+')').join('، ')}</div>`:''}
+  <div style="overflow:auto"><table><tr><th>بند المصروف</th><th>الموازنة الشهرية</th><th>الفعلي</th><th>النسبة</th></tr>${rows||'<tr><td colspan=4 class="muted">مفيش مصروفات الشهر ده</td></tr>'}<tr style="font-weight:700"><td>الإجمالي</td><td class="num">${num(tb)}</td><td class="num">${num(r2(ta))}</td><td class="num">${tb>0?(ta/tb*100).toFixed(0)+'%':''}</td></tr></table></div>
+  <p class="muted">الموازنة بتتحدد لكل بند مرة واحدة وبتتطبق على كل الشهور. الأخضر تحت 80% والأصفر لحد 100% والأحمر فوقها. الفعلي = المصروفات المعتمدة (من غير المرتبات).</p>
+  <div class="row"><button class="o s" id="ac_bs">💾 حفظ الموازنة</button></div>`; }
+/* bank / wallet reconciliation: a statement file against the app's movements of the account */
+let acRecS={acc:'',f:'',t:'',close:'',L:null,res:null};
+function acParseNum(v){ let s=String(v??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.,\-()]/g,''); if(!s) return 0; const neg=/^\(.*\)$/.test(s)||s.startsWith('-'); s=s.replace(/[()\-]/g,''); if(/,\d{2}$/.test(s)&&!/\./.test(s)) s=s.replace(',','.'); s=s.replace(/,/g,''); const n=parseFloat(s); return isNaN(n)?0:(neg?-n:n); }
+function acParseDate(v){ const s=String(v||'').trim(); let m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/); if(m) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'); m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})/); if(m){ const y=m[3].length===2?'20'+m[3]:m[3]; return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'); } return ''; }
+function acCsvRows(t){ const rows=[]; let r=[],c='',q=false; t=t.replace(/^\ufeff/,''); const sep=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':',';
+  for(let i=0;i<t.length;i++){ const ch=t[i]; if(q){ if(ch==='"'){ if(t[i+1]==='"'){ c+='"'; i++; } else q=false; } else c+=ch; } else if(ch==='"') q=true; else if(ch===sep){ r.push(c); c=''; } else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; r.push(c); c=''; if(r.some(x=>x.trim())) rows.push(r); r=[]; } else c+=ch; }
+  if(c||r.length){ r.push(c); if(r.some(x=>x.trim())) rows.push(r); } return rows; }
+/* statement lines {d,a (signed),t} from a csv: date column + either one amount column or debit/credit columns */
+function acStmtLines(text){ const R=acCsvRows(text); if(R.length<2) return []; const H=R[0].map(x=>String(x).trim().toLowerCase());
+  const ix=(...ks)=>H.findIndex(h=>ks.some(k=>h.includes(k)));
+  const di=ix('date','تاريخ'), ai=ix('amount','المبلغ','قيمة'), dr=ix('debit','مدين','سحب','withdraw'), cr=ix('credit','دائن','إيداع','ايداع','deposit'), ti=ix('desc','بيان','تفاصيل','narr','note','ملاحظ');
+  const out=[]; for(const r of R.slice(1)){ const d=acParseDate(r[di>=0?di:0]); if(!d) continue; let a=0; if(ai>=0) a=acParseNum(r[ai]); else if(dr>=0||cr>=0) a=(cr>=0?Math.abs(acParseNum(r[cr])):0)-(dr>=0?Math.abs(acParseNum(r[dr])):0); if(!a) continue; out.push({d,a:r2(a),t:String(r[ti>=0?ti:1]||'').trim()}); } return out; }
+const acDayN=d=>Math.round(new Date(d+'T12:00:00').getTime()/864e5);
+function acRecRun(){ const S0=acRecS, A=trAccs(), a=A.find(x=>x.id===S0.acc); if(!a||!S0.L) return null;
+  const ev=trEvents().filter(e=>e.acc===a.id&&e.d>=S0.f&&e.d<=S0.t&&!(a.date&&e.d<a.date)), used=new Set(), matched=[], bankOnly=[];
+  const L=S0.L.filter(x=>x.d>=S0.f&&x.d<=S0.t);
+  for(const b of L){ let best=-1,bd=99; ev.forEach((e,i)=>{ if(used.has(i)||Math.abs(e.a-b.a)>0.005) return; const dd=Math.abs(acDayN(e.d)-acDayN(b.d)); if(dd<=4&&dd<bd){ best=i; bd=dd; } }); if(best>=0){ used.add(best); matched.push({b,e:ev[best]}); } else bankOnly.push(b); }
+  const appOnly=ev.filter((e,i)=>!used.has(i)), sum=l=>r2(l.reduce((s,x)=>s+x.a,0));
+  const E=trEvents().filter(e=>e.acc===a.id&&!(a.date&&e.d<a.date)&&e.d<=S0.t), appClose=r2((+a.open||0)+E.reduce((s,e)=>s+e.a,0));
+  return {a,L,matched,bankOnly,appOnly,bo:sum(bankOnly),ao:sum(appOnly),appClose,diff:S0.close===''?null:r2((+S0.close||0)-appClose)}; }
+function acRecTab(){ const A=trAccs(), S0=acRecS; if(!S0.f){ S0.f=thisMonth()+'-01'; S0.t=today(); } if(!S0.acc&&A.length) S0.acc=(A.find(x=>x.type==='bank')||A[0]).id;
+  const R=S0.res;
+  const lst=(h,rows,f)=>rows.length?`<div class="card"><b>${h} (${rows.length})</b><table>${rows.map(f).join('')}</table></div>`:'';
+  return `<p class="muted">اختار الحساب (بنك أو محفظة) والفترة، وارفع كشف الحساب من البنك (ملف CSV فيه عمود تاريخ وعمود مبلغ، أو مدين ودائن). التطبيق بيطابق كل سطر مع حركات الحساب عندنا (نفس المبلغ وفرق تاريخ لحد 4 أيام) ويطلّعلك اللي ناقص من الناحيتين.</p>
+  <div class="row" style="flex-wrap:wrap;gap:8px;align-items:end"><div><label>الحساب</label><select id="rc_a">${A.map(a=>`<option value="${esc(a.id)}" ${a.id===S0.acc?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div><div><label>من</label><input type="date" id="rc_f" value="${S0.f}"></div><div><label>إلى</label><input type="date" id="rc_t" value="${S0.t}"></div><div><label>الرصيد الختامي في كشف البنك</label><input type="number" id="rc_c" value="${S0.close}" style="width:150px"></div></div>
+  <div class="row" style="margin:8px 0;gap:8px;align-items:center"><input type="file" id="rc_file" accept=".csv,text/csv"><button class="o s" id="rc_go">🔍 طابق</button></div>
+  ${S0.L?`<p class="muted">اتقرا ${S0.L.length} سطر من الكشف.</p>`:''}
+  ${R?`<div class="kpis"><div class="kpi"><span>اتطابق</span><b class="num">${R.matched.length}</b></div><div class="kpi"><span>في البنك ومش عندنا</span><b class="num" style="color:${R.bankOnly.length?'var(--r)':'inherit'}">${R.bankOnly.length}</b><span>${money(R.bo)}</span></div><div class="kpi"><span>عندنا ومش في البنك</span><b class="num" style="color:${R.appOnly.length?'#B8860B':'inherit'}">${R.appOnly.length}</b><span>${money(R.ao)}</span></div><div class="kpi"><span>رصيد التطبيق في ${S0.t}</span><b class="num">${money(R.appClose)}</b>${R.diff===null?'':`<span style="color:${Math.abs(R.diff)<0.5?'var(--t)':'var(--r)'}">${Math.abs(R.diff)<0.5?'✅ مطابق للبنك':'الفرق عن البنك '+money(R.diff)}</span>`}</div></div>
+  ${lst('🔴 في كشف البنك ومش متسجل عندنا',R.bankOnly,b=>`<tr><td>${b.d}</td><td class="num"><b>${num(b.a)}</b></td><td>${esc(b.t)}</td></tr>`)}
+  ${lst('🟠 متسجل عندنا ومش ظاهر في البنك',R.appOnly,e=>`<tr><td>${e.d}</td><td class="num"><b>${num(e.a)}</b></td><td>${esc(e.t||'')}</td></tr>`)}
+  <div class="row"><button class="l s" id="rc_csv">📥 تحميل الفروقات</button></div>`:''}`; }
 function vFin(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(S.finErr){ $('#main').innerHTML='<div class="card warn">صفحة الوضع المالي مش قادرة تقرا بياناتها من قاعدة البيانات. جرّب تقفل الأبلكيشن وتفتحه تاني.</div>'; return; }
   const F=finCalc(), H=finHist(), base=finBase(H,F.t,finCmp), b=base?.h, d=base?r2(F.net-(+b.n||0)):null, pct=base&&Math.abs(+b.n)>0.5?d/Math.abs(+b.n)*100:null, st=d===null?'none':(pct!==null?Math.abs(pct)<0.5:Math.abs(d)<1)?'flat':d>0?'up':'down';
