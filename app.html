@@ -194,7 +194,7 @@ body.lrn .flyFab,body.lrn #chFab{display:none!important}body.lrn main{padding:6p
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, setDoc, updateDoc, addDoc, deleteDoc, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch, increment, getDocs, arrayUnion, arrayRemove, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getCountFromServer, Timestamp, setDoc as setDoc0, updateDoc as updateDoc0, addDoc as addDoc0, deleteDoc as deleteDoc0, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch as writeBatch0, increment, getDocs, arrayUnion, arrayRemove, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const fbApp = initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const auth = getAuth(fbApp);
@@ -318,10 +318,43 @@ function renderNoAccess(exists,err){
 }
 
 /* ---------------- data ---------------- */
+/* v227 (Hossam: قلل القرايات): every opening used to read all the customers (~6,300 reads of the free 50,000 a day).
+   Now they are kept in IndexedDB on the device (one database per account) and only the ones changed since are read.
+   Every write to customers goes through these wrappers, which stamp it with the server's time (_u); a deletion leaves a mark in settings/custDel.
+   Two safety nets: the number of customers is compared with the server once per opening (a few reads), and everything is read again every 7 days. */
+const isCu=r=>{ const p=String((r&&r.path)||''); return p==='customers'||(p.startsWith('customers/')&&p.split('/').length===2); }, cuU=d=>({...d,_u:serverTimestamp()});
+const updateDoc=(r,d,...x)=>updateDoc0(r,isCu(r)?cuU(d):d,...x), setDoc=(r,d,...x)=>setDoc0(r,isCu(r)?cuU(d):d,...x), addDoc=(c,d)=>addDoc0(c,isCu(c)?cuU(d):d);
+const deleteDoc=async r=>{ await deleteDoc0(r); if(isCu(r)) cuTomb([r.id]); };
+function writeBatch(d0){ const b=writeBatch0(d0), del=[]; return {set(r,d,...x){ b.set(r,isCu(r)?cuU(d):d,...x); return this; },update(r,d,...x){ b.update(r,isCu(r)?cuU(d):d,...x); return this; },delete(r){ b.delete(r); if(isCu(r)) del.push(r.id); return this; },async commit(){ await b.commit(); if(del.length) cuTomb(del); }}; }
+async function cuTomb(ids){ try{ const o={}, now=Date.now(); for(const [k,t] of Object.entries(S.cfg.custDel?.ids||{})) if(now-t>30*864e5) o[k]=deleteField(); for(const i of ids) o[i]=now; await setDoc0(doc(db,'settings','custDel'),{ids:o},{merge:true}); }catch(e){ console.warn('custDel',e); } }
+const CU={db:null,full:0};
+const cuOpen=()=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(new Error('idb timeout')),4000), q=indexedDB.open('egyCust_'+ME,1);
+  q.onupgradeneeded=()=>{ q.result.createObjectStore('c',{keyPath:'id'}); q.result.createObjectStore('m',{keyPath:'k'}); }; q.onsuccess=()=>{ clearTimeout(t); ok(q.result); }; q.onerror=()=>{ clearTimeout(t); no(q.error); }; });
+const cuTx=(mode,f)=>new Promise((ok,no)=>{ if(!CU.db) return ok(); const t=CU.db.transaction(['c','m'],mode); let r; t.oncomplete=()=>ok(r&&r()); t.onerror=t.onabort=()=>no(t.error); r=f(t.objectStore('c'),t.objectStore('m')); });
+const cuRow=d=>{ const x={id:d.id,...d.data()}, u=x._u; if(u&&u.toMillis) x._u=u.toMillis(); else if(typeof u!=='number') delete x._u; return x; };
+const cuShow=()=>{ try{ custScope(); }catch(e){ console.warn('custScope',e); } S._ld=(S._ld||0)|2; refresh('custs'); };
+function cuDelApply(){ const L=[]; for(const [k,t] of Object.entries(S.cfg.custDel?.ids||{})){ const c=S.custAll.get(k); if(c&&(+c._u||0)<=t){ S.custAll.delete(k); L.push(k); } }
+  if(L.length){ cuTx('readwrite',c=>{ L.forEach(k=>c.delete(k)); }).catch(()=>{}); cuShow(); } }
+async function custSync(){ const me=ME; let m=null, R=[];
+  try{ CU.db=await cuOpen(); const x=await cuTx('readonly',(c,o)=>{ const a=o.get('m'), b=c.getAll(); return ()=>[a.result,b.result]; }); m=x[0]; R=x[1]||[]; }catch(e){ console.warn('custSync',e); CU.db=null; }
+  if(ME!==me||!P) return; const age=m?Date.now()-m.full:Infinity;
+  if(!R.length||!(age>=0&&age<(m.full<Date.parse('2026-12-28')?3:7)*864e5)) return cuListen(null);   // the first days: phones still on an older build write without the stamp
+  R.forEach(c=>S.custAll.set(c.id,c)); cuDelApply(); cuShow(); cuListen(R.reduce((a,c)=>Math.max(a,+c._u||0),0)); }
+function cuListen(since){ const full=since==null, col=collection(db,'customers'); let first=true, saved=false, dirty=new Map(), un; CU.full=full?1:0;
+  un=onSnapshot(full?col:query(col,where('_u','>=',Timestamp.fromMillis(since))),{includeMetadataChanges:true},s=>{ const ch=s.docChanges(), srv=!s.metadata?.fromCache;
+    for(const c of ch){ const id=c.doc.id; if(c.type==='removed'){ S.custAll.delete(id); dirty.set(id,null); } else { const x=cuRow(c.doc); S.custAll.set(id,x); dirty.set(id,x); } }
+    let gone=0; if(full&&srv&&!saved){ const ids=new Set(); s.forEach(d=>ids.add(d.id)); for(const k of [...S.custAll.keys()]) if(!ids.has(k)){ S.custAll.delete(k); gone++; } }
+    if(ch.length||first||gone) cuShow(); first=false; if(!srv||s.metadata?.hasPendingWrites) return;
+    const D=dirty, all=full&&!saved; dirty=new Map();
+    if(all||D.size) cuTx('readwrite',(c,o)=>{ if(all){ c.clear(); S.custAll.forEach(x=>c.put(x)); o.put({k:'m',full:Date.now()}); } else D.forEach((x,k)=>x?c.put(x):c.delete(k)); }).catch(e=>{ console.warn('cust save',e); cuTx('readwrite',(c,o)=>{ o.delete('m'); }).catch(()=>{}); });
+    if(!saved&&!full) setTimeout(()=>cuCount(un),3000); saved=true; },err); unsubs.push(un); }
+/* the number on the server against the number here: a difference that stays (a write from an old version, a lost mark) = read them all once */
+async function cuCount(un){ const bad=async()=>(await getCountFromServer(collection(db,'customers'))).data().count!==S.custAll.size;
+  try{ if(!P||!await bad()) return; await new Promise(r=>setTimeout(r,8000)); if(!P||!await bad()) return; un(); cuListen(null); }catch(e){ console.warn('cust count',e); } }
 function startData(){
   renderShell();
   unsubs.push(onSnapshot(collection(db,'items'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.items.delete(c.doc.id):S.items.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));S._ld=(S._ld||0)|1;refresh('items')},err));
-  unsubs.push(onSnapshot(collection(db,'customers'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.custAll.delete(c.doc.id):S.custAll.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));try{ custScope(); }catch(e){ console.warn('custScope',e); }S._ld=(S._ld||0)|2;refresh('custs')},err));
+  custSync();
   unsubs.push(onSnapshot(collection(db,'users'),s=>{S.users.clear();(S.pbxU=S.pbxU||new Map()).clear();s.forEach(d=>{ const u={id:d.id,...d.data()}; if(u.role==='pbx') S.pbxU.set(d.id,u); else S.users.set(d.id,u); });refresh('users')},err));
   const oq = can('admin','sales','warehouse') ? query(collection(db,'orders'),orderBy('createdAt','desc'),limit(1500))
                                               : query(collection(db,'orders'),where('members','array-contains',ME));
@@ -334,7 +367,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'leaves'),orderBy('ts','desc'),limit(400)):query(collection(db,'leaves'),where('by','==',ME)),mapL('leaves','leaves'),err));
   if(!isA()) unsubs.push(onSnapshot(query(collection(db,'leaves'),where('sub','==',ME)),mapL('leaves','leaves'),err));
   if(isA()){ S.lvD=new Map(); unsubs.push(onSnapshot(query(collection(db,'leaves'),where('type','in',['day','half'])),mapL('leaves','lvD'),()=>{})); }
-  unsubs.push(onSnapshot(collection(db,'settings'),s=>{s.forEach(d=>S.cfg[d.id]=d.data());S._cfgL=1;refresh('cfg')},e=>{ S._cfgL=1; err(e); refresh('cfg'); }));
+  unsubs.push(onSnapshot(collection(db,'settings'),s=>{s.forEach(d=>S.cfg[d.id]=d.data());S._cfgL=1;if(S.custAll.size) cuDelApply();refresh('cfg')},e=>{ S._cfgL=1; err(e); refresh('cfg'); }));
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
@@ -389,19 +422,20 @@ function dedItems(m,us){ const A=[], C=[], WD={};
       if(x.k==='abs') one(x.d,'abs',lab,Math.max(1,x.wv!=null?x.wv:x.ded)); else { const dd=x.wv!=null?x.wv:x.ded; if(dd>0) one(x.d,x.k,lab,dd); } }
     if(L.over&&(L.over.wv||L.over.ded)>0) one(m,'over',DEDK.over+' ('+L.over.n+' يوم)',L.over.wv||L.over.ded); }
   for(const x of S.deducts.values()){ if(!x||x.bon||x.waive||x.month!==m) continue; const dr=dayRateOf(x.u);
-    const it={e:x.u,d:dayKey(x.ts||0),k:'man',lab:'✍️ '+(x.why||'خصم'),days:x.kind==='days'?+x.v||0:null,egp:r2(x.kind==='days'?(+x.v||0)*dr:(+x.v||0)),id:x.id,x}; (x.cancelled?C:A).push(it); }
+    const it={e:x.u,d:dayKey(x.ts||0),k:'man',lab:'✍️ '+(x.why||'خصم')+(x.comp?' (تعويض)':''),days:x.kind==='days'?+x.v||0:null,egp:r2(x.kind==='days'?(+x.v||0)*dr:(+x.v||0)),id:x.id,x}; (x.cancelled?C:A).push(it); }
   return {A,C}; }
 function dedCard(m,us){ const {A,C}=dedItems(m,us), sum=l=>r2(l.reduce((s,x)=>s+(+x.egp||0),0)), au=A.filter(x=>x.auto), mn=A.filter(x=>!x.auto), nm=e=>uname(e)||e;
   const dt=d=>d&&d.length===10?d.slice(8)+'/'+d.slice(5,7):'الشهر', amt=x=>(x.days!=null?`${x.days} يوم = `:'')+money(x.egp);
   const byE={}; for(const x of A) (byE[x.e]=byE[x.e]||[]).push(x);
+  const cp=Object.fromEntries(Object.keys(byE).map(e=>[e,incomeOf(e,m).cap])), cT=k=>r2(Object.values(cp).reduce((a,c)=>a+(+c[k]||0),0));
   const rows=Object.keys(byE).sort((p,q)=>nm(p).localeCompare(nm(q),'ar')).map(e=>{ const l=byE[e].sort((p,q)=>String(p.d).localeCompare(String(q.d)));
     return l.map((x,i)=>`<tr class="dedR"><td>${i?'':`${uAv(e,24)} <b>${esc(nm(e))}</b>`}</td><td>${dt(x.d)}</td><td>${esc(x.lab)}</td><td>${x.auto?'<span class="pill" style="background:#EEF2FF">🤖 تلقائي</span>':`<span class="pill" style="background:#FFF4E5">✍️ مانيوال</span><br><span class="muted" style="font-size:11px">${esc(uname(x.x.by))}</span>`}</td><td class="num" style="color:var(--r)">− ${amt(x)}</td><td><button class="l s" ${x.auto?`data-dwv="${esc(e)}|${esc(x.d)}|${x.k}"`:`data-dmc="${esc(x.id)}"`}>↩️ إلغاء</button></td></tr>`).join('')
-      +`<tr class="dedSub"><td colspan="4" class="muted">إجمالي ${esc(nm(e))}</td><td class="num"><b>− ${money(sum(l))}</b></td><td></td></tr>`; }).join('');
+      +(cp[e].cut>0.009?`<tr class="dedCap"><td colspan="4" style="background:#FFF8E6">⚖️ ${capTxt(cp[e])}</td><td class="num" style="color:var(--t)">+ ${money(cp[e].cut)}</td><td></td></tr>`:'')+`<tr class="dedSub"><td colspan="4" class="muted">إجمالي ${esc(nm(e))}</td><td class="num"><b>− ${money(r2(sum(l)-cp[e].cut))}</b></td><td></td></tr>`; }).join('');
   const crow=x=>{ const w=x.auto?x.w:null, why=w?w.why:(x.x.cancelWhy||'—'), by=w?w.by:x.x.cancelledBy, at=w?w.ts:x.x.cancelledAt;
     return `<tr><td>${uAv(x.e,22)} ${esc(nm(x.e))}</td><td>${dt(x.d)}</td><td>${esc(x.lab)}</td><td class="num">${amt(x)}</td><td>${esc(why)}</td><td class="muted" style="font-size:12px">${esc(uname(by)||'')}${at?' · '+fmtD(at):''}</td><td><button class="l s" ${w?`data-dwu="${esc(w.id)}"`:`data-dmu="${esc(x.id)}"`}>رجّعه</button></td></tr>`; };
   return `<div class="card" id="dedCard"><b>➖ الخصومات اللي اتوقعت في ${esc(m)}</b>
-   <div class="kpis" id="dedTot" style="margin:8px 0"><div class="kpi"><span>🤖 تلقائي من قواعد الخصم</span><b class="num">${money(sum(au))}</b><span>${au.length} بند</span></div><div class="kpi"><span>✍️ مانيوال</span><b class="num">${money(sum(mn))}</b><span>${mn.length} بند</span></div><div class="kpi"><span>إجمالي الخصومات</span><b class="num" style="color:var(--r)">${money(sum(A))}</b><span>${A.length} بند</span></div>${C.length?`<div class="kpi"><span>↩️ اتلغى</span><b class="num">${money(sum(C))}</b><span>${C.length} بند</span></div>`:''}</div>
-   ${A.length?`<div style="overflow:auto"><table><tr><th>الموظف</th><th>اليوم</th><th>البند</th><th>النوع</th><th>الخصم</th><th></th></tr>${rows}<tr><td colspan="4"><b>الإجمالي</b></td><td class="num"><b style="color:var(--r)">− ${money(sum(A))}</b></td><td></td></tr></table></div>`:'<p class="muted">مفيش خصومات في الشهر ده.</p>'}
+   <div class="kpis" id="dedTot" style="margin:8px 0"><div class="kpi"><span>🤖 تلقائي من قواعد الخصم</span><b class="num">${money(r2(sum(au)-cT('att')))}</b><span>${au.length} بند</span></div><div class="kpi"><span>✍️ مانيوال</span><b class="num">${money(r2(sum(mn)-cT('man')))}</b><span>${mn.length} بند</span></div><div class="kpi"><span>إجمالي الخصومات</span><b class="num" style="color:var(--r)">${money(r2(sum(A)-cT('cut')))}</b><span>${A.length} بند</span></div>${C.length?`<div class="kpi"><span>↩️ اتلغى</span><b class="num">${money(sum(C))}</b><span>${C.length} بند</span></div>`:''}</div>
+   ${A.length?`<div style="overflow:auto"><table><tr><th>الموظف</th><th>اليوم</th><th>البند</th><th>النوع</th><th>الخصم</th><th></th></tr>${rows}<tr><td colspan="4"><b>الإجمالي</b></td><td class="num"><b style="color:var(--r)">− ${money(r2(sum(A)-cT('cut')))}</b></td><td></td></tr></table></div>`:'<p class="muted">مفيش خصومات في الشهر ده.</p>'}
    <p class="muted" style="font-size:12px">التلقائي بيتحسب من «⚙️ قواعد الخصم»: الغياب (اليوم نفسه + الجزاء)، التأخير، الانصراف البدري، والإجازة اللي اتقرر عليها خصم. «↩️ إلغاء» بيشيل الخصم بعد ما تكتب السبب، والموظف بيوصله إشعار.</p></div>
    ${C.length?foldCard('dedC',`<b>↩️ خصومات اتلغت (${C.length}) · ${money(sum(C))}</b>`,`<div style="overflow:auto"><table><tr><th>الموظف</th><th>اليوم</th><th>البند</th><th>الخصم</th><th>سبب الإلغاء</th><th>لغاه</th><th></th></tr>${C.map(crow).join('')}</table></div>`,{open:false,id:'dedCx'}):''}`; }
 function dedWaive(e,d,k){ const it=dedItems(d.slice(0,7),[{id:e}]).A.find(x=>x.auto&&x.d===d&&x.k===k); if(!it) return toast('الخصم ده مش موجود');
@@ -2255,13 +2289,21 @@ function incomeOf(e,month){
     (o.pays||[]).forEach((p,k)=>{ const dk=dayKey(p.ts||0); if(p.chq?.st!=='bounced'&&dk.startsWith(month)){ coll+=+p.a||0; if(!(cut&&dk>cut)) collE+=ce[k]; } }); }
   const L=lateStats(e,month), H0=hrCfg(), an=+H0.absNo||0, attDays=Math.max(0,L.ded-L.absNo*an+L.absNo*Math.max(0,an-1)), DC=dayCounts(e,month), paidDays=DC.paid, base=sal>0?r2(sal*paidDays/30):r2(dr*paidDays), attEgp=Math.round(attDays*dr*100)/100, lvEgp=Math.round(L.lvDed*dr*100)/100, lvRows=L.rows.filter(x=>x.k==='lvdec');
   const man=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled&&!d.bon&&!d.waive), bon=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled&&d.bon);
-  const manEgp=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100, bonEgp=Math.round(bon.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
+  const man0=Math.round(man.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100, bonEgp=Math.round(bon.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
+  const manP=r2(man.filter(d=>!d.comp).reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)), mcut=dr>0?r2(Math.max(0,manP-(PEN_MAX-(L.pen-L.pcut))*dr)):0, manEgp=r2(man0-mcut), cap={cut:r2(mcut+L.pcut*dr),att:r2(L.pcut*dr),man:mcut,used:dr>0?r2(L.pen-L.pcut+(manP-mcut)/dr):0};
   const comm0=Math.round(collE*rate/100*100)/100, CA=commAdj(e,month), retC=Math.min(comm0,CA.ded), comm=r2(comm0-retC);
   const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
   const PE=promoEarn(e,month), OT=otStats(e,month), NB=ncbList(e,month);
   const net=r2(base+comm+PE.tot+OT.egp+NB.tot+bonEgp-attEgp-manEgp-lnEgp), rest=sal>0?r2(sal*(DC.full-DC.paid)/30):r2(dr*(DC.full-DC.paid));
-  return {bon,bonEgp,comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,NB,nb:NB.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,dr,net};
+  return {bon,bonEgp,comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,NB,nb:NB.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,cap,dr,net};
 }
+const capTxt=c=>`وصل لأقصى خصم في الشهر: ${PEN_MAX} أيام، بسبب قانون العمل (رقم 14 لسنة 2025، مادة 143). اللي زاد ${money(c.cut)} مش هيتخصم ومش هيترحّل.`;
+/* a manager's open app: once a month per employee, tells the employee and the managers that the maximum was reached */
+const capB=new Set(); async function capTick(){ if(!isA()||!P||!ME||!S._attSrv) return;   /* only on attendance confirmed by the server: an old copy would show absences */ const m=today().slice(0,7);
+  for(const u of hrUsers()){ const k=u.id+m; if(u.capN===m||capB.has(k)) continue; const c=incomeOf(u.id,m).cap; if(!(c.cut>0.009)) continue; capB.add(k);
+    try{ await updateDoc(doc(db,'users',u.id),{capN:m}); const b=`${PEN_MAX} أيام، بسبب قانون العمل. اللي زاد ${money(c.cut)} مش هيتخصم`, g='cap'+m;
+      if(u.id!==ME) pushTo([u.id],{t:'⚖️ وصلت لأقصى خصم في الشهر',b,g,u:'me',k:'req'}); pushTo(pushAdmins().filter(x=>x!==u.id||x===ME),{t:'⚖️ '+uname(u.id)+' وصل لأقصى خصم في الشهر',b,g:g+u.id,u:'team',k:'req',s:'pay',self:1}); }catch(e){ capB.delete(k); console.warn('capTick',e); } } }
+setInterval(capTick,5*60000); setInterval(h96Tick,60000); setTimeout(h96Tick,15000); setTimeout(capTick,45000);
 /* ----- salary advances (سلف) ----- */
 const addMonth=(m,k)=>{const [y,mo]=m.split('-').map(Number); const d=new Date(y,mo-1+k,1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
 function loanRows(e,month){ const out=[];
@@ -2296,13 +2338,16 @@ function dedForm(u,month){
    <label>الموظف</label><select id="dd_u">${us.map(x=>`<option value="${esc(x.id)}" ${x.id===u?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
    <div class="row"><div class="grow"><label>نوع الخصم</label><select id="dd_k"><option value="amt">مبلغ</option><option value="days">عدد أيام شغل</option></select></div><div class="grow"><label id="dd_l">المبلغ</label><input id="dd_v" type="number" min="0" step="0.25"></div><div class="grow"><label>عن شهر</label><input id="dd_m" type="month" value="${month||today().slice(0,7)}"></div></div>
    <div id="dd_i" class="muted"></div>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="dd_c" style="width:auto"> تعويض عن عهدة أو فلوس، مش جزاء</label><div id="dd_x"></div>
    <label>السبب</label><input id="dd_w" placeholder="مثال: تأخير توريد نقدية">
    <div class="row" style="margin-top:10px"><button class="o" id="dd_s">💾 وقّع الخصم</button></div>`);
-  const info=()=>{ const k=$('#dd_k').value, v=+$('#dd_v').value||0, dr=dayRateOf($('#dd_u').value); $('#dd_l').textContent=k==='days'?'عدد الأيام':'المبلغ'; $('#dd_i').textContent=k==='days'?(dr?`= ${money(v*dr)} (أجر اليوم ${money(dr)})`:'⚠️ مفيش مرتب أو أجر يوم متسجل للموظف ده'):''; };
-  ['dd_k','dd_v','dd_u'].forEach(i=>$('#'+i).addEventListener('input',info)); $('#dd_k').onchange=info; $('#dd_u').onchange=info; info();
+  const info=()=>{ const k=$('#dd_k').value, v=+$('#dd_v').value||0, dr=dayRateOf($('#dd_u').value); $('#dd_l').textContent=k==='days'?'عدد الأيام':'المبلغ'; $('#dd_i').textContent=k==='days'?(dr?`= ${money(v*dr)} (أجر اليوم ${money(dr)})`:'⚠️ مفيش مرتب أو أجر يوم متسجل للموظف ده'):'';
+    const c=dr>0&&!$('#dd_c').checked?incomeOf($('#dd_u').value,$('#dd_m').value||today().slice(0,7)).cap:null, left=c?r2(Math.max(0,PEN_MAX-c.used)):0, over=c?r2(Math.max(0,(k==='days'?v*dr:v)-left*dr)):0;
+    $('#dd_x').innerHTML=!c?'':over>0.009?`<div class="warn">⚖️ أقصى خصم ${PEN_MAX} أيام في الشهر بسبب قانون العمل، وفاضل منهم ${left} يوم. من الخصم ده ${money(over)} مش هيتخصم.</div>`:`<p class="muted" style="margin:4px 0">⚖️ اتخصم ${c.used} من ${PEN_MAX} أيام، وده أقصى خصم في الشهر حسب قانون العمل.</p>`; };
+  ['dd_k','dd_v','dd_u'].forEach(i=>$('#'+i).addEventListener('input',info)); $('#dd_k').onchange=info; $('#dd_u').onchange=info; $('#dd_c').onchange=info; $('#dd_m').onchange=info; info();
   $('#dd_s').onclick=async()=>{ const v=+$('#dd_v').value||0; if(v<=0) return toast('اكتب قيمة الخصم'); const why=$('#dd_w').value.trim(); if(!why) return toast('اكتب السبب');
-    const d={u:$('#dd_u').value,kind:$('#dd_k').value,v,month:$('#dd_m').value,why,by:ME,ts:Date.now()};
-    try{ await addDoc(collection(db,'deducts'),d); log('خصم على '+uname(d.u),d.month,(d.kind==='days'?v+' يوم':money(v))+' · '+why); hrPush(d.u,'⚠️ اتطبق عليك خصم',(d.kind==='days'?v+' يوم'+(dayRateOf(d.u)?' = '+money(v*dayRateOf(d.u)):''):money(v))+' · '+why+' · مرتب شهر '+d.month); closeM(); toast('اتوقع الخصم'); }catch(e){err(e)} };
+    const d={u:$('#dd_u').value,kind:$('#dd_k').value,v,month:$('#dd_m').value,why,...($('#dd_c').checked?{comp:true}:{}),by:ME,ts:Date.now()};
+    try{ await addDoc(collection(db,'deducts'),d); setTimeout(capTick,2500); log('خصم على '+uname(d.u),d.month,(d.kind==='days'?v+' يوم':money(v))+' · '+why); hrPush(d.u,'⚠️ اتطبق عليك خصم',(d.kind==='days'?v+' يوم'+(dayRateOf(d.u)?' = '+money(v*dayRateOf(d.u)):''):money(v))+' · '+why+' · مرتب شهر '+d.month); closeM(); toast('اتوقع الخصم'); }catch(e){err(e)} };
 }
 
 /* ---------------- CALENDAR (كاليندر التحصيل المتوقع) ---------------- */
@@ -4348,7 +4393,7 @@ function lineReprice(l){ const i=S.items.get(l.itemId); if(!i||l.manual) return;
   if(sl.tq){ l.tq=sl.tq; l.pw=sl.pw; if(was) rtwOn(l); } else { if(was) rtwOff(l); delete l.tq; delete l.pw; } }
 
 /* ---- warehouse work hours and days off ---- */
-function whWk(w){ const H=hrCfg(), k=(w&&w.wk)||{}; return {s:k.s||H.start||'09:00', e:k.e||H.end||'17:00', off:Array.isArray(k.off)?k.off:(H.off||[]), own:!!(w&&w.wk)}; }
+function whWk(w){ const H=hrCfg(), k=(w&&w.wk)||{}; return {s:k.s||H.start||'09:00', e:k.e||H.end||'18:00', off:Array.isArray(k.off)?k.off:(H.off||[]), own:!!(w&&w.wk)}; }
 function whShut(w,ds){ if(!w) return ''; const h=(w.hol||[]).find(x=>x.d===ds); if(h) return 'إجازة'+(h.n?' ('+h.n+')':'');
   if(w.holCo!==false&&holAll().has(ds)) return 'إجازة رسمية'+(holNm(ds)?' ('+holNm(ds)+')':'');
   const dow=new Date(ds+'T12:00:00').getDay(); if(whWk(w).off.includes(dow)) return 'إجازة أسبوعية ('+DWN[dow]+')'; return ''; }
@@ -4373,7 +4418,7 @@ function whHrsBind(WK,HOL){ const draw=()=>{ const el=$('#wf_hl'); if(!el) retur
   draw(); }
 /* what the save stores: nothing when the hours are the company's and were never set, so they follow HR settings */
 function whHrsPut(w0,WK,HOL){ const s=$('#wf_hs').value||WK.s, e=$('#wf_he').value||WK.e; if(toMin(e)<=toMin(s)) return {bad:'ميعاد القفل لازم يكون بعد ميعاد الفتح'};
-  const H=hrCfg(), off=[...new Set(WK.off)].sort(), same=s===(H.start||'09:00')&&e===(H.end||'17:00')&&off.join()===[...(H.off||[])].sort().join();
+  const H=hrCfg(), off=[...new Set(WK.off)].sort(), same=s===(H.start||'09:00')&&e===(H.end||'18:00')&&off.join()===[...(H.off||[])].sort().join();
   return {wk:same&&!(w0&&w0.wk)?null:{s,e,off}, hol:HOL.slice(0,60), holCo:$('#wf_hc').checked}; }
 
 /* ===================== v164 (Dec 23) ===================== */
@@ -4431,6 +4476,7 @@ function incomeCard(I,e,full){
    <tr data-ir="att"><td>⏰ خصم الغياب والتأخير (${r2(I.attDays-I.lvDed)} يوم · غياب ${I.abs} · تأخير ${I.late}${I.early?` · انصراف بدري ${I.early}`:''})</td>${neg(I.attEgp-I.lvEgp)}</tr>
    ${(I.lvRows||[]).map(x=>`<tr><td>🏖️ إجازة ${esc(x.d)} <span class="muted">(${esc(x.lab)})</span></td>${neg(x.ded*I.dr)}</tr>`).join('')}
    <tr data-ir="man"><td>➖ الخصومات${I.man.length?`<br><span class="muted">${I.man.map(d=>`${esc(d.why||'—')}: ${money(d.kind==='days'?d.v*I.dr:d.v)}${d.kind==='days'?` (${d.v} يوم)`:''}`).join('، ')}</span>`:''}</td>${neg(I.manEgp)}</tr>
+   ${I.cap?.cut>0.009?`<tr data-ir="cap"><td colspan="2" style="background:#FFF8E6"><b>⚖️ ${capTxt(I.cap)}</b></td></tr>`:''}
    <tr data-ir="ln"><td>💸 أقساط السلف${I.ln.length?`<br><span class="muted">${I.ln.map(x=>`من ${x.l.src==='comm'?'العمولة':'المرتب'}${x.n>1?` قسط ${x.k} من ${x.n}`:''}: ${money(x.part)}`).join('، ')}</span>`:''}</td>${neg(I.lnEgp)}</tr>
    <tr style="background:#F7F9FB"><td><b>إجمالي الخصومات</b></td><td class="num"><b>${money(dedT)}</b></td></tr>
    ${I.lostComm>0.009?`<tr><td class="muted">عمولة ضاعت بسبب تأخير التحصيل (مش محسوبة)</td><td class="num muted">${money(I.lostComm)}</td></tr>`:''}
@@ -6532,14 +6578,18 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
 }
 
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
-const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2,probM:3,lvWait:6,lvY1:15,lvY2:21,lvY3:30,lvY3y:10,eosComm:90,dxWarn:30};
+const HR0={start:'09:00',end:'18:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2,probM:3,lvWait:6,lvY1:15,lvY2:21,lvY3:30,lvY3y:10,eosComm:90,dxWarn:30};
 const hrCfg=()=>({...HR0,...(S.cfg.hr||{})});
 const toMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
 const cairoMin=ts=>{const [h,m]=new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour12:false}).split(':').map(Number);return (h%24)*60+m;};
 const fmtMin=m=>{m=Math.round(m);return m>=60?`${Math.floor(m/60)} س ${m%60} د`:`${m} د`;};
 const DWN=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
 /* working hours of employee e on date ds: weekday exception (users.days[dow]) > his own hours > general hours */
-function shiftOf(e,ds){ const H=hrCfg(), u=S.users.get(e)||{}, x=(u.days||{})[new Date(ds+'T12:00:00').getDay()]||{}; return {s:x.s||u.start||H.start, e:x.e||u.end||H.end, sp:!!(x.s||x.e)}; }
+/* v227: the general hours on a date. hr.hh = [{till,start,end}]: hours that applied until that day, so that a change does not touch the days before it */
+function hrHours(ds){ const H=hrCfg(), x=[...(H.hh||[])].sort((a,b)=>a.till<b.till?-1:1).find(y=>ds<=y.till); return x||H; }
+/* Hossam Dec 24 2:04 PM: company hours 9 to 6, from Dec 25. Written once by the first manager's app that opens */
+let h96B=0; async function h96Tick(){ if(h96B||!isA()||!P||!S._cfgL||S.cfg.hr?.h96) return; h96B=1; try{ await runTransaction(db,async t=>{ const r=doc(db,'settings','hr'), g=await t.get(r), d=g.exists()?g.data():{}; if(d.h96) return; t.set(r,{h96:1,start:'09:00',end:'18:00',hh:[...(d.hh||[]),{till:'2026-12-24',start:d.start||'09:00',end:d.end||'17:00'}]},{merge:true}); }); }catch(e){ console.warn('h96',e); h96B=0; } }
+function shiftOf(e,ds){ const H=hrHours(ds), u=S.users.get(e)||{}, x=(u.days||{})[new Date(ds+'T12:00:00').getDay()]||{}; return {s:x.s||u.start||H.start, e:x.e||u.end||H.end, sp:!!(x.s||x.e)}; }
 const attDate=a=>a.date||dayKey(a.ci.ts);
 const t12=s=>{ const m=toMin(s), h=Math.floor(m/60); return `${h%12||12}:${String(m%60).padStart(2,'0')} ${h<12?'ص':'م'}`; };
 function lateOf(e,a){ if(!a?.ci) return 0; return Math.max(0,cairoMin(a.ci.ts)-toMin(shiftOf(e,attDate(a)).s)); }
@@ -6577,13 +6627,14 @@ const earlyCard=()=>{ const L=isA()?earlyPend():[]; return L.length?`<div class=
 /* overtime: leaves doc type 'ot'; paid only when the manager approves. Minutes come from the recorded checkout */
 const otId=(e,ds)=>e+'_ot_'+ds;
 const isOffDay=ds=>{ const H=hrCfg(); return (H.off||[]).includes(new Date(ds+'T12:00:00').getDay())||(H.hol||[]).includes(ds); };
-function stdHours(e){ const H=hrCfg(), u=S.users.get(e)||{}; const m=toMin(u.end||H.end)-toMin(u.start||H.start); return m>0?m/60:8; }
+/* paid work hours of a normal day: a day of 9 hours or more has the contract's one-hour break in it */
+function stdHours(e,ds){ const H=hrHours(ds||today()), u=S.users.get(e)||{}; let m=toMin(u.end||H.end)-toMin(u.start||H.start); if(m>=540) m-=60; return m>0?m/60:8; }
 /* till = minute of the day the work ended; raw = before the minimum and the daily cap */
 function otCalc(e,ds,till){ const H=hrCfg(), a=S.att.get(e+'_'+ds), off=isOffDay(ds), z={raw:0,m:0,w:0,egp:0,off}; if(!a?.ci) return z;
   if(till==null){ if(!a.co||dayKey(a.co.ts)!==ds) return z; till=cairoMin(a.co.ts); }
   const st=off?cairoMin(a.ci.ts):Math.max(toMin(shiftOf(e,ds).e),cairoMin(a.ci.ts)), raw=Math.max(0,till-st); if(raw<Math.max(1,+H.otMin||1)) return {...z,raw};
-  const m=Math.min(raw,Math.round(off?stdHours(e)*60:(+H.otMax||0)*60)), nm=off?0:Math.max(0,st+m-Math.max(st,toMin(H.otNightAt||'19:00')));
-  const w=(off?m*(+H.otOff||0):(m-nm)*(+H.otRate||0)+nm*(+H.otNight||0))/60; return {raw,m,nm,w,off,egp:r2(w*dayRateOf(e)/stdHours(e))}; }
+  const m=Math.min(raw,Math.round(off?stdHours(e,ds)*60:(+H.otMax||0)*60)), nm=off?0:Math.max(0,st+m-Math.max(st,toMin(H.otNightAt||'19:00')));
+  const w=(off?m*(+H.otOff||0):(m-nm)*(+H.otRate||0)+nm*(+H.otNight||0))/60; return {raw,m,nm,w,off,egp:r2(w*dayRateOf(e)/stdHours(e,ds))}; }
 function otStats(e,month){ const r={m:0,egp:0,n:0,pend:0}; for(const a of S.att.values()) if(a.by===e&&String(a.date).startsWith(month)){ const st=otSt(e,a.date); if(st==='pending') r.pend++; if(st!=='approved') continue; const c=otCalc(e,a.date); if(c.m){ r.n++; r.m+=c.m; r.egp=r2(r.egp+c.egp); } } return r; }
 const otSt=(e,ds)=>{ const a=S.att.get(e+'_'+ds); return a?.otok===true?'approved':a?.otok===false?'rejected':S.leaves.get(otId(e,ds))?.status||''; };
 const hasOt=(e,ds)=>S.leaves.has(otId(e,ds))||S.att.get(e+'_'+ds)?.otok===true;
@@ -6673,6 +6724,9 @@ async function otAns(id,ok){ const l=S.leaves.get(id); if(!l) return; try{ await
 const otBtns=l=>(l.status!=='approved'?`<button class="t s" data-ota="${esc(l.id)}|1">موافقة</button> `:'')+(l.status!=='rejected'?`<button class="${l.status==='pending'?'r':'l'} s" data-ota="${esc(l.id)}|0">${l.status==='pending'?'رفض':'إلغاء الموافقة'}</button>`:'');
 const otCard=()=>{ const L=isA()?[...S.leaves.values()].filter(l=>l.type==='ot'&&l.status==='pending'):[]; return L.length?`<div class="card" style="border:2px solid #14A08B"><b>⏱️ أوفر تايم مستني موافقتك (${L.length})</b>${L.map(l=>{ const c=otCalc(l.by,l.from), a=S.att.get(l.by+'_'+l.from); return `<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(uname(l.by))}</b><div class="muted">${esc(l.from)}${c.off?' · يوم إجازة':' · ميعاده '+t12(l.end)} · ${a?.co?`انصرف ${tm(a.co.ts)} · ${c.m?fmtMin(c.m)+' = '+money(c.egp):'أقل من الحد الأدنى'}`:l.from===today()?'لسه شغال':'مسجلش انصراف'}${l.reason?' · '+esc(l.reason):''}</div></div>${otBtns(l)}</div>`; }).join('')}</div>`:''; };
 const spDays=u=>Object.entries(u.days||{}).filter(([,x])=>x&&(x.s||x.e)).map(([k,x])=>`${DWN[k]}: ${x.s?'من '+t12(x.s):''}${x.s&&x.e?' ':''}${x.e?'لحد '+t12(x.e):''}`).join(' · ');
+/* v227 (Hossam): penalties stop at 5 days' pay a month (Labour Law 14/2025, art. 143). Counted: lateness, leaving early, the extra day(s) for absence and the manual deductions.
+   Not counted: the absence day itself (no work, no pay), unpaid leave, loans, returned commission and a compensation for custody or money. The law's number, not a setting */
+const PEN_MAX=5;
 function lateStats(e,month){
   const H=hrCfg(), u=S.users.get(e)||{}, t=today();
   const [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=u.createdAt?dayKey(u.createdAt):'';
@@ -6692,6 +6746,7 @@ function lateStats(e,month){
     else if(WV.has(ds+'|abs')) r.rows.push({d:ds,k:'abs',ded:0,wv:+H.absNo||0});
     else { r.absNo++; r.ded+=+H.absNo||0; r.rows.push({d:ds,k:'abs',ded:+H.absNo||0}); } }
   { const me=mEnd(month), LI=lvInfo(e,me<t?me:t); if(LI){ const over=Math.max(0,-LI.bal); r.permOver=Math.min(over,r.absPerm+r.absAnn); const d0=r.permOver*(+H.absPermOver||0); if(d0>0){ const wv=WV.has(month+'|over'); r.ded+=wv?0:d0; r.over={ded:wv?0:d0,n:r.permOver,...(wv?{wv:d0}:{})}; } } }
+  r.pen=r2(r.rows.reduce((a,x)=>a+(x.k==='late'||x.k==='early'?+x.ded||0:0),0)+r.absNo*Math.max(0,(+H.absNo||0)-1)); r.pcut=r2(Math.max(0,r.pen-PEN_MAX)); r.ded-=r.pcut;
   r.ded=Math.round(r.ded*100)/100; r.egp=Math.round(r.ded*dayRateOf(e)); return r;
 }
 function hrForm(){
@@ -6725,7 +6780,7 @@ function hrForm(){
     document.querySelectorAll('[data-td]').forEach(e=>e.onchange=()=>tiers[+e.dataset.td].ded=+e.value||0);
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
   drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();}; holEd(H);
-  $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
+  $('#h_save').onclick=async()=>{ const s1=$('#h_s').value||'09:00', e1=$('#h_e').value||'18:00', yd=addDays(today(),-1), d={h96:1,hh:s1===H.start&&e1===H.end?(H.hh||[]):[...(H.hh||[]).filter(x=>x.till<yd),{till:yd,start:hrHours(yd).start,end:hrHours(yd).end}],start:s1,end:e1,grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
       hol:[...new Set(holSt.l)].sort(),holN:Object.fromEntries(Object.entries(holSt.n).filter(([d,n])=>n&&holSt.l.includes(d))),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),dxWarn:Math.min(120,Math.max(1,Math.round(+$('#h_dxw').value||30))),upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
@@ -8448,7 +8503,8 @@ async function backupNow(full){
   const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele','fin'];
   if(full) cols.push('empDocs','itemPhotos','custPhotos','purPh','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
-  for(const c of cols){ try{ const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
+  for(const c of cols){ try{ if(c==='customers'&&S.custAll.size){ out[c]={}; for(const {id,...d} of S.custAll.values()) out[c][id]=d; cnt[c]=S.custAll.size; continue; }   /* v227: they are already on the device, no reads */
+      const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>out[c][d.id]=d.data()); cnt[c]=Object.keys(out[c]).length;
       if(c==='chats'&&full){ for(const d of sn.docs){ const m=await getDocs(collection(db,'chats',d.id,'msgs')); out['chats_msgs_'+d.id]=m.docs.map(x=>({id:x.id,...x.data()})); } } }catch(e){ cnt[c]='خطأ '+(e.code||e.message); } }
   try{ const a=await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(3000))); out.audit=a.docs.map(d=>d.data()); cnt.audit=out.audit.length; }catch(e){}
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`egy-backup-${today()}${full?'-full':''}.json`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
@@ -9369,7 +9425,7 @@ function regDef(){ const H=hrCfg(), C=crCfg(), F=lfCfg(), T=(H.tiers||[]).filter
   {id:'cust',t:'العهدة',p:['يستلم الموظف عهدته بمحضر مسجل في ملفه، ويستعملها في العمل فقط، ويبلغ فورًا عن أي فقد أو تلف.','إذا فُقدت أو تلفت بخطأ الموظف، فللشركة بعد التحقيق معه وإخطاره خصم قيمتها بما لا يتجاوز أجر 5 أيام في الشهر، وله حق التظلم. ولا يُسأل عن الاستهلاك العادي.']},
   {id:'data',t:'السرية وبيانات العملاء والتتبع',p:['بيانات العملاء والأسعار والتكلفة والموردين وخطوط وحسابات العمل ملك للشركة. يُحظر نسخها أو تصويرها أو نقلها إلى جهاز أو حساب شخصي أو إعطاؤها لأحد.','يُحدد موقع الموظف أثناء ساعات العمل فقط، وتُسجل مكالمات العمل التي تتم عبر التطبيق أو خطوط الشركة، لتنظيم العمل وضمان الجودة وحفظ الحقوق.','لا تتتبع الشركة الموظف خارج ساعات العمل ولا تطّلع على مكالماته الشخصية. وله أن يطلب الاطلاع على بياناته وتصحيحها وفقًا للقانون 151 لسنة 2020.','لا يجوز للموظف العمل لدى منافس أو ممارسة نشاط مماثل أثناء سريان عقده، ولا قبول هدية أو عمولة من عميل أو مورد، ولا الاقتراض منهم.']},
   {id:'safe',t:'السلوك وبيئة العمل',p:['يُحظر التحرش والتنمر وأي عنف لفظي أو جسدي أو نفسي، ويُحظر التمييز بين العاملين بسبب الدين أو الجنس أو أي سبب آخر.','للموظف أن يقدم شكواه للمدير مباشرة، وتُفحص بسرية، ولا يُضار بسبب شكواه.','يُحظر الحضور تحت تأثير مسكر أو مخدر، والتدخين داخل المخزن.']},
-  {id:'disc',t:'التحقيق والجزاءات',p:['لا يُوقَّع جزاء إلا بعد إبلاغ الموظف بما نُسب إليه وسماع أقواله، وبقرار مكتوب ومسبب. ويبدأ التحقيق خلال 7 أيام من اكتشاف المخالفة، ولا يُوقَّع الجزاء بعد 30 يومًا من انتهاء التحقيق.','يجوز أن يكون التحقيق شفاهة إذا كان الجزاء إنذارًا أو خصمًا لا يزيد على أجر يوم واحد.','لا يُوقَّع أكثر من جزاء عن المخالفة الواحدة، ولا يزيد الخصم على أجر 5 أيام عن المخالفة الواحدة، ولا على 5 أيام في الشهر الواحد لجميع الجزاءات.','كل خصم يظهر للموظف في التطبيق بسببه. وله أن يعترض عليه خلال 3 أيام، وللمدير إلغاؤه بسبب مكتوب.','يجوز تشديد الجزاء إذا تكررت المخالفة نفسها خلال سنة. ولا يكون الفصل إلا لخطأ جسيم وبحكم من المحكمة العمالية.']},
+  {id:'disc',t:'التحقيق والجزاءات',p:['لا يُوقَّع جزاء إلا بعد إبلاغ الموظف بما نُسب إليه وسماع أقواله، وبقرار مكتوب ومسبب. ويبدأ التحقيق خلال 7 أيام من اكتشاف المخالفة، ولا يُوقَّع الجزاء بعد 30 يومًا من انتهاء التحقيق.','يجوز أن يكون التحقيق شفاهة إذا كان الجزاء إنذارًا أو خصمًا لا يزيد على أجر يوم واحد.','لا يُوقَّع أكثر من جزاء عن المخالفة الواحدة، ولا يزيد الخصم على أجر 5 أيام عن المخالفة الواحدة، ولا على 5 أيام في الشهر الواحد لجميع الجزاءات. وما زاد على ذلك لا يُخصم ولا يُرحّل إلى شهر آخر.','كل خصم يظهر للموظف في التطبيق بسببه. وله أن يعترض عليه خلال 3 أيام، وللمدير إلغاؤه بسبب مكتوب.','يجوز تشديد الجزاء إذا تكررت المخالفة نفسها خلال سنة. ولا يكون الفصل إلا لخطأ جسيم وبحكم من المحكمة العمالية.']},
   {id:'tbl',t:'جدول المخالفات والجزاءات',p:['المخالفة | أول مرة | ثاني مرة | ثالث مرة','التأخير والانصراف المبكر والغياب | حسب بند التأخير والغياب | حسب البند | حسب البند','عدم تسجيل الحضور أو الانصراف دون عذر | إنذار | ربع يوم | نصف يوم','عدم تسجيل زيارة أو عميل أو طلب في يومه | إنذار | ربع يوم | نصف يوم','تجاوز حد الخصم أو الأجل دون موافقة | إنذار | يوم | يومان','تأخير توريد التحصيل عن ميعاده | إنذار | يوم | 3 أيام','إهمال في البضاعة أو العهدة | إنذار | يوم | يومان','سوء معاملة عميل أو زميل | إنذار | يوم | 3 أيام','تسجيل حضور أو زيارة غير حقيقية أو التلاعب بالموقع | يومان | 3 أيام | 5 أيام','قبول عمولة أو هدية من عميل أو مورد، أو البيع لحسابه | 3 أيام | 5 أيام | طلب الفصل من المحكمة','نقل بيانات العملاء أو الأسعار خارج الشركة | 3 أيام | 5 أيام | طلب الفصل من المحكمة','التحرش أو التنمر أو العنف | 5 أيام | طلب الفصل من المحكمة | -']},
   {id:'end',t:'انتهاء الخدمة وإخلاء الطرف',p:['تكون الاستقالة مكتوبة وموقعة ومعتمدة من مكتب العمل المختص، وللموظف العدول عنها خلال 10 أيام من إخطاره بقبولها. ويُراعى في الإنهاء إخطار الطرف الآخر قبلها وفقًا للعقد والقانون.','في آخر يوم عمل يسلّم الموظف العهدة والنقود والبضاعة والمستندات وخطوط وحسابات العمل، وكشفًا بالعملاء والتحصيلات المفتوحة، ويوقّع الطرفان محضر إخلاء الطرف.',`تُصرف له مستحقاته خلال 7 أيام من مطالبته، ويظل مستحقًا لعمولة فواتيره التي تُحصّل خلال ${H.eosComm} يومًا من ترك العمل.`,'يحصل على شهادة خبرة دون مقابل خلال 15 يومًا من طلبها. وتستمر التزامات السرية بعد انتهاء العمل.']}
   ]; }
@@ -9396,18 +9452,18 @@ let regOpen=new Set();
 function vReg(){ const A=isA(), pub=regPub(), L=A?regCur(true):(pub?pub.L:[]), dif=A&&pub&&regText(regCur())!==regText(pub.L), mine=regMine();
   if(!A&&!pub){ $('#main').innerHTML='<h2>📜 اللائحة الداخلية</h2><div class="card center muted">اللائحة لسه ماتنشرتش.</div>'; return; }
   const us=A&&pub?[...S.users.values()].filter(u=>u.active!==false&&u.role!=='admin'):[], yes=us.filter(u=>(+(S.rd?.[u.id]?.reg?.v)||0)>=pub.v), no=us.filter(u=>!yes.includes(u)); let n=0;
-  $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">📜 اللائحة الداخلية</h2><button class="l s" id="rg_p">🖨️ طباعة</button></div>
+  $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">📜 اللائحة الداخلية</h2><button class="l s" id="rg_pdf">📄 PDF</button><button class="l s" id="rg_p">🖨️ طباعة</button></div>
    ${A?`<div class="card" id="rgSt" style="border:2px solid ${pub&&!dif?'#1E9E78':'#C9A227'}"><b>${!pub?'📝 مسودة: محدش من الموظفين شايفها':dif?'📝 فيه تعديلات لسه ماتنشرتش':'✅ منشورة للموظفين'}</b>${pub?`<div class="muted">النسخة ${pub.v} · ${fmtD(pub.ts)}</div>`:''}
      <p class="muted" style="margin:6px 0">الأرقام (المواعيد، شرايح الخصم، الإجازات، حدود الخصم والآجل) مكتوبة من إعدادات التطبيق الحالية. راجع كل بند، وعدّل أو شيل اللي مش عاجبك، وبعدها انشرها.</p>
      ${!pub||dif?`<button class="t" id="rg_pub">📢 ${pub?'انشر التعديلات':'انشرها للموظفين'}</button>`:''}</div>
-    <details class="card" ${regOpen.has('_law')?'open':''} data-rgd="_law"><summary style="cursor:pointer;font-weight:700">⚖️ راجع دول قبل النشر (للمديرين بس)</summary><ol style="line-height:1.8;padding-inline-start:22px"><li>القانون بيقول إن أي منشأة فيها 10 عاملين أو أكتر لازم تقدم لائحتها لمكتب العمل يراجعها ويصدّق عليها، وتتعلق في مكان ظاهر (مادة 137).</li><li>أقصى خصم للجزاءات 5 أيام في الشهر (مادة 143). التطبيق دلوقتي بيحسب خصم التأخير والغياب ومش بيقف عند 5 أيام، فراجعه قبل ما تعتمد المرتبات.</li><li>القانون بيطلب سماع أقوال الموظف قبل أي جزاء (مادة 141)، حتى لو التطبيق حسب الخصم لوحده.</li><li>جدول المخالفات، ومهلة الاعتراض 3 أيام، ومنع التدخين في المخزن: دي اقتراحات مش من العقد ولا من التطبيق.</li><li>خلي محامي يراجعها قبل ما تتقدم لمكتب العمل.</li></ol></details>
+    <details class="card" ${regOpen.has('_law')?'open':''} data-rgd="_law"><summary style="cursor:pointer;font-weight:700">⚖️ راجع دول قبل النشر (للمديرين بس)</summary><ol style="line-height:1.8;padding-inline-start:22px"><li>القانون بيقول إن أي منشأة فيها 10 عاملين أو أكتر لازم تقدم لائحتها لمكتب العمل يراجعها ويصدّق عليها، وتتعلق في مكان ظاهر (مادة 137).</li><li>أقصى خصم للجزاءات 5 أيام في الشهر (مادة 143). التطبيق بيقف عند الحد ده لوحده، واللي زيادة مش بيتخصم.</li><li>القانون بيطلب سماع أقوال الموظف قبل أي جزاء (مادة 141)، حتى لو التطبيق حسب الخصم لوحده.</li><li>مهلة الاعتراض على الخصم 3 أيام: ده اقتراح، مش من العقد ولا من التطبيق.</li><li>خلي محامي يراجعها قبل ما تتقدم لمكتب العمل.</li></ol></details>
     ${pub?`<details class="card" ${regOpen.has('_ack')?'open':''} data-rgd="_ack"><summary style="cursor:pointer;font-weight:700">👥 مين قراها: ${yes.length} من ${us.length}</summary>${no.length?`<p style="margin:6px 0"><b>لسه:</b> ${no.map(u=>esc(u.name||u.id)).join('، ')}</p>`:''}${yes.length?`<p style="margin:6px 0"><b>أكّدوا:</b> ${yes.map(u=>`${esc(u.name||u.id)} (${fmtD(S.rd[u.id].reg.ts)})`).join('، ')}</p>`:''}</details>`:''}`
     :`<p class="muted" style="margin:4px 0">النسخة ${pub.v} · اتنشرت ${fmtD(pub.ts)}. دوس على أي بند عشان تقراه.</p>`}
    ${L.map((x,i)=>{ const id=x.id||'p'+i; if(!x.off) n++; return `<details class="card" data-rgd="${esc(id)}" ${regOpen.has(id)?'open':''} style="${x.off?'opacity:.55':''}"><summary style="cursor:pointer;font-weight:700">${x.off?'🚫':n+'.'} ${esc(x.t)}${A&&x.ed?' <span class="muted" style="font-weight:400">(معدّل)</span>':''}</summary>${regBody(x.p)}${A?`<div class="row" style="gap:6px;margin-top:6px">${x.off?`<button class="l s" data-rgon="${esc(id)}">↩️ رجّع البند</button>`:`<button class="l s" data-rge="${esc(id)}">✏️ تعديل</button><button class="l s" data-rgx="${esc(id)}">🗑️ شيل البند</button>${x.ed?`<button class="l s" data-rg0="${esc(id)}">↩️ رجّع النص الأصلي</button>`:''}`}</div>`:''}</details>`; }).join('')}
    ${A?'<button class="l" id="rg_add" style="width:100%">➕ بند جديد</button>':`<div class="card" id="rgAck">${(+(mine?.v)||0)>=pub.v?`<b>✅ أكّدت إنك قريت اللائحة</b><div class="muted">${fmtD(mine.ts)}</div>`:'<p style="margin:0 0 8px">بعد ما تقرا كل البنود، أكّد هنا. ده تأكيد بالعلم بس، ومش تنازل عن أي حق ليك في العقد أو القانون.</p><button class="t" id="rg_ok" style="width:100%">✅ قريت اللائحة وعلمت بما فيها</button>'}</div>`}`;
   const q=(s,f)=>document.querySelectorAll('#main '+s).forEach(f), put=async(o,l)=>{ try{ await setDoc(doc(db,'fin','reg'),{ed:{},off:{},add:[],...regDraft(),...o,ts:Date.now(),by:ME}); log(l,'اللائحة الداخلية',''); vReg(); }catch(e){ err(e); } };
   q('[data-rgd]',d=>d.ontoggle=()=>{ d.open?regOpen.add(d.dataset.rgd):regOpen.delete(d.dataset.rgd); });
-  $('#rg_p').onclick=()=>regPrint(A?regCur():pub.L,A&&(!pub||dif));
+  $('#rg_p').onclick=()=>regPrint(A?regCur():pub.L,A&&(!pub||dif)); $('#rg_pdf').onclick=async e=>{ const b=e.currentTarget; b.disabled=true; b.textContent='⏳ بيتجهز...'; await regPDF(A?regCur():pub.L,A&&(!pub||dif)); if(b.isConnected){ b.disabled=false; b.textContent='📄 PDF'; } };
   q('[data-rge]',b=>b.onclick=()=>regEdit(b.dataset.rge,put)); if($('#rg_add')) $('#rg_add').onclick=()=>regEdit('',put);
   q('[data-rgx]',b=>b.onclick=()=>put({off:{...(regDraft().off||{}),[b.dataset.rgx]:true}},'شيل بند من مسودة اللائحة')); q('[data-rgon]',b=>b.onclick=()=>put({off:Object.fromEntries(Object.entries(regDraft().off||{}).filter(([k])=>k!==b.dataset.rgon))},'رجّع بند في مسودة اللائحة'));
   q('[data-rg0]',b=>b.onclick=()=>put({ed:Object.fromEntries(Object.entries(regDraft().ed||{}).filter(([k])=>k!==b.dataset.rg0))},'رجّع النص الأصلي لبند في اللائحة'));
@@ -9420,6 +9476,19 @@ function regEdit(id,put){ const x=id?regCur(true).find(y=>y.id===id):{t:'',p:[]}
     if(!id||x.own) await put({add:id?(d.add||[]).map(y=>y.id===id?{id,t,p}:y):[...(d.add||[]),{id:k,t,p}]},id?'تعديل بند في مسودة اللائحة':'بند جديد في مسودة اللائحة'); else await put({ed:{...(d.ed||{}),[id]:{t,p}}},'تعديل بند في مسودة اللائحة'); }; }
 async function regPublish(){ if(!isA()) return; const L=regCur().map(x=>({t:x.t,p:x.p})), v=(+(regPub()?.v)||0)+1; if(!L.length) return toast('مفيش بنود تتنشر');
   try{ const D={v,L,ts:Date.now(),by:ME}; await setDoc(doc(db,'settings','reg'),D); S.cfg.reg=D; log('نشر اللائحة الداخلية','النسخة '+v,L.length+' بند'); const to=[...S.users.values()].filter(u=>u.active!==false&&u.id!==ME).map(u=>u.id); if(to.length) pushTo(to,{t:'📜 اللائحة الداخلية للشركة',b:v>1?'اتنشرت نسخة جديدة، اقراها وأكّد':'اتنشرت، اقراها وأكّد إنك قريتها',g:'reg'+v,u:'reg',k:'reg'}); toast('✅ اتنشرت للموظفين'); vReg(); }catch(e){ err(e); vReg(); } }
+/* v227: the regulations as a PDF file: A4 pages on white, a title stays with its first line, the table stays whole */
+function regPages(L,dr){ const pub=regPub(), host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host); const pages=[];
+  const pg=()=>{ const d=document.createElement('div'); d.style.cssText=`width:210mm;height:296mm;padding:13mm 14mm 8mm;box-sizing:border-box;background:#fff;color:#111;direction:rtl;text-align:right;font-family:Cairo,Tahoma,sans-serif;font-size:12.5px;line-height:1.75;display:flex;flex-direction:column;overflow:hidden`; d.innerHTML='<div class="rgb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div><div class="rgf" style="flex:0 0 auto;text-align:center;font-size:10px;color:#555;padding-top:2mm">صفحة</div>'; host.appendChild(d); pages.push(d); return d.firstChild; };
+  let b=pg(); const add=h=>{ const x=document.createElement('div'); x.innerHTML=h; b.appendChild(x); if(b.scrollHeight>b.clientHeight+1&&b.childElementCount>1){ x.remove(); b=pg(); b.appendChild(x); } };
+  add(`<div style="text-align:center"><img src="${LOGO}" alt="" style="height:16mm;width:auto;display:block;margin:0 auto"><div style="font-size:21px;font-weight:800;color:#14213D;margin-top:2mm">لائحة تنظيم العمل والجزاءات</div><div>${esc(CO.name)}${dr?' · <b>مسودة</b>':pub?` · النسخة ${pub.v} · ${fmtD(pub.ts)}`:''}</div></div>`);
+  L.forEach((x,i)=>{ const P=(x.p||[]).map(String), tx=P.filter(y=>!y.includes('|')), tb=P.filter(y=>y.includes('|')), it=tx.map((y,k)=>`<div style="display:flex;gap:2mm;margin:.6mm 0"><div dir="ltr" style="flex:0 0 7mm;text-align:right;font-weight:700">${k+1}.</div><div style="flex:1">${esc(y)}</div></div>`);
+    if(tb.length) it.push(`<table style="width:100%;border-collapse:collapse;margin:2mm 0;font-size:11.5px;line-height:1.6">${tb.map((r,k)=>`<tr>${r.split('|').map(c=>`<td style="border:1px solid #888;padding:1mm 2mm;text-align:right;background:#fff;${k?'':'font-weight:800;color:#14213D'}">${esc(c.trim())}</td>`).join('')}</tr>`).join('')}</table>`);
+    it[0]=`<div style="font-size:15px;font-weight:800;color:#14213D;border-bottom:1px solid #C9A227;margin:3mm 0 1mm">${i+1}. ${esc(x.t)}</div>`+(it[0]||''); it.forEach(add); });
+  add('<div style="display:flex;gap:20mm;margin-top:16mm"><div style="flex:1;border-top:1px solid #333;padding-top:2mm">عن الشركة: الاسم والتوقيع والختم</div><div style="flex:1;border-top:1px solid #333;padding-top:2mm">الموظف: الاسم والتوقيع والتاريخ</div></div>');
+  pages.forEach((p,i)=>p.lastChild.textContent=`لائحة تنظيم العمل والجزاءات · صفحة ${i+1} من ${pages.length}`); return {host,pages}; }
+async function regPDF(L,dr){ if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني',5000); try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const {host,pages}=regPages(L,dr), name=`اللائحة-الداخلية${dr?'-مسودة':''}.pdf`;
+  try{ const pdf=await ivPdf(pages,{margin:0,filename:name,image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()}; pdfShow(pdf,name); }catch(e){ err(e); } finally{ host.remove(); } }
 function regPrint(L,dr){ const w=window.open('','_blank'); if(!w) return toast('اسمح بالنوافذ المنبثقة للتطبيق وجرّب تاني',5000); const pub=regPub();
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>اللائحة-الداخلية</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font-family:Cairo,Tahoma,sans-serif;color:#111;background:#fff;margin:0;font-size:12.5px;line-height:1.8}@media screen{body{max-width:190mm;margin:0 auto;padding:10mm}}h1{font-size:21px;text-align:center;margin:6px 0 2px;color:#14213D}h2{font-size:14.5px;margin:12px 0 2px;color:#14213D;border-bottom:1px solid #C9A227;break-after:avoid}ol{margin:4px 0;padding-inline-start:20px}li{break-inside:avoid}table{width:100%;border-collapse:collapse;margin:6px 0;break-inside:avoid}td,th{border:1px solid #888;padding:3px 6px;text-align:right}tr{break-inside:avoid}.c{text-align:center}.sg{display:flex;gap:20mm;margin-top:14mm;break-inside:avoid}.sg div{flex:1;border-top:1px solid #333;padding-top:2mm}</style></head><body><div class="c"><img src="${LOGO}" alt="" style="height:48px;background:none"></div><h1>لائحة تنظيم العمل والجزاءات</h1><div class="c">${esc(CO.name)}${dr?' · <b>مسودة</b>':pub?` · النسخة ${pub.v} · ${fmtD(pub.ts)}`:''}</div>${L.map((x,i)=>`<h2>${i+1}. ${esc(x.t)}</h2>${regBody(x.p)}`).join('')}<div class="sg"><div>عن الشركة: الاسم والتوقيع والختم</div><div>الموظف: الاسم والتوقيع والتاريخ</div></div><script>window.onload=()=>{ const go=()=>setTimeout(()=>print(),300); document.fonts&&document.fonts.ready?document.fonts.ready.then(go,go):go(); }<\/script></body></html>`); w.document.close(); }
 
