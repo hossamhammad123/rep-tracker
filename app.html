@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="227">
+<meta name="build" content="228">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -204,7 +204,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=227;
+const BUILD=228;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -9436,7 +9436,7 @@ const regText=L=>JSON.stringify((L||[]).map(x=>[x.t,x.p])), regMine=()=>S.rd?.[M
 const regAsk=()=>{ const p=regPub(); return !!p&&!isA()&&(+(regMine()?.v)||0)<p.v; };
 function regBody(p){ const tb=(p||[]).filter(x=>String(x).includes('|')), tx=(p||[]).filter(x=>!String(x).includes('|')), c=x=>String(x).split('|').map(y=>esc(y.trim()));
   return (tx.length?`<ol style="margin:6px 0;padding-inline-start:22px;line-height:1.85">${tx.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'')+(tb.length?`<div style="overflow:auto"><table>${tb.map((r,i)=>`<tr>${c(r).map(y=>i?`<td>${y}</td>`:`<th>${y}</th>`).join('')}</tr>`).join('')}</table></div>`:''); }
-/* ===== v227 (Hossam 2:18 PM Dec 24): the interactive training video inside the app. learn/rep/ is a page of its own (screens with made-up data, recorded voice);
+/* ===== v228 (Hossam 2:18 PM Dec 24): the interactive training video inside the app. learn/rep/ is a page of its own (screens with made-up data, recorded voice);
    its assistant asks through trainAsk: the relay adds the guide itself and allows 15 questions a day per person, then the written answers take over ===== */
 const LEARN={rep:{dir:'learn/rep/',key:'egyTrainRep2',n:20}}, learnOf=()=>LEARN.rep;
 const learnDone=()=>{ try{ return new Set((JSON.parse(localStorage.getItem(learnOf().key)||'{}').done)||[]).size; }catch(e){ return 0; } };
