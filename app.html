@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="242">
+<meta name="build" content="243">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=242;
+const BUILD=243;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3058,15 +3058,17 @@ const olHash=t=>{ let h=2166136261; for(let i=0;i<t.length;i++){ h^=t.charCodeAt
 const olOffers=()=>promoAll().filter(p=>p.on!==false&&!(p.who||[]).length&&(!p.to||p.to>=today())&&promoLeft(p)>0&&((p.scope==='item'&&+p.price>0)||+p.offPct>0));
 function olPrice(i,q){ const Q=rpCfg().q, w=+i.priceW||0, r=+i.priceR||0, ret=(q<Q&&r>0)||!w, base=ret?r:w, l=olOffers().filter(p=>promoOn(p)&&promoHit(p,i)), p=l.find(x=>x.scope==='item')||l[0];
   const out={price:base,pt:ret?'r':'w'}; if(p){ const x=promoPrice(p,i,base); if(x>0&&x<base) return {...out,price:x,promo:p.id}; } return ret&&w>0&&r>w&&q<Q?{...out,tq:Q,pw:w}:out; }
-function olBuild(N){ const L=[...S.items.values()].filter(i=>i.active!==false&&(+i.priceW>0||+i.priceR>0)).sort((a,b)=>a.id<b.id?-1:1), parts={}, C=plCfg(), H=hrCfg();
+/* the make's name as the customer sees it; lg collects its bundled logo (logos/{slug}.png) for the filter of o.html */
+const olMk=(v,lg)=>{ const mk=catML(v)?.mk||v, n=mkAr(mk), s=mkSlug(mk); if(PL_LOGO.has(s)) lg[n]=s; return n; };
+function olBuild(N){ const lgs={}, L=[...S.items.values()].filter(i=>i.active!==false&&(+i.priceW>0||+i.priceR>0)).sort((a,b)=>a.id<b.id?-1:1), parts={}, C=plCfg(), H=hrCfg();
   let n=0, cur=[], len=0; const put=()=>{ if(cur.length){ parts['c'+n]=JSON.stringify(cur); n++; cur=[]; len=0; } };
-  for(const i of L){ const m=[], sn=new Set(); let x=(i.oems||[]).join(' '); for(const c of i.cars||[]){ if(!c) continue; if(typeof c==='string'){ x+=' '+c; continue; } if(!c.make) continue; const y=catYrs(c), a=[mkAr(catML(c.make)?.mk||c.make),catFam(c.make,c.model),y?y.f:0,y?y.t:0], k=a.join('|'); x+=' '+c.make+' '+(c.model||''); if(!sn.has(k)){ sn.add(k); m.push(a); } }
+  for(const i of L){ const m=[], sn=new Set(); let x=(i.oems||[]).join(' '); for(const c of i.cars||[]){ if(!c) continue; if(typeof c==='string'){ x+=' '+c; continue; } if(!c.make) continue; const y=catYrs(c), a=[olMk(c.make,lgs),catFam(c.make,c.model),y?y.f:0,y?y.t:0], k=a.join('|'); x+=' '+c.make+' '+(c.model||''); if(!sn.has(k)){ sn.add(k); m.push(a); } }
     const o={i:i.id,n:String(i.name||''),c:String(i.code||''),b:String(i.brand||''),t:String(i.cat||''),w:+i.priceW||0,r:+i.priceR||0,a:avOf(i)>0?1:0,x:[...new Set(x.split(/\s+/))].join(' ').trim(),...(m.length?{m}:{}),...(i.allCars?{al:1}:{})}, j=JSON.stringify(o).length; if(len+j>250000) put(); cur.push(o); len+=j; } put();
   const th=L.filter(i=>/^(data:image\/|https:\/\/)/.test(i.thumb||'')), tot=th.reduce((a,i)=>a+i.thumb.length,0), hb=id=>{ let h=7; for(const c of id) h=(h*31+c.charCodeAt(0))>>>0; return h; };
   const pack=k=>{ const b=Array.from({length:k},()=>({})); for(const i of th) b[hb(i.id)%k][i.id]=i.thumb; return b.map(x=>JSON.stringify(x)); }; let T=N?pack(N):[]; if(!N||T.some(x=>x.length>850000)){ N=Math.max(1,Math.ceil(tot/400000)); do{ T=pack(N); if(!T.some(x=>x.length>850000)) break; N++; }while(N<200); } T.forEach((x,k)=>{ parts['t'+k]=x; });
   const h={}; for(const k in parts) h[k]=olHash(parts[k]); const pick=c=>Object.fromEntries(Object.entries(h).filter(([k])=>k[0]===c));
   const lg=l=>[Math.max(0,+l.d||0),l.in?1:0], gs=new Map(); for(const g of [...Object.keys(C.govLag),...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).map(a=>a&&a.gov)]) if(g&&!gs.has(plNorm(plGov(g)))) gs.set(plNorm(plGov(g)),plGov(g));
-  const info=JSON.stringify({q:rpCfg().q,lag:lg({d:C.lag,in:C.lagIn}),gl:Object.fromEntries(Object.entries(C.govLag).map(([g,l])=>[plGov(g),lg(l)])),off:[...new Set([...C.off,...(H.off||[])])].map(Number).sort(),hol:[...new Set([...C.hol,...holAll()])].filter(d=>d>=today()).sort(),gv:[...gs.values()].sort((a,b)=>a.localeCompare(b,'ar')),sl:TRK_SLOTS,
+  const info=JSON.stringify({q:rpCfg().q,lag:lg({d:C.lag,in:C.lagIn}),gl:Object.fromEntries(Object.entries(C.govLag).map(([g,l])=>[plGov(g),lg(l)])),off:[...new Set([...C.off,...(H.off||[])])].map(Number).sort(),hol:[...new Set([...C.hol,...holAll()])].filter(d=>d>=today()).sort(),gv:[...gs.values()].sort((a,b)=>a.localeCompare(b,'ar')),sl:TRK_SLOTS,lg:Object.fromEntries(Object.entries(lgs).sort()),
     of:olOffers().map(p=>({i:p.id,s:p.scope,k:p.key,n:promoScopeTxt(p),p:p.scope==='item'?+p.price||0:0,o:+p.offPct||0,f:p.from||'',u:p.to||''})),C:pick('c'),T:pick('t')});
   h.i=olHash(info); parts.i=info; return {N,h,parts,n:L.length}; }
 /* publish what changed. first=true makes the catalog when a link is made for the first time */
