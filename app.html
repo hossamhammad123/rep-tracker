@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="194">
+<meta name="build" content="198">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=194;
+const BUILD=198;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -6266,13 +6266,14 @@ function vCars(){ if(!isA()){ $('#main').innerHTML='<div class="card center">ا�
    <div id="siteBox"></div>
    <div class="row"><div class="grow"><label>الماركة</label><select id="cf_mk"><option value="">كل الماركات</option>${L.map(M=>`<option value="${esc(M.mk)}" ${carF.mk===M.mk?'selected':''}>${esc(M.ar||M.mk)} (${(M.models||[]).length})</option>`).join('')}</select></div><div class="grow"><label>بحث</label><input id="cf_q" value="${esc(carF.q)}" placeholder="اسم الموديل عربي أو إنجليزي"></div></div>
    <div class="chips" style="margin-top:6px">${[['','الكل ('+R.length+')'],['on','يظهر ('+c.on+')'],['off','مخفي ('+c.off+')'],['none','لسه ماتحددش ('+c.none+')'],['noph','من غير صورة ('+c.noph+')']].map(([k,l])=>`<span class="chip ${carF.st===k?'on':''}" data-cst="${k}">${l}</span>`).join('')}</div>
-   <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button>${carF.mk?'<button class="l s" id="car_edk">✏️ تعديل الماركة</button>':''}</div></div>
+   <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button><button class="l s" id="car_lgs">🖼️ لوجوهات الماركات</button>${carF.mk?'<button class="l s" id="car_lg">🖼️ لوجو الماركة</button>':''}${carF.mk?'<button class="l s" id="car_edk">✏️ تعديل الماركة</button>':''}</div></div>
    <div id="carGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>`;
   $('#cf_mk').onchange=e=>{ carF.mk=e.target.value; vCars(); }; $('#cf_q').oninput=e=>{ carF.q=e.target.value; carGrid(); };
   if(foc){ const i=$('#cf_q'); i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} }
   document.querySelectorAll('[data-cst]').forEach(ch=>ch.onclick=()=>{ carF.st=ch.dataset.cst; vCars(); });
   $('#car_addm').onclick=async()=>{ if(!carF.mk) return toast('اختار الماركة الأول'); if(await addCarName(carF.mk)) vCars(); };
   $('#car_addk').onclick=async()=>{ const n=await addCarName(''); if(n){ carF.mk=n; vCars(); } }; if($('#car_edk')) $('#car_edk').onclick=()=>carMkForm(carF.mk);
+  $('#car_lgs').onclick=()=>mkLogoGrid(); if($('#car_lg')) $('#car_lg').onclick=()=>mkLogoForm(carF.mk);
   carGrid(); siteBox(); siteCheck(); }
 
 
@@ -7907,9 +7908,56 @@ function mkSlug(mk){ const k=String(mk||'').trim().toLowerCase(); if(!k) return 
 const mkAr=mk=>{ const M=carList().find(x=>x.mk===mk); return (M&&M.ar)||mk||''; };
 const mdAr=(mk,md)=>{ const M=carList().find(x=>x.mk===mk), y=M&&(M.models||[]).find(z=>z.n===md); return (y&&y.ar)||md||''; };
 const plBadge=(nm,h)=>`<span class="pllg" style="display:inline-flex;align-items:center;justify-content:center;width:${h};height:${h};border-radius:50%;border:2px solid ${IVC.n};color:${IVC.n};font-weight:800;font-size:18px;flex:none;box-sizing:border-box">${esc(String(nm||'?').trim().charAt(0))}</span>`;
+/* ---------------- v195: make logos the manager uploads or resizes (price lists). itemPhotos/car_logos m[key]={u (PNG data URL, optional), s (size 0.5-1.6), ts, by} ---------------- */
+let MKLG=null, mkLgP=null;
+const mkLgKey=mk=>String(mk||'').trim().replace(/[^A-Za-z0-9\u0600-\u06FF]+/g,'-').slice(0,60)||'-';
+const lgUrlOk=u=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u||''));
+function mkLogosLoad(force){ if(MKLG&&!force) return Promise.resolve(MKLG); if(mkLgP) return mkLgP;
+  mkLgP=getDoc(doc(db,'itemPhotos','car_logos')).then(s=>{ MKLG=(s.exists()&&s.data().m)||{}; return MKLG; }).catch(e=>{ console.warn('logos',e); MKLG=MKLG||{}; return MKLG; }).finally(()=>{ mkLgP=null; }); return mkLgP; }
+const mkLg=mk=>{ const c=(MKLG||{})[mkLgKey(mk)]; return c&&typeof c==='object'?c:null; };
+const mkLgState=mk=>{ const c=mkLg(mk); return c&&lgUrlOk(c.u)?'up':PL_LOGO.has(mkSlug(mk))?'def':'none'; };
+/* trim the empty margin around a logo (transparent or near-white), fit it in 300x192, PNG */
+function lgTrim(file){ return new Promise((res,rej)=>{ const url=URL.createObjectURL(file), im=new Image();
+  im.onload=()=>{ try{ URL.revokeObjectURL(url); const k0=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight,1)), W=Math.max(1,Math.round(im.naturalWidth*k0)), H=Math.max(1,Math.round(im.naturalHeight*k0));
+      const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'); x.drawImage(im,0,0,W,H);
+      let d=null; try{ d=x.getImageData(0,0,W,H).data; }catch(e){}
+      let l=W, t=H, r=-1, b=-1; if(d) for(let y=0;y<H;y++) for(let i=0;i<W;i++){ const p=(y*W+i)*4; if(d[p+3]>16&&!(d[p]>238&&d[p+1]>238&&d[p+2]>238)){ if(i<l) l=i; if(i>r) r=i; if(y<t) t=y; if(y>b) b=y; } }
+      if(r<0){ l=0; t=0; r=W-1; b=H-1; } const pad=Math.round(Math.max(r-l,b-t)*0.03), cw=r-l+1, ch=b-t+1, sx=Math.max(0,l-pad), sy=Math.max(0,t-pad), sw=Math.min(W-sx,cw+2*pad), sh=Math.min(H-sy,ch+2*pad);
+      const k=Math.min(300/sw,192/sh,1), o=document.createElement('canvas'); o.width=Math.max(1,Math.round(sw*k)); o.height=Math.max(1,Math.round(sh*k)); const ox=o.getContext('2d'); ox.imageSmoothingQuality='high'; ox.drawImage(c,sx,sy,sw,sh,0,0,o.width,o.height);
+      let u=o.toDataURL('image/png'); if(u.length>220000){ const o2=document.createElement('canvas'), k2=Math.min(1,180/o.width,115/o.height); o2.width=Math.max(1,Math.round(o.width*k2)); o2.height=Math.max(1,Math.round(o.height*k2)); o2.getContext('2d').drawImage(o,0,0,o2.width,o2.height); u=o2.toDataURL('image/png'); }
+      if(u.length>300000) return rej(new Error('big')); res(u); }catch(e){ rej(e); } };
+  im.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('img')); }; im.src=url; }); }
+async function mkLogoGrid(){ if(!isA()) return toast('المدير بس يغيّر اللوجوهات'); await mkLogosLoad(); window._mRefresh=null;
+  const L=[...carList()].sort((a,b)=>String(a.ar||a.mk).localeCompare(String(b.ar||b.mk),'ar')), n0=L.filter(M=>mkLgState(M.mk)==='none').length;
+  openM(`<div class="row"><b class="grow">🖼️ لوجوهات الماركات (${L.length})</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">اللوجو بيظهر في قوايم الأسعار جنب اسم الماركة. دوس على أي ماركة عشان ترفع لوجو أو تغيّر مقاسه.${n0?` <b style="color:var(--r)">${n0} ماركة مالهاش لوجو</b>، وبيظهر مكانه أول حرف من اسمها.`:' كل الماركات ليها لوجو.'}</p>
+   <div id="lg_grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${L.map(M=>{ const s=mkLgState(M.mk);
+     return `<button type="button" class="l" data-mklg="${esc(M.mk)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;background:#fff;color:inherit;${s==='none'?'border:1px solid var(--r)':''}"><span style="display:flex;align-items:center;justify-content:center;height:14mm">${plLogo(M.mk,'10mm')}</span><b style="font-size:13px">${esc(M.ar||M.mk)}</b><span class="muted" style="font-size:11px">${s==='up'?'✏️ لوجو انت رفعته':s==='def'?'لوجو جاهز':'⚠️ مالهاش لوجو'}${mkLg(M.mk)&&+mkLg(M.mk).s&&+mkLg(M.mk).s!==1?' · '+Math.round(mkLg(M.mk).s*100)+'%':''}</span></button>`; }).join('')}</div>`);
+  document.querySelectorAll('[data-mklg]').forEach(b=>b.onclick=()=>mkLogoForm(b.dataset.mklg,true)); }
+async function mkLogoForm(mk,back){ if(!isA()) return toast('المدير بس يغيّر اللوجوهات'); await mkLogosLoad(); const M=carList().find(x=>x.mk===mk); if(!M) return toast('الماركة مش موجودة');
+  window._mRefresh=null; const key=mkLgKey(mk), c0=mkLg(mk)||{}; let u=lgUrlOk(c0.u)?c0.u:'', s=Math.max(.5,Math.min(1.6,+c0.s||1)), reset=false;
+  const nm=M.ar||M.mk, mods=(M.models||[]).slice(0,6).map(y=>carClean(y.ar||y.n,M)), cnt=[...S.items.values()].filter(i=>i.active!==false&&(i.cars||[]).some(c=>c.make===mk)).length;
+  openM(`<div class="row"><b class="grow">🖼️ لوجو ${esc(nm)}</b><button class="l s" id="lg_x">✕</button></div>
+   <p class="muted" style="margin:4px 0">ده شكله في قايمة الأسعار:</p><div id="lg_pv" style="background:#fff;padding:3mm;border:1px dashed #CBD2DE;border-radius:8px;overflow:hidden"></div>
+   <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="o s" id="lg_up">📷 ارفع لوجو</button><input type="file" id="lg_f" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden><button class="l s" id="lg_rs"${c0.u||c0.s?'':' hidden'}>↩️ رجّع اللوجو الأصلي</button></div>
+   <p class="muted" style="font-size:12px;margin:4px 0">الأحسن صورة PNG خلفيتها شفافة أو بيضا. الفراغ اللي حوالين اللوجو بيتشال لوحده.</p>
+   <label>المقاس: <b id="lg_sv">${Math.round(s*100)}%</b></label><input type="range" id="lg_s" min="50" max="160" step="5" value="${Math.round(s*100)}" style="width:100%"><div class="row muted" style="font-size:11px;justify-content:space-between;margin-top:-2px"><span>أصغر</span><span>أكبر</span></div>
+   <div class="row" style="margin-top:10px"><button class="o" id="lg_ok">💾 حفظ</button><span id="lg_m" class="muted"></span></div>`);
+  const pv=()=>{ const keep=MKLG; MKLG={...(MKLG||{}),[key]:reset?{}:{...(u?{u}:{}),s}}; try{ $('#lg_pv').innerHTML=plMkHead({mk,name:nm,models:mods,items:{length:cnt}},false,'10mm'); }finally{ MKLG=keep; }
+    $('#lg_rs').hidden=!(u||s!==1||((c0.u||c0.s)&&!reset)); };
+  const fin=()=>{ closeM(); if(back) mkLogoGrid(); else if(route==='cars') vCars(); };
+  pv(); $('#lg_x').onclick=fin; $('#lg_up').onclick=()=>$('#lg_f').click();
+  $('#lg_f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('#lg_m').textContent='بجهز الصورة...'; try{ u=await lgTrim(f); reset=false; $('#lg_m').textContent=''; pv(); }catch(x){ $('#lg_m').textContent=''; toast(x&&x.message==='big'?'الصورة كبيرة قوي، جرّب صورة أصغر':'ماعرفتش أفتح الصورة دي',5000); } e.target.value=''; };
+  $('#lg_s').oninput=e=>{ s=Math.max(.5,Math.min(1.6,(+e.target.value||100)/100)); $('#lg_sv').textContent=Math.round(s*100)+'%'; reset=false; pv(); };
+  $('#lg_rs').onclick=()=>{ u=''; s=1; reset=true; $('#lg_s').value=100; $('#lg_sv').textContent='100%'; pv(); };
+  $('#lg_ok').onclick=async()=>{ $('#lg_ok').disabled=true; const ref=doc(db,'itemPhotos','car_logos');
+    try{ if(reset||(!u&&s===1)){ await setDoc(ref,{m:{[key]:deleteField()}},{merge:true}); MKLG={...(MKLG||{})}; delete MKLG[key]; log('رجّع لوجو ماركة للأصلي',nm,''); toast('رجع اللوجو الأصلي'); }
+      else{ const v={s,ts:Date.now(),by:ME}; if(u) v.u=u; await setDoc(ref,{m:{[key]:u?v:{...v,u:deleteField()}}},{merge:true}); MKLG={...(MKLG||{}),[key]:v}; log('لوجو ماركة',nm,(u?'صورة جديدة · ':'')+Math.round(s*100)+'%'); toast('✅ اتحفظ لوجو '+nm); }
+      fin(); }catch(x){ err(x); $('#lg_ok').disabled=false; } }; }
 function plLogo(mk,h){ h=h||'10mm';
   if(mk==='*all'||!mk) return `<span class="pllg" style="display:inline-flex;align-items:center;justify-content:center;width:15mm;height:${h};font-size:24px;flex:none">${mk?'🚗':'📦'}</span>`;
-  const s=mkSlug(mk); return PL_LOGO.has(s)?`<img class="pllg" src="logos/${s}.png" alt="" data-mk="${esc(mkAr(mk))}" style="width:15mm;height:${h};object-fit:contain;flex:none">`:plBadge(mkAr(mk),h); }
+  const s=mkSlug(mk), c=mkLg(mk), k=Math.max(.5,Math.min(1.6,+(c&&c.s)||1)), hv=parseFloat(h)||10, hu=String(h).replace(/[\d.\s]/g,'')||'mm', st=`width:${+(15*k).toFixed(2)}mm;height:${+(hv*k).toFixed(2)}${hu};object-fit:contain;flex:none`;
+  return c&&lgUrlOk(c.u)?`<img class="pllg" src="${c.u}" alt="" data-mk="${esc(mkAr(mk))}" style="${st}">`:PL_LOGO.has(s)?`<img class="pllg" src="logos/${s}.png" alt="" data-mk="${esc(mkAr(mk))}" style="${st}">`:plBadge(mkAr(mk),h); }
 const plYears=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:'';
 const plCarsMk=(i,mk)=>mk==='*all'?'لكل العربيات':!mk?itemCarsTxt(i):(i.cars||[]).filter(c=>c.make===mk).map(c=>[mdAr(mk,c.model),plYears(c)].filter(Boolean).join(' ')).join('، ');
 function plGroups(l){ const only=PLF.grpMk&&PLF.grpMk.length?PLF.grpMk:(PLF.make?[PLF.make]:null), G=new Map();
@@ -7982,7 +8030,7 @@ async function plistPDF(l,mode){
   if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني',5000);
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const name=`${(PLF.title||'قائمة-أسعار').replace(/\s+/g,'-')}-${today()}.pdf`;
-  try{ const pdf=await plistRender(plistPages(l)); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()};
+  try{ await mkLogosLoad(); const pdf=await plistRender(plistPages(l)); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()};
     if(mode==='share'){ const f=new File([pdf.output('blob')],name,{type:'application/pdf'});
       if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:PLF.title}); else pdf.save(name); }
     else pdfShow(pdf,name);
@@ -7993,7 +8041,7 @@ function plPrev(l){ let n=0, h='';
     for(const g of t.makes){ if(n>=200) break; const rows=g.items.slice(0,200-n); n+=rows.length;
       h+=`<div class="plmhW" data-plmk="${esc(g.mk)}">${plMkHead(g,false,'34px')}<table style="margin-top:4px"><tr><th>الصنف</th><th>الكود</th><th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${rows.map(i=>`<tr><td>${esc(i.name)}${g.mk!=='*all'&&g.mk?`<br><span class="muted" style="font-size:12px">${esc(plCarsMk(i,g.mk))}</span>`:''}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td><td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')}</table></div>`; } }
   return `<div class="card" id="plPrev" style="overflow:auto;max-height:65vh">${h||'<p class="muted">مفيش أصناف بالفلتر ده</p>'}${n>=200&&l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 سطر، والـ PDF فيه كل ${l.length} صنف.</p>`:''}</div>`; }
-function vPList(){
+function vPList(){ if(!MKLG) mkLogosLoad().then(()=>{ if(route==='plist') vPList(); });
   const all=[...S.items.values()].filter(i=>i.active!==false);
   const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), brands=[...new Set(all.map(i=>i.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const makes=[...new Set(all.flatMap(i=>(i.cars||[]).map(c=>c.make)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -10130,7 +10178,7 @@ const teWaItems=(mks,tier,stock)=>[...S.items.values()].filter(i=>i.active!==fal
 const teWaTitle=mks=>mks.length?'قائمة أسعار '+mks.map(m=>teMkAr(m)||m).join(' و '):'قائمة الأسعار الكاملة';
 /* one PDF per choice per day, built once and kept, so the click during the call has nothing to wait for */
 function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),tier,stock?1:0,mks.join(',')].join('|'); if(TEPDF.has(k)) return TEPDF.get(k); const items=teWaItems(mks,tier,stock), title=teWaTitle(mks);
-  const p=(async()=>{ if(!items.length) return null; const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true,grpMk:mks}; try{ b=plistPages(items); }finally{ PLF=keep; }
+  const p=(async()=>{ if(!items.length) return null; await mkLogosLoad(); const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true,grpMk:mks}; try{ b=plistPages(items); }finally{ PLF=keep; }
     const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf', pdf=await plistRender(b,.85); return new File([pdf.output('blob')],name,{type:'application/pdf'}); })();
   p.catch(()=>TEPDF.delete(k)); if(TEPDF.size>5) TEPDF.delete(TEPDF.keys().next().value); TEPDF.set(k,p); return p; }
 function teWaWarm(cid){ const c=S.custs.get(cid); if(!c||teMine()?.cur?.c!==cid) return; const m=teCustMakes(c).spec, t=c.tier==='r'?'r':'w'; if(teWaItems(m,t,false).length<=300) teWaFile(m,t,false).catch(()=>{}); }
