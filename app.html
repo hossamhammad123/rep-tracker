@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="220">
+<meta name="build" content="221">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=220;
+const BUILD=221;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3428,16 +3428,16 @@ function inLockShow(why){ if(document.getElementById('inLock')) return; const sh
   d.querySelector('#il_go').onclick=()=>{ try{ localStorage.setItem(inSkipK(),String(Date.now())); }catch(e){} inLockHide(); inLater(); toast('تمام. التطبيق هيتقفل تاني '+(late<0?'في ميعاد حضورك ('+t12(sh.s)+')':'بعد ربع ساعة')+' لو ماسجلتش حضور',5000); };
   if(why==='again'){ try{ chatBeep(); }catch(e){} if(document.hidden&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('⏰ سجّل حضورك',{body:'لسه ماسجلتش حضورك النهارده. التطبيق مقفول لحد ما تختار',tag:'in_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} } } }
 let inTry=0;   // just pressed check-in: the saved check-in can take a moment to come back
-function inTick(){ try{ inBar(); endLater(); if(!(attKnown()&&attNeed()==='in')){ inLockHide(); return; } if(Date.now()-inTry<20000||document.getElementById('inLock')||$('#locGate')||$('#callUI')) return; const w=inDue(); if(w) inLockShow(w); }catch(e){ console.warn('inTick',e); } }
+function inTick(){ try{ inBar(); endLater(); if(!(attKnown()&&attNeed()==='in')){ inLockHide(); if(isA()&&S.att.get(ME+'_'+today())?.ci) inRelDrop(); return; } if(Date.now()-inTry<20000||document.getElementById('inLock')||$('#locGate')||$('#callUI')) return; const w=inDue(); if(w) inLockShow(w); }catch(e){ console.warn('inTick',e); } }
 setInterval(inTick,5000);
-/* he went on without checking in: the relay reminds his devices at the next lock time and 15 minutes after it, even with the app closed (checking in drops them; the end-of-shift reminders take their place) */
+/* he went on without checking in: the relay reminds his devices at the next lock time and every 15 minutes until his end time, even with the app closed (two reminders 15 minutes apart, each repeating every 30) (checking in drops them; the end-of-shift reminders take their place) */
 async function inLater(){ try{ if(!endCfg()) return; const ds=today(), sh=shiftOf(ME,ds), now=Date.now(), st=cairoTs(ds,sh.s), en=cairoTs(ds,sh.e), t1=Math.max(st,now+IN_EVERY*60000);
     const subs=Object.entries((S.push.get(ME)||{}).subs||{}).filter(([,s])=>s&&s.e&&now-(+s.ts||0)<60*864e5).sort((x,y)=>(+y[1].ts||0)-(+x[1].ts||0)).slice(0,5); if(!subs.length) return;
     const items=[]; for(const [k,when] of [['end',t1],['end2',t1+IN_EVERY*60000]]){ if(when>=en) continue; const pl=pTe.encode(JSON.stringify({t:'⏰ سجّل حضورك',b:'لسه ماسجلتش حضورك النهارده. دوس هنا وسجّل حضور',g:'in',u:'me',k:'req',i:'',s:'',f:0,ts:when})), list=[];
-      for(const [,s] of subs){ try{ list.push({e:s.e,a:await vapidAuth(s.e,Math.floor(when/1000)+3*3600),b:pB64(await pushEncrypt(s,pl)),ttl:3600,u:'high'}); }catch(x){ console.warn('in later enc',x); } } if(list.length) items.push({k,at:when,list}); }
+      for(const [,s] of subs){ try{ list.push({e:s.e,a:await vapidAuth(s.e,Math.floor(en/1000)+3600),b:pB64(await pushEncrypt(s,pl)),ttl:900,u:'high'}); }catch(x){ console.warn('in later enc',x); } } if(list.length) items.push({k,at:when,ev:IN_EVERY*2,un:en,list}); }
     if(!items.length) return; const j=await relayOp('later',{items}); if(j&&j.ok) localStorage.setItem('inRel_'+ME+'_'+ds,'1'); }catch(e){ console.warn('inLater',e); } }
 let inDropP=null;   // the end-of-shift reminders wait for this drop, so it can never land after them
-function inRelDrop(){ try{ const k='inRel_'+ME+'_'+today(); if(!localStorage.getItem(k)) return; localStorage.removeItem(k); inDropP=relayOp('drop').catch(()=>{}); }catch(e){} }
+function inRelDrop(all){ try{ const k='inRel_'+ME+'_'+today(); if(!all&&!localStorage.getItem(k)) return; if(!endCfg()) return; localStorage.removeItem(k); inDropP=relayOp('drop').catch(()=>{}); }catch(e){} }
 /* he works on the app in his hours without checking in: the managers are told, once a day (only what he did himself: a tap or a key in the last minute) */
 let inGest=0; ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{ inGest=Date.now(); },true));
 function noCiOp(act){ try{ if(!P||!ME||/^(حضور|انصراف)/.test(String(act||''))||Date.now()-inGest>60000||!attKnown()||attNeed()!=='in') return; const ds=today(); if(cairoMin(Date.now())<toMin(shiftOf(ME,ds).s)) return;
@@ -5507,7 +5507,7 @@ function attMs(a){ if(!a?.ci) return 0; const end=a.co?.ts||(a.date===today()?Da
 function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return res(null);
   navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); }); }
 async function checkIn(){ const b=$('#ciBtn'); if(b){b.disabled=true;b.textContent='بيحدد مكانك...';} const loc=await getPos(); const d=today();
-  try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع'); inRelDrop();
+  try{ await setDoc(doc(db,'attendance',ME+'_'+d),{by:ME,date:d,ci:{ts:Date.now(),loc}}); log('حضور',d,loc?'':'من غير موقع'); inRelDrop(1);
     toast(loc?'✅ اتسجل حضورك':'اتسجل حضورك من غير موقع. شغّل الـ GPS المرة الجاية',3500); }catch(e){ err(e); if(b){b.disabled=false;b.textContent='🟢 تسجيل حضور';} } }
 async function checkOut(why,ot){ const m=earlyNow(); if(m&&typeof why!=='string') return earlyWarn(m);
   const oH=hrCfg(), oid=otId(ME,today()), oReq=S.leaves.get(oid), oNow=isA()||!oH.otOn||m?null:otCalc(ME,today(),cairoMin(Date.now()));
