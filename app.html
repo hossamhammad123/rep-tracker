@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="234">
+<meta name="build" content="235">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=234;
+const BUILD=235;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1165,25 +1165,40 @@ async function saveDraft(){
 }
 
 /* ---------------- ORDER MODAL ---------------- */
-let LG={ok:false,busy:false,off:false,err:0,t:0};
-function locGate(msg,retry){ let g=$('#locGate'); if(!g){ g=document.createElement('div'); g.id='locGate'; g.style.cssText='position:fixed;inset:0;z-index:120;background:#14213D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px'; document.body.appendChild(g); }
-  g.innerHTML=`<div style="font-size:54px">📍</div><h2 style="margin:0">لازم تشغّل اللوكيشن</h2><div style="max-width:340px;line-height:1.7">${msg}</div>${retry?'<button class="o" id="lgRetry" style="font-size:17px;padding:12px 26px">🔄 شغّلته، كمّل</button>':'<div>⏳</div>'}<div class="muted" style="color:#9fb0d0;font-size:12px;max-width:320px">التطبيق مش هيشتغل لحد ما اللوكيشن يتفتح، وده عشان خط سيرك وزياراتك.</div>`;
-  const b=$('#lgRetry'); if(b) b.onclick=()=>locCheck(true); }
+/* v231 (Hossam Dec 24 3:12 PM): the rep's location is needed from check-in to check-out, never before. If it is off after check-in the app locks and he may go on 15 minutes,
+   it locks again and gives 15 more, then it stays locked until the location works. The two chances are per day (kept on the device). Managers and other roles are not locked. */
+const LG={busy:false,bad:false,duty:false,fails:0,off:false,seen:'',why:''}, LG_MIN=15, LG_MAX=2;
+const locSwOff=()=>!!(S.cfg.loc&&S.cfg.loc.off&&S.cfg.loc.v>=2);   // the manager's switch in the settings (set again since v231)
+const onShift=()=>{ const a=S.att.get(ME+'_'+today()); return !!(a&&a.ci&&!a.co); };
+/* may my location be sent now? managers: as before; the others only between check-in and check-out (someone exempt from check-in: always) */
+const locMay=()=>!!P&&(isA()||!!P.noAtt||onShift());
+const lgNeed=()=>!!P&&P.role==='rep'&&!locSwOff()&&attKnown()&&onShift()&&attNeed()!=='out';   // his shift is over: he can open the app and check out
+const lgK=()=>'lgG_'+ME+'_'+today(), lgSt=()=>{ try{ return JSON.parse(localStorage.getItem(lgK()))||{n:0,u:0}; }catch(e){ return {n:0,u:0}; } };
 function locOpen(){ const g=$('#locGate'); if(g) g.remove(); }
-function locCheck(force){
-  if(!P||P.role!=='rep'||S.cfg.loc?.off) return locOpen(); if(LG.busy) return; if(!navigator.geolocation){ return locGate('المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.',false); }
-  LG.busy=true; if(!LG.ok||force) locGate('بنتأكد من اللوكيشن...',false);
-  navigator.geolocation.getCurrentPosition(pos=>{ LG.busy=false; LG.ok=true; LG.fails=0; LG.err=0; LG.t=Date.now(); LG.pos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy||0),ts:Date.now()}; if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } locOpen(); },
-    e=>{ LG.busy=false; LG.fails=(LG.fails||0)+1; if(e.code!==1&&LG.fails<3){ LG.ok=true; locOpen(); setTimeout(()=>locCheck(true),6000); return; } LG.ok=false; LG.err=e.code||0; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-      if(!LG.off){ LG.off=true; log('اللوكيشن مقفول عند المندوب','',e.code===1?'الإذن مرفوض':e.code===2?'الـ GPS مقفول':'مفيش إشارة'); }
-      const how=e.code===1?(ios?'من إعدادات الآيفون: الخصوصية ← خدمات الموقع ← Safari (أو التطبيق) ← «أثناء استخدام التطبيق».':'دوس على القفل 🔒 جنب اللينك ← الأذونات ← الموقع ← سماح، وبعدين شغّل الـ GPS من الموبايل.'):e.code===2?'شغّل الـ GPS (خدمات الموقع) من إعدادات الموبايل.':'مش قادر أحدد مكانك. اطلع مكان مفتوح أو شغّل الـ GPS وجرّب تاني.';
-      locGate((e.code===1?'إذن الموقع مرفوض للتطبيق.':e.code===2?'الـ GPS مقفول.':'مفيش إشارة موقع.')+'<br>'+how,true); },
-    {enableHighAccuracy:false,timeout:20000,maximumAge:force?60000:120000});
-}
-function locGuard(){ if(!P||P.role!=='rep'||window._lgOn) return; window._lgOn=true; locCheck(true);
-  setInterval(()=>locCheck(false),20000);
-  const back=()=>{ if(!document.hidden) locCheck(true); }; document.addEventListener('visibilitychange',back); window.addEventListener('focus',back); window.addEventListener('online',back);
-  try{ navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{ r.onchange=()=>locCheck(true); }).catch(()=>{}); }catch(e){} }
+function locGate(html){ let g=$('#locGate'); if(!g){ try{ document.activeElement&&document.activeElement.blur&&document.activeElement.blur(); }catch(e){} g=document.createElement('div'); g.id='locGate'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.style.cssText='position:fixed;inset:0;z-index:120;background:#14213D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px;overflow:auto'; document.body.appendChild(g); } g.innerHTML=html; return g; }
+const locWait=()=>locGate('<div style="font-size:54px">📍</div><h2 style="margin:0">بنتأكد من اللوكيشن...</h2><div>⏳</div>');
+/* the location is off: lock now, or wait until the 15 minutes he took are over */
+function locShow(){ const st=lgSt(), now=Date.now(); if(now<st.u) return locOpen(); if($('#callUI')) return; const last=st.n>=LG_MAX, k=st.n+'|'+LG.why; if($('#locGate')?.dataset.k===k) return;
+  const g=locGate(`<div style="font-size:54px">${last?'🔒':'📍'}</div><h2 style="margin:0">${last?'التطبيق مقفول لحد ما تشغّل اللوكيشن':'شغّل اللوكيشن'}</h2><div style="max-width:340px;line-height:1.7">${LG.why}</div><button class="o" id="lgRetry" style="font-size:17px;padding:12px 26px">🔄 شغّلته، كمّل</button>${last?'':`<button class="l" id="lgSkip">أكمّل ${LG_MIN} دقيقة من غير لوكيشن</button>`}<div style="color:#9fb0d0;font-size:13px;max-width:320px;line-height:1.6">${last?`استخدمت المهلتين بتوع النهارده. التطبيق هيفتح أول ما اللوكيشن يشتغل.`:st.n?'دي آخر مهلة. بعدها التطبيق هيتقفل خالص لحد ما تشغّل اللوكيشن.':'بعد الربع ساعة التطبيق هيتقفل تاني، وليك مهلة واحدة كمان.'}<br>موقعك بيتبعت من تسجيل الحضور لحد الانصراف بس.</div>`); g.dataset.k=k;
+  $('#lgRetry').onclick=()=>{ LG.fails=2; locCheck(true); };
+  if($('#lgSkip')) $('#lgSkip').onclick=()=>{ const n=lgSt().n+1; try{ localStorage.setItem(lgK(),JSON.stringify({n,u:Date.now()+LG_MIN*60000})); }catch(e){} locOpen(); log('كمّل من غير لوكيشن','','مهلة '+n+' من '+LG_MAX); toast(`تمام، معاك ${LG_MIN} دقيقة. شغّل اللوكيشن قبل ما التطبيق يتقفل${n>=LG_MAX?' خالص':' تاني'}`,6000); };
+  if(LG.seen===k) return; LG.seen=k; try{ chatBeep(); }catch(e){}
+  if(document.hidden&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('📍 شغّل اللوكيشن',{body:last?'التطبيق مقفول لحد ما تشغّل اللوكيشن':'التطبيق اتقفل لأن اللوكيشن مقفول',tag:'loc_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} }
+  if(last){ const pk='lgP_'+ME+'_'+today(); try{ if(localStorage.getItem(pk)) return; localStorage.setItem(pk,'1'); }catch(e){ return; } log('التطبيق اتقفل بسبب اللوكيشن','',''); pushTo(pushAdmins(),{t:'📍 '+uname(ME)+' التطبيق اتقفل عليه',b:'مسجل حضور واللوكيشن مقفول، وخلّص المهلتين. هيفتح أول ما يشغّله',g:'lg_'+ME+today(),u:'team',k:'req'}); } }
+function locGood(){ const was=LG.bad; LG.busy=false; LG.bad=false; LG.fails=0; LG.seen=''; locOpen(); if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } if(was){ toast('✅ اللوكيشن شغال',2500); try{ window.__glPing&&window.__glPing(true); }catch(e){} } }
+function locBad(code){ LG.busy=false; LG.bad=true; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  LG.why=code===1?'إذن الموقع مرفوض للتطبيق.<br>'+(ios?'من إعدادات الآيفون: الخصوصية ← خدمات الموقع ← Safari (أو التطبيق) ← «أثناء استخدام التطبيق».':'دوس على القفل 🔒 جنب اللينك ← الأذونات ← الموقع ← سماح، وبعدين شغّل الـ GPS من الموبايل.'):code===9?'المتصفح ده مش بيدعم تحديد الموقع. افتح التطبيق من Chrome أو Safari.':'الـ GPS مقفول.<br>شغّل خدمات الموقع من إعدادات الموبايل.';
+  if(!LG.off){ LG.off=true; log('اللوكيشن مقفول عند المندوب','',code===1?'الإذن مرفوض':code===9?'المتصفح مش بيدعمه':'الـ GPS مقفول'); } const g=$('#locGate'); if(g) delete g.dataset.k; locShow(); }
+function locCheck(force){ if(!lgNeed()){ LG.duty=false; LG.bad=false; LG.fails=0; return locOpen(); }
+  if(LG.busy) return; if(!navigator.geolocation) return locBad(9); const st=lgSt(), shut=st.n>=LG_MAX&&Date.now()>=st.u;
+  if(force&&($('#locGate')||(!LG.duty&&shut))) locWait(); LG.duty=true; LG.busy=Date.now();
+  navigator.geolocation.getCurrentPosition(()=>{ LG.busy=false; if(lgNeed()) locGood(); else locOpen(); },e=>{ LG.busy=false; if(!lgNeed()) return locOpen(); const c=e&&e.code;
+      if(c===3) return locGood();   // allowed and on, only no signal here (inside a store): not his fault
+      if(c!==1&&++LG.fails<3){ if(LG.bad) locShow(); setTimeout(()=>locCheck(false),6000); return; } locBad(c); },{enableHighAccuracy:false,timeout:20000,maximumAge:force?60000:120000}); }
+function locTick(){ try{ if(LG.busy&&Date.now()-LG.busy>45000) LG.busy=false; if(!lgNeed()){ if(LG.duty||$('#locGate')) locCheck(false); return; } if(!LG.duty){ LG.at=Date.now(); return locCheck(true); } if(LG.bad&&!LG.busy) locShow(); if(Date.now()-(LG.at||0)>=20000){ LG.at=Date.now(); locCheck(false); } }catch(e){ console.warn('locTick',e); } }
+function locGuard(){ if(!P||P.role!=='rep'||window._lgOn) return; window._lgOn=true; setInterval(locTick,3000);
+  const back=()=>{ if(!document.hidden) locCheck(false); }; document.addEventListener('visibilitychange',back); window.addEventListener('focus',back); window.addEventListener('online',back);
+  try{ navigator.permissions&&navigator.permissions.query({name:'geolocation'}).then(r=>{ r.onchange=()=>locCheck(false); }).catch(()=>{}); }catch(e){} }
 function log(a,ref,d=''){ addDoc(collection(db,'audit'),{a,ref:String(ref||''),d:String(d).slice(0,240),by:ME,ts:Date.now()}).catch(()=>{}); noCiOp(a); }
 function instDue(o){ // installments with unpaid part, cumulative coverage by payments + returns
   let pool=paidOf(o)+retOf(o); return (o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{const cov=Math.min(+x.a||0,Math.max(0,pool)); pool-=cov; return {...x,left:(+x.a||0)-cov};});
@@ -7636,7 +7651,7 @@ function vSettings(){
    ${rpCard()}${pmCard()}
    ${rlCard()}
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
-   <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${S.cfg.loc?.off?'o':'l'} s" id="locsw">${S.cfg.loc?.off?'موقوف — شغّله':'شغّال — وقّفه'}</button></div><p class="muted">لما يكون شغّال، المندوب مش بيقدر يستخدم التطبيق من غير ما يفتح اللوكيشن. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
+   <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${locSwOff()?'o':'l'} s" id="locsw">${locSwOff()?'موقوف: شغّله':'شغّال: وقّفه'}</button></div><p class="muted">من أول ما المندوب يسجّل حضور لحد الانصراف. لو اللوكيشن مقفول التطبيق بيتقفل، وليه مهلتين كل واحدة ${LG_MIN} دقيقة، وبعدهم مش بيفتح غير لما يشغّله. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
    ${discCard()}
    ${crCard()}
    ${lfCard()}
@@ -7644,7 +7659,7 @@ function vSettings(){
    ${backupCard()}
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
   if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); rpBind(); pmBindS(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
-  $('#locsw').onclick=async()=>{ const off=!S.cfg.loc?.off; try{ await setDoc(doc(db,'settings','loc'),{off,ts:Date.now(),by:ME}); S.cfg.loc={off}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
+  $('#locsw').onclick=async()=>{ const off=!locSwOff(); try{ await setDoc(doc(db,'settings','loc'),{off,v:2,ts:Date.now(),by:ME}); S.cfg.loc={off,v:2}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
 }
@@ -7919,6 +7934,8 @@ function startChatData(){
     document.addEventListener('visibilitychange',beat); window.addEventListener('focus',beat); setInterval(beat,60000); beat();
     let lastGl=0, glBusy=0; const glPing=(force)=>{ force=force===true; if(document.visibilityState!=='visible'||!navigator.geolocation) return;
       if(devOff()){ if(!force&&Date.now()-lastGl<110000) return; lastGl=Date.now(); setDoc(doc(db,'pres',ME),{ap:Date.now(),blk:{[DEV]:{ts:Date.now(),dn:devLabel()}}},{merge:true}).catch(()=>{}); return; }
+      if(!locMay()){ if(!force&&Date.now()-lastGl<110000) return; lastGl=Date.now(); setDoc(doc(db,'pres',ME),{ap:Date.now()},{merge:true}).catch(()=>{}); LG.wait=1; return; }   // v231: not checked in = the app is open, no location
+      if(LG.wait){ LG.wait=0; lastGl=0; }
       if(!force&&Date.now()-lastGl<55000) return; if(glBusy&&Date.now()-glBusy<45000) return; glBusy=Date.now(); lastGl=Date.now();
       const ok=p=>{ glBusy=0; glPut(p.coords.latitude,p.coords.longitude,p.coords.accuracy); };
       const fail=e=>{ glBusy=0; const w=SL.last&&Date.now()-SL.last.ts<120000?SL.last:null; if(w&&!(e&&e.code===1)) return glPut(w.la,w.ln,w.ac);
@@ -9426,7 +9443,7 @@ function regDef(){ const H=hrCfg(), C=crCfg(), F=lfCfg(), T=(H.tiers||[]).filter
   {id:'whs',t:'المخزن والتوريد',p:['لا تدخل بضاعة ولا تخرج إلا بحركة مسجلة في التطبيق.','تُستلم بضاعة المورد بندًا بندًا بعد مراجعة الصنف والماركة والكود والعدد على أمر الشراء، ويُسجل أي نقص في وقته.','تُفرز الفاتورة بندًا بندًا قبل خروجها.','أي تعديل يدوي في الكمية يُكتب سببه، ويُعتمد الجرد من المدير. والبضاعة التالفة تُنقل إلى مخزن التالف ولا تُباع.']},
   {id:'dlv',t:'التوصيل',p:['يوقّع المسؤول عن التوصيل على أمر تسليم البضاعة على سبيل العهدة والأمانة قبل خروج الفاتورة.','يلتزم بترتيب خط السير المعتمد، ويسلم البضاعة للعميل كاملة، ويعود بنسخة الفاتورة موقعة من العميل، ويرد ما لم يُسلَّم في اليوم نفسه.',`ميعاد التسليم ${F.near} أيام داخل ${String(F.nearG||'').replace(/،\s*/g,' و')}، و${F.far} أيام لباقي المحافظات. والفاتورة العاجلة (VIP) تُسلَّم في الميعاد المحدد عليها.`,'إذا لم يكن للعميل مكان مسجل، يسجله مسؤول التوصيل من عنده وقت التسليم.','يلتزم من يقود مركبة بقواعد المرور وارتداء الخوذة لراكب الدراجة النارية، ولا يستعمل الهاتف أثناء القيادة.']},
   {id:'cust',t:'العهدة',p:['يستلم الموظف عهدته بمحضر مسجل في ملفه، ويستعملها في العمل فقط، ويبلغ فورًا عن أي فقد أو تلف.','إذا فُقدت أو تلفت بخطأ الموظف، فللشركة بعد التحقيق معه وإخطاره خصم قيمتها بما لا يتجاوز أجر 5 أيام في الشهر، وله حق التظلم. ولا يُسأل عن الاستهلاك العادي.']},
-  {id:'data',t:'السرية وبيانات العملاء والتتبع',p:['بيانات العملاء والأسعار والتكلفة والموردين وخطوط وحسابات العمل ملك للشركة. يُحظر نسخها أو تصويرها أو نقلها إلى جهاز أو حساب شخصي أو إعطاؤها لأحد.','يُحدد موقع الموظف أثناء ساعات العمل فقط، وتُسجل مكالمات العمل التي تتم عبر التطبيق أو خطوط الشركة، لتنظيم العمل وضمان الجودة وحفظ الحقوق.','لا تتتبع الشركة الموظف خارج ساعات العمل ولا تطّلع على مكالماته الشخصية. وله أن يطلب الاطلاع على بياناته وتصحيحها وفقًا للقانون 151 لسنة 2020.','لا يجوز للموظف العمل لدى منافس أو ممارسة نشاط مماثل أثناء سريان عقده، ولا قبول هدية أو عمولة من عميل أو مورد، ولا الاقتراض منهم.']},
+  {id:'data',t:'السرية وبيانات العملاء والتتبع',p:['بيانات العملاء والأسعار والتكلفة والموردين وخطوط وحسابات العمل ملك للشركة. يُحظر نسخها أو تصويرها أو نقلها إلى جهاز أو حساب شخصي أو إعطاؤها لأحد.','يُحدد موقع الموظف أثناء ساعات العمل فقط، ويشغّل المندوب خدمة الموقع من تسجيل حضوره حتى انصرافه، وتُسجل مكالمات العمل التي تتم عبر التطبيق أو خطوط الشركة، لتنظيم العمل وضمان الجودة وحفظ الحقوق.','لا تتتبع الشركة الموظف خارج ساعات العمل ولا تطّلع على مكالماته الشخصية. وله أن يطلب الاطلاع على بياناته وتصحيحها وفقًا للقانون 151 لسنة 2020.','لا يجوز للموظف العمل لدى منافس أو ممارسة نشاط مماثل أثناء سريان عقده، ولا قبول هدية أو عمولة من عميل أو مورد، ولا الاقتراض منهم.']},
   {id:'safe',t:'السلوك وبيئة العمل',p:['يُحظر التحرش والتنمر وأي عنف لفظي أو جسدي أو نفسي، ويُحظر التمييز بين العاملين بسبب الدين أو الجنس أو أي سبب آخر.','للموظف أن يقدم شكواه للمدير مباشرة، وتُفحص بسرية، ولا يُضار بسبب شكواه.','يُحظر الحضور تحت تأثير مسكر أو مخدر، والتدخين داخل المخزن.']},
   {id:'disc',t:'التحقيق والجزاءات',p:['لا يُوقَّع جزاء إلا بعد إبلاغ الموظف بما نُسب إليه وسماع أقواله، وبقرار مكتوب ومسبب. ويبدأ التحقيق خلال 7 أيام من اكتشاف المخالفة، ولا يُوقَّع الجزاء بعد 30 يومًا من انتهاء التحقيق.','يجوز أن يكون التحقيق شفاهة إذا كان الجزاء إنذارًا أو خصمًا لا يزيد على أجر يوم واحد.','لا يُوقَّع أكثر من جزاء عن المخالفة الواحدة، ولا يزيد الخصم على أجر 5 أيام عن المخالفة الواحدة، ولا على 5 أيام في الشهر الواحد لجميع الجزاءات. وما زاد على ذلك لا يُخصم ولا يُرحّل إلى شهر آخر.','كل خصم يظهر للموظف في التطبيق بسببه. وله أن يعترض عليه خلال 3 أيام، وللمدير إلغاؤه بسبب مكتوب.','يجوز تشديد الجزاء إذا تكررت المخالفة نفسها خلال سنة. ولا يكون الفصل إلا لخطأ جسيم وبحكم من المحكمة العمالية.']},
   {id:'tbl',t:'جدول المخالفات والجزاءات',p:['المخالفة | أول مرة | ثاني مرة | ثالث مرة','التأخير والانصراف المبكر والغياب | حسب بند التأخير والغياب | حسب البند | حسب البند','عدم تسجيل الحضور أو الانصراف دون عذر | إنذار | ربع يوم | نصف يوم','عدم تسجيل زيارة أو عميل أو طلب في يومه | إنذار | ربع يوم | نصف يوم','تجاوز حد الخصم أو الأجل دون موافقة | إنذار | يوم | يومان','تأخير توريد التحصيل عن ميعاده | إنذار | يوم | 3 أيام','إهمال في البضاعة أو العهدة | إنذار | يوم | يومان','سوء معاملة عميل أو زميل | إنذار | يوم | 3 أيام','تسجيل حضور أو زيارة غير حقيقية أو التلاعب بالموقع | يومان | 3 أيام | 5 أيام','قبول عمولة أو هدية من عميل أو مورد، أو البيع لحسابه | 3 أيام | 5 أيام | طلب الفصل من المحكمة','نقل بيانات العملاء أو الأسعار خارج الشركة | 3 أيام | 5 أيام | طلب الفصل من المحكمة','التحرش أو التنمر أو العنف | 5 أيام | طلب الفصل من المحكمة | -']},
@@ -11127,13 +11144,13 @@ const VISIT_M=100;
 /* v191: the one place that sends my live location (the 1-minute ping, the my-location card, a manager's request).
    ap = the app is open (also written when location fails), gle cleared once a fix goes through. */
 const GLS={ok:0,err:null};
-function glPut(la,ln,ac){ if(!ME||devOff()) return Promise.resolve(false); const ts=Date.now(), g={la:+(+la).toFixed(6),ln:+(+ln).toFixed(6),ac:Math.round(+ac||0),ts};
+function glPut(la,ln,ac){ if(!ME||devOff()||!locMay()) return Promise.resolve(false); const ts=Date.now(), g={la:+(+la).toFixed(6),ln:+(+ln).toFixed(6),ac:Math.round(+ac||0),ts};
   trailPt(g.la,g.ln,g.ac);
   return setDoc(doc(db,'pres',ME),{gl:{...g,d:DEV},gls:{[DEV]:{...g,dn:devLabel()}},ap:ts,gle:null},{merge:true}).then(()=>{ GLS.ok=Date.now(); GLS.err=null; try{ selfLocPaint(false); }catch(e){} return true; },e=>{ GLS.err=e; try{ selfLocPaint(false); }catch(x){} return false; }); }
 /* a manager asked for my location (notifs k:'loc'): send it now if the app is open */
 function locReqSeen(s){ try{ s.docChanges().forEach(c=>{ if(c.type!=='added') return; const x=c.doc.data()||{}; if(x.k!=='loc'||x.r||Date.now()-(+x.ts||0)>15*60000) return;
     updateDoc(doc(db,'notifs',c.doc.id),{r:1}).catch(()=>{});
-    if(document.visibilityState==='visible'&&window.__glPing){ window.__glPing(true); toast(devOff()?'⛔ '+uname(x.by)+' طلب موقعك، بس الموبايل ده موقوف من عنده. كلّمه يرجّعه':'📍 '+uname(x.by)+' طلب يشوف موقعك، وبيتبعتله دلوقتي',6000); } }); }catch(e){} }
+    if(document.visibilityState==='visible'&&window.__glPing){ window.__glPing(true); toast(!locMay()?'📍 '+uname(x.by)+' طلب موقعك. موقعك بيتبعت بعد ما تسجّل حضور بس':devOff()?'⛔ '+uname(x.by)+' طلب موقعك، بس الموبايل ده موقوف من عنده. كلّمه يرجّعه':'📍 '+uname(x.by)+' طلب يشوف موقعك، وبيتبعتله دلوقتي',6000); } }); }catch(e){} }
 let TR_LAST=null;
 function trailPt(la,ln,ac){ if(devOff()) return; try{ const d=today(), a=S.att.get(ME+'_'+d); if(!a||!a.ci||a.co||ac>150) return;
   const now=Date.now(); if(TR_LAST&&TR_LAST.d===d){ const mv=distM(TR_LAST.la,TR_LAST.ln,la,ln); if(mv<30&&now-TR_LAST.t<300000) return; }
@@ -11716,6 +11733,7 @@ function selfLocPaint(fit){ const st=$('#sl_st'); if(!st||!SL.obj||!SL.last) ret
   if(fit) SL.obj.setView(ll,16);
   const good=ac<=60, tm=x=>new Date(x).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   if(devOff()){ st.innerHTML=SL_OFF; return; }
+  if(!locMay()){ st.innerHTML='<span id="sl_no">📴 موقعك مش بيتبعت للمدير. بيتبعت من تسجيل الحضور لحد الانصراف بس.</span>'; return; }
   const sent=GLS.ok&&Date.now()-GLS.ok<150000;
   st.innerHTML=`<span style="color:${good?'#16a34a':'#d97706'}">${good?'✅ اللوكيشن شغال':'⚠️ شغال بس الدقة ضعيفة'}</span> · دقة ${ac} م · آخر تحديث ${tm(ts)}<br><span id="sl_up" style="color:${sent?'#16a34a':(GLS.err?'#C0392B':'#6b7280')}">${sent?'📡 اتبعت للمدير الساعة '+tm(GLS.ok):(GLS.err?'⚠️ مش بيوصل للمدير، اتأكد من النت':'⏳ بيتبعت للمدير...')}</span>`; }
 const SL_OFF='<span id="sl_off" style="color:#C0392B">⛔ الموبايل ده موقوف من المدير، فموقعك مش بيوصله. كلّم المدير يرجّعه من «خريطة الموظفين».</span>';
