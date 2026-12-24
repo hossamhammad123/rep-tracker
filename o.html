@@ -47,7 +47,7 @@ const r2=n=>Math.round((+n||0)*100)/100, num=n=>r2(n).toLocaleString('en-US',{ma
 const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ءؤئ]/g,'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\s+/g,' ').trim();
 const digits=v=>String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x));
 const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} },del:k=>{ try{ localStorage.removeItem(k); }catch(e){} }};
-const K=(new URLSearchParams(location.search).get('k')||'').trim(), WA='https://wa.me/201141127461';
+let K=(new URLSearchParams(location.search).get('k')||'').trim(); const WA='https://wa.me/201141127461';
 let L=null, I=null, IT=[], BY=new Map(), TH={}, view='cat', lim=40, F={q:'',t:'',b:'',mk:'',md:'',y:'',of:false}, allMk=false, busy=false, sent=null, unsub=null;
 let D={c:{},d:'',s:'',nt:'',ph:'',nl:false,la:null,ln:null,lu:'',ad:'',gv:''};
 const save=()=>LS.set('ol_'+K,JSON.stringify(D));
@@ -88,12 +88,41 @@ function drawShut(){ $('#bar').classList.add('hide'); const w=rq&&!rq.x&&Date.no
    <div class="er" role="alert">${esc(rqE)}</div><a class="btn" href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></div>`; }
 const savedCart=()=>{ try{ return (JSON.parse(LS.get('ol_'+K)||'{}').c)||{}; }catch(e){ return {}; } };
 async function ask(){ if(rqB) return; rqE=''; let nt=false;
-  if(NT_OK()){ let p=Notification.permission; if(p!=='granted') try{ p=await Notification.requestPermission(); }catch(e){} if(p!=='granted'){ rqE=p==='denied'?'الإشعارات مقفولة للصفحة دي. افتحها من إعدادات المتصفح (علامة القفل جنب اللينك) وجرّب تاني، أو كلّمنا واتساب.':'لازم توافق على الإشعارات عشان نبلغك أول ما اللينك يتفتح.'; return drawShut(); } }
+  rqE=await askNt(); if(rqE) return drawShut();
   rqB=true; drawShut(); if(NT_OK()) try{ nt=await Promise.race([phoneOn(),new Promise(r=>setTimeout(()=>r(false),15000))]); }catch(e){ console.warn('push',e); }
   const ts=Date.now(), id=K+'_'+Math.floor(ts/3600000); let ok=false; try{ await Promise.race([setDoc(doc(db,'olq',id),{t:K,ts,st:'n'}),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),20000))]); ok=true; }catch(e){ console.warn(e); try{ const s=await getDoc(doc(db,'olq',id)); ok=s.exists()&&s.data().st==='n'; }catch(x){} }
   rqB=false; if(ok){ rq={id,ts,nt}; LS.set('olq_'+K,JSON.stringify(rq)); rqWatch(); } else rqE='الطلب ما اتبعتش. جرّب تاني بعد شوية أو كلّمنا واتساب.'; drawShut(); }
+/* ---- the general link (gl): the visitor writes his data first. While it is open he goes straight in and our app makes him a customer with his own link; when it is closed his data waits for our approval ---- */
+let G='', GL=null, R={}, gE='', gB=false;
+const info=async()=>{ const n=await getDoc(doc(db,'olc',GL.cs+'_i')); if(!n.exists()) throw new Error('no catalog'); return JSON.parse(n.data().j); }, gAlive=()=>!!GL.on&&(+GL.exp||0)>Date.now(), KD=['محل قطع غيار','مركز خدمة','مركز تغيير زيوت','ميكانيكي - ورشة','موزع / شركة توزيع','شركة / كيان'];
+const mine=(t,r)=>{ K=t; LS.set('olg_'+G,JSON.stringify({t,...r})); };
+/* true = go on to the catalog with L ready; false = a screen is already drawn */
+async function general(){ G=K; GL=L; I=await info(); let r=null; try{ r=JSON.parse(LS.get('olg_'+G)||'null'); }catch(e){}
+  if(r&&r.t){ const p=await getDoc(doc(db,'oln',r.t)); if(p.exists()){ K=r.t; L=p.data(); try{ history.replaceState(null,'','?k='+K); }catch(e){} return true; }
+    const q=await getDoc(doc(db,'olg',r.t)); if(q.exists()&&q.data().st!=='x'){ K=r.t; if(gAlive()){ enter(r); return true; } R=r; waiting(); return false; } R=r; if(q.exists()) gE='ماقدرناش نفتح اللينك بالبيانات دي. راجعها وابعتها تاني أو كلّمنا واتساب.'; LS.del('olg_'+G); }
+  drawReg(); return false; }
+function enter(r){ L={gl:0,on:true,cn:r.n,cs:GL.cs,a:r.ar,g:r.gv,pm:String(r.ph).slice(-4),ts:GL.ts,exp:GL.exp,vp:GL.vp}; const un=onSnapshot(doc(db,'oln',K),s=>{ if(!s.exists()) return; L=s.data(); un&&setTimeout(un,0); try{ history.replaceState(null,'','?k='+K); }catch(e){} if($('#till')) $('#till').textContent='اللينك شغال لحد '+whenT(till()); },()=>{}); }
+function drawReg(){ $('#bar').classList.add('hide'); const op=gAlive(), ar=[...new Set((I.ar||[]).filter(a=>!R.gv||norm(a[0])===norm(R.gv)).map(a=>a[1]))];
+  $('#m').innerHTML=`<div class="cn">${op?'أهلاً بيك في':'لينك الشراء مقفول دلوقتي'}<b>EGY FILTER</b><span>${op?'سجّل بياناتك مرة واحدة، وبعدها تدخل الكتالوج وتطلب.':'ابعت بياناتك واطلب فتحه، وهنرد عليك.'}</span></div><div class="w10">اشتري ${I.q} قطع من البند واحصل على سعر الجملة</div>
+   <h2>بياناتك</h2><label for="r_n">اسم المحل أو الشركة</label><input id="r_n" maxlength="80" value="${esc(R.n||'')}" autocomplete="organization"><label for="r_kd">نوع النشاط</label><select id="r_kd">${opt(I.kd||KD,R.kd||'','اختار النشاط')}</select>
+   <label for="r_ph">رقم الموبايل (واتساب)</label><input id="r_ph" type="tel" inputmode="tel" dir="ltr" style="text-align:right" maxlength="16" placeholder="01xxxxxxxxx" value="${esc(R.ph||'')}" autocomplete="tel">
+   <label for="r_gv">المحافظة</label><select id="r_gv">${opt(I.gv,R.gv||'','اختار المحافظة')}</select><label for="r_ar">المنطقة</label><input id="r_ar" list="r_al" maxlength="60" value="${esc(R.ar||'')}"><datalist id="r_al">${ar.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+   <label for="r_ad">العنوان بالتفصيل</label><input id="r_ad" maxlength="200" value="${esc(R.ad||'')}" autocomplete="street-address"><button id="r_gps" style="margin-top:10px">📍 حدد مكاني على الخريطة</button> <span id="r_gt" class="okb">${R.la!=null?'المكان اتحدد ✓':''}</span>
+   ${op||!NT_OK()?'':'<p class="mu">هنطلب منك تفعّل الإشعارات عشان نبلغك أول ما اللينك يتفتح.</p>'}<div class="er" id="er" role="alert">${esc(gE)}</div><button class="go" id="r_go" style="width:100%;margin-top:12px" ${gB?'disabled':''}>${gB?'بيتبعت...':op?'سجّل وادخل الكتالوج':'🔓 ابعت بياناتي واطلب فتح اللينك'}</button><p class="c"><a href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></p>`;
+  for(const k of ['n','kd','ph','ar','ad']) $('#r_'+k).oninput=$('#r_'+k).onchange=e=>{ R[k]=e.target.value; }; $('#r_gv').onchange=e=>{ R.gv=e.target.value; const y=scrollY; drawReg(); scrollTo(0,y); };
+  $('#r_gps').onclick=()=>{ $('#r_gt').textContent='بنحدد مكانك...'; if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ R.la=+p.coords.latitude.toFixed(6); R.ln=+p.coords.longitude.toFixed(6); if($('#r_gt')) $('#r_gt').textContent='المكان اتحدد ✓'; },()=>{ if($('#r_gt')) $('#r_gt').textContent='ماقدرناش نحدد المكان. اكتب العنوان بالتفصيل.'; },{enableHighAccuracy:true,timeout:15000}); };
+  $('#r_go').onclick=register; }
+async function register(){ if(gB) return; const er=t=>{ gE=t; $('#er').textContent=t; $('#er').scrollIntoView({block:'center'}); }, T=(v,n)=>String(v||'').replace(/\s+/g,' ').trim().slice(0,n), ph=phone(R.ph), o={g:G,ts:Date.now(),st:'n',n:T(R.n,80),kd:T(R.kd,40),ph,gv:T(R.gv,40),ar:T(R.ar,60),ad:T(R.ad,200)};
+  if(o.n.length<3) return er('اكتب اسم المحل أو الشركة'); if(!o.kd) return er('اختار نوع النشاط'); if(!/^01[0125]\d{8}$/.test(ph)) return er('رقم الموبايل مش مظبوط. اكتبه 11 رقم زي 01012345678'); if(!o.gv) return er('اختار المحافظة'); if(o.ar.length<2) return er('اكتب المنطقة'); if(o.ad.length<5&&R.la==null) return er('اكتب العنوان أو حدد مكانك على الخريطة');
+  if(R.la!=null){ o.la=R.la; o.ln=R.ln; } const op=gAlive(); if(!op){ const w=await askNt(); if(w) return er(w); }
+  gE=''; gB=true; drawReg(); const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', t=[...crypto.getRandomValues(new Uint8Array(22))].map(b=>A[b%A.length]).join('');
+  try{ await Promise.race([setDoc(doc(db,'olg',t),o),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),20000))]); }catch(e){ console.warn(e); gB=false; gE='البيانات ما اتبعتتش. جرّب تاني بعد شوية أو كلّمنا واتساب.'; return drawReg(); }
+  R={...R,...o}; mine(t,o); if(op){ gB=false; location.reload(); return; } let nt=false; if(NT_OK()) try{ L=GL; nt=await Promise.race([phoneOn(),new Promise(r=>setTimeout(()=>r(false),15000))]); }catch(e){ console.warn('push',e); } R.nt=nt; mine(t,{...o,nt}); gB=false; waiting(); }
+function waiting(){ $('#bar').classList.add('hide'); $('#m').innerHTML=`<div class="cn">العميل<b>${esc(R.n||'')}</b></div><div class="c" style="margin-top:26px"><div style="font-size:42px">⏳</div><h2 style="margin-top:0">بياناتك وصلت وبنراجعها</h2><p>${R.nt?'أول ما اللينك يتفتح هيوصلك إشعار على الموبايل ده.':'أول ما اللينك يتفتح هنبعتهولك واتساب.'}</p><a class="btn" href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></div>`; scrollTo(0,0);
+  onSnapshot(doc(db,'oln',K),s=>{ if(s.exists()) location.reload(); },()=>{}); onSnapshot(doc(db,'olg',K),s=>{ if(s.exists()&&s.data().st==='x') location.reload(); },()=>{}); }
+async function askNt(){ if(!NT_OK()) return ''; let p=Notification.permission; if(p!=='granted') try{ p=await Notification.requestPermission(); }catch(e){} return p==='granted'?'':p==='denied'?'الإشعارات مقفولة للصفحة دي. افتحها من إعدادات المتصفح (علامة القفل جنب اللينك) وجرّب تاني، أو كلّمنا واتساب.':'لازم توافق على الإشعارات عشان نبلغك أول ما اللينك يتفتح.'; }
 async function start(){ if(!/^[A-Za-z0-9]{12,40}$/.test(K)) return msg('اللينك ناقص','افتح اللينك زي ما وصلك من EGY FILTER.');
-  try{ const s=await getDoc(doc(db,'oln',K)); if(!s.exists()) return msg('اللينك ده مش شغال','اطلب لينك جديد من EGY FILTER.'); L=s.data(); if(!alive()) return closed(); setInterval(()=>{ if(!shut&&!alive()&&!busy) closed(); },20000);
+  try{ const s=await getDoc(doc(db,'oln',K)); if(!s.exists()) return msg('اللينك ده مش شغال','اطلب لينك جديد من EGY FILTER.'); L=s.data(); if(L.gl&&!await general()) return; if(!alive()) return closed(); setInterval(()=>{ if(!shut&&!alive()&&!busy) closed(); },20000);
     const n=await getDoc(doc(db,'olc',L.cs+'_i')); if(!n.exists()) return msg('الكتالوج بيتجهز','جرّب تاني بعد شوية، أو ابعت طلبك واتساب.'); I=JSON.parse(n.data().j);
     const C=await Promise.all(Object.entries(I.C).map(([k,h])=>part(k,h))); for(const c of C) if(c) IT.push(...c); if(!IT.length) throw new Error('empty');
   }catch(e){ console.warn(e); return msg('ماقدرناش نفتح الكتالوج','جرّب تاني بعد شوية، أو ابعت طلبك واتساب.'); }
