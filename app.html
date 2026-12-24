@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="224">
+<meta name="build" content="225">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=224;
+const BUILD=225;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -9326,7 +9326,7 @@ function regDef(){ const H=hrCfg(), C=crCfg(), F=lfCfg(), T=(H.tiers||[]).filter
   {id:'hire',t:'التعيين وفترة الاختبار',p:['يقدم الموظف عند التعيين: صورة البطاقة، وشهادة الميلاد، والمؤهل، والموقف من التجنيد إن وُجد، وصحيفة الحالة الجنائية، ورخصة القيادة لمن يقود مركبة في العمل.',`فترة الاختبار ${H.probM} أشهر بحد أقصى، ولا تتكرر. يستحق الموظف خلالها أجره كاملًا والتأمين عليه.`,`على الموظف تجديد مستنداته قبل انتهائها. ينبهه التطبيق قبل الانتهاء بـ ${H.dxWarn} يومًا، وإذا انتهى المستند يُقفل التطبيق عليه حتى يرفع نسخة سارية وتُعتمد، أو يفتحه له المدير لمدة محددة.`,'يبلغ الموظف الشركة بأي تغيير في عنوانه أو رقم هاتفه أو حالته الاجتماعية خلال 7 أيام.']},
   {id:'att',t:'مواعيد العمل وتسجيل الحضور',p:[`مواعيد العمل الأساسية من ${t12(H.start)} إلى ${t12(H.end)}، ما لم يُحدد للموظف ميعاد خاص مسجل في ملفه. وتتخللها ساعة راحة وفقًا للعقد، ولا يزيد العمل الفعلي على 8 ساعات يوميًا و48 ساعة أسبوعيًا.`,`الراحة الأسبوعية: ${off}، وهي مدفوعة الأجر. والعطلات الرسمية وفقًا لما تعلنه الجهات المختصة.`,'يسجل كل موظف، والمديرون كذلك، حضوره وانصرافه بنفسه من التطبيق وقت حدوثه. ويُسجل المكان مع الوقت.','من يستخدم التطبيق في ساعات عمله دون تسجيل حضور يظهر له قفل يطلب التسجيل ويتكرر كل ربع ساعة، ويُبلغ المدير إذا أجرى عمليات دون تسجيل.','من ينسى تسجيل الانصراف يحدد المدير وقت انصرافه.']},
   {id:'late',t:'التأخير والانصراف المبكر والغياب',p:[`يُسمح بتأخير حتى ${REG_M(+H.grace||0)} دون خصم.`,...T.map((x,i)=>`التأخير ${x.min<=(+H.grace||0)?'أكثر من '+REG_M(+H.grace||0):'من '+REG_M(x.min)}${T[i+1]?` إلى أقل من ${REG_M(T[i+1].min)}`:' فأكثر'}: خصم ${REG_D(+x.ded)}.`),...(H.earlyOn?[`الانصراف قبل الميعاد بـ ${REG_M(+H.earlyMin||15)} أو أكثر يحتاج موافقة المدير. وإذا رُفض الطلب أو لم يُرد عليه، طُبقت عليه شرائح خصم التأخير.`]:[]),`الغياب دون إذن: لا يُستحق أجر يوم الغياب${an>1?`، ويُضاف إليه جزاء خصم ${REG_D(r2(an-1))}`:''}. والغياب الذي وافق عليه المدير يُعامل كإجازة حسب نوعه.`,'إذا تغيب الموظف دون مبرر مشروع أكثر من 20 يومًا متقطعة في السنة، أو أكثر من 10 أيام متتالية، اعتُبر مستقيلًا بعد إنذاره كتابة وفقًا للمادة 166 من القانون.']},
-  {id:'ot',t:'العمل الإضافي',p:H.otOn?['العمل الإضافي يكون بطلب من التطبيق وموافقة المدير، ولا يُحتسب دون موافقة.',`أقل مدة تُحتسب ${H.otMin} دقيقة، وأقصى مدة ${H.otMax} ساعة في اليوم.`,`أجر الساعة الإضافية ${H.otRate} من أجر الساعة العادية، و${H.otNight} بعد ${t12(H.otNightAt)}، و${H.otOff} في يوم الراحة أو العطلة الرسمية.`]:['العمل الإضافي يكون بتكليف أو موافقة مسبقة من المدير، ويُحتسب وفقًا لقانون العمل.']},
+  {id:'ot',t:'العمل الإضافي',p:H.otOn?['العمل الإضافي يكون بطلب من التطبيق وموافقة المدير، ولا يُحتسب دون موافقة.',`أقل مدة تُحتسب ${H.otMin} دقيقة، وأقصى مدة ${+H.otMax===1?'ساعة واحدة':+H.otMax===2?'ساعتان':H.otMax+(H.otMax>=3&&H.otMax<=10?' ساعات':' ساعة')} في اليوم.`,`أجر الساعة الإضافية ${H.otRate} من أجر الساعة العادية، و${H.otNight} بعد ${t12(H.otNightAt)}، و${H.otOff} في يوم الراحة أو العطلة الرسمية.`]:['العمل الإضافي يكون بتكليف أو موافقة مسبقة من المدير، ويُحتسب وفقًا لقانون العمل.']},
   {id:'lv',t:'الإجازات',p:[`الإجازة السنوية: ${H.lvY1} يومًا في السنة الأولى بنسبة المدة وبعد مرور ${H.lvWait} أشهر من التعيين، و${H.lvY2} يومًا من السنة الثانية، و${H.lvY3} يومًا لمن أمضى ${H.lvY3y} سنوات أو تجاوز سن الخمسين، و45 يومًا لذوي الإعاقة.`,'تُطلب الإجازة من التطبيق قبلها، ولا تبدأ إلا بعد موافقة المدير. ويظهر رصيد الموظف في صفحته.','الإجازة العارضة بحد أقصى 7 أيام في السنة ويومين في المرة، وتُحسب من السنوية. ويبلغ الموظف مديره في بداية يوم الغياب.','الإجازة المرضية بتقرير طبي من الجهة المختصة، ويُحسب أجرها وفقًا لقانون التأمينات الاجتماعية. وإجازات الوضع ورعاية الطفل والحج وغيرها وفقًا للقانون.','يستحق الموظف عند انتهاء خدمته أجر رصيد إجازاته الذي لم يستعمله.']},
   {id:'pay',t:'الأجور والعمولات والحوافز والعلاوات',p:['يُصرف الأجر مرة كل شهر في الميعاد المحدد بالعقد، ويظهر للموظف في التطبيق بيان بمفرداته وكل خصم وسببه. وأجر اليوم هو المرتب الشهري مقسومًا على 30.','تُحسب العمولة بالنسبة المكتوبة في عقد الموظف على المبالغ المحصّلة فعليًا، وليس على قيمة المبيعات. وفي البيع الآجل يُحسب للعمولة ما حُصّل في ميعاده أو بعده بيوم واحد على الأكثر.','إذا رُدّت بضاعة بعد صرف عمولتها، تُخصم عمولة المرتجع من العمولات التالية.','للشركة أن تمنح حوافز للعروض، ومكافأة عن تسجيل عميل جديد ببيانات صحيحة، ومكافأة موظف الشهر، بالقيم التي تعلنها الإدارة.','يستحق الموظف علاوة سنوية لا تقل عن 3% من أجر الاشتراك التأميني.','السلفة تُطلب من التطبيق وتُصرف بموافقة المدير. ولا يزيد ما يُخصم لسدادها على 10% من الأجر الشهري، ودون فوائد.']},
   {id:'prom',t:'الترقية والنقل',p:['تكون الترقية حسب الكفاءة ونتائج تقرير الأداء في التطبيق واحتياج العمل.','يجوز نقل الموظف إلى منطقة أو عمل لا يختلف اختلافًا جوهريًا عن عمله، دون المساس بحقوقه، مع إخطاره قبلها.']},
@@ -10128,11 +10128,11 @@ function aiPeriod(n){ const t=today();
   if(/الشهر اللي فات|الشهر الماضي|الشهر اللى فات/.test(n)){ const e=addDays(t.slice(0,8)+'01',-1); return [e.slice(0,8)+'01',e,'الشهر اللي فات']; }
   if(/السنه|السنة دي/.test(n)) return [t.slice(0,4)+'-01-01',t,'السنة دي'];
   return [t.slice(0,8)+'01',t,'الشهر ده']; }
-const VC_LIM=900, VC_MAX=300; let vcConv=null, vcT0=0, vcTmr=null; window.vcConv=null;
-const vcMon=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}).slice(0,7);
+const VC_LIM=3600, VC_MAX=600; let vcConv=null, vcT0=0, vcTmr=null; window.vcConv=null;
+const vcMon=()=>new Date(Date.now()-23*864e5).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}).slice(0,7);
 const vcUsed=()=>{ const v=S.cfg.voice; return v&&v.month===vcMon()?(+v.secs||0):0; };
 function vcUseHtml(){ const u=vcUsed(), p=Math.min(100,Math.round(u/VC_LIM*100)), col=u>=VC_LIM?'#C0392B':p>=80?'#E67E22':'#1E9E78', m=u/60;
-  return `<div style="margin-top:8px"><div class="row"><span class="muted grow">استهلاك المكالمات الحية الشهر ده (الباقة المجانية 15 دقيقة)</span><b style="color:${col}">${m.toFixed(1)} / 15 د</b></div><div style="height:8px;background:#E8EDF2;border-radius:6px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${p}%;background:${col}"></div></div>${u>=VC_LIM?'<div style="color:#C0392B;font-weight:700;margin-top:4px">⛔ وصلنا لحد الباقة المجانية. المكالمات الحية موقوفة لحد الشهر الجديد أو الترقية.</div>':p>=80?'<div style="color:#E67E22;margin-top:4px">⚠️ قربنا من الحد. باقي '+(((VC_LIM-u)/60).toFixed(1))+' دقيقة.</div>':''}<div class="muted" style="font-size:12px;margin-top:2px">الحساب تقريبي من جوه التطبيق، وكل مكالمة بتتقفل لوحدها بعد 5 دقايق.</div></div>`; }
+  return `<div style="margin-top:8px"><div class="row"><span class="muted grow">استهلاك المكالمات الحية (بيتجدد يوم 24 في الشهر)</span><b style="color:${col}">${m.toFixed(1)} / ${VC_LIM/60} د</b></div><div style="height:8px;background:#E8EDF2;border-radius:6px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${p}%;background:${col}"></div></div>${u>=VC_LIM?'<div style="color:#C0392B;font-weight:700;margin-top:4px">⛔ وصلنا لحد الباقة. المكالمات الحية موقوفة لحد يوم 24 أو ترقية الباقة.</div>':p>=80?'<div style="color:#E67E22;margin-top:4px">⚠️ قربنا من الحد. باقي '+(((VC_LIM-u)/60).toFixed(1))+' دقيقة.</div>':''}<div class="muted" style="font-size:12px;margin-top:2px">الحساب تقريبي من جوه التطبيق، وكل مكالمة بتتقفل لوحدها بعد ${VC_MAX/60} دقايق.</div></div>`; }
 function vcUseDraw(){ const e=document.getElementById('vcUse'); if(e) e.innerHTML=vcUseHtml(); }
 async function vcSave(){ if(!vcT0) return; const el=Math.max(0,Math.min(VC_MAX+30,Math.round((Date.now()-vcT0)/1000))); vcT0=0; clearTimeout(vcTmr); const m=vcMon(), base=vcUsed(), secs=base+el; try{ await setDoc(doc(db,'settings','voice'),{month:m,secs,ts:Date.now(),by:ME}); S.cfg.voice={month:m,secs}; }catch(e){} vcUseDraw(); }
 const vcTxt=h=>{ const d=document.createElement('div'); d.innerHTML=String(h||'').replace(/<\/(tr|p|div|b|li)>/g,'. ').replace(/<br\s*\/?>/g,'. ').replace(/<\/(td|th)>/g,'، '); return (d.textContent||'').replace(/\s+/g,' ').trim().slice(0,3500); };
@@ -10140,7 +10140,7 @@ function vcSt(t){ const e=document.getElementById('vcSt'); if(e) e.textContent=t
 async function vcToggle(){
   const b=document.getElementById('vcBtn');
   if(vcConv){ try{ await vcConv.endSession(); }catch(e){} vcConv=null; window.vcConv=null; vcSave(); if(b) b.textContent='🎙️ كلّم نسمة (مكالمة حية)'; vcSt(''); return; }
-  if(!isA()) return; if(vcUsed()>=VC_LIM){ vcSt('⛔ وصلنا لحد الباقة المجانية'); vcUseDraw(); return; } b.disabled=true; vcSt('بتوصّل...');
+  if(!isA()) return; if(vcUsed()>=VC_LIM){ vcSt('⛔ وصلنا لحد الباقة'); vcUseDraw(); return; } b.disabled=true; vcSt('بتوصّل...');
   try{
     try{ speechSynthesis.cancel(); }catch(e){}
     await navigator.mediaDevices.getUserMedia({audio:true}).then(s=>s.getTracks().forEach(t=>t.stop()));
