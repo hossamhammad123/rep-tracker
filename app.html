@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="200">
+<meta name="build" content="201">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=200;
+const BUILD=201;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3628,8 +3628,8 @@ let stxF='';
 const stxUnits=x=>(x.lines||[]).reduce((a,l)=>a+(+l.q||0),0);
 /* ===== v194: الشحن والتوصيل (J&T مصر): بيانات الشحنة محفوظة على الفاتورة نفسها (o.ship)، بدون تغيير قواعد قاعدة البيانات ===== */
 const SHCO=['J&T','بوسطة']; let shCo='';
-const SHS={draft:['📝','جاهزة للإرسال'],picked:['📦','اتسلمت لشركة الشحن'],way:['🚚','في الطريق'],deliv:['✅','اتسلمت للعميل'],ret:['↩️','مرتجعة'],cancel:['❌','ملغية']};
-const shOpenS=s=>['draft','picked','way'].includes(s);
+const SHS={draft:['📝','جاهزة للإرسال'],sent:['📨','اتسجلت عند الشركة'],lost:['⛔','ضاعت أو تلفت'],picked:['📦','اتسلمت لشركة الشحن'],way:['🚚','في الطريق'],deliv:['✅','اتسلمت للعميل'],ret:['↩️','مرتجعة'],cancel:['❌','ملغية']};
+const shOpenS=s=>['draft','sent','picked','way','lost'].includes(s);
 let shTab='ready', shQ='';
 const shAll=()=>[...S.orders.values()].filter(o=>liveInv(o)&&o.ship);
 const shReady=()=>[...S.orders.values()].filter(o=>liveInv(o)&&(!o.ship||['ret','cancel'].includes(o.ship.st))&&['ready','sorted'].includes(o.status)&&!isDelivered(o));
@@ -3637,7 +3637,7 @@ const shCodWait=o=>o.ship&&o.ship.st==='deliv'&&(+o.ship.cod||0)>0&&!o.ship.codI
 const shNet=s=>Math.max(0,(+s.cod||0)-(+s.fee||0));
 function shText(o){ const s=o.ship||{}; return ['شركة الشحن: '+(s.co||'J&T'),'اسم المستلم: '+(s.name||''),'التليفون: '+(s.phone||''),'المحافظة: '+(s.gov||''),'العنوان: '+(s.addr||''),'مبلغ التحصيل COD: '+(+s.cod||0)+' ج.م','عدد الطرود: '+(s.pcs||1),'الوزن: '+(s.wt||'')+' كجم','رقم الفاتورة: '+o.no,'ملاحظات: '+(s.note||'')].join('\n'); }
 async function shSave(o,ship,act){ try{ await updateDoc(doc(db,'orders',o.id),{ship}); log(act,'inv '+o.no,o.customerName||''); return true; }catch(x){ err(x); return false; } }
-function shipForm(id){ const o=S.orders.get(id); if(!o) return; const old=o.ship||{}, c=S.custs.get(o.customerId)||{}; window._mRefresh=null;
+function shipForm(id){ const o=S.orders.get(id); if(!o) return; if(o.ship&&o.ship.bo&&!['ret','cancel'].includes(o.ship.st)){ closeM(); shTab=shOpenS(o.ship.st)?'open':shCodWait(o)?'cod':'done'; shQ=String(o.ship.no||''); if(route==='ship') vShip(); else go('ship'); return; } const old=o.ship||{}, c=S.custs.get(o.customerId)||{}; window._mRefresh=null;
   const redo=['ret','cancel'].includes(old.st), v=(k,d)=>redo?d:(old[k]??d);
   openM(`<div class="row"><b class="grow" style="font-size:18px">🚚 شحنة · فاتورة #${esc(o.no)}</b><button class="l s" id="sh_x">✕</button></div>
    <p class="muted">${esc(o.customerName||'')} · إجمالي الفاتورة ${money(o.total)} · المتبقي ${money(dueOf(o))}</p>
@@ -3645,16 +3645,21 @@ function shipForm(id){ const o=S.orders.get(id); if(!o) return; const old=o.ship
    <div class="row"><div class="grow"><label>اسم المستلم</label><input id="sh_n" maxlength="80" value="${esc(v('name',o.customerName||''))}"></div><div class="grow"><label>التليفون</label><input id="sh_p" inputmode="tel" maxlength="20" value="${esc(v('phone',o.phone||c.phone||''))}"></div></div>
    <div class="row"><div class="grow"><label>المحافظة</label><input id="sh_g" maxlength="40" value="${esc(v('gov',c.gov||''))}"></div><div class="grow"><label>المنطقة / العنوان بالتفصيل</label><input id="sh_a" maxlength="200" value="${esc(v('addr',c.addr||o.area||''))}"></div></div>
    <div class="row"><div class="grow"><label>مبلغ التحصيل عند الاستلام COD (0 لو مدفوعة)</label><input id="sh_c" type="number" min="0" step="0.01" value="${v('cod',Math.max(0,Math.round(dueOf(o)*100)/100))}"></div><div class="grow"><label>عدد الطرود</label><input id="sh_k" type="number" min="1" value="${v('pcs',1)}"></div><div class="grow"><label>الوزن (كجم)</label><input id="sh_w" type="number" min="0" step="0.1" value="${v('wt','')}"></div></div>
-   <div class="row"><div class="grow"><label>رقم البوليصة / رقم التتبع (من شركة الشحن)</label><input id="sh_b" maxlength="40" value="${esc(redo?'':old.no||'')}" placeholder="اكتبه بعد ما تسجّل الشحنة على بوابة الشركة"></div><div class="grow"><label>رسوم الشحن (ج.م)</label><input id="sh_f" type="number" min="0" step="0.01" value="${v('fee','')}"></div></div>
+   <div class="row"><div class="grow" id="sh_nob"><label>رقم البوليصة / رقم التتبع (من شركة الشحن)</label><input id="sh_b" maxlength="40" value="${esc(redo?'':old.no||'')}" placeholder="اكتبه بعد ما تسجّل الشحنة على بوابة الشركة"></div><div class="grow"><label>رسوم الشحن (ج.م)</label><input id="sh_f" type="number" min="0" step="0.01" value="${v('fee','')}"></div></div>
+   <div id="sh_bo"></div>
    <label>ملاحظات</label><input id="sh_t" maxlength="200" value="${esc(v('note',''))}">
-   <div class="row" style="margin-top:10px"><button class="l" id="sh_cp">📋 نسخ البيانات لبوابة الشركة</button><span class="grow"></span><button class="t" id="sh_s">✅ احفظ الشحنة</button></div>`);
-  $('#sh_x').onclick=closeM;
+   <div class="row" style="margin-top:10px"><button class="l" id="sh_cp">📋 نسخ البيانات لبوابة الشركة</button><span class="grow"></span><button class="t" id="sh_s">✅ احفظ الشحنة</button><button class="o" id="sh_go" style="display:none">🚀 ابعت لبوسطة</button></div>`);
+  $('#sh_x').onclick=closeM; let bst=null;
+  const coSet=()=>{ const on=$('#sh_co').value==='بوسطة'&&boOn(); $('#sh_go').style.display=on?'':'none'; $('#sh_cp').style.display=on?'none':''; $('#sh_s').className=on?'l':'t'; $('#sh_s').textContent=on?'💾 احفظ من غير إرسال':'✅ احفظ الشحنة'; $('#sh_nob').style.display=on?'none':''; if(on) bst=boBox(o,old,c); else { bst=null; $('#sh_bo').innerHTML=''; } };
+  $('#sh_co').onchange=coSet;
+  $('#sh_go').onclick=()=>boSend(o,old,redo,grab(),bst);
   const grab=()=>({name:$('#sh_n').value.trim(),phone:$('#sh_p').value.trim(),gov:$('#sh_g').value.trim(),addr:$('#sh_a').value.trim(),cod:Math.max(0,+$('#sh_c').value||0),pcs:Math.max(1,+$('#sh_k').value||1),wt:$('#sh_w').value,no:$('#sh_b').value.trim(),fee:Math.max(0,+$('#sh_f').value||0),note:$('#sh_t').value.trim(),co:$('#sh_co').value});
   $('#sh_cp').onclick=()=>{ const t=shText({...o,ship:grab()}); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('📋 اتنسخت'),()=>{ prompt('انسخ البيانات:',t); }); };
+  coSet();
   $('#sh_s').onclick=async ev=>{ const g=grab(); if(!g.name||!normPhone(g.phone)) return toast('اكتب اسم المستلم وتليفون صحيح'); if(!g.gov||!g.addr) return toast('اكتب المحافظة والعنوان');
     const now=Date.now(), base=redo?{}:old; let st=base.st||'draft'; if(g.no&&st==='draft') st='picked'; if(!g.no&&st==='picked') st='draft';
     const hist=[...(old.hist||[])]; if(st!==base.st) hist.push({st,ts:now,by:ME});
-    ev.target.disabled=true; const ok=await shSave(o,{...base,...g,st,by:base.by||ME,ts:base.ts||now,hist},old.st&&!redo?'تعديل شحنة '+g.co:'تجهيز شحنة '+g.co);
+    ev.target.disabled=true; const ok=await shSave(o,{...base,...g,st,by:base.by||ME,ts:base.ts||now,hist,...(old.boN?{boN:old.boN}:{})},old.st&&!redo?'تعديل شحنة '+g.co:'تجهيز شحنة '+g.co);
     if(ok){ toast('✅ اتحفظت الشحنة'); closeM(); if(route==='ship') vShip(); } else ev.target.disabled=false; };
 }
 async function shSet(id,st){ const o=S.orders.get(id); if(!o||!o.ship) return; const s=o.ship;
@@ -3678,19 +3683,29 @@ function vShip(){
   const wait=cw.reduce((a,o)=>a+shNet(o.ship),0), way=op.reduce((a,o)=>a+(+o.ship.cod||0),0);
   const row=o=>{ const s=o.ship; if(!s) return `<div class="card row" style="gap:10px"><b>#${esc(o.no)}</b><span class="grow">${esc(o.customerName||'')}<br><span class="muted">${esc(o.area||'')} · ${money(o.total)} · متبقي ${money(dueOf(o))}</span></span><button class="o s" data-shnew="${esc(o.id)}">🚚 جهّز شحنة</button><button class="l s" data-sho="${esc(o.id)}">الفاتورة</button></div>`;
     const b=[]; if(s.st==='draft') b.push(`<button class="o s" data-shs="picked" data-id="${esc(o.id)}">📦 اتسلمت لشركة الشحن</button>`);
-    if(s.st==='picked') b.push(`<button class="o s" data-shs="way" data-id="${esc(o.id)}">🚚 في الطريق</button>`);
-    if(['picked','way'].includes(s.st)) b.push(`<button class="t s" data-shs="deliv" data-id="${esc(o.id)}">✅ اتسلمت</button><button class="l s" data-shs="ret" data-id="${esc(o.id)}">↩️ مرتجعة</button>`);
+    if(!s.bo&&s.st==='picked') b.push(`<button class="o s" data-shs="way" data-id="${esc(o.id)}">🚚 في الطريق</button>`);
+    if(!s.bo&&['picked','way'].includes(s.st)) b.push(`<button class="t s" data-shs="deliv" data-id="${esc(o.id)}">✅ اتسلمت</button><button class="l s" data-shs="ret" data-id="${esc(o.id)}">↩️ مرتجعة</button>`);
     if(shCodWait(o)&&can('admin','sales')) b.push(`<button class="t s" data-shc="${esc(o.id)}">💵 COD وصلت</button>`);
-    if(['draft','picked','way'].includes(s.st)||s.st==='ret') b.push(`<button class="l s" data-shedit="${esc(o.id)}">✏️ بيانات</button>`);
+    if(s.bo&&['sent','picked','way'].includes(s.st)) b.push(`<button class="o s" data-boa="${esc(s.no)}">🖨️ البوليصة</button>`);
+    if(s.bo&&s.st==='sent'&&can('admin','sales')) b.push(`<button class="l s" data-bos="${esc(o.id)}">❌ إلغاء من بوسطة</button>`);
+    if(!s.bo&&['draft','picked','way'].includes(s.st)) b.push(`<button class="l s" data-shedit="${esc(o.id)}">✏️ ${s.st==='draft'&&s.co==='بوسطة'&&boOn()?'كمّل وابعت لبوسطة':'بيانات'}</button>`);
+    if(['ret','cancel'].includes(s.st)&&!isDelivered(o)&&['ready','sorted','out'].includes(o.status)) b.push(`<button class="l s" data-shedit="${esc(o.id)}">🔁 شحنة جديدة</button>`);
     if(s.st==='draft') b.push(`<button class="l s" data-shs="cancel" data-id="${esc(o.id)}">❌ إلغاء</button>`);
     b.push(`<button class="l s" data-sho="${esc(o.id)}">الفاتورة</button>`);
-    return `<div class="card"><div class="row" style="gap:8px"><b>#${esc(o.no)}</b><span class="grow"><b>${esc(s.name||o.customerName||'')}</b> · ${esc(s.gov||'')}<br><span class="muted"><b>${esc(s.co||'J&T')}</b> · ${SHS[s.st][0]} ${SHS[s.st][1]}${s.no?' · بوليصة '+esc(s.no):' · من غير رقم بوليصة'} · COD ${money(s.cod||0)}${+s.fee?' · رسوم '+money(s.fee):''}${s.codIn?' · وصل '+money(s.codIn.amt):''}${shCodWait(o)&&!isDelivered(o)?'<br><b style="color:var(--r)">⚠️ الفاتورة لسه مش «اتسلمت»: افتحها وكمّل المراحل قبل التحصيل</b>':''}</span></span><a class="l s" target="_blank" rel="noopener" href="https://wa.me/${esc(normPhone(s.phone))}">💬</a></div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${b.join('')}</div></div>`; };
-  $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">🚚 الشحن والتوصيل</h2><select id="shco" style="width:auto"><option value="">كل الشركات</option>${SHCO.map(c=>`<option ${shCo===c?'selected':''}>${c}</option>`).join('')}</select></div>
+    return `<div class="card"><div class="row" style="gap:8px"><b>#${esc(o.no)}</b><span class="grow"><b>${esc(s.name||o.customerName||'')}</b> · ${esc(s.gov||'')}<br><span class="muted"><b>${esc(s.co||'J&T')}</b> · ${SHS[s.st][0]} ${esc(s.bo&&boTxt(s.bo)||SHS[s.st][1])}${s.bo&&+s.bo.n>1?' · محاولات '+(+s.bo.n):''}${s.no?' · بوليصة '+esc(s.no):' · من غير رقم بوليصة'} · COD ${money(s.cod||0)}${+s.fee?' · رسوم '+money(s.fee):''}${s.codIn?' · وصل '+money(s.codIn.amt):''}${shCodWait(o)&&!isDelivered(o)?'<br><b style="color:var(--r)">⚠️ الفاتورة لسه مش «اتسلمت»: افتحها وكمّل المراحل قبل التحصيل</b>':''}</span></span><a class="l s" target="_blank" rel="noopener" href="https://wa.me/${esc(normPhone(s.phone))}">💬</a></div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${b.join('')}</div></div>`; };
+  $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">🚚 الشحن والتوصيل</h2>${isA()?`<button class="${boOn()?'l':'o'} s" id="boK">${boOn()?'✅ بوسطة مربوطة':'🔗 ربط بوسطة'}</button>`:''}${boOn()&&all.some(o=>o.ship.bo&&shOpenS(o.ship.st))?'<button class="l s" id="boR">🔄 حدّث من بوسطة</button>':''}<select id="shco" style="width:auto"><option value="">كل الشركات</option>${SHCO.map(c=>`<option ${shCo===c?'selected':''}>${c}</option>`).join('')}</select></div>
    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><div class="card" style="flex:1;min-width:120px"><div class="muted">شحنات مفتوحة</div><b style="font-size:20px">${op.length}</b></div><div class="card" style="flex:1;min-width:120px"><div class="muted">COD لسه عند العملاء</div><b style="font-size:20px">${money(way)}</b></div><div class="card" style="flex:1;min-width:120px"><div class="muted">COD مستنية تحويل</div><b style="font-size:20px">${money(wait)}</b></div></div>
    <div class="chips" style="margin-top:8px">${T.map(t=>`<span class="chip ${shTab===t[0]?'on':''}" data-sht="${t[0]}">${t[1]} (${t[2].length})</span>`).join('')}</div>
    <input id="shq" placeholder="بحث: رقم فاتورة، عميل، تليفون، بوليصة" value="${esc(shQ)}" style="margin-top:6px">
+   ${shTab==='open'&&L.filter(o=>o.ship&&o.ship.bo&&o.ship.st==='sent').length>1?'<button class="l s" id="boAll" style="margin-top:6px">🖨️ اطبع بوليصات بوسطة الجديدة (لحد 20)</button>':''}
    <div id="shL" style="margin-top:6px">${L.length?L.slice(0,200).map(row).join(''):'<div class="card center muted">'+(shTab==='ready'?'مفيش فواتير جاهزة للشحن دلوقتي (لازم تكون «جاهزة» أو «اتفرزت»).':'مفيش حاجة هنا.')+'</div>'}</div>`;
   $('#shco').onchange=e=>{ shCo=e.target.value; vShip(); };
+  if($('#boK')) $('#boK').onclick=boLink;
+  if($('#boR')) $('#boR').onclick=async e=>{ e.target.disabled=true; e.target.textContent='⏳ بيحدّث...'; try{ const n=await boSync(true); toast(n?'🔄 اتغيرت حالة '+n+' شحنة':'مفيش تغيير في الشحنات'); }catch(x){ toast('⚠️ '+boMsg(x),6000); } if(route==='ship') vShip(); };
+  document.querySelectorAll('[data-boa]').forEach(b=>b.onclick=()=>boAwb([b.dataset.boa],b));
+  document.querySelectorAll('[data-bos]').forEach(b=>b.onclick=()=>boStop(b.dataset.bos,b));
+  if($('#boAll')) $('#boAll').onclick=e=>boAwb(L.filter(o=>o.ship&&o.ship.bo&&o.ship.st==='sent').slice(0,20).map(o=>o.ship.no),e.target);
+  if(Date.now()-boSyAt>3*60000) boSync().then(n=>{ if(n&&route==='ship') vShip(); }).catch(()=>{});
   document.querySelectorAll('[data-sht]').forEach(c=>c.onclick=()=>{ shTab=c.dataset.sht; vShip(); });
   $('#shq').oninput=e=>{ shQ=e.target.value; const p=e.target.selectionStart; vShip(); const n=$('#shq'); n.focus(); try{ n.setSelectionRange(p,p); }catch(_){} };
   document.querySelectorAll('[data-shnew],[data-shedit]').forEach(b=>b.onclick=()=>shipForm(b.dataset.shnew||b.dataset.shedit));
@@ -3698,6 +3713,92 @@ function vShip(){
   document.querySelectorAll('[data-shc]').forEach(b=>b.onclick=()=>shCodForm(b.dataset.shc));
   document.querySelectorAll('[data-sho]').forEach(b=>b.onclick=()=>openOrder(b.dataset.sho));
 }
+/* ===== v199: ربط بوسطة. The API key lives only in the relay (op 'bo'); cities and districts come straight from Bosta's public list.
+   A shipment sent through the API has ship.bo = {ref, id, did, dn, cid, cn, c: Bosta state code, v, n: attempts}. ===== */
+const boOn=()=>!!(S.cfg.ship&&S.cfg.ship.bo&&S.cfg.ship.bo.on)&&!!siteRelay();
+async function boCall(k,body){ try{ return await siteCall('bo',{k,...(body||{})}); }catch(e){ if(e.code==='auth') e.message='الوسيط ماقدرش يتأكد من حسابك. اقفل التطبيق وافتحه وجرّب تاني.'; throw e; } }
+/* one call's own error text from Bosta, when there is one */
+const boMsg=e=>String(e&&e.message||e).replace(/^خطأ من الوسيط: boapi/,'بوسطة رفضت الطلب');
+/* Bosta state code -> our status + what it means */
+const BOST={10:['sent','اتسجلت ومستنية مندوب بوسطة'],11:['sent','مستنية تتوزع على مندوب'],20:['sent','اتحدد لها مندوب'],21:['picked','بوسطة استلمتها منك'],24:['way','في مخزن بوسطة'],30:['way','بتتنقل بين مخازن بوسطة'],40:['way','مع مندوب بوسطة'],41:['way','مع مندوب بوسطة'],45:['deliv','اتسلمت للعميل'],46:['ret','رجعت لك'],47:['way','⚠️ محاولة تسليم ماتمتش'],48:['cancel','اتلغت'],49:['way','⚠️ اتلغت ولسه عند بوسطة'],60:['ret','رجعت للمخزن'],100:['lost','ضاعت عند بوسطة'],101:['lost','تلفت عند بوسطة'],102:['way','⚠️ بوسطة بتراجعها'],103:['way','⚠️ محتاجة رد منك على بوابة بوسطة'],105:['way','⚠️ متوقفة مؤقتًا']};
+const boTxt=b=>(BOST[b.c]||['',b.v||''])[1];
+const boN=s=>String(s||'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/(^|\s)ال/g,'$1').replace(/\s+/g,' ');
+let boCit=null; const boDis={};
+async function boGet(p){ const r=await fetch('https://app.bosta.co/api/v2'+p), j=await r.json(); if(!r.ok||!j||j.success===false) throw new Error('ماعرفتش أجيب مناطق بوسطة'); return j.data; }
+async function boCities(){ if(!boCit) boCit=((await boGet('/cities')).list||[]).filter(c=>c.dropOffAvailability).map(c=>({id:c._id,n:c.name,ar:/[\u0600-\u06ff]/.test(c.alias||'')?c.alias:c.nameAr||c.name,k:[c.name,c.nameAr,c.alias].map(boN)})).sort((a,b)=>a.ar.localeCompare(b.ar,'ar')); return boCit; }
+async function boDists(cid){ if(!boDis[cid]) boDis[cid]=(await boGet('/cities/'+encodeURIComponent(cid)+'/districts')||[]).filter(d=>d.dropOffAvailability).map(d=>{ const a=d.districtOtherName||d.districtName, z=d.zoneOtherName||d.zoneName||''; return {id:d.districtId,n:a===z?a:a+(z?' ('+z+')':''),a:boN(a),k:boN([a,z,d.districtName,d.zoneName].join(' '))}; }); return boDis[cid]; }
+const boCityOf=g=>{ const x=boN(g); if(!x||!boCit) return null; return boCit.find(c=>c.k.includes(x))||boCit.find(c=>c.k.some(k=>k.length>3&&(k.endsWith(' '+x)||x.endsWith(' '+k))))||null; };
+/* the Bosta part of the shipment form: city, district, size, goods value */
+function boBox(o,old,c){ const box=$('#sh_bo'); if(!box) return null;
+  const st={cid:'',cn:'',did:'',dn:''}, prev=old.bo||([...S.orders.values()].filter(x=>x.id!==o.id&&x.customerId===o.customerId&&x.ship&&x.ship.bo&&x.ship.bo.did).sort((a,b)=>(b.ship.ts||0)-(a.ship.ts||0))[0]||{ship:{}}).ship.bo;
+  box.innerHTML=`<div class="card" style="background:var(--bg)"><div class="muted" id="bo_l">⏳ بحمّل مناطق بوسطة...</div>
+    <div class="row"><div class="grow"><label>محافظة بوسطة</label><select id="bo_c"></select></div><div class="grow"><label>المنطقة عند بوسطة</label><input id="bo_q" autocomplete="off" placeholder="اكتب اسم المنطقة واختارها"></div></div><div class="res" id="bo_r" style="display:none"></div>
+    <div class="row"><div class="grow"><label>حجم الشحنة</label><select id="bo_s">${[['SMALL','صغير'],['MEDIUM','متوسط'],['LARGE','كبير'],['Light Bulky','ضخم خفيف'],['Heavy Bulky','ضخم تقيل']].map(([k,l])=>`<option value="${k}" ${(old.size||'MEDIUM')===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="grow"><label>قيمة البضاعة (للتأمين)</label><input id="bo_v" type="number" min="0" step="0.01" value="${+(old.val??(+o.total||0))}"></div></div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">«ابعت لبوسطة» بيسجل شحنة حقيقية على حسابك. لازم تطلب مندوب الاستلام من بوابة بوسطة لو مالكش ميعاد ثابت.</p></div>`;
+  const show=l=>{ const r=$('#bo_r'); if(!r) return; r.style.display=l.length?'':'none'; r.innerHTML=l.map((d,i)=>`<div data-bod="${i}">${esc(d.n)}</div>`).join(''); r.querySelectorAll('[data-bod]').forEach(e=>e.onclick=()=>{ const d=l[+e.dataset.bod]; st.did=d.id; st.dn=d.n; $('#bo_q').value=d.n; show([]); }); };
+  const find=()=>{ const q=boN($('#bo_q').value), L=boDis[st.cid]||[]; show(L.filter(d=>!q||q.split(' ').every(w=>d.k.includes(w))).slice(0,40)); };
+  const city=async(id,first)=>{ st.cid=id; st.cn=(boCit.find(x=>x.id===id)||{}).n||''; st.did=st.dn=''; $('#bo_q').value=''; show([]); if(!id) return; const L=await boDists(id); if(!$('#bo_q')||st.cid!==id) return;
+    let d=first&&prev&&prev.cid===id&&L.find(x=>x.id===prev.did); if(!d){ const m=L.filter(x=>x.a===boN(c.area||o.area||'')); if(m.length===1) d=m[0]; }
+    if(d){ st.did=d.id; st.dn=d.n; $('#bo_q').value=d.n; } };
+  (async()=>{ try{ await boCities(); if(!$('#bo_c')) return; const m=(prev&&boCit.find(x=>x.id===prev.cid))||boCityOf($('#sh_g').value)||null;
+      $('#bo_c').innerHTML='<option value="">اختار المحافظة</option>'+boCit.map(x=>`<option value="${esc(x.id)}" ${m&&m.id===x.id?'selected':''}>${esc(x.ar)}</option>`).join('');
+      if(m) await city(m.id,true); if($('#bo_l')) $('#bo_l').remove(); }catch(e){ if($('#bo_l')) $('#bo_l').textContent='⚠️ ماعرفتش أجيب مناطق بوسطة. اقفل النافذة وافتحها تاني.'; } })();
+  $('#bo_c').onchange=e=>city(e.target.value).catch(()=>toast('ماعرفتش أجيب مناطق المحافظة دي',4000));
+  $('#bo_q').oninput=()=>{ st.did=st.dn=''; find(); }; $('#bo_q').onfocus=()=>{ if(!st.did) find(); };
+  return st; }
+/* registers the shipment at Bosta, then keeps its number on the invoice. The same reference never makes two shipments. */
+async function boSend(o,old,redo,g,st){
+  const ph=phoneLocal(g.phone);
+  if(!g.name) return toast('اكتب اسم المستلم'); if(!/^01\d{9}$/.test(ph)) return toast('بوسطة محتاجة رقم موبايل مصري صحيح (01...)',4000);
+  if(g.addr.length<6) return toast('اكتب العنوان بالتفصيل (أكتر من 5 حروف)',4000); if(!st||!st.cid) return toast('اختار محافظة بوسطة'); if(!st.did) return toast('اختار المنطقة من قايمة بوسطة',4000);
+  if(g.cod>30000) return toast('أقصى مبلغ تحصيل عند بوسطة 30,000 ج.م',5000);
+  const size=$('#bo_s').value, val=Math.max(0,+$('#bo_v').value||0), k=+old.boN||0;
+  if(!confirm(`هتتسجل شحنة حقيقية على حساب بوسطة:\n${g.name} · ${ph}\n${st.dn}\nمبلغ التحصيل: ${money(g.cod)}\n\nتمام؟`)) return;
+  const ref='EGY-'+String(o.no).replace(/[^\w-]/g,'')+'-'+String(o.id).replace(/\W/g,'').slice(0,5)+(k?'-'+(k+1):'');
+  const b=$('#sh_go'); if(b){ b.disabled=true; b.textContent='⏳ بيتبعت...'; }
+  let r; try{ r=await boCall('new',{ref,s:{name:g.name,phone:ph,addr:g.addr,cod:g.cod,city:st.cn,did:st.did,size,pcs:g.pcs,val,note:g.note,desc:'قطع غيار سيارات · فاتورة '+o.no}}); }
+  catch(e){ if(b&&b.isConnected){ b.disabled=false; b.textContent='🚀 ابعت لبوسطة'; } return toast('⚠️ '+boMsg(e),9000); }
+  const now=Date.now(), m=BOST[r.code]||BOST[10], cur=S.orders.get(o.id)||o, hist=[...((cur.ship||{}).hist||[]),{st:m[0],ts:now,by:ME}];
+  const ok=await shSave(o,{...(redo?{}:old),...g,co:'بوسطة',no:r.no,st:m[0],size,val,by:ME,ts:now,hist,boN:k+1,bo:{ref,id:r.id||'',cid:st.cid,cn:st.cn,did:st.did,dn:st.dn,c:r.code||10,v:'',n:0}},'إرسال شحنة لبوسطة '+r.no);
+  if(!ok){ if(b&&b.isConnected){ b.disabled=false; b.textContent='🚀 ابعت لبوسطة'; } return toast('الشحنة اتسجلت عند بوسطة برقم '+r.no+' بس ماتحفظتش هنا. دوس «ابعت لبوسطة» تاني عشان تتحفظ، ومش هتتكرر.',12000); }
+  toast('✅ اتسجلت عند بوسطة برقم '+r.no,5000); closeM(); shTab='open'; if(route==='ship') vShip(); }
+/* asks Bosta where the open shipments are; writes to the invoice only when something changed */
+let boSyAt=0, boSyQ=false;
+async function boSync(fresh){ if(!P||boSyQ||!boOn()||!can('admin','sales','warehouse')||!vis('ship')) return 0;
+  const L=shAll().filter(o=>o.ship.bo&&o.ship.no&&shOpenS(o.ship.st)); boSyAt=Date.now(); if(!L.length) return 0;
+  boSyQ=true; let ch=0;
+  try{ for(let i=0;i<L.length;i+=25){ const part=L.slice(i,i+25), r=(await boCall('track',{nos:part.map(o=>o.ship.no),fresh:fresh?1:0})).r||{};
+      for(const o of part){ const x=r[o.ship.no], s=(S.orders.get(o.id)||{}).ship; if(!x||x.e||!x.c||!s||!s.bo||s.no!==o.ship.no) continue;
+        const st=(BOST[x.c]||[s.st])[0], fee=+x.f>0&&!s.codIn?Math.round(x.f*100)/100:0;
+        if(s.bo.c===x.c&&s.st===st&&(s.bo.n||0)===(x.n||0)&&(!fee||+s.fee===fee)) continue;
+        const up={'ship.bo.c':x.c,'ship.bo.v':x.v||'','ship.bo.n':x.n||0,'ship.bo.at':Date.now()}; if(fee) up['ship.fee']=fee;
+        if(st!==s.st){ up['ship.st']=st; up['ship.hist']=arrayUnion({st,ts:Date.now(),by:'bosta'}); }
+        await updateDoc(doc(db,'orders',o.id),up); if(st!==s.st){ ch++; log('بوسطة: '+(SHS[st]||['',''])[1],'inv '+o.no,o.customerName||''); } } } }
+  finally{ boSyQ=false; }
+  return ch; }
+setInterval(()=>{ if(document.visibilityState==='visible'&&Date.now()-boSyAt>20*60000) boSync().catch(()=>{}); },60000);
+async function boAwb(nos,btn){ const t=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent='⏳'; }
+  try{ const r=await boCall('awb',{nos,size:'A4'}), bin=atob(r.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    const blob=new Blob([u],{type:'application/pdf'}), dl=name=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); };
+    pdfShow({output:()=>blob,save:dl,internal:{getNumberOfPages:()=>nos.length,pageSize:{getWidth:()=>210,getHeight:()=>297}}},'بوليصة-بوسطة-'+(nos.length>1?nos.length+'-شحنات':nos[0])+'.pdf'); }
+  catch(e){ toast('⚠️ '+boMsg(e),7000); } finally{ if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent=t; } } }
+async function boStop(id,btn){ const o=S.orders.get(id), s=o&&o.ship; if(!s||!s.bo) return; if(!confirm('تلغي شحنة '+s.no+' عند بوسطة؟')) return;
+  btn.disabled=true; try{ await boCall('stop',{no:s.no}); }catch(e){ btn.disabled=false; return toast('⚠️ '+boMsg(e),8000); }
+  if(await shSave(o,{...s,st:'cancel',bo:{...s.bo,c:48},hist:[...(s.hist||[]),{st:'cancel',ts:Date.now(),by:ME}]},'إلغاء شحنة بوسطة '+s.no)) toast('❌ اتلغت عند بوسطة'); if(route==='ship') vShip(); }
+/* manager: the key goes from this box to the relay and nowhere else */
+function boLink(){ if(!isA()) return; const on=boOn(), b=(S.cfg.ship||{}).bo||{}; window._mRefresh=null;
+  openM(`<div class="row"><b class="grow" style="font-size:18px">🔗 ربط بوسطة</b><button class="l s" id="bk_x">✕</button></div>
+   <p>${on?`✅ مربوطة${b.loc?' · مكان الاستلام: <b>'+esc(b.loc)+'</b>':''}`:'لسه مش مربوطة.'}</p>
+   ${siteRelay()?'':'<p style="color:var(--r)">رابط الوسيط مش متسجل. سجّله من 🔔 فوق > إعدادات المدير.</p>'}
+   <ol style="padding-inline-start:20px;line-height:1.9"><li>افتح <a href="https://bosta.co/dashboard" target="_blank" rel="noopener noreferrer">بوابة بوسطة</a> > Settings > API Integration.</li><li>دوس Request OTP واكتب الكود اللي هييجي على موبايلك.</li><li>دوس Create API key واختار صلاحية <b>Read/Write</b>. (لو عايز تلغي الشحنات من التطبيق كمان، اختار Full Access.)</li><li>انسخ المفتاح (بيظهر مرة واحدة بس) والصقه هنا.</li></ol>
+   <label>مفتاح بوسطة</label><input id="bk_k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${on?'الصق مفتاح جديد لو عايز تغيّره':'الصق المفتاح هنا'}">
+   <div class="row" style="margin-top:10px">${on?'<button class="l" id="bk_c">افصل الربط</button>':''}<span class="grow"></span><button class="t" id="bk_s">✅ احفظ واتأكد</button></div>
+   <p class="muted" style="font-size:12px">المفتاح بيتحفظ في الوسيط بس، ومبيظهرش لأي حد تاني.</p>`);
+  $('#bk_x').onclick=closeM;
+  $('#bk_s').onclick=async ev=>{ const k=$('#bk_k').value.trim(); if(!k) return toast('الصق المفتاح الأول'); const t=ev.target; t.disabled=true; t.textContent='⏳ بيتأكد...';
+    try{ const r=await boCall('key',{key:k}); $('#bk_k').value=''; await setDoc(doc(db,'settings','ship'),{bo:{on:true,loc:r.loc||'',ts:Date.now(),by:ME}},{merge:true}); log('ربط بوسطة','settings/ship'); toast(r.n?'✅ بوسطة اتربطت':'✅ اتربطت، بس مفيش مكان استلام متسجل عند بوسطة. ضيفه من البوابة قبل أول شحنة.',r.n?4000:9000); closeM(); if(route==='ship') vShip(); }
+    catch(e){ t.disabled=false; t.textContent='✅ احفظ واتأكد'; toast('⚠️ '+boMsg(e),8000); } };
+  if($('#bk_c')) $('#bk_c').onclick=async ev=>{ if(!confirm('تفصل ربط بوسطة وتمسح المفتاح من الوسيط؟')) return; ev.target.disabled=true; try{ await boCall('key',{clear:1}); await setDoc(doc(db,'settings','ship'),{bo:{on:false,loc:'',ts:Date.now(),by:ME}},{merge:true}); log('فصل ربط بوسطة','settings/ship'); toast('اتفصل الربط'); closeM(); if(route==='ship') vShip(); }catch(e){ ev.target.disabled=false; toast('⚠️ '+boMsg(e),6000); } }; }
 function vStx(){ const M=S.stx||new Map(), L=[...M.values()].filter(x=>!stxF||x.from===stxF||x.to===stxF).sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('#main').innerHTML=`<div class="row"><h2 class="grow" style="margin:0">🔁 التحويل بين المخازن</h2>${whOn()?'<button class="t" id="sxNew">➕ تحويل جديد</button>':''}</div>
    ${whOn()?'':`<div class="card center">محتاج مخزنين على الأقل عشان تحوّل بينهم.${isA()?'<br><button class="t" id="sxWh" style="margin-top:8px">🏬 ضيف مخزن</button>':''}</div>`}
@@ -6530,7 +6631,7 @@ const siteCfg=()=>S.cfg.site||{};
 const siteRelay=()=>siteCfg().relay||pushCfg().relay||'';
 const siteBack=()=>new URL('yc.html',location.href.split(/[?#]/)[0]).href;   // the small page YouCan returns to after the approval
 let siteSt=null, siteStAt=0, siteD=null, sitePick={}, siteTick={}, sitePTick={}, siteTab='m', sitePF='', siteOpt={ren:true,rem:true,vis:true,nw:true,pr:true,ds:true,ph:true,ty:true,br:true,mk:true}, siteStop=false;
-const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.',nokey:'مفتاح Gemini لسه متسجلش. سجّله من 🔔 فوق > إعدادات المدير.',aikey:'مفتاح Gemini مش شغال. اعمل مفتاح جديد من Google AI Studio والصقه تاني في 🔔 > إعدادات المدير.',aicap:'خلصت طلبات Gemini المجانية النهارده. جرّب بكرة.',aibusy:'Gemini عليه ضغط دلوقتي. استنى دقيقة وجرّب تاني.',aiempty:'Gemini مارجّعش رد. جرّب تاني.'};
+const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.',nokey:'مفتاح Gemini لسه متسجلش. سجّله من 🔔 فوق > إعدادات المدير.',aikey:'مفتاح Gemini مش شغال. اعمل مفتاح جديد من Google AI Studio والصقه تاني في 🔔 > إعدادات المدير.',aicap:'خلصت طلبات Gemini المجانية النهارده. جرّب بكرة.',aibusy:'Gemini عليه ضغط دلوقتي. استنى دقيقة وجرّب تاني.',aiempty:'Gemini مارجّعش رد. جرّب تاني.',bonokey:'مفتاح بوسطة لسه متسجلش. المدير يسجله من «🔗 ربط بوسطة».',bokey:'بوسطة رفضت المفتاح. اعمل مفتاح جديد من بوابة بوسطة والصقه تاني.',boperm:'المفتاح ده صلاحيته مش بتسمح بالخطوة دي. اعملها من بوابة بوسطة، أو سجّل مفتاح بصلاحية Full Access.',bonet:'بوسطة ماردتش، ومش مؤكد الشحنة اتسجلت ولا لأ. دوس «ابعت لبوسطة» تاني: هيدوّر عليها الأول ومش هيكررها.',bocap:'وصلنا لحد طلبات بوسطة النهارده. جرّب بكرة.',bobusy:'في شحنة تانية بتتبعت دلوقتي. جرّب بعد ثواني.',bodata:'بيانات الشحنة ناقصة: الاسم، موبايل صحيح، العنوان، المنطقة، و COD لحد 30,000.'};
 async function siteCall(op,body){ const url=siteRelay(); if(!url) throw new Error('رابط الوسيط مش متسجل. سجّله من 🔔 فوق > إعدادات المدير.');
   const u=auth.currentUser, tok=u&&u.getIdToken?await u.getIdToken():(window.__siteTok||'');
   let j; try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op,tok,...(body||{})})}); j=await r.json(); }catch(e){ throw new Error('ماعرفتش أوصل للوسيط. اتأكد من النت وجرّب تاني.'); }
