@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="201">
+<meta name="build" content="202">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=201;
+const BUILD=202;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -537,14 +537,14 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',mkt:'📣 التسويق',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold','mkt']],['الإعدادات',['settings']]];
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','mkt'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
 function visTabs(){ const L=tabsFor(P?.role), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
@@ -581,7 +581,7 @@ function render(){
   if(!P||!$('#main'))return; if(!S._cfgL&&!isFA()){ if(!S._cfgT) S._cfgT=setTimeout(()=>{ S._cfgL=1; render(); },8000); $('#main').innerHTML='<p class="muted">⏳ بيحمّل...</p>'; return; } setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} },0); { const h=$('#hdrRole'), x=P.name+' · '+roleName(P), ph=(S.users.get(ME)||P||{}).ph, k=x+'|'+(phOk(ph)?ph.length+ph.slice(-24):''); if(h&&h.dataset.k!==k){ h.dataset.k=k; h.innerHTML=uAv(ME,22)+' '+esc(x); } }
   if(route==='dash') route='reports'; if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav(); drawSub(); try{ ordBadge(); }catch(e){}
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams,ship:vShip})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams,ship:vShip,mkt:vMkt})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -1779,7 +1779,7 @@ function custForm(id,after,preName=''){
   openM(`<div class="row"><b class="grow">${id?'تعديل عميل':'عميل جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
    <label>الاسم</label><input id="c_name" value="${esc(c.name)}"><label>التليفون (واتساب)</label><input id="c_phone" value="${esc(c.phone)}" inputmode="tel">
    <div class="row"><div class="grow"><label>المنطقة</label><input id="c_area" value="${esc(c.area)}"></div><div class="grow"><label>نوع السعر</label><select id="c_tier"><option value="w">جملة</option><option value="r">قطاعي</option></select></div></div>
-   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div>${cmFormBox(c)}<label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
+   <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div><label>📣 العميل جه منين؟</label><select id="c_src"><option value="">غير محدد</option>${optL(CSRC,c.src||'')}</select>${cmFormBox(c)}<label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
    ${isA()?`<div class="row"><div class="grow"><label>🗓️ يوم تيلي سيلز (اختياري)</label><input type="date" id="c_tpd" min="${today()}"></div><div class="grow"><label>مسئول التواصل</label><select id="c_tpa">${tePlAgOpt(tePlDay.a)}</select></div></div>`:''}
@@ -1787,13 +1787,38 @@ function custForm(id,after,preName=''){
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
   $('#c_tier').value=c.tier||'w'; cmFormBind(CM);
   $('#csave').onclick=async()=>{ const g=k=>$('#c_'+k)?.value??'';
-    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec'),cmods:CM.map(x=>({mk:x.mk,n:x.n||''}))};
+    const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec'),src:g('src'),cmods:CM.map(x=>({mk:x.mk,n:x.n||''}))};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if($('#c_sup')){ const sv=$('#c_sup').value; if(sv){ const ot=supCust(sv); if(ot&&ot.id!==id) return toast('المورد ده مربوط بالعميل "'+ot.name+'"',5000); d.supId=sv; } else if(id&&c.supId) d.supId=deleteField(); }
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custAll.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!S.custs.has(dup.id)) return toast('الرقم ده متسجل لعميل تبع زميل تاني. لو العميل ده هيتنقل لك كلّم المدير',6000); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}"${dup.arch?' (مؤرشف، تقدر ترجّعه من ملفه بدل ما تعمل عميل جديد)':''}. دوس حفظ تاني لو متأكد`,dup.arch?6000:4000);}
     try{ let nid=id; if(id) await updateDoc(doc(db,'customers',id),{...d,updatedAt:Date.now()}); else { const r=await addDoc(collection(db,'customers'),{...d,createdAt:Date.now(),createdBy:ME}); nid=r.id; }
       const tpd=$('#c_tpd')?.value||'', tpa=$('#c_tpa')?.value||''; closeM(); toast('اتحفظ'); if(!id&&nid) setTimeout(()=>ncbToast(nid),1500); if(tpd&&tpa&&isA()){ if(tpd<today()) toast('اتحفظ، بس يوم التيلي سيلز عدّى فماتحددش',4000); else if(!tePlOk({...(c||{}),...d})) toast('اتحفظ، بس رقمه مش صح فماتحطش في خطة التيلي سيلز',4000); else if(await tePlAdd(tpa,tpd,[nid])){ tePlDay.a=tpa; log('خطة تيلي سيلز',d.name,tpd+' · '+uname(tpa)); toast(`اتحفظ، واتحدد يوم ${tpd} مع ${uname(tpa)}`,4000); } } after&&after(nid); }catch(e){err(e)} };
+}
+
+const CSRC=['إعلان فيسبوك / إنستجرام','حملة واتساب','الموقع egyfilter.com','مندوب (زيارة)','تيلي سيلز (اتصال)','ترشيح من عميل','تاني'];
+let mkM='';
+function vMkt(){
+  const t=today(); if(!mkM) mkM=t.slice(0,7);
+  const sp=((S.cfg.mkt||{}).sp||{})[mkM]||{};
+  const R={}; const row=k=>R[k]||(R[k]={n:0,b:0,s:0,ids:new Set()});
+  for(const c of S.custs.values()){ const k=c.src||'غير محدد'; if(c.createdAt&&dayKey(c.createdAt).slice(0,7)===mkM) row(k).n++; }
+  for(const o of S.orders.values()){ if(!liveInv(o)||dayKey(o.createdAt).slice(0,7)!==mkM) continue; const c=S.custs.get(o.customerId); const k=(c&&c.src)||'غير محدد'; const r=row(k); r.s+=+o.total||0; if(!r.ids.has(o.customerId)){ r.ids.add(o.customerId); r.b++; } }
+  const keys=[...CSRC,'غير محدد'].filter(k=>R[k]); const T=keys.reduce((a,k)=>({n:a.n+R[k].n,b:a.b+R[k].b,s:a.s+R[k].s}),{n:0,b:0,s:0});
+  const ad=+sp.ad||0, adR=R[CSRC[0]]||{n:0,b:0,s:0}, wa=+sp.wa||0;
+  const unk=R['غير محدد']?R['غير محدد'].n:0;
+  const per=(c,n)=>n>0?money(Math.round(c/n)):'—';
+  $('#main').innerHTML=`<div class="card"><div class="row"><div class="grow"><label>الشهر</label><input type="month" id="mk_m" value="${mkM}"></div></div>
+  <p class="muted" style="margin:6px 0 0">كل عميل جديد بيتسجل "جه منين" في ملفه. الجدول بيوريك كام عميل جديد وكام اشترى ومبيعاته من كل مصدر.</p></div>
+  <div class="kpis"><div class="kpi"><span>عملاء جدد الشهر ده</span><b class="num">${T.n}</b></div><div class="kpi"><span>عملاء اشتروا</span><b class="num">${T.b}</b></div><div class="kpi"><span>مبيعات</span><b class="num">${money(T.s)}</b></div><div class="kpi"><span>مش متحدد مصدره</span><b class="num">${unk}</b><span>عملاء جدد من غير "جه منين"</span></div></div>
+  <div class="card" style="overflow-x:auto"><table><tr><th>المصدر</th><th>عملاء جدد</th><th>عملاء اشتروا</th><th>المبيعات</th></tr>${keys.map(k=>`<tr><td><b>${esc(k)}</b></td><td>${R[k].n}</td><td>${R[k].b}</td><td class="num">${money(R[k].s)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">لسه مفيش بيانات الشهر ده</td></tr>'}</table></div>
+  <div class="card"><b>💸 مصاريف التسويق الشهر ده</b>
+   <div class="row"><div class="grow"><label>إعلانات فيسبوك / إنستجرام (جنيه)</label><input id="mk_ad" type="number" value="${ad||''}"></div><div class="grow"><label>حملة واتساب (جنيه)</label><input id="mk_wa" type="number" value="${wa||''}"></div></div>
+   <button class="o" id="mk_sv" style="margin-top:8px">💾 حفظ</button>
+   <div style="line-height:2;margin-top:8px">تكلفة العميل الجديد من الإعلانات: <b>${per(ad,adR.n)}</b> ج<br>تكلفة العميل اللي اشترى من الإعلانات: <b>${per(ad,adR.b)}</b> ج<br>مبيعات الإعلانات ÷ مصروفها: <b>${ad>0?(adR.s/ad).toFixed(1)+' ج مبيعات لكل جنيه إعلان':'—'}</b>${wa>0?`<br>تكلفة العميل الجديد من واتساب: <b>${per(wa,(R[CSRC[1]]||{n:0}).n)}</b> ج`:''}</div>
+   <p class="muted" style="font-size:12px">الأرقام بتبقى دقيقة بقدر ما الموظفين بيسجلوا "جه منين" لكل عميل جديد.</p></div>`;
+  $('#mk_m').onchange=e=>{ mkM=e.target.value||mkM; vMkt(); };
+  $('#mk_sv').onclick=async()=>{ try{ await setDoc(doc(db,'settings','mkt'),{sp:{[mkM]:{ad:+$('#mk_ad').value||0,wa:+$('#mk_wa').value||0}},ts:Date.now(),by:ME},{merge:true}); log('مصاريف تسويق',mkM,'إعلانات '+($('#mk_ad').value||0)+' · واتساب '+($('#mk_wa').value||0)); toast('اتحفظ'); }catch(x){ err(x); } };
 }
 function custSched(cid){ const t=today(), out=[];
   for(const p of S.plans.values()) if(p.date>=t&&(p.list||[]).some(x=>x.cid===cid)) out.push({d:p.date,r:p.rep,sent:!!p.sent});
@@ -1819,7 +1844,7 @@ function custView(id){ if(!S.custs.get(id)&&S.custAll.get(id)) return toast('�
      ${archBanner(c)}<div id="cph" class="card" style="margin-top:6px"><div class="row"><b class="grow">📷 صورة العميل</b><button class="l s" id="cph_add">${c.hasPh?'🔄 غيّر الصورة':'➕ أضف صورة'}</button><input type="file" id="cph_f" accept="image/*" capture="environment" style="display:none"></div><div id="cph_img" class="muted" style="margin-top:6px">${c.hasPh?'⏳ بحمّل الصورة...':'مفيش صورة لسه'}</div></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${c.tier==='r'?'قطاعي':'جملة'}${c.addr?' · '+esc(c.addr):''}</div>
      ${c.found?`<div class="card" style="margin-top:6px;background:#FFF7E0">🌟 <b>عميل جديد لقاه ${esc(uname(c.found.by))} في زيارة منطقة ${esc(c.found.area||c.area||'')} يوم ${esc(c.found.d||'')}</b></div>`:''}
-     ${(c.gov||c.kind||c.spec||cmodsOf(c).length||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['🚗 متخصص في عربيات',cmTxt(c)],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     ${(c.gov||c.kind||c.spec||cmodsOf(c).length||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['🚗 متخصص في عربيات',cmTxt(c)],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['جه منين',c.src],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
      <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button><button class="l s" onclick="bulkPrint({cid:'${c.id}',k:'all'})">🖨️ طباعة فواتيره</button>${isA()?`<button class="l s" onclick="closeM();tePlCust('${c.id}')">🗓️ يوم تيلي سيلز</button>`:''}</div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
