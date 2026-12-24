@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="241">
+<meta name="build" content="242">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=241;
+const BUILD=242;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -9306,9 +9306,15 @@ function vPList(){ if(!MKLG) mkLogosLoad().then(()=>{ if(route==='plist') vPList
 
 /* ---------- customers map + rep route map ---------- */
 let MAPS={rep:'',date:'',g:true,y:true,r:true,area:'',q:'',obj:null};
+/* v242 (Hossam Dec 24 4:13 PM): on the phone a map stayed on top of the bar, the menu and the windows, and a finger on it moved the map so the page was stuck. Every map now keeps its layers inside itself,
+   one finger scrolls the page, two fingers move and zoom the map, and the hand button lets one finger move it */
+document.head.insertAdjacentHTML('beforeend','<style>.leaflet-container{z-index:0!important;isolation:isolate}.leaflet-container .mapHand{background:#fff;border:0;border-radius:10px;box-shadow:0 1px 5px #0005;padding:0 10px;height:40px;font:700 13px Cairo,Tahoma,sans-serif;color:var(--n)}.leaflet-container .mapHand.on{background:var(--n);color:#fff}@media(max-width:900px){#em_box,#mp_box{height:44vh!important;min-height:250px!important}#em_list{max-height:none!important}}</style>');
+function mapTouch(){ if(!window.L||L._mapTouch||!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)) return; L._mapTouch=1;
+  L.Map.addInitHook(function(){ const m=this; if(!m.dragging||!m.options.dragging) return; m.dragging.disable(); const C=L.control({position:'topright'});
+    C.onAdd=()=>{ const b=document.createElement('button'); b.type='button'; b.className='mapHand'; const t=()=>{ const on=m.dragging.enabled(); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); b.textContent=on?'🔒 ثبّت الخريطة':'✋ حرّك الخريطة'; }; t(); L.DomEvent.disableClickPropagation(b); b.addEventListener('click',()=>{ m.dragging.enabled()?m.dragging.disable():m.dragging.enable(); t(); }); return b; }; C.addTo(m); }); }
 function loadLeaflet(){ return new Promise(res=>{ if(window.L) return res(true);
   const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
-  const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
+  const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>{ mapTouch(); res(true); }; s.onerror=()=>res(false); document.head.appendChild(s); }); }
 const MCOL={g:'#1aa35b',y:'#e6a700',r:'#d33',u:'#E67E22'};
 const ctK=c=>c&&c.ctype==='متعامل'?'g':c&&c.ctype==='غير متعامل'?'r':'u';
 const ctCol=c=>MCOL[ctK(c)];
@@ -9778,7 +9784,7 @@ async function vEmap(){ presOn();
     const reqB=r=>{ if(isLive(r)||r.u.id===ME) return ''; const q=(EM.req||{})[r.u.id]; return '<div style="margin-top:3px">'+(q&&Date.now()-q<900000?`<span class="muted" style="font-size:12px">⏳ اتطلب لوكيشنه ${ago(q)}</span>`:`<button class="l s" data-emq="${esc(r.u.id)}" style="padding:2px 8px;font-size:12px">📍 اطلب لوكيشنه</button>`)+'</div>'; };
     const blkB=r=>blkOf(r.u.id).map(x=>`<div style="display:flex;gap:6px;align-items:center;margin-top:3px;font-size:12px"><span class="grow">⛔ موقوف: ${esc(x.dn)} · ${x.on?'فاتح دلوقتي':ago(x.ts)}</span><button class="l s" data-dvr="${esc(r.u.id)}|${esc(x.k)}" style="padding:2px 8px;font-size:12px">↩️ رجّعه</button></div>`).join('');
     const col=p=>!p?'#9AA0A6':Date.now()-p.ts<180000?'#16a34a':'#9AA0A6';
-    $('#em_list').innerHTML=rows.map((r,ix)=>`${ix&&grp(rows[ix-1])<=1&&grp(r)>1?'<div id="em_offH" class="muted" style="padding:8px 4px 2px;font-size:12px;border-bottom:1px solid var(--line)">⚫ أوفلاين</div>':''}<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer">${uAv(r.u.id,30)} <span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(roleName(r.u)||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${subTxt(r)}</span>${atTxt(r)}${reqB(r)}${blkB(r)}</div>`).join('');
+    $('#em_list').innerHTML=rows.map((r,ix)=>`${ix&&grp(rows[ix-1])<=1&&grp(r)>1?'<div id="em_offH" class="muted" style="padding:8px 4px 2px;font-size:12px;border-bottom:1px solid var(--line)">⚫ أوفلاين</div>':''}<div class="chi" data-em="${esc(r.u.id)}" style="padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer">${uAv(r.u.id,38)}<div class="grow" style="min-width:0;line-height:1.6"><span style="color:${col(r.p)}">●</span> <b>${esc(r.u.name||r.u.id)}</b> <span class="muted">${esc(roleName(r.u)||r.u.role||'')}</span>${devsOf(r.u.id).length>1?`<div style="margin:3px 0;font-size:12px">⚠️ فاتح من ${devsOf(r.u.id).length} أجهزة:${devsOf(r.u.id).map(d=>`<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span class="grow">${esc(d.dn||'جهاز')} · ${ago(d.ts)}</span><button class="r s" data-dvx="${esc(r.u.id)}|${esc(d.k)}" style="padding:2px 8px;font-size:12px">🗑️ امسح</button></div>`).join('')}</div>`:''}<br><b style="font-size:12px">${stTxt(r)}</b><br><span class="muted">${subTxt(r)}</span>${atTxt(r)}${reqB(r)}${blkB(r)}</div></div>`).join('');
     { const nl=rows.filter(isLive).length, no=rows.filter(r=>!isLive(r)&&r.on).length; $('#em_cnt').textContent=nl+' لايف'+(no?' · '+no+' التطبيق مفتوح':'')+' · من '+rows.length; }
     const ok=await loadLeaflet(); const box=$('#em_box'); if(!box) return;
     if(!ok||!window.L){ box.innerHTML='<div class="center muted" style="padding:30px">الخريطة محتاجة إنترنت وماقدرتش تتحمل.</div>'; return; }
