@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="206">
+<meta name="build" content="207">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=206;
+const BUILD=207;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1637,16 +1637,24 @@ function impCarAdd(P,x){ const mk=String(x.make||'').trim().slice(0,40), md=Stri
   if(!md) return true; M.models=M.models||[];
   const y1=f||t, y2=t, yt=y1?(y2&&y2!==y1?y1+'-'+y2:String(y1)):'', n0=carYrsAny(md)||!yt?md:md+' '+yt; let n=n0, k=2;
   while(M.models.some(y=>String(y.n).toLowerCase()===n.toLowerCase()||carSiteName(y)===n)) n=n0+' ('+(k++)+')';
-  const m={n,ar:n}; if(y1) m.y1=y1; if(y2) m.y2=y2; M.models.push(m); P.nMd.set(M.mk+'|'+n,{mk:M.mk,m}); return true; }
+  const m={n,ar:n,web:true}; if(y1) m.y1=y1; if(y2) m.y2=y2; M.models.push(m); P.nMd.set(M.mk+'|'+n,{mk:M.mk,m}); return true; }
 /* only what the rows that will be saved use */
 function impNew(P,rows){ const u=new Set(), um=new Set(); for(const d of rows) for(const c of d.cars||[]){ u.add(c.make+'|'+c.model); um.add(c.make); }
   return {mds:P?[...P.nMd.entries()].filter(([k])=>u.has(k)).map(([,v])=>v):[], mks:P?[...P.nMk].filter(mk=>um.has(mk)):[]}; }
-async function impCarSave(P,rows){ const N=impNew(P,rows); if(!N.mds.length&&!N.mks.length) return 0; $('#ii_p').textContent='بضيف الموديلات الجديدة لقايمة موديلات السيارات...';
-  const list=JSON.parse(JSON.stringify(carList())), t=Date.now(); let n=0;
+/* v207: a model an imported item sits on and that has no site choice yet is set to show, so the item appears under it on the site */
+function impWebList(P,rows){ const out=new Map(); if(!P) return [];
+  for(const d of rows){ if(d.web===false) continue; for(const c of d.cars||[]){ if(!c.model) continue; const M=P.L.find(x=>x.mk===c.make), y=M&&(M.models||[]).find(z=>z.n===c.model);
+    if(y&&y.web==null&&!P.nMd.has(M.mk+'|'+y.n)) out.set(M.mk+'|'+y.n,{mk:M.mk,n:y.n}); } }
+  return [...out.values()]; }
+function impWebTxt(P,rows){ const W=impWebList(P,rows), nn=impNew(P,rows).mds.length; if(!W.length&&!nn) return '';
+  return `<br>🌐 هيتعلّم «يظهر على الموقع» عشان الأصناف تظهر تحت موديلاتها: ${nn?`<b>${nn} موديل جديد</b>`:''}${nn&&W.length?' و':''}${W.length?`<b>${W.length} موديل موجود كان لسه ماتحددش</b> (${W.slice(0,30).map(v=>esc(impCarLbl(v.mk,v.n,P.L))).join('، ')}${W.length>30?' +'+(W.length-30):''})`:''}`; }
+async function impCarSave(P,rows){ const N=impNew(P,rows), W=impWebList(P,rows); if(!N.mds.length&&!N.mks.length&&!W.length) return 0; $('#ii_p').textContent='بضيف الموديلات الجديدة لقايمة موديلات السيارات...';
+  const list=JSON.parse(JSON.stringify(carList())), t=Date.now(); let n=0, w=0;
   for(const mk of N.mks) if(!list.some(x=>x.mk===mk)){ const M=P.L.find(x=>x.mk===mk); list.push({mk,ar:M?.ar||mk,models:[]}); }
   for(const {mk,m} of N.mds){ const M=list.find(x=>x.mk===mk); if(!M) continue; M.models=M.models||[]; if(M.models.some(y=>y.n===m.n)) continue; M.models.push({...m,upd:t}); n++; }
+  for(const v of W){ const M=list.find(x=>x.mk===v.mk), y=M&&(M.models||[]).find(z=>z.n===v.n); if(y&&y.web==null){ y.web=true; y.upd=t; w++; } }
   await setDoc(doc(db,'settings','cars'),{list,upd:t,by:ME},{merge:true}); S.cfg.cars={...(S.cfg.cars||{}),list};
-  log('إضافة موديلات عربيات من الاستيراد','',n+' موديل'+(N.mks.length?' · '+N.mks.length+' ماركة':'')); return n; }
+  log('إضافة موديلات عربيات من الاستيراد','',n+' موديل'+(N.mks.length?' · '+N.mks.length+' ماركة':'')+(w?' · '+w+' موديل بقى يظهر على الموقع':'')); return n; }
 function impCarLbl(mk,md,L){ const M=(L||carList()).find(x=>x.mk===mk), y=M&&md?(M.models||[]).find(z=>z.n===md):null, nm=y?carSiteName(y):md;
   return [(M&&M.ar)||mk, nm, y&&+y.y1&&!carYrsAny(nm)?carYrs(y):''].filter(Boolean).join(' ')+(md?'':' (الماركة بس)'); }
 function impNewTxt(P,rows){ const N=impNew(P,rows); if(!N.mds.length&&!N.mks.length) return '';
@@ -1678,7 +1686,7 @@ function itemImport(){
     $('#ii_p').innerHTML=`جاهز: <b>${rows.length}</b> صنف جديد · متسجل قبل كده: ${info.dup} · ناقص بيانات: ${info.bad} · من غير سعر: ${np}`
       +(wp.length?`<br>🖼️ صور الأصناف: لقيت ${fp} من ${wp.length}${fp<wp.length?' (اختار فولدر الصور)':''}`:'')
       +(wc.size?`<br>🚗 صور الموديلات: لقيت ${fc} من ${wc.size} (الموديل اللي ليه صورة قبل كده بتفضل صورته)`:'')
-      +impNewTxt(info.P,rows)+(info.miss.length?`<br>⚠️ عربيات من غير ماركة (هتتسجل زي ما هي مكتوبة): ${info.miss.map(esc).join('، ')}`:'')+impCarsFold(rows);
+      +impNewTxt(info.P,rows)+impWebTxt(info.P,rows)+(info.miss.length?`<br>⚠️ عربيات من غير ماركة (هتتسجل زي ما هي مكتوبة): ${info.miss.map(esc).join('، ')}`:'')+impCarsFold(rows);
     $('#ii_go').disabled=!rows.length; }
   $('#ii_dirB').onclick=()=>$('#ii_dir').click(); $('#ii_imgB').onclick=()=>$('#ii_img').click();
   $('#ii_dir').onchange=e=>addPh([...e.target.files]); $('#ii_img').onchange=e=>addPh([...e.target.files]);
@@ -6821,22 +6829,25 @@ function carGrid(){ const box=$('#carGrid'); if(!box) return; const q=arNorm(car
     if(await carPut(F.M.mk,F.m.n,{web:nv})){ log('ظهور موديل على الموقع',F.M.mk+' '+F.m.n,nv===true?'يظهر':nv===false?'مخفي':'من غير تحديد');
       if(nv===true){ const its=carItems(F.M.mk,F.m.n).filter(i=>i.web!==false).length; if(!F.m.ph) toast('اتحدد يظهر، بس الموديل ده لسه من غير صورة',4500); else if(!its) toast('اتحدد يظهر، بس مفيش أصناف هتظهر جواه لسه',4500); }
       vCars(); } else b.disabled=false; }); }
+/* v207: every model still with no site choice that has items showing becomes "يظهر" */
+async function carWebAll(b,nb){ if(!nb.length) return; if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='متأكد؟ '+nb.length+' موديل هيبقوا «يظهر». دوس تاني'; return; } b.disabled=true;
+  const t=Date.now(); if(await carPatchMany(nb.map(r=>({mk:r.M.mk,n:r.m.n,patch:{web:true,upd:t}})))){ log('ظهور موديلات على الموقع','',nb.length+' موديل عليهم أصناف بقوا يظهر'); toast('✅ '+nb.length+' موديل بقوا «يظهر». هيتعملوا على الموقع في «تحديث الموقع» الجاي',5000); vCars(); } else b.disabled=false; }
 function vCars(){ if(!isA()){ $('#main').innerHTML='<div class="card center">الصفحة دي للمدير بس.</div>'; return; }
-  const R=carRows(), L=carList(), c={on:R.filter(r=>r.m.web===true).length,off:R.filter(r=>r.m.web===false).length,none:R.filter(r=>r.m.web==null).length,noph:R.filter(r=>!r.m.ph).length};
+  const R=carRows(), L=carList(), c={on:R.filter(r=>r.m.web===true).length,off:R.filter(r=>r.m.web===false).length,none:R.filter(r=>r.m.web==null).length,noph:R.filter(r=>!r.m.ph).length}, nb=R.filter(r=>r.m.web==null&&r.web>0);
   const foc=document.activeElement&&document.activeElement.id==='cf_q', pos=foc?document.activeElement.selectionStart:0;
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">🚗 موديلات العربيات على الموقع</b><span class="muted">${R.length} موديل</span></div>
    <p class="muted">ارفع صورة لكل موديل وحدد يظهر على ${esc(CO.site)} ولا لا. الموديل بيظهر على الموقع بنفس اسمه العربي المكتوب هنا، وجواه الأصناف المتوافقة معاه المتعلّم عليها "يظهر على الموقع".</p>
    <div id="siteBox"></div>
    <div class="row"><div class="grow"><label>الماركة</label><select id="cf_mk"><option value="">كل الماركات</option>${L.map(M=>`<option value="${esc(M.mk)}" ${carF.mk===M.mk?'selected':''}>${esc(M.ar||M.mk)} (${(M.models||[]).length})</option>`).join('')}</select></div><div class="grow"><label>بحث</label><input id="cf_q" value="${esc(carF.q)}" placeholder="اسم الموديل عربي أو إنجليزي"></div></div>
    <div class="chips" style="margin-top:6px">${[['','الكل ('+R.length+')'],['on','يظهر ('+c.on+')'],['off','مخفي ('+c.off+')'],['none','لسه ماتحددش ('+c.none+')'],['noph','من غير صورة ('+c.noph+')']].map(([k,l])=>`<span class="chip ${carF.st===k?'on':''}" data-cst="${k}">${l}</span>`).join('')}</div>
-   <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button><button class="l s" id="car_lgs">🖼️ لوجوهات الماركات</button>${carF.mk?'<button class="l s" id="car_lg">🖼️ لوجو الماركة</button>':''}${carF.mk?'<button class="l s" id="car_edk">✏️ تعديل الماركة</button>':''}</div></div>
+   <div class="row" style="margin-top:8px"><button class="l s" id="car_addm">+ موديل${carF.mk?' لـ '+esc(L.find(M=>M.mk===carF.mk)?.ar||carF.mk):''}</button><button class="l s" id="car_addk">+ ماركة</button>${nb.length?`<button class="o s" id="car_webAll">🌐 ظهّر الموديلات اللي عليها أصناف (${nb.length})</button>`:''}<button class="l s" id="car_lgs">🖼️ لوجوهات الماركات</button>${carF.mk?'<button class="l s" id="car_lg">🖼️ لوجو الماركة</button>':''}${carF.mk?'<button class="l s" id="car_edk">✏️ تعديل الماركة</button>':''}</div></div>
    <div id="carGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>`;
   $('#cf_mk').onchange=e=>{ carF.mk=e.target.value; vCars(); }; $('#cf_q').oninput=e=>{ carF.q=e.target.value; carGrid(); };
   if(foc){ const i=$('#cf_q'); i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} }
   document.querySelectorAll('[data-cst]').forEach(ch=>ch.onclick=()=>{ carF.st=ch.dataset.cst; vCars(); });
   $('#car_addm').onclick=async()=>{ if(!carF.mk) return toast('اختار الماركة الأول'); if(await addCarName(carF.mk)) vCars(); };
   $('#car_addk').onclick=async()=>{ const n=await addCarName(''); if(n){ carF.mk=n; vCars(); } }; if($('#car_edk')) $('#car_edk').onclick=()=>carMkForm(carF.mk);
-  $('#car_lgs').onclick=()=>mkLogoGrid(); if($('#car_lg')) $('#car_lg').onclick=()=>mkLogoForm(carF.mk);
+  $('#car_lgs').onclick=()=>mkLogoGrid(); if($('#car_webAll')) $('#car_webAll').onclick=e=>carWebAll(e.target,nb); if($('#car_lg')) $('#car_lg').onclick=()=>mkLogoForm(carF.mk);
   carGrid(); siteBox(); siteCheck(); }
 
 
@@ -7022,7 +7033,7 @@ const SITE_CID='cl_FI2G7hgZQfh1PbknhlSJrJwvimE';   // public id of the partner a
 const siteCfg=()=>S.cfg.site||{};
 const siteRelay=()=>siteCfg().relay||pushCfg().relay||'';
 const siteBack=()=>new URL('yc.html',location.href.split(/[?#]/)[0]).href;   // the small page YouCan returns to after the approval
-let siteSt=null, siteStAt=0, siteD=null, sitePick={}, siteTick={}, sitePTick={}, siteTab='m', sitePF='', siteOpt={ren:true,rem:true,vis:true,nw:true,pr:true,ds:true,ph:true,ty:true,br:true,mk:true}, siteStop=false;
+let siteSt=null, siteStAt=0, siteD=null, sitePick={}, siteTick={}, sitePTick={}, siteTab='m', sitePF='', sitePB='', siteOpt={ren:true,rem:true,vis:true,nw:true,pr:true,ds:true,ph:true,ty:true,br:true,mk:true}, siteStop=false;
 const SITE_ERR={auth:'الوسيط ماقدرش يتأكد إنك المدير. اقفل التطبيق وافتحه وجرّب تاني.',nolink:'الموقع مش مربوط دلوقتي. اربطه من جديد.',cap:'وصلنا لحد طلبات النهارده للموقع. جرّب بكرة.',nosetup:'بيانات الربط لسه مادخلتش.',nosec:'الصق الـ Client secret الأول.',cid:'الـ Client ID مش مظبوط.',sec:'الـ Client secret مش مظبوط.',red:'رابط الوسيط مش مظبوط.',path:'الطلب ده مش مسموح بيه.',method:'الطلب ده مش مسموح بيه.',op:'الوسيط محتاج تحديث.',json:'الوسيط ماقراش الطلب.',nokey:'مفتاح Gemini لسه متسجلش. سجّله من 🔔 فوق > إعدادات المدير.',aikey:'مفتاح Gemini مش شغال. اعمل مفتاح جديد من Google AI Studio والصقه تاني في 🔔 > إعدادات المدير.',aicap:'خلصت طلبات Gemini المجانية النهارده. جرّب بكرة.',aibusy:'Gemini عليه ضغط دلوقتي. استنى دقيقة وجرّب تاني.',aiempty:'Gemini مارجّعش رد. جرّب تاني.',bonokey:'مفتاح بوسطة لسه متسجلش. المدير يسجله من «🔗 ربط بوسطة».',bokey:'بوسطة رفضت المفتاح. اعمل مفتاح جديد من بوابة بوسطة والصقه تاني.',boperm:'المفتاح ده صلاحيته مش بتسمح بالخطوة دي. اعملها من بوابة بوسطة، أو سجّل مفتاح بصلاحية Full Access.',bonet:'بوسطة ماردتش، ومش مؤكد الشحنة اتسجلت ولا لأ. دوس «ابعت لبوسطة» تاني: هيدوّر عليها الأول ومش هيكررها.',bocap:'وصلنا لحد طلبات بوسطة النهارده. جرّب بكرة.',bobusy:'في شحنة تانية بتتبعت دلوقتي. جرّب بعد ثواني.',bodata:'بيانات الشحنة ناقصة: الاسم، موبايل صحيح، العنوان، المنطقة، و COD لحد 30,000.'};
 async function siteCall(op,body){ const url=siteRelay(); if(!url) throw new Error('رابط الوسيط مش متسجل. سجّله من 🔔 فوق > إعدادات المدير.');
   const u=auth.currentUser, tok=u&&u.getIdToken?await u.getIdToken():(window.__siteTok||'');
@@ -7105,15 +7116,16 @@ const siteSlug=(txt,D)=>{ let s=String(txt).toLowerCase().replace(/[^a-z0-9]+/g,
 const siteProdOf=(it,D,sku)=>{ const e=siteMapM()[it.id], p=e&&e.p&&D.byP.get(e.p); return p||(it.code?sku.get(sKey(it.code)):null)||null; };
 function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.filter(c=>!c.pid), kids=id=>D.cats.filter(c=>c.pid===id);
   const sku=new Map(); for(const p of D.prods) for(const s of p.skus){ const k=sKey(s); if(k&&!sku.has(k)) sku.set(k,p); }
-  const rows=[], makes=[], taken=new Map(); let same=0;
-  for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length) continue;
+  const rows=[], makes=[], taken=new Map(), mkOnly=new Set(), mkOf={}; let same=0;
+  for(const it of siteItems()){ if(it.web===false) continue; for(const c of it.cars||[]) if(c.make&&!c.model) mkOnly.add(c.make); }   // v207: items that fit a whole make
+  for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length&&!mkOnly.has(M.mk)) continue;
     const mkK='mk:'+M.mk, pk=sitePick[mkK]; let mc=null, how='';
     if(pk&&pk!=='new'&&byId.get(pk)&&!byId.get(pk).pid){ mc=byId.get(pk); how='pick'; } else if(pk!=='new'){ if(M.yc&&byId.get(M.yc)){ mc=byId.get(M.yc); how='saved'; } else { mc=top.find(c=>[M.ar,M.mk].some(x=>x&&sN(x)===sN(c.name)))||null; how=mc?'name':''; } }
-    const mk={M,mc,key:mkK,how,opts:top}; if(how!=='saved'&&how!=='name') makes.push(mk);
+    const mk={M,mc,key:mkK,how,opts:top}; mkOf[M.mk]=mk; if(how!=='saved'&&how!=='name') makes.push(mk);
     for(const m of ms){ const k=carKey(M.mk,m.n), nm=carSiteName(m), want=m.web===true, cand=mc?kids(mc.id):[], pk2=sitePick[k];
       let cat=null, isNew=false, sure=true;
       if(pk2==='new') isNew=true; else if(pk2&&byId.get(pk2)) cat=byId.get(pk2); else if(m.yc&&byId.get(m.yc)) cat=byId.get(m.yc);
-      else { cat=cand.find(c=>sN(c.name)===sN(nm))||null; if(!cat){ const g=siteGuess(cand,m); if(g){ cat=g; sure=false; } else { isNew=true; sure=!cand.length; } } }
+      else { cat=cand.find(c=>sN(c.name)===sN(nm))||null; if(!cat){ const g=siteGuess(cand,m); if(g){ cat=g; sure=false; } else { isNew=true; sure=true; } } }
       if(isNew&&!want&&pk2!=='new') continue;   // nothing on the site to hide
       const r={k,M,m,nm,want,mk,cat,isNew,sure,cand,ren:null,img:false,show:null,only:0,dup:false};
       if(cat){ if(taken.has(cat.id)){ r.dup=true; } else taken.set(cat.id,k); }
@@ -7123,7 +7135,7 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
       r.work=r.isNew||!!r.ren||r.img||r.show!==null||r.ds||(!!cat&&m.yc!==cat.id);
       if(!r.work){ same++; continue; }
       r.on=r.dup?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
-  return {rows,makes,same,sku,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
+  return {rows,makes,mkOf,same,sku,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
 /* the brand section and the item-type section of a product: an existing top section with the same name, the one chosen before, or a choice the manager makes in the review */
 function siteTop(kind,name,D){ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk, top=D.cats.filter(c=>!c.pid), byId=id=>top.find(c=>c.id===id), pk=sitePick[key], sv=(siteCfg()[kind==='br'?'bmap':'tmap']||{})[nk];
   const t={key,kind,nk,name:String(name).trim(),n:0,opts:top,mode:'ask',how:'',cat:null,hint:null};
@@ -7134,13 +7146,16 @@ function siteTop(kind,name,D){ const nk=sN(name); if(!nk) return null; const key
 function siteProdPlan(D,P0){ const map=siteMapM(), O=siteOpt, sku=P0.sku, catOk=id=>!!id&&D.cats.some(c=>c.id===id);
   const rowOf=new Map(P0.rows.filter(r=>r.on&&!r.dup&&!r.noop).map(r=>[r.k,r])), tops={}, top=(kind,name)=>{ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk; return tops[key]||(tops[key]=siteTop(kind,name,D)); };
   const modelCats=it=>{ const out=[];   // [section id or a token for a section this run will create, name]
-    for(const c of it.cars||[]){ const M=carList().find(x=>x.mk===c.make), m=M&&(M.models||[]).find(x=>x.n===c.model); if(!m) continue; const k=carKey(M.mk,m.n), r=rowOf.get(k);
+    for(const c of it.cars||[]){ const M=carList().find(x=>x.mk===c.make);
+      if(M&&!c.model){ const mo=(P0.mkOf||{})[M.mk], kc=mo?(mo.mc?mo.mc.id:'k:'+M.mk):(catOk(M.yc)?M.yc:''); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); continue; }   // v207: the whole make
+      const m=M&&(M.models||[]).find(x=>x.n===c.model); if(!m) continue; const k=carKey(M.mk,m.n), r=rowOf.get(k);
       const mc=r?(r.isNew?'m:'+k:r.cat.id):(catOk(m.yc)?m.yc:''); if(mc) out.push({id:mc,nm:carSiteName(m),t:'m'});
       if(O.mk){ const kc=r?(r.mk.mc?r.mk.mc.id:'k:'+M.mk):(catOk(M.yc)?M.yc:''); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); } }
     return out; };
   const rows=[], blocked=[], links=[], usedP=new Map(), all=siteItems().sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')); let same=0;
   for(const it of all){ const e=map[it.id]; if(e&&e.p&&D.byP.has(e.p)&&!usedP.has(e.p)) usedP.set(e.p,it); }   // an item already linked to a product keeps it
-  for(const it of all){ const e=map[it.id]||{}, want=it.web!==false; let p=siteProdOf(it,D,sku);
+  for(const it of all){ if(sitePB&&sN(it.brand||'')!==sN(sitePB)) continue;   // v207: one brand at a time when chosen
+    const e=map[it.id]||{}, want=it.web!==false; let p=siteProdOf(it,D,sku);
     if(p){ const o=usedP.get(p.id); if(o&&o!==it){ if(want) blocked.push({it,why:'كوده زي كود صنف تاني مربوط بنفس المنتج على الموقع ('+o.name+')'}); continue; } usedP.set(p.id,it); }
     if(!want){ if(!p) continue; const r={it,p,k:it.id,hide:!!(O.vis&&p.vis),rems:[],adds:[],pend:[],names:[]};
       if(O.rem&&p.cats) r.rems=[...new Set(modelCats(it).filter(x=>x.t==='m'&&!String(x.id).includes(':')&&p.cats.includes(x.id)).map(x=>x.id))];
@@ -7178,6 +7193,10 @@ function sitePTags(r){ const t=[]; const g=(c,x)=>t.push(`<span class="pill" sty
   return t.join(''); }
 const sitePKinds=[['','الكل'],['new','جديد'],['pr','سعر'],['ds','وصف'],['ph','صور'],['cat','أقسام'],['vis','ظهور']];
 const sitePIs=(r,k)=>!k||(k==='new'?!!r.isNew:k==='pr'?(!r.isNew&&r.price!=null):k==='ds'?!!r.desc:k==='ph'?!!r.ph:k==='cat'?((r.adds.length+r.pend.length+r.rems.length)>0):(!!r.show||!!r.hide));
+/* v207: pick one brand (like AZAB) so a first run touches only its items */
+function siteBrSel(){ const bc=new Map(); for(const it of siteItems()){ if(it.web===false) continue; const b=String(it.brand||'').trim(); if(b) bc.set(b,(bc.get(b)||0)+1); }
+  const L=[...bc.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ar')); if(!L.length) return '';
+  return `<div class="row" style="margin:6px 0;align-items:center"><span>🏷️ الماركة:</span><select id="sp_br" style="max-width:240px"><option value="">كل الماركات</option>${L.map(([b,n])=>`<option value="${esc(b)}" ${sitePB&&sN(sitePB)===sN(b)?'selected':''}>${esc(b)} (${n} صنف)</option>`).join('')}</select></div>${sitePB?`<div class="warn" style="margin:4px 0">هتتنفذ أصناف ماركة <b>${esc(sitePB)}</b> بس. باقي الماركات هتفضل زي ما هي لحد ما ترجّع «كل الماركات».</div>`:''}`; }
 async function siteReview(reload){ window._mRefresh=null;
   if(reload||!siteD){ openM(`<div class="center" style="padding:30px"><div style="font-size:34px">⏳</div><b>بقرا الأقسام والمنتجات من ${esc(CO.site)}...</b><p class="muted">ممكن ياخد لحد دقيقة.</p></div>`);
     try{ await siteLoad(); }catch(e){ openM(`<div class="row"><b class="grow">🔄 تحديث الموقع</b><button class="l s" onclick="closeM()">✕</button></div><div class="warn">⚠️ ${esc(e.message)}</div>`); if(e.code==='nolink'){ siteSt=null; siteCheck(true); } return; } }
@@ -7193,6 +7212,7 @@ async function siteReview(reload){ window._mRefresh=null;
    <p class="muted">${P0.same?`موديلات مطابقة ومفيهاش تغيير: ${P0.same}.`:''}</p>
    ${P0.rows.length?'<div class="row"><button class="l s" id="sr_all">علّم الكل</button><button class="l s" id="sr_none">شيل العلامات</button></div>':''}`;
   const tabP=`<div class="card" style="margin:6px 0;padding:8px 10px">${opt('so_nw','nw','اعمل على الموقع الأصناف اللي مش موجودة عليه')}${opt('so_pr','pr','خلّي سعر الصنف على الموقع = سعر القطاعي هنا')}${opt('so_ds','ds','حدّث وصف الصنف من الوصف المكتوب هنا')}${opt('so_ph','ph','حدّث صور الصنف من صوره هنا')}${opt('so_ty','ty','حط الصنف في قسم نوعه (زي فلتر هواء)')}${opt('so_br','br','حط الصنف في قسم ماركته')}${opt('so_mk','mk','حط الصنف في قسم ماركة العربية كمان')}${opt('so_vis','vis','ظهّر أو اخفي الصنف نفسه حسب علامة "يظهر على الموقع"')}${opt('so_rem','rem','خرّج الصنف المتشال من عليه "يظهر" من أقسام الموديلات')}</div>
+   ${siteBrSel()}
    ${P0.noCats?'<div class="warn">⚠️ ماعرفتش أقرا المنتجات تبع أنهي أقسام، فمش هغيّر أقسام المنتجات الموجودة في المرة دي.</div>':''}
    ${topsShown.map(topLine).join('')}
    <div class="chips">${sitePKinds.map(([k,l])=>{ const n=PP.rows.filter(r=>sitePIs(r,k)).length; return `<span class="chip ${sitePF===k?'on':''}" data-spf="${k}">${l} (${n})</span>`; }).join('')}</div>
@@ -7211,7 +7231,7 @@ async function siteReview(reload){ window._mRefresh=null;
   document.querySelectorAll('[data-spk]').forEach(s=>s.onchange=()=>{ sitePick[s.dataset.spk]=s.value; if(!/^(mk|br|ty):/.test(s.dataset.spk)) siteTick[s.dataset.spk]=true; re(); });
   document.querySelectorAll('[data-stk]').forEach(c=>c.onchange=()=>{ siteTick[c.dataset.stk]=c.checked; re(); });
   document.querySelectorAll('[data-ptk]').forEach(c=>c.onchange=()=>{ sitePTick[c.dataset.ptk]=c.checked; re(); });
-  document.querySelectorAll('[data-spf]').forEach(c=>c.onclick=()=>{ sitePF=c.dataset.spf; re(); });
+  document.querySelectorAll('[data-spf]').forEach(c=>c.onclick=()=>{ sitePF=c.dataset.spf; re(); }); if($('#sp_br')) $('#sp_br').onchange=e=>{ sitePB=e.target.value; re(); };
   if($('#sr_all')) $('#sr_all').onclick=()=>{ P0.rows.forEach(r=>{ if(!r.dup&&!r.noop) siteTick[r.k]=true; }); re(); };
   if($('#sr_none')) $('#sr_none').onclick=()=>{ P0.rows.forEach(r=>{ siteTick[r.k]=false; }); re(); };
   if($('#sp_all')) $('#sp_all').onclick=()=>{ pl.forEach(r=>{ sitePTick[r.k]=true; }); re(); };
@@ -7263,6 +7283,12 @@ async function siteApply(P0,PP){ const D=siteD, rows=P0.rows.filter(r=>r.on&&!r.
     }catch(e){ res.fail.push(lab+': '+e.message); if(hard(e)){ siteStop=true; stopMsg=e.message; } }
     done++; }
   await carPatchMany(patches);
+  // v207: a make section that only items fitting the whole make need (no model row made it above)
+  const kPat=[];
+  for(const t of new Set(prow.flatMap(r=>(r.pend||[]).filter(x=>String(x).startsWith('k:'))))){ if(newCat[t]||siteStop) continue; const M=carList().find(x=>x.mk===t.slice(2)); if(!M) continue; show(M.ar||M.mk,'أقسام الماركات');
+    try{ const j=await siteCat(null,{name:M.ar||M.mk,slug:siteSlug(M.mk,D),show:true}); newCat[t]=j.id; mkId[M.mk]=j.id; D.cats.push(siteCatSlim({...j,parent_id:null})); kPat.push({mk:M.mk,patch:{yc:j.id}}); res.made++; }
+    catch(e){ res.fail.push('قسم '+(M.ar||M.mk)+': '+e.message); if(hard(e)){ siteStop=true; stopMsg=e.message; } } }
+  if(kPat.length) await carPatchMany(kPat);
   // the brand and type sections the manager chose; new ones are made only when a ticked item needs them
   const maps={bmap:{...(siteCfg().bmap||{})},tmap:{...(siteCfg().tmap||{})}}, used=new Set(prow.flatMap(r=>r.pend||[]));
   for(const t of (PP?PP.tops:[])){ const mp=t.kind==='br'?maps.bmap:maps.tmap;
