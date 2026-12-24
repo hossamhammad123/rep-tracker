@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="259">
+<meta name="build" content="260">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=259;
+const BUILD=260;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -5452,6 +5452,7 @@ function ivWords(root){ const tw=document.createTreeWalker(root,NodeFilter.SHOW_
   return root; }
 /* v177: a PDF opens on the screen first: print, download, share, new tab (Hossam asked for this instead of a direct download) */
 function pdfHook(){ try{ const W=window.html2pdf&&html2pdf.Worker&&html2pdf.Worker.prototype; if(!W||W.__pv) return; const T0=W.toPdf;
+  const S0=W.set; W.set=function(o){ return S0.call(this,o&&o.html2canvas?{...o,html2canvas:{scrollX:0,scrollY:0,...o.html2canvas}}:o); }; /* v260: with the page scrolled down, part of the sheet came out white */
   W.toPdf=function(){ return T0.apply(this,arguments).then(function(){ try{ const p=this.prop.pdf, c=this.prop.canvas, ps=this.prop.pageSize; if(p&&c&&ps&&ps.inner) (p.__cv=p.__cv||[]).push({c,ps,m:(this.opt&&this.opt.margin)||[0,0,0,0]}); }catch(e){} }); }; W.__pv=1; }catch(e){} }
 pdfHook(); window.addEventListener('load',pdfHook);
 /* the PDF's pages as pictures (from what html2pdf drew), for phones and for printing */
