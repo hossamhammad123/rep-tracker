@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="208">
+<meta name="build" content="209">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=208;
+const BUILD=209;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -8048,7 +8048,7 @@ function vLines(){ if(!isA()) return; const M=$('#main');
      <div style="margin-top:8px;font-size:13.5px">📦 ${l.pk?`<b>${esc(l.pk)}</b>`:'<span class="muted">الباقة مش متسجلة</span>'}${+l.price>0?` · ${money(+l.price)} ${esc(lnCy(l)[0])}`:''}</div>
      <div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span class="grow" style="font-size:13.5px">🔄 ${l.nx?`التجديد يوم <b>${dTxt(l.nx)}</b>`:'<span class="muted">ميعاد التجديد مش متسجل</span>'}</span>${l.off?'':lnLeft(l.nx)}</div>
      ${l.note?`<div class="muted" style="font-size:12.5px;margin-top:6px">📝 ${esc(l.note)}</div>`:''}
-     <div style="margin-top:10px">${wa?`<a class="l s" style="text-decoration:none;display:inline-block" href="${esc(wa)}" target="_blank" rel="noopener" data-lnwa="${esc(l.id)}">💬 افتح واتساب ويب بتاع الخط</a>`:`<span class="muted" style="font-size:12px">مفيش لينك واتساب ويب${l.off?'':` · <a href="#" data-lne="${esc(l.id)}">حطّه</a>`}</span>`}</div></div>`; };
+     <div style="margin-top:10px">${wa?`<a style="display:inline-block;text-decoration:none;background:#E9F8EF;color:#0B6B3A;border:1px solid #BDE5CC;border-radius:10px;padding:6px 12px;font-weight:700;font-size:13px" href="${esc(wa)}" target="_blank" rel="noopener" data-lnwa="${esc(l.id)}">💬 افتح واتساب ويب بتاع الخط</a>`:`<span class="muted" style="font-size:12px">مفيش لينك واتساب ويب${l.off?'':` · <a href="#" data-lne="${esc(l.id)}">حطّه</a>`}</span>`}</div></div>`; };
   const grid=x=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin-bottom:10px">${x}</div>`;
   M.innerHTML=`<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">📱 خطوط تليفون الشركة</h2><button class="t" id="ln_add">➕ خط جديد</button></div>
    <div class="kpis"><div class="kpi"><span>الخطوط</span><b class="num">${on.length}</b></div><div class="kpi"><span>مع موظفين</span><b class="num">${withE}</b></div><div class="kpi"><span>في الشركة</span><b class="num">${on.length-withE}</b></div><div class="kpi"><span>الباقات في الشهر تقريبًا</span><b class="num">${money(Math.round(mon))}</b></div></div>
@@ -8769,6 +8769,14 @@ function plGroups(l){ const only=PLF.grpMk&&PLF.grpMk.length?PLF.grpMk:(PLF.make
 const plTpHead=(t,cont)=>`<div class="pltp" style="margin-top:4mm;padding-bottom:1mm;border-bottom:2px solid ${IVC.g};font-size:16px;font-weight:800;color:${IVC.n};break-after:avoid">${esc(t)}${cont?' <span style="font-size:11px;font-weight:600">(تابع)</span>':''}</div>`;
 const plMkHead=(g,cont,h)=>`<div class="plmh" style="display:flex;align-items:center;gap:3mm;margin-top:2.5mm;padding:1.2mm 2mm;border:1px solid #CBD2DE;border-radius:2mm;break-inside:avoid;break-after:avoid;background:#fff">${plLogo(g.mk,h)}<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;color:${IVC.n}">${esc(g.name)}${cont?' <span style="font-size:10px;font-weight:600">(تابع)</span>':''}</div>${g.models.length?`<div style="font-size:10.5px;font-weight:600;color:#333">عربيات ${esc(g.name)}: ${esc(g.models.join('، '))}</div>`:''}</div><div style="font-size:10px;font-weight:700;color:${IVC.s};flex:none">${g.items.length} صنف</div></div>`;
 const PLMT='<table class="plmt" style="margin-top:1.5mm;width:100%;border-collapse:collapse">';
+/* v209: price list as make cards in two columns. A row = the cars it fits (or its name), code and brand under it, prices on the left */
+const plTp2=(t,cont)=>`<div class="pltp" style="display:flex;align-items:baseline;gap:2mm;margin:2mm 0 2mm;padding:.3mm 2.5mm;border-right:2mm solid ${IVC.g}"><span style="font-size:17px;font-weight:800;color:${IVC.n}">${esc(t)}</span>${cont?`<span style="font-size:10px;font-weight:600;color:${IVC.s}">(تابع)</span>`:''}</div>`;
+const plCard=(g,cont)=>`<div class="plcd" style="border:1px solid #CBD2DE;border-radius:2.5mm;padding:1.6mm 2.4mm .6mm;margin-bottom:2.6mm;background:#fff"><div class="plch" style="display:flex;align-items:center;gap:2mm;padding-bottom:1mm;border-bottom:1.5px solid ${IVC.g}">${plLogo(g.mk,'7mm')}<b style="font-size:13.5px;color:${IVC.n};flex:1;min-width:0">${esc(g.name)}${cont?' <span style="font-size:9.5px;font-weight:600">(تابع)</span>':''}</b><span style="font-size:9.5px;font-weight:700;color:${IVC.s};flex:none">${g.items.length} صنف</span></div></div>`;
+function plCRow(i,mk){ const showW=PLF.price!=='r', showR=PLF.price!=='w', tx=PLF.showCars!==false&&mk&&mk!=='*all'?plCarsMk(i,mk):'', main=tx||i.name||'';
+  const sub=[i.code?`<bdi dir="ltr">${esc(i.code)}</bdi>`:'',i.brand?`<bdi>${esc(i.brand)}</bdi>`:'',tx&&i.spec?`<bdi>${esc(i.spec)}</bdi>`:''].filter(Boolean).join(' · ');
+  const pr=(v,lab,big)=>`<div style="white-space:nowrap">${big?`<b style="font-size:13px;color:${IVC.n}">${num(v)}</b>`:`<span style="font-size:10.5px;font-weight:700;color:#3A4560">${num(v)}</span>`} <span style="font-size:9px;font-weight:700;color:${IVC.s}">${esc(lab)}</span></div>`;
+  return `<div class="plcr" style="display:flex;align-items:center;gap:2mm;padding:1mm 0;border-bottom:1px solid #EDF0F5">${PLF.showImg?(i.thumb?`<img src="${i.thumb}" alt="" style="width:9mm;height:9mm;object-fit:cover;border-radius:1mm;flex:none">`:'<span style="width:9mm;flex:none"></span>'):''}<div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:700;line-height:1.35"><bdi>${esc(main)}</bdi></div>${sub?`<div style="font-size:9.5px;font-weight:600;color:#6B7690">${sub}</div>`:''}${supTxt(i)?`<div style="font-size:9.5px;color:#BC8614">${supTxt(i)}</div>`:''}${PLF.showOem&&(i.oems||[]).length?`<div style="font-size:9px;font-weight:600;color:#6B7690"><bdi dir="ltr">OEM ${esc(i.oems.join(', '))}</bdi></div>`:''}</div><div class="plcp" style="text-align:left;flex:none;line-height:1.3">${showW?pr(i.priceW,'جملة',true):''}${showR?pr(i.priceR,rpLbl(1),!showW):''}${PLF.showQty?`<div style="font-size:9px;font-weight:700;color:${avOf(i)>0?'#126B60':'#B42318'}">${avOf(i)>0?'متاح':'غير متاح'}</div>`:''}</div></div>`; }
+
 async function plImgs(host){ const ims=[...host.querySelectorAll('img')];
   await Promise.all(ims.map(im=>im.complete&&im.naturalWidth?1:new Promise(r=>{ const t=setTimeout(r,6000), done=()=>{ clearTimeout(t); r(); };
     im.addEventListener('load',done,{once:true}); im.addEventListener('error',()=>{ if(im.classList.contains('pllg')) im.outerHTML=plBadge(im.dataset.mk,'10mm'); done(); },{once:true}); if(im.complete) done(); }))); }
@@ -8785,6 +8793,8 @@ function plItems(){
 function plHead(n){ const showR=PLF.price!=='w';
   return `<div class="hd" style="align-items:flex-start"><div class="ivbr" style="display:flex;flex-direction:column;align-items:center;text-align:center"><img src="${LOGO}" alt="" style="height:44px;width:auto;display:block;margin:0 auto"><div style="font-size:11px;font-weight:800;margin-top:2px;color:${IVC.n}">${esc(CO.tag)}</div>${ivSite(13)}</div>
    <div style="text-align:left"><b style="font-size:16px">${esc(PLF.title||'قائمة أسعار')}</b><br>${new Date().toLocaleDateString('ar-EG')}<br>${n} صنف</div></div>${plBanner(showR)}`; }
+function plHead2(n){ const showR=PLF.price!=='w';
+  return `<div class="hd2" style="display:flex;align-items:center;gap:5mm;padding-bottom:2.5mm;border-bottom:2px solid ${IVC.g}"><img src="${LOGO}" alt="" style="height:13mm;width:auto;display:block"><div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:700;color:${IVC.s}">${esc(CO.tag)}</div><div style="font-size:21px;font-weight:800;color:${IVC.n};line-height:1.3">${esc(PLF.title||'قائمة أسعار')}</div></div><div style="text-align:left;font-size:11px;font-weight:700;color:${IVC.s};line-height:1.65;flex:none">${new Date().toLocaleDateString('ar-EG')}<br>${n} صنف<br><span dir="ltr" style="color:${IVC.n};font-weight:800;letter-spacing:.4px">${SITE_UP}</span></div></div>${plBanner(showR)}`; }
 function plTh(){ const showW=PLF.price!=='r', showR=PLF.price!=='w';
   return `<tr><th>#</th>${PLF.showImg?'<th>صورة</th>':''}<th>الصنف</th><th>الكود</th>${PLF.showOem?'<th>OEM</th>':''}${PLF.showCars?'<th>السيارات</th>':''}${PLF.showQty?'<th>متاح</th>':''}${showW?'<th>جملة</th>':''}${showR?`<th>${rpLbl(1)}</th>`:''}</tr>`; }
 function plTds(i,k,mk){ const showW=PLF.price!=='r', showR=PLF.price!=='w';
@@ -8798,11 +8808,23 @@ function plistHTML(l){
 function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
   const ft=plFoot(), th=plTh(), mini=`<div style="display:flex;justify-content:space-between;align-items:center;gap:4mm;font-size:11px;font-weight:800;padding-bottom:1.5mm;border-bottom:1.5px solid ${IVC.g};color:${IVC.n}"><span>${esc(T)} (تابع)</span><span dir="ltr" style="letter-spacing:.5px">EGY FILTER · ${SITE_UP}</span></div>`;
   const pg=()=>{ const d=document.createElement('div'); d.className='inv plpg'; d.dir='rtl'; d.style.cssText='width:210mm;height:296mm;min-height:0;padding:9mm 10mm 6mm;margin:0;box-sizing:border-box;background:#fff;font-family:Cairo,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden;box-shadow:none';
-    d.innerHTML=`<div class="plb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div><div class="plfw" style="flex:none">${ft}</div><div class="plpn" style="flex:none;text-align:center;font-size:9.5px;font-weight:600;color:${IVC.s};padding-top:1.5mm;min-height:4mm"></div>`; host.appendChild(d); return d; };
+    d.innerHTML=`<div class="plb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div><div class="plfw" style="flex:none">${ft}</div><div class="plpn" style="flex:none;text-align:center;font-size:9.5px;font-weight:600;color:${IVC.s};padding-top:1.5mm;min-height:4mm">&nbsp;</div>`; host.appendChild(d); return d; };
   const pages=[]; let P, B, tb; const fits=()=>B.scrollHeight<=B.clientHeight+1;
-  const grp=PLF.grp!==false, page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?plHead(l.length):mini)+(grp?'':`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`); tb=grp?null:B.querySelector('table'); pages.push(P); };
+  const grp=PLF.grp!==false, page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?(grp&&PLF.lay!=='tbl'?plHead2(l.length):plHead(l.length)):mini)+(grp?'':`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`); tb=grp?null:B.querySelector('table'); pages.push(P); };
   page(1);
   if(!grp) l.forEach((i,k)=>{ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k); tb.appendChild(tr); if(fits()||tb.rows.length<=2) return; tr.remove(); page(0); tb.appendChild(tr); });
+  else if(PLF.lay!=='tbl'){ let Cs=null, col=0, pgT=null;
+    const cols=()=>{ const w=document.createElement('div'); w.className='plc2'; w.style.cssText='display:flex;gap:4mm;align-items:flex-start;margin-top:1.5mm'; w.innerHTML='<div class="plcol" style="flex:1 1 0;min-width:0"></div><div class="plcol" style="flex:1 1 0;min-width:0"></div>'; B.appendChild(w); Cs=[...w.children]; col=0; };
+    const put=(par,h)=>{ const w=document.createElement('div'); w.innerHTML=h; const e=w.firstElementChild; par.appendChild(e); return e; };
+    const next=()=>{ if(col===0) col=1; else { page(0); cols(); } pgT=null; };
+    cols();
+    for(const t of plGroups(l)){ let shown=false;
+      for(const g of t.makes){ let k=0, card=null, els=[];
+        const open=cont=>{ els=[]; if(pgT!==t.cat){ els.push(put(Cs[col],plTp2(t.cat,shown))); pgT=t.cat; } card=put(Cs[col],plCard(g,cont)); els.push(card); };
+        open(false);
+        for(const i of g.items){ const r=put(card,plCRow(i,g.mk));
+          if(!fits()){ r.remove(); const empty=!card.querySelector('.plcr'); if(empty) els.forEach(e=>e.remove()); next(); open(!empty||k>0); card.appendChild(r); }
+          k++; shown=true; } } } }
   else { const add=h=>{ const w=document.createElement('div'); w.innerHTML=h; const e=w.firstElementChild; B.appendChild(e); return e; }; let pgT=null;
     for(const t of plGroups(l)){ let shown=false;
       for(const g of t.makes){ let k=0;
@@ -8812,7 +8834,7 @@ function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host
         for(const i of g.items){ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k,g.mk); o.tbl.appendChild(tr);
           if(!fits()){ tr.remove(); if(o.tbl.rows.length<=1){ o.els.forEach(e=>e.remove()); o=fresh(k>0); } else o=fresh(true); o.tbl.appendChild(tr); }
           k++; shown=true; } } } }
-  if(pages.length>1) pages.forEach((p,k)=>{ p.querySelector('.plpn').textContent=`${T} · صفحة ${k+1} من ${pages.length}`; });
+  if(pages.length===1) pages[0].querySelector('.plpn').textContent=''; else pages.forEach((p,k)=>{ p.querySelector('.plpn').textContent=`${T} · صفحة ${k+1} من ${pages.length}`; });
   return {host,pages}; }
 async function plistRender(b,q){ try{ await plImgs(b.host); return await ivPdf(b.pages,{margin:0,image:{type:'jpeg',quality:q||.92},html2canvas:{scale:q&&q<.9?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); }finally{ b.host.remove(); } }
 /* v185 (Hossam 9:51 PM): the price list ends with a footer to reach the company, all as QR codes: company WhatsApp, website, WhatsApp channel, and the employee who made the list (name, number, WhatsApp) */
@@ -8852,7 +8874,7 @@ function vPList(){ if(!MKLG) mkLogosLoad().then(()=>{ if(route==='plist') vPList
     <label style="margin:0"><input type="checkbox" id="pf_oem" ${PLF.showOem?'checked':''} style="width:auto"> OEM</label>
     <label style="margin:0"><input type="checkbox" id="pf_av" ${PLF.showQty?'checked':''} style="width:auto"> متاح/غير متاح</label>
     <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label>
-    <label style="margin:0"><input type="checkbox" id="pf_grp" ${PLF.grp!==false?'checked':''} style="width:auto"> 📂 أقسام حسب النوع وماركة العربية</label>
+    <label style="margin:0"><input type="checkbox" id="pf_grp" ${PLF.grp!==false?'checked':''} style="width:auto"> 📂 أقسام حسب النوع وماركة العربية</label>${PLF.grp!==false?`<label style="margin:0">شكل الـPDF <select id="pf_lay" style="width:auto"><option value="">🗂️ كروت في عمودين</option><option value="tbl" ${PLF.lay==='tbl'?'selected':''}>📋 جدول</option></select></label>`:''}
     <label style="margin:0" title="بتظهر لما سعر الكمية الصغيرة يكون في القائمة"><input type="checkbox" id="pf_pl" ${PLF.plLine!==false?'checked':''} style="width:auto"> جملة «${esc(plTxt())}»</label></div>
    <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><button class="l s" id="pf_clr">شيل الفلتر</button></div>
    <div class="row" style="margin-top:8px"><span class="grow"><b id="pf_n">${l.length}</b> صنف</span><button class="o" id="pf_pdf">📄 PDF</button>${navigator.share?'<button class="l" id="pf_sh">📤 مشاركة</button>':''}</div></div>
@@ -8860,7 +8882,7 @@ function vPList(){ if(!MKLG) mkLogosLoad().then(()=>{ if(route==='plist') vPList
   const bind=(id,k,ev='onchange',f=e=>e.target.value)=>{ $('#'+id)[ev]=e=>{PLF[k]=f(e); if(k==='make')PLF.model=''; vPList();}; };
   bind('pf_cat','cat'); bind('pf_br','brand'); bind('pf_mk','make'); if($('#pf_md')) bind('pf_md','model'); bind('pf_pr','price'); bind('pf_st','stock','onchange',e=>e.target.checked);
   ['cars:showCars','oem:showOem','av:showQty','img:showImg','pl:plLine'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};});
-  $('#pf_grp').onchange=e=>{PLF.grp=e.target.checked; vPList();};
+  $('#pf_grp').onchange=e=>{PLF.grp=e.target.checked; vPList();}; if($('#pf_lay')) $('#pf_lay').onchange=e=>{PLF.lay=e.target.value; vPList();};
   $('#pf_q').onchange=e=>{PLF.q=e.target.value;vPList();}; $('#pf_code').onchange=e=>{PLF.code=e.target.value;vPList();}; $('#pf_title').oninput=e=>{PLF.title=e.target.value;};
   $('#pf_clr').onclick=()=>{PLF={...PLF,cat:'',brand:'',make:'',model:'',q:'',code:'',stock:false};vPList();};
   $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
