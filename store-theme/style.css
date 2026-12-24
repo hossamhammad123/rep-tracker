@@ -123,3 +123,7 @@
 .ef .sub-categories{margin-bottom:8px!important}
 @media(max-width:767px){.ef .single-product .preview-wrapper .thumbnail,.ef .single-product .preview-wrapper .preview{height:270px!important}.ef .single-product .preview-wrapper .preview{padding:0!important}.ef .single-product .preview-wrapper img{height:270px!important;width:100%!important;object-fit:contain}}
 .ef .product-details a.ef-ask{display:flex;gap:8px;justify-content:center;align-items:center;margin:12px 0;height:46px;border:1.5px solid #1c9c50;color:#13733a!important;background:#fff;border-radius:12px;font-weight:700;font-size:15px}
+@media(max-width:767px){.ef .cart-table .table-thumbnail img{height:130px!important;width:100%!important;object-fit:contain!important}
+.ef .product-details .add-to-cart-section{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom));z-index:2;background:var(--bg);padding:10px 0;margin-bottom:0!important}}
+.ef .checkout-brand .ef-logo{background-image:var(--lg)}
+.ef-co .ef-wa{display:none}

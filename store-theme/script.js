@@ -31,16 +31,18 @@
 
   // logo, search and phone in the header
   step(function () {
-    $$('.header-brand,.navigation-brand').forEach(function (b) { b.innerHTML = '<span class="ef-logo" role="img" aria-label="EGY FILTER"></span>'; });
-    $('#header-wrapper .header-container').appendChild(el(
+    $$('.header-brand,.navigation-brand,.checkout-brand').forEach(function (b) { b.innerHTML = '<span class="ef-logo" role="img" aria-label="EGY FILTER"></span>'; });
+    var hw = $('#header-wrapper .header-container');
+    if (hw) hw.appendChild(el(
       '<div class="ef-sbar"><div class="container"><form class="ef-search" action="/search"><input name="q" type="search" required placeholder="ابحث باسم الصنف أو العربية" aria-label="بحث"><button type="submit" aria-label="بحث">' + ic('srch') + '</button></form><a class="ef-tel" href="tel:' + TEL + '">' + ic('tel') + '<b>' + TEL + '</b></a></div></div>'));
     var q = new URLSearchParams(location.search).get('q');
-    if (q) $('.ef-search input').setAttribute('value', q);
+    if (q && hw) $('.ef-search input').setAttribute('value', q);
   });
 
   // side menu
   step(function () {
     var n = $('.navigation-list');
+    if (!n) return;
     PARTS.map(function (p) { return [p[1], p[2]]; }).concat([['كل العربيات', '/#ef-makes'], ['اتصل بينا ' + TEL, 'tel:' + TEL], ['واتساب', WA]]).forEach(function (x) {
       n.appendChild(el('<li><a href="' + x[1] + '"><span>' + x[0] + '</span></a></li>'));
     });
@@ -122,7 +124,8 @@
     var f = $('footer.footer .container');
     if (f) f.innerHTML = '<div class="ef-ft"><span class="ef-logo" role="img" aria-label="EGY FILTER"></span><p>فلاتر موثوقة من مصدر مضمون<br>البيع بالجملة فقط</p><p class="ef-fb"><a href="tel:' + TEL + '">' + ic('tel') + ' ' + TEL + '</a><a href="' + WA + '" target="_blank" rel="noopener">' + ic('wa') + ' واتساب</a></p></div>';
     var p = location.pathname, on = p === '/' ? 0 : /^\/(collections|products)/.test(p) ? 1 : p === '/search' ? 2 : p === '/cart' ? 3 : -1;
-    document.body.appendChild(el('<nav class="ef-tab" aria-label="روابط سريعة">' + [['home', 'الرئيسية', '/'], ['car', 'العربيات', '/#ef-makes'], ['srch', 'بحث', '/search', 'ef-ts'], ['cart', 'السلة', '/cart'], ['wa', 'واتساب', WA]].map(function (x, i) {
+    if (/^\/checkout/.test(p)) document.documentElement.classList.add('ef-co');
+    else document.body.appendChild(el('<nav class="ef-tab" aria-label="روابط سريعة">' + [['home', 'الرئيسية', '/'], ['car', 'العربيات', '/#ef-makes'], ['srch', 'بحث', '/search', 'ef-ts'], ['cart', 'السلة', '/cart'], ['wa', 'واتساب', WA]].map(function (x, i) {
       return '<a class="' + (x[3] || '') + (i === on ? ' on' : '') + '" href="' + x[2] + '">' + ic(x[0]) + x[1] + '</a>';
     }).join('') + '</nav>'));
     document.body.appendChild(el('<a class="ef-wa" aria-label="واتساب" target="_blank" rel="noopener" href="' + WA + '">' + ic('wa') + '</a>'));
