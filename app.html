@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="255">
+<meta name="build" content="257">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=255;
+const BUILD=257;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -611,16 +611,16 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',lines:'📱 خطوط تليفون الشركة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',linkc:'🔗 عملاء اللينك',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',stk:'🧮 الجرد والتسويات',rop:'📈 تخطيط المخزون',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل',dplan:'🧭 خطة التوصيل المقترحة',reg:'📜 اللائحة الداخلية',learn:'🎓 اتعلم التطبيق',game:'🎮 لعبة العربيات والفلاتر'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',lines:'📱 خطوط تليفون الشركة',mails:'📧 إيميلات الموظفين',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',linkc:'🔗 عملاء اللينك',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',stk:'🧮 الجرد والتسويات',rop:'📈 تخطيط المخزون',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل',dplan:'🧭 خطة التوصيل المقترحة',reg:'📜 اللائحة الداخلية',learn:'🎓 اتعلم التطبيق',game:'🎮 لعبة العربيات والفلاتر'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks','learn','game']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','linkc','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','stk','rop']],['الشحن والتوصيل',['dplan','ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap','lines','reg']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks','learn','game']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','linkc','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','stk','rop']],['الشحن والتوصيل',['dplan','ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap','lines','mails','reg']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','lines'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='game'? r!=='pbx' : k==='learn'? r!=='pbx' : (k==='quotes'||k==='linkc')? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='dplan'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','lines','mails'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='game'? r!=='pbx' : k==='learn'? r!=='pbx' : (k==='quotes'||k==='linkc')? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='dplan'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
-function visTabs(){ const L=tabsFor(P?.role).filter(([k])=>k!=='reg'||isA()||!!S.cfg.reg?.v), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
+function visTabs(){ const L=tabsFor(P?.role).filter(([k])=>(k!=='reg'||isA()||!!S.cfg.reg?.v)&&(k!=='mails'||isFA())), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
   $('#app').innerHTML=`<header><button class="l s" id="mb" title="الأقسام">☰</button><b>${CO.name}</b><span class="sp"></span><small id="hdrRole">${uAv(ME,22)} ${esc(P.name)} · ${esc(roleName(P))}</small><button class="l s" id="pb" title="الإشعارات">🔕</button><button class="l s" id="so">خروج</button></header>
   <aside id="side"><div class="nh"><b>الأقسام</b><button class="l s" id="sx">✕</button></div><nav id="nav"></nav></aside><div id="scrim"></div>
@@ -656,7 +656,7 @@ function render(){
   if(route==='dash') route='reports'; if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0]; try{ trnGuard(); }catch(e){ console.warn('trnGuard',e); }
   drawNav(); drawSub(); try{ ordBadge(); }catch(e){}
   document.body.classList.toggle('lrn',route==='learn'||route==='game');
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,lines:vLines,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,linkc:vLinkC,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,stk:vStk,rop:vRop,cams:vCams,ship:vShip,dplan:vDplan,reg:vReg,learn:vLearn,game:vGame})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,lines:vLines,mails:vMails,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,linkc:vLinkC,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,stk:vStk,rop:vRop,cams:vCams,ship:vShip,dplan:vDplan,reg:vReg,learn:vLearn,game:vGame})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -4486,7 +4486,7 @@ const isFA=()=>P?.role==='admin'&&!P?.cr;
 const may=k=>{ const d=roleDef(P); return !(d&&d.acts&&d.acts[k]===false); };
 const vis=k=>visTabs().some(t=>t[0]===k);
 const rlBaseR=b=>String(b||'').split('.')[0];
-const rlPages=b=>new Set(tabsFor(rlBaseR(b)).map(t=>t[0]));
+const rlPages=b=>new Set(tabsFor(rlBaseR(b)).map(t=>t[0]).filter(k=>k!=='mails'));
 const rlShown=(b,d)=>{ const off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return [...rlPages(b)].filter(k=>!off.has(k)).length; };
 const rlNorm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 const rlUs=f=>[...S.users.values()].filter(u=>!u.movedTo&&f(u));
@@ -8593,6 +8593,78 @@ async function lnSave(id,l0){ const isNew=!id, t=today(), num=lnNorm($('#ln_n').
 async function lnOff(id,off){ const l=LN.d&&LN.d[id]; if(!l||!isA()) return;
   try{ await setDoc(doc(db,'empDocs','co_lines'),{m:{[id]:{off,offAt:off?Date.now():null,ts:Date.now(),by:ME}}},{merge:true}); Object.assign(l,{off,offAt:off?Date.now():null}); LN.at=Date.now();
     log(off?'إلغاء خط شركة':'رجوع خط شركة',lnFmt(l.num),''); toast(off?'الخط اتنقل لـ«خطوط اتلغت»':'الخط رجع'); if(off) closeM(); else vLines(); }catch(x){ err(x); } }
+/* v257 (Hossam Dec 24 7:44 PM): the company mailboxes and their passwords, for the full manager only.
+   empDocs/co_mails {v,salt,it,iv,ct}: the whole list is encrypted on the device (AES-GCM, key from a page password by PBKDF2). The page password is never saved or sent,
+   so neither the database nor another manager account can read the list. The key lives in memory and is dropped after 5 idle minutes or on leaving the page.
+   Decrypted: {id:{em,pw,es:[employee ids],url,note,ts,pts}}; pts = when the password last changed */
+const ML={key:null,d:null,raw:null,ld:0,q:'',show:'',at:0,busy:0,err:''}, ML_IT=600000, ML_IDLE=300000, ML_REF=()=>doc(db,'empDocs','co_mails');
+const mlBin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function mlKey(pw,salt,it){ const k=await crypto.subtle.importKey('raw',pTe.encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:mlBin(salt),iterations:it},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']); }
+async function mlSeal(key,d){ const iv=crypto.getRandomValues(new Uint8Array(12)); return {iv:pB64(iv),ct:pB64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,pTe.encode(JSON.stringify(d))))}; }
+const mlOpen=async(key,r)=>JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:mlBin(r.iv)},key,mlBin(r.ct))));
+function mlLock(){ const was=!!ML.key; ML.key=ML.d=null; ML.show=ML.q=''; ML.ld=0; return was; }
+/* saves only over the copy this device has read, so two devices cannot wipe each other's changes */
+async function mlStore(d,key,salt,it){ const v0=ML.raw?+ML.raw.v||0:0, x={v:v0+1,salt,it,...await mlSeal(key,d),ts:Date.now(),by:ME};
+  await runTransaction(db,async tx=>{ const s=await tx.get(ML_REF()); if((s.exists()?+s.data().v||0:0)!==v0) throw new Error('القايمة اتغيرت من جهاز تاني. اقفل الصفحة وافتحها تاني'); tx.set(ML_REF(),x); }); ML.raw=x; ML.key=key; ML.d=d; ML.at=Date.now(); }
+function mlGen(){ const A=['ABCDEFGHJKLMNPQRSTUVWXYZ','abcdefghijkmnpqrstuvwxyz','23456789','@#%+=!'], all=A.join(''), r=n=>{ const u=new Uint32Array(1), m=Math.floor(4294967296/n)*n; do crypto.getRandomValues(u); while(u[0]>=m); return u[0]%n; };
+  const o=A.map(x=>x[r(x.length)]); while(o.length<16) o.push(all[r(all.length)]); for(let i=o.length-1;i>0;i--){ const j=r(i+1); [o[i],o[j]]=[o[j],o[i]]; } return o.join(''); }
+const mlCopy=(t,m)=>{ try{ navigator.clipboard.writeText(t).then(()=>toast(m)).catch(()=>toast('النسخ مش متاح هنا. اظهر الباسورد وانسخه بإيدك',4000)); }catch(e){ toast('النسخ مش متاح هنا. اظهر الباسورد وانسخه بإيدك',4000); } };
+const mlGone=x=>(x.es||[]).filter(e=>{ const u=S.users.get(e); return !u||u.active===false; });
+const mlTouch=()=>{ if(ML.key) ML.at=Date.now(); };
+document.addEventListener('pointerdown',mlTouch,true); document.addEventListener('keydown',mlTouch,true);
+const mlTick=()=>{ if(!ML.key||ML.busy) return; const out=!P||route!=='mails', idle=Date.now()-ML.at>ML_IDLE; if(!out&&!idle) return; mlLock(); if(!out){ if($('#ml_form')) closeM(); else vMails(); } };
+setInterval(mlTick,5000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) mlTick(); });
+async function mlLoad(){ if(ML.busy) return; ML.busy=1; ML.err=''; try{ const s=await getDocFromServer(ML_REF()); ML.raw=s.exists()?s.data():null; ML.ld=1; }catch(e){ console.error(e); ML.err='مش قادر أحمّل القايمة دلوقتي. اتأكد من النت وجرّب تاني.'; } ML.busy=0; if(route==='mails') vMails(); }
+function vMails(){ if(!isFA()) return; const M=$('#main'), H='<h2 class="grow" style="margin:0">📧 إيميلات الموظفين</h2>';
+  if(!(window.crypto&&crypto.subtle)){ M.innerHTML=H+'<div class="card warn">المتصفح ده مايقدرش يشفّر الباسوردات. افتح الصفحة من كروم أو سفاري.</div>'; return; }
+  if(ML.err){ M.innerHTML=`${H}<div class="card"><p>${esc(ML.err)}</p><button class="t" id="ml_re">🔄 جرّب تاني</button></div>`; $('#ml_re').onclick=()=>{ ML.err=''; vMails(); }; return; }
+  if(!ML.ld){ M.innerHTML=H+'<div class="card muted">⏳ بيحمّل…</div>'; mlLoad(); return; }
+  if(!ML.key){ if($('#ml_lock')&&$('#ml_lock').contains(document.activeElement)||ML.busy&&$('#ml_lock')) return; const nw=!ML.raw;
+    M.innerHTML=`${H}<form class="card" id="ml_lock" style="max-width:460px"><b style="font-size:17px">${nw?'🔐 اختار باسورد للصفحة':'🔒 الصفحة مقفولة'}</b>
+     <p class="muted" style="margin:6px 0">${nw?'الصفحة دي بتظهر للمدير العام بس، والباسوردات بتتشفّر على جهازك قبل ما تتحفظ. اختار باسورد من 8 حروف أو أكتر، وماتستخدمش باسورد بتستخدمه في مكان تاني.':'اكتب باسورد الصفحة عشان تشوف الإيميلات.'}</p>
+     <label>باسورد الصفحة</label><input type="password" id="ml_p" dir="ltr" autocomplete="${nw?'new-password':'off'}">${nw?`<label>اكتبه تاني</label><input type="password" id="ml_p2" dir="ltr" autocomplete="new-password"><div class="warn" style="margin-top:8px">⚠️ احفظه كويس. لو نسيته محدش يقدر يفتح القايمة، وهتضطر تغيّر الباسوردات من خدمة الإيميل وتسجلها من جديد.</div>`:''}
+     <button class="t" id="ml_go" style="width:100%;margin-top:10px">${nw?'🔐 افتح الصفحة':'🔓 افتح'}</button><div id="ml_m" style="color:#B42318;margin-top:6px"></div></form>`;
+    $('#ml_lock').onsubmit=async e=>{ e.preventDefault(); const p=$('#ml_p').value, m=t=>{ $('#ml_m').textContent=t; }, b=$('#ml_go'); if(ML.busy) return;
+      if(nw&&p.length<8) return m('الباسورد لازم يكون 8 حروف أو أكتر'); if(nw&&p!==$('#ml_p2').value) return m('الباسوردين مش زي بعض'); if(!p) return;
+      b.disabled=true; b.textContent='⏳ بيفتح…'; ML.busy=1; let bad='';
+      try{ if(nw){ const salt=pB64(crypto.getRandomValues(new Uint8Array(16))), k=await mlKey(p,salt,ML_IT); await mlStore({},k,salt,ML_IT); log('صفحة إيميلات الموظفين','','اتعمل لها باسورد'); }
+        else { const k=await mlKey(p,ML.raw.salt,ML.raw.it); try{ ML.d=await mlOpen(k,ML.raw); ML.key=k; ML.at=Date.now(); }catch(x){ bad='الباسورد غلط'; } } }catch(x){ console.error(x); bad=x.message||'حصل خطأ'; }
+      ML.busy=0; if(route!=='mails'){ mlLock(); return; } if(bad){ if($('#ml_go')){ b.disabled=false; b.textContent=nw?'🔐 افتح الصفحة':'🔓 افتح'; m(bad); $('#ml_p').value=''; $('#ml_p').focus(); } return; } document.activeElement?.blur(); vMails(); };
+    $('#ml_p').focus(); return; }
+  const q=arNorm(ML.q), all=Object.entries(ML.d).map(([id,x])=>({...x,id})).sort((a,b)=>a.em.localeCompare(b.em)), L=all.filter(x=>!q||[x.em,x.note,...(x.es||[]).map(uname)].some(v=>arNorm(v||'').includes(q))), gone=all.filter(x=>mlGone(x).length);
+  const card=x=>{ const on=ML.show===x.id, g=mlGone(x), u=lnWa(x.url); return `<div class="mlC" data-ml="${esc(x.id)}" style="border:1px solid ${g.length?'#F5C58A':'var(--line)'};border-radius:14px;padding:12px;background:#fff;min-width:0">
+    <div class="row" style="gap:8px;align-items:center"><b class="grow" style="min-width:0;overflow-wrap:anywhere;font-size:16px"><bdi dir="ltr">${esc(x.em)}</bdi></b><button class="l s" data-mle="${esc(x.id)}">✏️ تعديل</button></div>
+    <div style="margin-top:6px;font-size:13.5px">👤 ${(x.es||[]).length?x.es.map(e=>esc(uname(e))).join('، '):'<span class="muted">إيميل عام، مش مع موظف</span>'}</div>
+    ${g.length?`<div class="warn" style="margin-top:6px;font-size:13px">⚠️ ${g.map(e=>esc(uname(e))).join('، ')} مابقاش شغال معانا. غيّر باسورد الإيميل ده من خدمة الإيميل وسجّل الجديد.</div>`:''}
+    <div class="row" style="gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><bdi dir="ltr" class="grow" data-mlpw style="font-family:monospace;font-size:15px;overflow-wrap:anywhere">${on?esc(x.pw||''):x.pw?'••••••••••':'<span class="muted">مفيش باسورد</span>'}</bdi>${x.pw?`<button class="l s" data-mls="${esc(x.id)}">${on?'🙈 اخفي':'👁️ اظهر'}</button><button class="l s" data-mlc="${esc(x.id)}">📋 انسخ الباسورد</button>`:''}</div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="l s" data-mlm="${esc(x.id)}">📋 انسخ الإيميل</button>${u?`<a class="pill" style="text-decoration:none;padding:6px 12px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">🌐 افتح صفحة الإيميل</a>`:''}</div>
+    ${x.note?`<div class="muted" style="font-size:12.5px;margin-top:6px">📝 ${esc(x.note)}</div>`:''}${x.pts?`<div class="muted" style="font-size:12px;margin-top:4px">الباسورد متسجل من ${fmtD(x.pts)}</div>`:''}</div>`; };
+  M.innerHTML=`<div class="row" style="margin-bottom:8px;gap:6px;flex-wrap:wrap">${H}<button class="l" id="ml_lk">🔒 اقفل</button><button class="t" id="ml_add">➕ إيميل جديد</button></div>
+   <p class="muted" style="margin:0 0 8px">الصفحة للمدير العام بس، وبتقفل لوحدها بعد 5 دقايق من غير استخدام أو لما تخرج منها. تسجيل الإيميل هنا بيحفظ بياناته بس، والإيميل نفسه بيتعمل من خدمة الإيميل.</p>
+   ${gone.length?`<div class="card" style="border:2px solid #F5C58A;background:#FFFBF5">🔔 <b>${gone.length}</b> ${gone.length===1?'إيميل كان مع موظف ساب الشغل':'إيميلات كانت مع موظفين سابوا الشغل'}</div>`:''}
+   ${all.length?`<input id="ml_q" placeholder="🔍 الإيميل أو اسم الموظف" value="${esc(ML.q)}" style="margin-bottom:10px">`+(L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-bottom:10px">${L.map(card).join('')}</div>`:'<div class="card muted">مفيش إيميل بالبحث ده.</div>'):'<div class="card muted">لسه مفيش إيميلات. دوس «➕ إيميل جديد» وسجّل أول إيميل.</div>'}
+   <button class="l s" id="ml_cp">🔑 غيّر باسورد الصفحة</button>`;
+  $('#ml_add').onclick=()=>mlForm(''); $('#ml_lk').onclick=()=>{ mlLock(); vMails(); }; $('#ml_cp').onclick=mlPwForm; const on=(k,f)=>M.querySelectorAll('['+k+']').forEach(b=>b.onclick=()=>f(b.getAttribute(k)));
+  on('data-mle',mlForm); on('data-mls',id=>{ ML.show=ML.show===id?'':id; vMails(); clearTimeout(ML.t); if(ML.show) ML.t=setTimeout(()=>{ ML.show=''; if(route==='mails'&&ML.key&&$('#modal').style.display!=='block') vMails(); },20000); });
+  on('data-mlc',id=>mlCopy(ML.d[id].pw,'اتنسخ الباسورد')); on('data-mlm',id=>mlCopy(ML.d[id].em,'اتنسخ الإيميل'));
+  const i=$('#ml_q'); if(i) i.oninput=()=>{ ML.q=i.value; clearTimeout(ML.qt); ML.qt=setTimeout(()=>{ if(!ML.key||route!=='mails') return; const p=i.selectionStart; vMails(); const n=$('#ml_q'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(x){} } },250); }; }
+function mlForm(id){ if(!isFA()||!ML.key) return; const x0=id?ML.d[id]:{es:[]}, last=Object.values(ML.d).sort((a,b)=>(b.ts||0)-(a.ts||0))[0], us=[...S.users.values()].filter(u=>!u.movedTo&&(u.active!==false||(x0.es||[]).includes(u.id))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')); window._mRefresh=null; let del=0;
+  openM(`<div id="ml_form"><div class="row"><b class="grow" style="font-size:18px">${id?'✏️ تعديل الإيميل':'➕ إيميل جديد'}</b><button class="l s" id="mf_x">✕</button></div>
+   <label>الإيميل</label><input id="mf_e" type="email" dir="ltr" autocomplete="off" value="${esc(x0.em||'')}" placeholder="sales@egyfilter.com">
+   <label>الباسورد</label><div class="row" style="gap:6px"><input id="mf_p" class="grow" dir="ltr" autocomplete="off" spellcheck="false" style="font-family:monospace" value="${esc(x0.pw||'')}"><button class="l s" id="mf_g" type="button">🎲 باسورد قوي</button></div>
+   <div class="muted" style="font-size:12.5px">التغيير هنا مش بيغيّر باسورد الإيميل نفسه. غيّره من خدمة الإيميل كمان.</div>
+   <label>مين بيستخدمه</label><div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px">${us.map(u=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" data-mfu="${esc(u.id)}" ${(x0.es||[]).includes(u.id)?'checked':''}>${esc(u.name||u.id)}${u.active===false?' <span class="muted">(ساب الشغل)</span>':''}</label>`).join('')}</div>
+   <label>لينك صفحة الإيميل</label><input id="mf_u" dir="ltr" value="${esc(x0.url||(id?'':last&&last.url)||'')}" placeholder="https://mail.zoho.com"><label>ملاحظات</label><input id="mf_n" value="${esc(x0.note||'')}">
+   <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="t grow" id="mf_s">💾 حفظ</button>${id?'<button class="l" id="mf_d">🗑️ مسح من القايمة</button>':''}</div></div>`);
+  $('#mf_x').onclick=closeM; $('#mf_g').onclick=()=>{ $('#mf_p').value=mlGen(); };
+  const put=async(d,a,em)=>{ if(ML.busy||!ML.key) return; ML.busy=1; const B=[$('#mf_s'),$('#mf_d')].filter(Boolean); B.forEach(b=>b.disabled=true); try{ await mlStore(d,ML.key,ML.raw.salt,ML.raw.it); log(a,em,''); toast('✅ اتحفظ'); ML.busy=0; closeM(); }catch(e){ ML.busy=0; B.forEach(b=>b.disabled=false); err(e); } };
+  $('#mf_s').onclick=()=>{ const em=$('#mf_e').value.trim().toLowerCase(), pw=$('#mf_p').value.trim(), url=lnWa($('#mf_u').value); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast('اكتب الإيميل صح'); if(Object.entries(ML.d).some(([k,x])=>k!==id&&x.em===em)) return toast('الإيميل ده متسجل قبل كده'); if(url===null) return toast('لينك صفحة الإيميل مش مظبوط');
+    const es=[...document.querySelectorAll('[data-mfu]')].filter(c=>c.checked).map(c=>c.dataset.mfu), n=Date.now(); put({...ML.d,[id||('m'+n.toString(36)+Math.random().toString(36).slice(2,6))]:{em,pw,es,url,note:$('#mf_n').value.trim(),ts:n,pts:pw?(pw===x0.pw?x0.pts||n:n):0}},id?'تعديل إيميل شركة':'إضافة إيميل شركة',em); };
+  if($('#mf_d')) $('#mf_d').onclick=()=>{ if(!del){ del=1; $('#mf_d').textContent='متأكد؟ دوس تاني للمسح'; return; } const d={...ML.d}; delete d[id]; put(d,'مسح إيميل شركة من القايمة',x0.em); }; }
+function mlPwForm(){ if(!ML.key) return; window._mRefresh=null; openM(`<div id="ml_form"><b style="font-size:18px">🔑 غيّر باسورد الصفحة</b><label>الباسورد الحالي</label><input type="password" id="mp_0" dir="ltr" autocomplete="off"><label>الباسورد الجديد</label><input type="password" id="mp_1" dir="ltr" autocomplete="new-password"><label>اكتبه تاني</label><input type="password" id="mp_2" dir="ltr" autocomplete="new-password"><div class="row" style="gap:6px;margin-top:12px"><button class="t grow" id="mp_s">💾 حفظ</button><button class="l" id="mp_x">إلغاء</button></div></div>`);
+  $('#mp_x').onclick=closeM; $('#mp_s').onclick=async()=>{ const a=$('#mp_0').value, p=$('#mp_1').value; if(p.length<8) return toast('الباسورد لازم يكون 8 حروف أو أكتر'); if(p!==$('#mp_2').value) return toast('الباسوردين مش زي بعض'); if(ML.busy||!ML.key) return; const d=ML.d; ML.busy=1; $('#mp_s').disabled=true;
+    try{ try{ await mlOpen(await mlKey(a,ML.raw.salt,ML.raw.it),ML.raw); }catch(x){ throw new Error('الباسورد الحالي غلط'); } const salt=pB64(crypto.getRandomValues(new Uint8Array(16))); await mlStore(d,await mlKey(p,salt,ML_IT),salt,ML_IT); log('صفحة إيميلات الموظفين','','اتغيّر باسوردها'); toast('✅ اتغيّر باسورد الصفحة'); ML.busy=0; closeM(); }catch(x){ ML.busy=0; if($('#mp_s')) $('#mp_s').disabled=false; toast(x.message,4000); } }; }
 /* work anniversary. users.hired is the staff-readable copy of pay.hired */
 const hiredOf=e=>S.users.get(e)?.hired||(e===ME||isA()?(S.pay.get(e)||{}).hired:'')||'';
 const annDay=(h,y)=>{ const md=h.slice(5); return y+'-'+(md==='02-29'&&!(y%4===0&&(y%100!==0||y%400===0))?'02-28':md); };
