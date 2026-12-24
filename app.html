@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="243">
+<meta name="build" content="244">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=243;
+const BUILD=244;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -264,6 +264,10 @@ const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة'
 
 let U=null, ME='', P=null; // auth user, my email, my profile
 const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), edq:new Map(), reads:{}, cfg:{}, pos:new Map(), cnt:{}, push:new Map()};
+/* v244 (Hossam Dec 24 4:30 PM): one type «فلتر هواء». The old spelling without the hamza is read as it everywhere, and airTick corrects the saved items once */
+const airN=s=>typeof s==='string'?s.replace(/(فلتر|فلاتر)(\s+)هوا(?:ء)?(?![\u0621-\u064A])/g,'$1$2هواء'):s;
+const airItem=i=>{ const c=airN(i.cat), n=airN(i.name); if(c!==i.cat||n!==i.name){ i.cat=c; i.name=n; airOld.add(i.id); } else airOld.delete(i.id); return i; };
+const airOld=new Set(); let airB=0;
 S.custAll=S.custs; /* v190: every customer. S.custs = the customers this account may see (custScope) */
 const unsubs=[];
 let route='home', ordFilter='open', draft=null, ordGrp='status', ordRep='', ordArea='';
@@ -356,7 +360,7 @@ async function cuCount(un){ const bad=async()=>(await getCountFromServer(collect
   try{ if(!P||!await bad()) return; await new Promise(r=>setTimeout(r,8000)); if(!P||!await bad()) return; un(); cuListen(null); }catch(e){ console.warn('cust count',e); } }
 function startData(){
   renderShell();
-  unsubs.push(onSnapshot(collection(db,'items'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.items.delete(c.doc.id):S.items.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));S._ld=(S._ld||0)|1;refresh('items')},err));
+  unsubs.push(onSnapshot(collection(db,'items'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.items.delete(c.doc.id):S.items.set(c.doc.id,airItem({id:c.doc.id,...c.doc.data()})));S._ld=(S._ld||0)|1;refresh('items')},err));
   custSync();
   unsubs.push(onSnapshot(collection(db,'users'),s=>{S.users.clear();(S.pbxU=S.pbxU||new Map()).clear();s.forEach(d=>{ const u={id:d.id,...d.data()}; if(u.role==='pbx') S.pbxU.set(d.id,u); else S.users.set(d.id,u); });refresh('users')},err));
   const oq = can('admin','sales','warehouse') ? query(collection(db,'orders'),orderBy('createdAt','desc'),limit(1500))
@@ -660,7 +664,7 @@ function vHome(){
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
-  ${duHomeStrip()}${tcHomeStrip()||'<div id="tcHome"></div>'}${vipStrip()}
+  ${duHomeStrip()}${tcHomeStrip()||'<div id="tcHome"></div>'}${oqStrip()}${vipStrip()}
   <div class="card"><button type="button" id="lastT" class="lastT" aria-expanded="${lastOpen()?'true':'false'}" aria-controls="last"><b>آخر الطلبيات</b><span class="lastA" aria-hidden="true">▾</span></button><div id="last"${lastOpen()?'':' hidden'}></div></div>`;
   document.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.f;go('orders')});
   lastDraw(); $('#lastT').onclick=lastToggle;
@@ -945,7 +949,7 @@ function vNew(){
    ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
   </div>
   ${promoStrip()}
-  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هوا لانسر"><div class="res" id="ires"></div>
+  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هواء لانسر"><div class="res" id="ires"></div>
    <div id="lines" style="margin-top:8px"></div></div>
   <div class="card"><div class="row"><div class="grow"><label>طريقة الدفع</label><select id="dpay"><option value="cash">كاش</option><option value="credit">آجل</option>${c&&c.supId&&(custSup(c)||draft.pay==='sup')?'<option value="sup">🔁 مقاصة توريد (تتخصم من حساب المورد)</option>':''}</select></div>
    <div class="grow"><label>خصم إجمالي على الفاتورة</label><div class="row" style="flex-wrap:nowrap"><input id="ddisc" type="number" min="0" value="${+draft.discVal||0}"><select id="ddt" style="width:90px"><option value="amt">جنيه</option><option value="pct">%</option></select></div><div id="ddinfo" class="muted"></div></div></div>
@@ -1473,7 +1477,7 @@ async function makePDF167(o,mode){
 }
 
 /* ---------------- ITEMS ---------------- */
-const CATS=['فلتر هوا','فلتر زيت','فلتر جاز','فلتر بنزين','فلتر تكييف','تيل فرامل امامي','تيل فرامل خلفي'];
+const CATS=['فلتر هواء','فلتر زيت','فلتر جاز','فلتر بنزين','فلتر تكييف','تيل فرامل امامي','تيل فرامل خلفي'];
 const UNITS=['قطعة','طقم','كرتونة'];
 const lowOf=i=>sellQ(i)<=Math.max(0,+i.reorder||0);
 const openRes=o=>o.type==='invoice'&&!o.stockOut&&o.status!=='cancelled';
@@ -1650,7 +1654,7 @@ async function itemForm(id,opt){ opt=opt||{};
       if(F.barcode){ const d=all.find(x=>x.id!==id&&x.active!==false&&x.barcode===F.barcode.trim()); if(d) return toast(`الباركود ده متسجل على "${d.name}"`,4000); }
       const cars=F.allCars?[]:F.cars.filter(x=>x.make||x.model).map(x=>({make:x.make||'',model:x.model||'',from:x.from?+x.from:'',to:x.to?+x.to:''}));
       let thumb=''; if(F.photos[0]){ const b=await (await fetch(F.photos[0])).blob(); thumb=await resizeImg(b,160,.7); }
-      const d={name:F.name,autoName:!!F.autoName,cat:(F.cat||'').trim(),brand:(F.brand||'').trim(),code:(F.code||'').trim(),spec:String(F.spec||'').trim().slice(0,40),oems:F.oems,barcode:(F.barcode||'').trim(),cars,allCars:!!F.allCars,
+      F.name=airN(F.name); F.cat=airN(F.cat); const d={name:F.name,autoName:!!F.autoName,cat:airN((F.cat||'').trim()),brand:(F.brand||'').trim(),code:(F.code||'').trim(),spec:String(F.spec||'').trim().slice(0,40),oems:F.oems,barcode:(F.barcode||'').trim(),cars,allCars:!!F.allCars,
         qty:+F.qty||0,...whPut(F),reorder:+F.reorder||0,max:+F.max||0,shelf:(F.shelf||'').trim(),unit:(F.unit||'').trim()||'قطعة',priceW:+F.priceW||0,priceR:+F.priceW>0?rpOf(F.priceW):(+F.priceR||0),supplier:(F.supplier||'').trim(),sups2:[...new Set(F.sups2.map(x=>String(x).trim()).filter(x=>x&&x!==(F.supplier||'').trim()))],
         desc:F.desc||'',sup:F.sup||'',web:F.web!==false,thumb,photoCount:F.photos.length,phSig:F.photos.map(x=>x.length).join('.'),active:true,updatedAt:Date.now(),updatedBy:ME};
       if(!id){ d.createdAt=Date.now(); d.createdBy=ME; } if(F.lk){ d.url=F.lk.p?F.lk.p.url:F.lk.u||''; d.urlH=F.lk.p&&!F.lk.p.vis?1:0; } if(id&&F.siteWait&&(F.lk||F.web===false)) d.siteWait=deleteField();
@@ -1760,7 +1764,7 @@ function itemImport(){
       if(!allC) for(const x of [c1,...sp(g('extra_cars')).map(impCar)]){ if(!x.make&&!x.model) continue; let c=carCanon(x.make,x.model,x.from,x.to,P.L,impNw(P)); if(!c.ok&&impCarAdd(P,x)) c=carCanon(x.make,x.model,x.from,x.to,P.L,impNw(P));
         cm.push({src:[x.make,x.model].filter(Boolean).join(' '),y:[x.from,x.to].filter(Boolean).join('-'),ok:c.ok,nw:!c.ok?'':P.nMd.has(c.make+'|'+c.model)?'md':P.nMk.has(c.make)?'mk':'',to:c.ok?impCarLbl(c.make,c.model,P.L):''}); if(!c.ok){ miss.add([x.make,x.model].filter(Boolean).join(' ')); if(!cars.length) cok=false; } if(!cars.some(y=>y.make===c.make&&y.model===c.model)){ const hasY=!!(+x.from||+x.to), same=y=>y.make===c.make&&impCarSame(P.L,c.make,c.model,y.model);   // v215: plain model = repeat of the same model with years
           if(!(!hasY&&cars.some(y=>(+y.from||+y.to)&&same(y)))){ if(hasY) for(let i=cars.length-1;i>=0;i--) if(!(+cars[i].from||+cars[i].to)&&same(cars[i])) cars.splice(i,1); cars.push({make:c.make,model:c.model,from:x.from,to:x.to}); } } }
-      const pw=+g('pricew')||0, d={name:'',autoName:true,cat:g('cat'),brand:g('brand'),code,spec:g('spec').slice(0,40),oems:sp(g('oem')),barcode:'',cars,qty:+g('qty')||0,reorder:0,shelf:'',unit:'قطعة',priceW:pw,priceR:pw>0?rpOf(pw):(+g('pricer')||0),supplier:'',desc:g('desc'),sup:'',web:true,thumb:'',photoCount:0,active:true,createdAt:Date.now(),createdBy:ME,updatedAt:Date.now(),updatedBy:ME,imported:true};
+      const pw=+g('pricew')||0, d={name:'',autoName:true,cat:airN(g('cat')),brand:g('brand'),code,spec:g('spec').slice(0,40),oems:sp(g('oem')),barcode:'',cars,qty:+g('qty')||0,reorder:0,shelf:'',unit:'قطعة',priceW:pw,priceR:pw>0?rpOf(pw):(+g('pricer')||0),supplier:'',desc:g('desc'),sup:'',web:true,thumb:'',photoCount:0,active:true,createdAt:Date.now(),createdBy:ME,updatedAt:Date.now(),updatedBy:ME,imported:true};
       if(allC) d.allCars=true;
       d.name=autoName(d,P.L); const k=key(d), kn=itemNameKey(d.name); if(have.has(k)||seen.has(k)||haveN.has(kn)){ dup++; const ex=!seen.has(k)&&(byK.get(k)||byN.get(kn));
         if(ex&&d.oems.length){ const hv=new Set((ex.oems||[]).map(nk)), u=upd.get(ex.id)||{id:ex.id,name:ex.name,add:[]}; for(const o of d.oems) if(!hv.has(nk(o))&&!u.add.some(x=>nk(x)===nk(o))) u.add.push(o); if(u.add.length) upd.set(ex.id,u); }
@@ -2323,7 +2327,9 @@ const capB=new Set(); async function capTick(){ if(!isA()||!P||!ME||!S._attSrv) 
   for(const u of hrUsers()){ const k=u.id+m; if(u.capN===m||capB.has(k)) continue; const c=incomeOf(u.id,m).cap; if(!(c.cut>0.009)) continue; capB.add(k);
     try{ await updateDoc(doc(db,'users',u.id),{capN:m}); const b=`${PEN_MAX} أيام، بسبب قانون العمل. اللي زاد ${money(c.cut)} مش هيتخصم`, g='cap'+m;
       if(u.id!==ME) pushTo([u.id],{t:'⚖️ وصلت لأقصى خصم في الشهر',b,g,u:'me',k:'req'}); pushTo(pushAdmins().filter(x=>x!==u.id||x===ME),{t:'⚖️ '+uname(u.id)+' وصل لأقصى خصم في الشهر',b,g:g+u.id,u:'team',k:'req',s:'pay',self:1}); }catch(e){ capB.delete(k); console.warn('capTick',e); } } }
-setInterval(capTick,5*60000); setInterval(h96Tick,60000); setTimeout(h96Tick,15000); setTimeout(capTick,45000);
+async function airTick(){ if(airB||!isA()||!P||!airOld.size||navigator.onLine===false) return; airB=1; const L=[...airOld].slice(0,200).map(id=>S.items.get(id)).filter(Boolean);
+  try{ const b=writeBatch(db); for(const i of L) b.update(doc(db,'items',i.id),{...(i.cat!=null?{cat:i.cat}:{}),...(i.name!=null?{name:i.name}:{})}); await b.commit(); for(const i of L) airOld.delete(i.id); log('توحيد نوع «فلتر هواء»',L.length+' صنف',''); airB=0; }catch(e){ console.warn('air',e); setTimeout(()=>{ airB=0; },600000); } }
+setInterval(airTick,30000); setInterval(capTick,5*60000); setInterval(h96Tick,60000); setTimeout(h96Tick,15000); setTimeout(capTick,45000);
 /* ----- salary advances (سلف) ----- */
 const addMonth=(m,k)=>{const [y,mo]=m.split('-').map(Number); const d=new Date(y,mo-1+k,1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
 function loanRows(e,month){ const out=[];
@@ -3068,7 +3074,7 @@ function olBuild(N){ const lgs={}, L=[...S.items.values()].filter(i=>i.active!==
   const pack=k=>{ const b=Array.from({length:k},()=>({})); for(const i of th) b[hb(i.id)%k][i.id]=i.thumb; return b.map(x=>JSON.stringify(x)); }; let T=N?pack(N):[]; if(!N||T.some(x=>x.length>850000)){ N=Math.max(1,Math.ceil(tot/400000)); do{ T=pack(N); if(!T.some(x=>x.length>850000)) break; N++; }while(N<200); } T.forEach((x,k)=>{ parts['t'+k]=x; });
   const h={}; for(const k in parts) h[k]=olHash(parts[k]); const pick=c=>Object.fromEntries(Object.entries(h).filter(([k])=>k[0]===c));
   const lg=l=>[Math.max(0,+l.d||0),l.in?1:0], gs=new Map(); for(const g of [...Object.keys(C.govLag),...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).map(a=>a&&a.gov)]) if(g&&!gs.has(plNorm(plGov(g)))) gs.set(plNorm(plGov(g)),plGov(g));
-  const info=JSON.stringify({q:rpCfg().q,lag:lg({d:C.lag,in:C.lagIn}),gl:Object.fromEntries(Object.entries(C.govLag).map(([g,l])=>[plGov(g),lg(l)])),off:[...new Set([...C.off,...(H.off||[])])].map(Number).sort(),hol:[...new Set([...C.hol,...holAll()])].filter(d=>d>=today()).sort(),gv:[...gs.values()].sort((a,b)=>a.localeCompare(b,'ar')),sl:TRK_SLOTS,lg:Object.fromEntries(Object.entries(lgs).sort()),
+  const info=JSON.stringify({q:rpCfg().q,vp:tVp(),lag:lg({d:C.lag,in:C.lagIn}),gl:Object.fromEntries(Object.entries(C.govLag).map(([g,l])=>[plGov(g),lg(l)])),off:[...new Set([...C.off,...(H.off||[])])].map(Number).sort(),hol:[...new Set([...C.hol,...holAll()])].filter(d=>d>=today()).sort(),gv:[...gs.values()].sort((a,b)=>a.localeCompare(b,'ar')),sl:TRK_SLOTS,lg:Object.fromEntries(Object.entries(lgs).sort()),
     of:olOffers().map(p=>({i:p.id,s:p.scope,k:p.key,n:promoScopeTxt(p),p:p.scope==='item'?+p.price||0:0,o:+p.offPct||0,f:p.from||'',u:p.to||''})),C:pick('c'),T:pick('t')});
   h.i=olHash(info); parts.i=info; return {N,h,parts,n:L.length}; }
 /* publish what changed. first=true makes the catalog when a link is made for the first time */
@@ -3099,19 +3105,51 @@ async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
     pushTo(to,{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} }
   catch(e){ console.warn('cust order',e); setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },60000); } }
 const olGov=c=>{ if(c.gov) return plGov(c.gov); const a=Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).find(x=>x&&plNorm(x.area)===plNorm(c.area||'')); return a&&a.gov?plGov(a.gov):''; };
-const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now()}; };
+const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now(),exp:Date.now()+OL_DAYS*864e5,vp:tVp()}; };
+/* v244 (Hossam Dec 24 4:28 PM): the link works 3 days from the last time it was sent. After that the customer asks from the page to open it again (olq/{key}_{hour}, st n = waiting, ok, x = refused);
+   the managers, the call centre and his rep are notified, one press opens it for 3 more days, the customer gets a notification and the link can go to him on WhatsApp again. */
+const OL_DAYS=3, olTill=o=>o?(+o.exp||(+o.ts||0)+OL_DAYS*864e5):0, olOpen=o=>!!(o&&o.t&&o.on!==false&&olTill(o)>Date.now());
+const olWhen=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
+const OQ={sub:null,m:new Map(),first:true}, oqMay=()=>can('admin','sales','rep'), oqOf=t=>[...OQ.m.values()].filter(q=>q.t===t).sort((a,b)=>b.ts-a.ts);
+const oqCust=q=>[...S.custAll.values()].find(c=>c.oln&&c.oln.t===q.t), oqList=()=>{ const by=new Map(); for(const q of OQ.m.values()){ const c=oqCust(q); if(c&&S.custs.has(c.id)) by.set(c.id,{c,q}); } return [...by.values()]; };
+/* who hears about it: managers, sales and the call centre, the customer's rep, and the rep of his area */
+const oqWho=c=>[...new Set([...pushOffice(),c.rep,...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).filter(a=>a&&a.rep&&a.area&&c.area&&plNorm(a.area)===plNorm(c.area)).map(a=>a.rep)])].filter(e=>e&&S.users.get(e)&&S.users.get(e).active!==false);
+function oqSync(){ if(OQ.sub||!ME||!P||!oqMay()||!S.custAll.size||!S.users.size) return; OQ.sub=onSnapshot(query(collection(db,'olq'),where('st','==','n'),limit(50)),s=>{ const nw=[];
+    s.docChanges().forEach(c=>{ if(c.type==='removed') return OQ.m.delete(c.doc.id); const q={id:c.doc.id,...c.doc.data()}; if(!OQ.m.has(q.id)) nw.push(q); OQ.m.set(q.id,q); });
+    for(const q of nw) oqNew(q); oqStripUp(); },e=>{ console.warn('olq',e); setTimeout(()=>{ OQ.sub=null; },300000); }); }
+/* the first open device tells the others */
+async function oqNew(q){ const c=oqCust(q); if(!c) return; if(S.custs.has(c.id)&&Date.now()-q.ts<864e5){ toast('🔓 '+c.name+' طالب نفتح له لينك الشراء تاني',8000); try{ sndPlay(); }catch(e){} }
+  try{ const won=await runTransaction(db,async tx=>{ const r=doc(db,'olq',q.id), x=await tx.get(r); if(!x.exists()||x.data().np||x.data().st!=='n') return false; tx.update(r,{np:Date.now()}); return true; });
+    if(won) pushTo(oqWho(c),{t:'🔓 عميل طالب فتح لينك الشراء',b:c.name+(c.area?' · '+c.area:'')+' · دوس عشان توافق',g:'olq-'+q.t,u:'custs',k:'olq',i:c.id,self:true,xd:window._pushId}); }catch(e){ console.warn('olq push',e); } }
+function oqStrip(){ const L=oqMay()?oqList():[]; return L.length?`<div class="card" id="oqHome" style="border:2px solid #E0C35A;background:#FFFBEA"><b>🔓 عملاء طالبين فتح لينك الشراء (${L.length})</b>${L.slice(0,6).map(x=>`<div class="row" style="margin-top:6px"><span class="grow">${esc(x.c.name)} <span class="muted">${fmtD(x.q.ts)}</span></span><button class="t s" data-oq="${esc(x.c.id)}">راجع الطلب</button></div>`).join('')}</div>`:'<div id="oqHome"></div>'; }
+function oqStripUp(){ const h=$('#oqHome'); if(h) h.outerHTML=oqStrip(); }
+document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-oq]'); if(a) olForm(a.dataset.oq); });
+setInterval(oqSync,5000);
+/* open the link for 3 days from now. Waiting requests of this customer are answered with it */
+async function olRenew(c){ const o=c.oln, v={...o,on:true,ts:Date.now(),exp:Date.now()+OL_DAYS*864e5}; await updateDoc(doc(db,'oln',o.t),{on:true,exp:v.exp,ts:v.ts,vp:tVp()}); await updateDoc(doc(db,'customers',c.id),{oln:v}); c.oln=v; const R=oqOf(o.t); for(const q of R){ OQ.m.delete(q.id); updateDoc(doc(db,'olq',q.id),{st:'ok'}).catch(()=>{}); } oqStripUp(); return R.length; }
 /* the window behind the button on the customer's page */
-function olForm(id){ const c=S.custs.get(id); if(!c) return; window._mRefresh=null; const o=c.oln||{}, has=!!o.t&&o.on!==false, u=o.t?olLink(o.t):'', wa=ivWa(c.phone), tx=`أهلاً ${c.name}، ده لينك تعمل منه طلبك بنفسك من كتالوج ${CO.name}: تختار الأصناف والكميات وتشوف السعر، وتحدد ميعاد التوصيل اللي يناسبك.\n${u}`;
+function olForm(id,note){ const c=S.custs.get(id); if(!c) return; window._mRefresh=null; const o=c.oln||{}, has=olOpen(o), u=o.t?olLink(o.t):'', wa=ivWa(c.phone), rq=o.t?oqOf(o.t)[0]:null, tx=`أهلاً ${c.name}، ده لينك تعمل منه طلبك بنفسك من كتالوج ${CO.name}: تختار الأصناف والكميات وتشوف السعر، وتحدد ميعاد التوصيل اللي يناسبك.\nاللينك شغال لحد ${olWhen(Date.now()+OL_DAYS*864e5)}.\n${u}`;
   openM(`<div class="row"><b class="grow" style="font-size:18px">🛒 لينك الطلب: ${esc(c.name)}</b><button class="l s" id="ol_x">✕</button></div>
+   ${rq?`<div class="card" id="ol_rq" style="border:2px solid #E0C35A;background:#FFFBEA"><b>🔓 العميل طالب نفتح له اللينك تاني</b> <span class="muted">${fmtD(rq.ts)}</span><div class="row" style="margin-top:8px"><button class="t" id="ol_ok">موافق، افتحه ${OL_DAYS} أيام</button><button class="l" id="ol_no">ارفض</button></div></div>`:''}
+   ${note?`<div class="card" id="ol_note" style="background:#F1FAF7">${esc(note)}</div>`:''}
    <p class="muted">العميل بيختار من الكتالوج بنفسه. قطاعي لأقل من ${rpCfg().q} قطع من الصنف، وجملة من ${rpCfg().q} قطع. الطلب بيوصل في عروض الأسعار «من العميل مباشرة»، وبعدها تحدد الخصم والأجل والبائع.</p>
-   ${has?`<input id="ol_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px">${wa?`<a href="${wa}?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a>`:'<span class="muted">مفيش رقم واتساب للعميل.</span>'}<button class="l" id="ol_c">📋 انسخ اللينك</button><a href="${esc(u)}" target="_blank" rel="noopener"><button class="l">👁️ افتح الصفحة</button></a><button class="l" id="ol_off" style="color:var(--r)">وقف اللينك</button></div>`
-     :`<button class="o" id="ol_on">${o.t?'شغّل اللينك تاني':'اعمل لينك للعميل'}</button>`}<p class="muted" id="ol_m"></p>`);
-  $('#ol_x').onclick=()=>custView(id); const set=async(on)=>{ const b=$(on?'#ol_on':'#ol_off'); b.disabled=true; $('#ol_m').textContent=on?'بنجهز الكتالوج واللينك...':'';
-    try{ if(on){ if(olMay()){ if(!olReady()) throw new Error('البيانات لسه بتحمّل. استنى لحظة وجرّب تاني.'); if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.'); } else if(!OL.meta){ const s=await getDoc(doc(db,'olc','_m')); OL.meta=s.exists()?s.data():null; if(!OL.meta) throw new Error('أول لينك لازم يتعمل من حساب مدير أو مبيعات.'); } }
-      const t=o.t||trkTok(), v={t,on,ts:Date.now()}; if(on) await setDoc(doc(db,'oln',t),olData(c,true)); else await updateDoc(doc(db,'oln',t),{on:false}); await updateDoc(doc(db,'customers',id),{oln:v}); c.oln=v; log(on?'لينك طلب للعميل':'وقف لينك طلب العميل',c.name,''); olForm(id); }
-    catch(e){ console.warn(e); b.disabled=false; if($('#ol_m')) $('#ol_m').textContent=/permission/i.test(e.code||e.message||'')?'صلاحيات اللينك لسه ما اتنشرتش على قاعدة البيانات.':e.message||'ماقدرناش نعمل اللينك'; } };
-  if($('#ol_on')) $('#ol_on').onclick=()=>set(true); if($('#ol_off')) $('#ol_off').onclick=e=>{ const b=e.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent='متأكد؟ دوس تاني'; return; } set(false); };
-  if($('#ol_c')) $('#ol_c').onclick=()=>{ try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ لينك الطلب')).catch(()=>{ $('#ol_u').select(); toast('انسخ اللينك من الخانة'); }); }catch(e){ $('#ol_u').select(); } }; }
+   ${has?`<p id="ol_till">✅ اللينك شغال لحد <b>${esc(olWhen(olTill(o)))}</b>، وبعدها بيتقفل لوحده. لو بعته تاني أو نسخته بيتحسب ${OL_DAYS} أيام من جديد.</p><input id="ol_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px">${wa?`<a id="ol_wa" href="${wa}?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a>`:'<span class="muted">مفيش رقم واتساب للعميل.</span>'}<button class="l" id="ol_c">📋 انسخ اللينك</button><a href="${esc(u)}" target="_blank" rel="noopener"><button class="l">👁️ افتح الصفحة</button></a><button class="l" id="ol_off" style="color:var(--r)">وقف اللينك</button></div>`
+     :`${o.t?`<p id="ol_till">🔒 ${o.on===false?'اللينك موقوف.':'اللينك اتقفل '+esc(olWhen(olTill(o)))+'.'}</p>`:''}${rq?'':`<button class="o" id="ol_on">${o.t?`🔓 افتح اللينك ${OL_DAYS} أيام`:'اعمل لينك للعميل'}</button>`}`}<p class="muted" id="ol_m"></p>`);
+  const bad=(e,b)=>{ console.warn(e); if(b) b.disabled=false; if($('#ol_m')) $('#ol_m').textContent=/permission/i.test(e.code||e.message||'')?'صلاحيات اللينك لسه ما اتنشرتش على قاعدة البيانات.':e.message||'ماقدرناش نعمل اللينك'; };
+  $('#ol_x').onclick=()=>custView(id);
+  const make=async b=>{ b.disabled=true; $('#ol_m').textContent='بنجهز الكتالوج واللينك...';
+    try{ if(olMay()){ if(!olReady()) throw new Error('البيانات لسه بتحمّل. استنى لحظة وجرّب تاني.'); if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.'); } else if(!OL.meta){ const s=await getDoc(doc(db,'olc','_m')); OL.meta=s.exists()?s.data():null; if(!OL.meta) throw new Error('أول لينك لازم يتعمل من حساب مدير أو مبيعات.'); }
+      const d=olData(c,true), v={t:o.t||trkTok(),on:true,ts:d.ts,exp:d.exp}; await setDoc(doc(db,'oln',v.t),d); await updateDoc(doc(db,'customers',id),{oln:v}); c.oln=v; log('لينك طلب للعميل',c.name,''); return true; }catch(e){ bad(e,b); return false; } };
+  /* open it again and tell the customer's phone */
+  const again=async b=>{ if(!await make(b)) return; const n=await olRenew(c).catch(e=>{ bad(e,b); return -1; }); if(n<0) return; log('فتح لينك الشراء للعميل تاني',c.name,OL_DAYS+' أيام');
+    let r=null; try{ r=await tpSend(o.t,{t:'EGY FILTER: لينك الشراء اتفتح ✅',b:'تقدر تعمل طلبك دلوقتي. اللينك شغال لحد '+olWhen(olTill(c.oln)),k:'olink',tk:o.t,g:'olink-'+o.t,ts:Date.now()},true); }catch(e){ console.warn('olink push',e); }
+    olForm(id,r&&r.ok>0?'✅ اللينك اتفتح ووصل للعميل إشعار على موبايله. لو حابب ابعتهوله واتساب كمان.':'✅ اللينك اتفتح. الإشعار ماوصلش لموبايل العميل، فابعتله اللينك واتساب من الزرار تحت.'); };
+  if($('#ol_ok')) $('#ol_ok').onclick=e=>again(e.currentTarget);
+  if($('#ol_no')) $('#ol_no').onclick=async e=>{ e.currentTarget.disabled=true; try{ for(const q of oqOf(o.t)){ await updateDoc(doc(db,'olq',q.id),{st:'x'}); OQ.m.delete(q.id); } log('رفض فتح لينك الشراء',c.name,''); oqStripUp(); olForm(id); }catch(x){ bad(x,$('#ol_no')); } };
+  if($('#ol_on')) $('#ol_on').onclick=async e=>{ const b=e.currentTarget; if(o.t) return again(b); if(await make(b)) olForm(id); };
+  if($('#ol_off')) $('#ol_off').onclick=async e=>{ const b=e.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent='متأكد؟ دوس تاني'; return; } b.disabled=true; try{ const v={...o,on:false}; await updateDoc(doc(db,'oln',o.t),{on:false}); await updateDoc(doc(db,'customers',id),{oln:v}); c.oln=v; log('وقف لينك طلب العميل',c.name,''); olForm(id); }catch(x){ bad(x,b); } };
+  const sent=()=>olRenew(c).then(()=>{ if($('#ol_till b')) $('#ol_till b').textContent=olWhen(olTill(c.oln)); }).catch(e=>console.warn('oln',e)); if($('#ol_wa')) $('#ol_wa').onclick=sent;
+  if($('#ol_c')) $('#ol_c').onclick=()=>{ sent(); try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ لينك الطلب')).catch(()=>{ $('#ol_u').select(); toast('انسخ اللينك من الخانة'); }); }catch(e){ $('#ol_u').select(); } }; }
 const olPill=o=>o&&o.src===CUST_SRC?'<div style="margin:2px 0"><span class="pill" style="background:#FFF1D1;color:#6b4a00;font-weight:700">🛒 من العميل مباشرة</span></div>':'';
 /* inside the quote or the invoice: what the customer added, and saving it in his file */
 function olBox(o){ if(!o||o.src!==CUST_SRC) return ''; const x=o.ol||{}, c=S.custs.get(o.customerId), L=[]; if(o.type==='estimate') L.push('حدد البائع من «حدد البائع» فوق، والخصم ومواعيد الأجل من «تعديل».');
@@ -3161,14 +3199,9 @@ const tpSubs={}, tpVp=new Set();
 async function custSubs(t,fresh){ const c=tpSubs[t]; if(!fresh&&c&&Date.now()-c.at<60000) return c.L;
   let L=[]; try{ const s=await getDocs(collection(db,'tpush',t,'s')); s.forEach(d=>{ const v=d.data()||{}; if(v.e&&v.p&&v.a&&T_PUSH_HOST.test(v.e)&&Date.now()-(+v.ts||0)<120*864e5) L.push({id:d.id,e:v.e,p:v.p,a:v.a,ts:+v.ts||0}); }); }catch(e){ console.warn('tpush read',e); }
   L=L.sort((x,y)=>y.ts-x.ts).slice(0,5); tpSubs[t]={at:Date.now(),L}; return L; }
-async function custPush(t,o,M){
-  try{
-    const c=pushCfg(); if(!t||!o) return {err:'off'};
-    if(c.pub&&!tpVp.has(t)){ tpVp.add(t); setDoc(doc(db,'track',t),{vp:c.pub},{merge:true}).catch(()=>{}); }
-    const L=await custSubs(t); if(!L.length) return {sent:0,subs:0};
-    if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off',subs:L.length};
-    const est=o.type==='estimate', who=M.f==='d'?'🛵 '+(M.n||'المندوب'):'🏢 '+(M.n||'خدمة العملاء');
-    const pl=pTe.encode(JSON.stringify({t:'EGY FILTER: رد على '+(est?'عرض السعر Q':'طلبك رقم ')+o.no,b:(who+': '+String(M.tx||'')).slice(0,200),k:'tchat',tk:t,g:'tchat-'+t,ts:Date.now()}));
+/* send one notification to every phone the customer saved on his link */
+async function tpSend(t,p,fresh){ const c=pushCfg(), L=await custSubs(t,fresh); if(!L.length) return {sent:0,subs:0};
+    if(!c.pub||!c.jwk||!c.relay||!(window.crypto&&crypto.subtle)) return {err:'off',subs:L.length}; const pl=pTe.encode(JSON.stringify(p));
     const list=[], ids=[];
     for(const s of L){ try{ list.push({e:s.e,a:await vapidAuth(s.e),b:pB64(await pushEncrypt(s,pl)),ttl:86400,u:'high'}); ids.push(s.id); }catch(x){ console.warn('tpush enc',x); } }
     if(!list.length) return {sent:0,subs:L.length};
@@ -3177,7 +3210,13 @@ async function custPush(t,o,M){
     st.forEach((x,i)=>{ if((x===404||x===410)&&ids[i]){ gone++; deleteDoc(doc(collection(db,'tpush',t,'s'),ids[i])).catch(()=>{}); } });
     if(gone) delete tpSubs[t];
     const okN=st.length?st.filter(x=>x>=200&&x<300).length:(j.err?0:list.length);
-    return {sent:list.length,ok:okN,subs:L.length-gone,st,err:j.err};
+    return {sent:list.length,ok:okN,subs:L.length-gone,st,err:j.err}; }
+async function custPush(t,o,M){
+  try{
+    const c=pushCfg(); if(!t||!o) return {err:'off'};
+    if(c.pub&&!tpVp.has(t)){ tpVp.add(t); setDoc(doc(db,'track',t),{vp:c.pub},{merge:true}).catch(()=>{}); }
+    const est=o.type==='estimate', who=M.f==='d'?'🛵 '+(M.n||'المندوب'):'🏢 '+(M.n||'خدمة العملاء');
+    return await tpSend(t,{t:'EGY FILTER: رد على '+(est?'عرض السعر Q':'طلبك رقم ')+o.no,b:(who+': '+String(M.tx||'')).slice(0,200),k:'tchat',tk:t,g:'tchat-'+t,ts:Date.now()});
   }catch(e){ console.warn('tpush',e); return {err:String(e.message||e)}; }
 }
 function tcNtLine(t,x){ const el=$('#tc_nt'); if(!el||TC.open!==t||!x) return;
@@ -3448,7 +3487,7 @@ function itemRename(){ window._mRefresh=null; const L=[...S.items.values()].filt
 /* ---------------- v155: plan split rule, empty approved days, new customer from a visit, unique item names, rename makes/models, Arabic amounts ---------------- */
 const shortAr=v=>{ v=Math.round(+v||0); if(v>=1e6) return +(v/1e6).toFixed(1)+' مليون'; if(v>=1e3) return +(v/1e3).toFixed(v>=1e5?0:1)+' ألف'; return String(v); };
 /* item names: one key for "same name" (spaces, Arabic letter forms, direction marks) */
-const itemNameKey=s=>String(s||'').toLowerCase().replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s*-\s*/g,'-').replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').trim();
+const itemNameKey=s=>String(airN(s)||'').toLowerCase().replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s*-\s*/g,'-').replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').trim();
 function itemDupName(name,id){ const k=itemNameKey(name); if(!k) return null; for(const x of S.items.values()) if(x.id!==id&&itemNameKey(x.name)===k) return x; return null; }
 const itemDupMsg=d=>`الصنف ده متكود قبل كده بنفس الاسم${d.code?' (كود '+d.code+')':''}${d.active===false?' وهو موقوف دلوقتي':''}. مينفعش تكوده تاني.`;
 /* an English car name inside an Arabic item name keeps its place: a right-to-left mark after it */
@@ -5040,7 +5079,7 @@ function aiDescPrompt(it){
     '3. Never use the words original or genuine in any language (أصلي، أصلية، أوريجينال). When you talk about quality, write: موثوقة من مصدر مضمون.',
     '4. Do not invent sizes, materials, specifications, warranty, certificates, prices, stock or delivery times that are not given above.',
     '5. No phone numbers, no links, no prices and no names of other shops. Never say that we have all products or all items (كل أصنافنا، كل المنتجات). You may say it is available at wholesale prices for traders and service centers.',
-    '6. Use these Egyptian names: diesel filter = فلتر جاز، petrol fuel filter = فلتر بنزين، oil filter = فلتر زيت (it cleans the oil from dirt: بينضّف الزيت من الشوائب)، air filter = فلتر هوا، cabin or AC filter = فلتر تكييف.',
+    '6. Use these Egyptian names: diesel filter = فلتر جاز، petrol fuel filter = فلتر بنزين، oil filter = فلتر زيت (it cleans the oil from dirt: بينضّف الزيت من الشوائب)، air filter = فلتر هواء، cabin or AC filter = فلتر تكييف.',
     'Reply with the description only.');
   return L.join('\n');
 }
@@ -7284,7 +7323,7 @@ async function siteIApply(){ const {D,P}=siteI, mrows=P.mods.filter(r=>!r.dup&&r
       let photos=[]; if(siteIOpt.ph&&p.img.length&&(!it||!(+it.photoCount>0))){ let size=0; for(const u of p.img){ try{ const d=await carImg(await siteIBlob(u),900,.72); if(size+d.length>900000) break; photos.push(d); size+=d.length; }catch(e){} } if(!photos.length) res.fail.push(p.name+': الصور ماتحمّلتش'); }
       const thumb=photos[0]?await carImg(photos[0],160,.7):'', phSig=photos.map(x=>x.length).join('.'), ds=siteIOpt.ds?r.ds:'';
       const b=writeBatch(db), t=Date.now();
-      if(!it){ const ref=doc(collection(db,'items')), d={name:p.name.trim().slice(0,140),autoName:false,cat:r.ty||'',brand:r.br||'',code:p.skus[0]||'',oems:[],barcode:'',cars:links,qty:0,reorder:0,shelf:'',unit:'قطعة',priceW:0,priceR:+p.price||0,supplier:'',desc:ds,sup:'',web:!!p.vis,url:p.url||'',urlH:p.vis?0:1,thumb,photoCount:photos.length,phSig,active:true,createdAt:t,createdBy:ME,updatedAt:t,updatedBy:ME,src:'site'};
+      if(!it){ const ref=doc(collection(db,'items')), d={name:airN(p.name.trim().slice(0,140)),autoName:false,cat:airN(r.ty||''),brand:r.br||'',code:p.skus[0]||'',oems:[],barcode:'',cars:links,qty:0,reorder:0,shelf:'',unit:'قطعة',priceW:0,priceR:+p.price||0,supplier:'',desc:ds,sup:'',web:!!p.vis,url:p.url||'',urlH:p.vis?0:1,thumb,photoCount:photos.length,phSig,active:true,createdAt:t,createdBy:ME,updatedAt:t,updatedBy:ME,src:'site'};
         b.set(ref,d); b.set(doc(db,'itemCosts',ref.id),{cost:0},{merge:true}); if(photos.length) b.set(doc(db,'itemPhotos',ref.id),{list:photos});
         await b.commit(); map[ref.id]={p:p.id,pr:+p.price||0,d:ds?sHash(ds.trim()):'',hv:!!p.hv,...(photos.length?{ph:phSig}:{})}; res.pn++; }
       else { const up={updatedAt:t,updatedBy:ME}, e={...(map[it.id]||{})};
@@ -9117,7 +9156,7 @@ const plYears=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}
 const plMdYr=(mk,c)=>{ const a=String(mdAr(mk,c.model)||''), y=plYears(c); if(!y) return a; return [carClean(a,carList().find(x=>x.mk===mk))||a,y].filter(Boolean).join(' '); };
 const plCarsMk=(i,mk)=>mk==='*all'?'لكل العربيات':!mk?itemCarsTxt(i):(i.cars||[]).filter(c=>c.make===mk).map(c=>plMdYr(mk,c)).join('، ');
 /* v212: the price list filters take more than one choice. PLF.cat, brand, make = lists; PLF.model = list of "make|model". An old single value still reads. */
-function plA(k){ const v=PLF[k]; if(Array.isArray(v)) return v; if(!v) return []; if(k==='model') return [(Array.isArray(PLF.make)?PLF.make[0]||'':PLF.make||'')+'|'+v]; return [String(v)]; }
+function plA(k){ const v=PLF[k]; if(Array.isArray(v)) return k==='cat'?[...new Set(v.map(airN))]:v; if(!v) return []; if(k==='model') return [(Array.isArray(PLF.make)?PLF.make[0]||'':PLF.make||'')+'|'+v]; return [k==='cat'?airN(String(v)):String(v)]; }
 /* a car passes when its make is picked (or none is) and, if models of that make are picked, it is one of them */
 function plCarOk(c){ const mk=plA('make'); if(mk.length&&!mk.includes(c.make)) return false; const md=plA('model').filter(x=>x.split('|')[0]===c.make); return !md.length||md.includes(c.make+'|'+c.model); }
 function plNm(k,v){ if(k==='make') return mkAr(v); if(k==='model'){ const i=v.indexOf('|'); return mdAr(v.slice(0,i),v.slice(i+1)); } return v; }
@@ -9937,7 +9976,7 @@ const pdfWrap=(title,sub,body)=>`<div style="width:190mm;padding:10mm;direction:
 const TD=`border:1px solid ${IVC.l};padding:5px 6px;text-align:right`, TH=`border:1px solid ${IVC.n};padding:5px 6px;text-align:right;color:${IVC.n};font-weight:800`;
 
 /* ---------- promos (settings/promos {m:{id:{...}}}) ---------- */
-const promoAll=()=>Object.entries(S.cfg.promos?.m||{}).map(([id,p])=>({id,...p})).sort((a,b)=>(b.ts||0)-(a.ts||0));
+const promoAll=()=>Object.entries(S.cfg.promos?.m||{}).map(([id,p])=>({id,...p,...(p.scope==='cat'?{key:airN(p.key)}:{})})).sort((a,b)=>(b.ts||0)-(a.ts||0));
 const promoOn=(p,d)=>p.on!==false&&(!p.from||(d||today())>=p.from)&&(!p.to||(d||today())<=p.to);
 const promoHit=(p,i)=>p.scope==='item'?p.key===i.id:p.scope==='cat'?(!!i.cat&&i.cat===p.key):(!!i.brand&&i.brand===p.key);
 const promoFor=(p,e)=>!(p.who||[]).length||p.who.includes(e);
@@ -10003,7 +10042,7 @@ function promoForm(id){
   const cats=[...new Set(items.map(i=>i.cat).filter(Boolean))].sort(), brands=[...new Set(items.map(i=>i.brand).filter(Boolean))].sort();
   const draw=()=>{ const i=F.scope==='item'?S.items.get(F.key):null;
     openM(`<div class="row"><b class="grow">${id?'تعديل عرض':'عرض جديد'}</b><button class="l s" onclick="closeM()">✕</button></div>
-     <label>اسم العرض</label><input id="pf_name" value="${esc(F.name||'')}" placeholder="مثال: عرض فلتر هوا توسان">
+     <label>اسم العرض</label><input id="pf_name" value="${esc(F.name||'')}" placeholder="مثال: عرض فلتر هواء توسان">
      <label>العرض على</label><div class="chips">${[['item','صنف معين'],['cat','نوع كامل'],['brand','ماركة كاملة']].map(([k,l])=>`<span class="chip ${F.scope===k?'on':''}" data-pfs="${k}">${l}</span>`).join('')}</div>
      ${F.scope==='item'?(i?`<div class="row"><b class="grow">${esc(i.name)} <span class="muted">${esc(i.code||'')} · جملة ${money(i.priceW)} · ${rpLbl(1)} ${money(i.priceR)} · متاح ${Math.max(0,avOf(i))}</span></b><button class="l s" id="pf_chg">تغيير</button></div>`
         :`<input id="pf_iq" placeholder="اكتب اسم الصنف أو الكود"><div class="res" id="pf_ires"></div>`)
@@ -10744,6 +10783,7 @@ function pushOpen(d){
   if(k==='web'){ go('chat'); if(i) setTimeout(()=>when(WC.m,()=>wcChat(i)),250); return; }
   if(k==='order'){ go(ordPg(S.orders.get(i)?.type)); if(i) setTimeout(()=>when(S.orders,()=>openOrder(i)),250); return; }
   if(k==='cust'){ go('custs'); if(i) setTimeout(()=>when(S.custs,()=>custView(i)),250); return; }
+  if(k==='olq'){ go('custs'); if(i) setTimeout(()=>when(S.custs,()=>olForm(i)),250); return; }
   if(k==='stk'){ go('stk'); return; }
   if(k==='task'){ go('tasks'); if(i) setTimeout(()=>when(S.tasks,()=>openTask(i)),250); return; }
   if(k==='dx'){ if(isA()&&i&&i!==ME){ go('hr'); setTimeout(()=>dxFile(i),500); } else go('me'); return; }

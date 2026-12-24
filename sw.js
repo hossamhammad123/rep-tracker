@@ -17,6 +17,12 @@ self.addEventListener('push',e=>{
       await self.registration.showNotification(d.t||'EGY FILTER',{body:d.b||'',icon:ICON,dir:'rtl',lang:'ar',data:{k:'tchat',tk},tag:'tchat-'+tk,renotify:true,vibrate:[200,100,200]});
       return;
     }
+    /* the customer's order link was opened again (o.html) */
+    if(d.k==='olink'){
+      const tk=String(d.tk||'').replace(/[^A-Za-z0-9]/g,'');
+      await self.registration.showNotification(d.t||'EGY FILTER',{body:d.b||'',icon:ICON,dir:'rtl',lang:'ar',data:{k:'olink',tk},tag:'olink-'+tk,renotify:true,vibrate:[200,100,200]});
+      return;
+    }
     /* the open page plays its own sound / shows its own line */
     vis.forEach(c=>c.postMessage({push:d}));
     /* always a system notification too, except for a chat message while the chat page itself is open and focused */
@@ -30,13 +36,13 @@ self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const d=e.notification.data||{};
   /* customer link chat: bring that link to the front, or open it at the chat */
-  if(d.k==='tchat'){
-    const tk=String(d.tk||'').replace(/[^A-Za-z0-9]/g,'');
+  if(d.k==='tchat'||d.k==='olink'){
+    const tk=String(d.tk||'').replace(/[^A-Za-z0-9]/g,''), pg=d.k==='olink'?'o.html':'t.html';
     e.waitUntil((async()=>{
       const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-      const c=all.find(x=>x.url.indexOf('t.html')>=0&&x.url.indexOf('k='+tk)>=0);
+      const c=all.find(x=>x.url.indexOf(pg)>=0&&x.url.indexOf('k='+tk)>=0);
       if(c){ try{ await c.focus(); }catch(x){} return; }
-      await self.clients.openWindow('t.html?k='+tk+'&c=1');
+      await self.clients.openWindow(pg+'?k='+tk+(d.k==='tchat'?'&c=1':''));
     })());
     return;
   }
