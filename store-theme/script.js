@@ -122,7 +122,7 @@
   // footer and phone bottom bar
   step(function () {
     var f = $('footer.footer .container');
-    if (f) f.innerHTML = '<div class="ef-ft"><span class="ef-logo" role="img" aria-label="EGY FILTER"></span><p>فلاتر موثوقة من مصدر مضمون<br>البيع بالجملة فقط</p><p class="ef-fb"><a href="tel:' + TEL + '">' + ic('tel') + ' ' + TEL + '</a><a href="' + WA + '" target="_blank" rel="noopener">' + ic('wa') + ' واتساب</a></p></div>';
+    if (f) f.innerHTML = '<div class="ef-ft"><span class="ef-logo" role="img" aria-label="EGY FILTER"></span><p>فلاتر موثوقة من مصدر مضمون</p><p class="ef-fb"><a href="tel:' + TEL + '">' + ic('tel') + ' ' + TEL + '</a><a href="' + WA + '" target="_blank" rel="noopener">' + ic('wa') + ' واتساب</a></p></div>';
     var p = location.pathname, on = p === '/' ? 0 : /^\/(collections|products)/.test(p) ? 1 : p === '/search' ? 2 : p === '/cart' ? 3 : -1;
     if (/^\/checkout/.test(p)) document.documentElement.classList.add('ef-co');
     else document.body.appendChild(el('<nav class="ef-tab" aria-label="روابط سريعة">' + [['home', 'الرئيسية', '/'], ['car', 'العربيات', '/#ef-makes'], ['srch', 'بحث', '/search', 'ef-ts'], ['cart', 'السلة', '/cart'], ['wa', 'واتساب', WA]].map(function (x, i) {
