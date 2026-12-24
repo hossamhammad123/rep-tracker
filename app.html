@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="201">
+<meta name="build" content="202">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=201;
+const BUILD=202;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1349,9 +1349,10 @@ async function convertEst(o){
 }
 async function declineEst(o){ try{ await updateDoc(doc(db,'orders',o.id),{declined:true,declinedBy:ME,declinedAt:Date.now()}); log('رفض عميل لعرض سعر','est '+o.no,o.customerName); toast('اتسجل إن العميل رفض'); }catch(e){err(e)} }
 async function cancelOrder(o){
+  if(o.type==='invoice'){ if(!acGuard('إلغاء فاتورة '+o.no,o.createdAt)) return; const why=acReason('إلغاء فاتورة '+o.no,o.total); if(why===null) return; if(why) log('سبب إلغاء فاتورة','inv '+o.no,why); }
   try{ const b=writeBatch(db);
     if(o.stockOut) for(const l of o.lines||[]) if(S.items.has(l.itemId)) b.update(doc(db,'items',l.itemId),{qty:increment(l.qty),...whInc(o.wh,l.qty)});
-    b.update(doc(db,'orders',o.id),{status:'cancelled','stages.cancelled':{ts:Date.now(),by:ME},stockOut:false,...((o.offs||[]).length?{offs:[],paid:paidOf({...o,offs:[]})}:{})}); await b.commit(); if(o.type==='invoice'&&o.status!=='cancelled') promoCount(o.lines,[]); log('إلغاء','inv '+o.no,money(o.total)); toast('اتلغت'); }catch(e){err(e)}
+    b.update(doc(db,'orders',o.id),{status:'cancelled','stages.cancelled':{ts:Date.now(),by:ME},stockOut:false,...((o.offs||[]).length?{offs:[],paid:paidOf({...o,offs:[]})}:{})}); await b.commit(); if(o.type==='invoice'&&o.status!=='cancelled') promoCount(o.lines,[]); logC('إلغاء','inv '+o.no,(o.status||'')+' · '+money(o.total),'cancelled'); toast('اتلغت'); }catch(e){err(e)}
 }
 
 /* ---------------- WhatsApp + PDF ---------------- */
@@ -1579,6 +1580,7 @@ async function itemForm(id,opt){ opt=opt||{};
       if(!id){ d.createdAt=Date.now(); d.createdBy=ME; } if(F.lk){ d.url=F.lk.p?F.lk.p.url:F.lk.u||''; d.urlH=F.lk.p&&!F.lk.p.vis?1:0; } if(id&&F.siteWait&&(F.lk||F.web===false)) d.siteWait=deleteField();
       const ref=id?doc(db,'items',id):doc(collection(db,'items'));
       const size=F.photos.reduce((a,p)=>a+p.length,0); if(size>950000) return toast('الصور كبيرة، شيل صورة');
+      if(id){ const o0=S.items.get(id)||{}, k0=+(S.costs.get(id)||{}).cost||0, nc=F._cd?costAf(F.c0,F.dp):(+F._cost0||0), ch=[]; if(+o0.priceW!==+d.priceW) ch.push('جملة '+num(o0.priceW||0)+' ← '+num(d.priceW)); if(+o0.priceR!==+d.priceR) ch.push('قطاعي '+num(o0.priceR||0)+' ← '+num(d.priceR)); if(Math.abs(k0-nc)>0.004) ch.push('تكلفة '+num(k0)+' ← '+num(nc)); if((o0.name||'')!==d.name) ch.push('الاسم "'+(o0.name||'')+'" ← "'+d.name+'"'); if(ch.length) log('تعديل صنف',d.name,ch.join(' · ')); }
       const b=writeBatch(db); b.set(ref,d,{merge:true}); b.set(doc(db,'itemCosts',ref.id),{cost:(!id||F._cd)?costAf(F.c0,F.dp):(+F._cost0||0),c0:+F.c0||0,dp:Math.min(100,Math.max(0,+F.dp||0)),...(F._pmSet?{pm:F._pmSet==='def'?null:Math.max(0,Math.min(500,Math.round((+F.pm||0)*1e4)/1e4))}:{})},{merge:true}); b.set(doc(db,'itemPhotos',ref.id),{list:F.photos}); if(F.lk) siteLinkPut(b,ref.id,F.lk.p||null,Math.round((+F.priceW>0?rpOf(F.priceW):(+F.priceR||0))*100)/100); await b.commit();
       const phs=!!(document.getElementById('f_phs')&&document.getElementById('f_phs').checked); closeM(); toast('✅ اتحفظ الصنف'); if(!F.lk) siteAuto(ref.id,{isNew:!id,webOn:!!id&&i.web===false&&F.web!==false,code:d.code}); if(id&&phs&&!F.lk) sitePhSend(ref.id,d.phSig); if(!id&&opt.after) opt.after(ref.id);
     }catch(e){err(e)}
@@ -5195,11 +5197,14 @@ function vCPay(){ if(!S.cexp){ $('#main').innerHTML='<p class="muted">للمدي
   document.querySelectorAll('[data-tper]').forEach(c=>c.onclick=()=>{ cpPeriod(c.dataset.tper); vCPay(); }); if($('#tq')) $('#tq').onchange=e=>{ cpTQ=e.target.value.trim(); vCPay(); };
   if($('#lc')) $('#lc').onchange=e=>{cpCat=e.target.value;vCPay()}; if($('#lb')) $('#lb').onchange=e=>{cpBy=e.target.value;vCPay()}; if($('#lnew')) $('#lnew').onclick=expForm;
   document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=e=>{e.stopPropagation();expDecide(b.dataset.ap,true)}); document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=e=>{e.stopPropagation();expDecide(b.dataset.rj,false)});
-  document.querySelectorAll('[data-ce]').forEach(r=>r.onclick=async(ev)=>{ if(ev.target.closest('[data-ap],[data-rj]')) return; const x=S.cexp.get(r.dataset.ce); if(x&&confirm(`تحذف المصروف ده؟ ${x.cat} ${money(x.a)}\nسجّله: ${uname(x.by)} · ${fmtD(x.ts)}`)){ try{ await deleteDoc(doc(db,'cexp',x.id)); log('حذف مصروف',x.cat,money(x.a)); }catch(e){err(e)} } }); }
+  document.querySelectorAll('[data-ce]').forEach(r=>r.onclick=async(ev)=>{ if(ev.target.closest('[data-ap],[data-rj]')) return; const x=S.cexp.get(r.dataset.ce); if(x&&acGuard('حذف مصروف '+x.cat,x.date||x.ts)&&confirm(`تحذف المصروف ده؟ ${x.cat} ${money(x.a)}\nسجّله: ${uname(x.by)} · ${fmtD(x.ts)}`)){ try{ const why=acReason('حذف المصروف ده',x.a); if(why===null) return; await deleteDoc(doc(db,'cexp',x.id)); logC('حذف مصروف',x.cat,money(x.a)+(x.payee?' · '+x.payee:'')+' · '+(x.date||''),'محذوف'+(why?' · السبب: '+why:'')); }catch(e){err(e)} } }); }
 async function showAudit(){
-  try{ const s=await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(150)));
+  try{ const s=await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(500)));
     const rows=[]; s.forEach(d=>rows.push(d.data()));
-    openM(`<div class="row"><b class="grow">سجل العمليات (آخر 150)</b><button class="l s" onclick="closeM()">✕</button></div><table><tr><th>الوقت</th><th>مين</th><th>العملية</th><th>تفاصيل</th></tr>${rows.map(r=>`<tr><td>${fmtD(r.ts)}</td><td>${esc(uname(r.by))}</td><td>${esc(r.a)}</td><td>${esc(r.ref)} ${esc(r.d)}</td></tr>`).join('')}</table>`);
+    const draw=q=>{ q=(q||'').trim().toLowerCase(); const L=q?rows.filter(r=>(uname(r.by)+' '+r.a+' '+r.ref+' '+r.d).toLowerCase().includes(q)):rows;
+      $('#au_t').innerHTML=`<tr><th>الوقت</th><th>مين</th><th>العملية</th><th>تفاصيل (كان ← بقى)</th></tr>${L.map(r=>`<tr><td>${fmtD(r.ts)}</td><td>${esc(uname(r.by))}</td><td>${esc(r.a)}</td><td>${esc(r.ref)} ${esc(r.d)}</td></tr>`).join('')}`; $('#au_n').textContent=L.length+' من '+rows.length; };
+    openM(`<div class="row"><b class="grow">سجل المراجعة (آخر 500)</b><span class="muted" id="au_n"></span><button class="l s" onclick="closeM()">✕</button></div><input id="au_q" placeholder="دور: موظف، عملية، رقم فاتورة..." style="margin:6px 0"><div style="overflow:auto"><table id="au_t"></table></div>`);
+    draw(''); $('#au_q').oninput=e=>draw(e.target.value);
   }catch(e){err(e)}
 }
 
@@ -5785,7 +5790,7 @@ const acFiles={
 function acPrevM(m){ const d=new Date(m+'-15T12:00:00'); d.setMonth(d.getMonth()-1); return d.toLocaleDateString('en-CA').slice(0,7); }
 function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(!acMon) acMon=thisMonth();
-  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب']];
+  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب'],['cls','🔒 الإقفال والمراجعة']];
   const bar=`<div class="row" style="flex-wrap:wrap;gap:6px">${T.map(([k,l])=>`<button class="${acTab===k?'o':'l'} s" data-act="${k}">${l}</button>`).join('')}</div>`;
   const mpick=`<div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>الشهر</label><input type="month" id="ac_m" value="${acMon}"></div>`;
   let body='';
@@ -5805,14 +5810,48 @@ function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدي�
     ${cats.map(k=>ln('مصروف: '+esc(k),-(R.exp[k]||0),-(P.exp[k]||0))).join('')}${ln('المرتبات (من الموارد البشرية)',-R.sal,-P.sal)}${ln('العمولات والحوافز',-R.comm,-P.comm)}${ln('صافي الربح',R.profit,P.profit,{b:1})}</table></div>
     <p class="muted">المصروفات هنا المعتمدة بتاريخ الشهر (مش الثابتة المجدولة). المرتبات والعمولات من صفحة الموارد البشرية للشهر ده، ومش بتتحسب تاني من المصروفات.${R.miss?` ⚠️ ${R.miss} بند مبيع من غير تكلفة متسجلة، فتكلفتهم صفر.`:''}</p>
     <div class="row"><button class="l s" id="ac_csv">📥 تحميل Excel</button></div>`; }
+  else if(acTab==='cls') body=acCloseTab();
   else { const F=[['sales','فواتير المبيعات',1],['coll','التحصيلات',1],['purch','فواتير الشراء',1],['exp','المصروفات',1],['inc','قائمة الدخل',1],['cbal','أرصدة العملاء وأعمارها',0],['sbal','أرصدة الموردين وأعمارها',0],['stock','قيمة المخزون بالتكلفة',0]];
     body=mpick+`<p class="muted">كل زرار بينزّل ملف بيفتح في Excel. ${'الملفات المرتبطة بشهر بتاخد الشهر اللي فوق، والباقي صورة النهارده.'}</p><div class="row" style="flex-wrap:wrap;gap:8px">${F.map(([k,l,mo])=>`<button class="l" data-acf="${k}">📥 ${l}${mo?' ('+acMon+')':''}</button>`).join('')}</div>`; }
   $('#main').innerHTML=`<div class="card">${bar}${body}</div>`;
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ acTab=b.dataset.act; vAcct(); });
   if($('#ac_m')) $('#ac_m').onchange=e=>{ acMon=e.target.value||thisMonth(); vAcct(); };
   document.querySelectorAll('[data-acf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.acf; acCsv('egy-'+k+'-'+(acFiles[k].length?acMon:'')+'-'+today(),acFiles[k](acMon)); });
+  if($('#ac_cl')) $('#ac_cl').onclick=async()=>{ const ym=$('#ac_cm').value; if(!ym) return; if(!confirm('تقفل كل الشهور لحد '+ym+'؟ بعدها أي تعديل على فاتورة أو مصروف فيها هيحتاج سبب منك.')) return; try{ await acCloseTo(ym); vAcct(); }catch(e){ err(e); } };
+  if($('#ac_ro')) $('#ac_ro').onclick=async()=>{ try{ await acReopen(); vAcct(); }catch(e){ err(e); } };
+  if($('#ac_ls')) $('#ac_ls').onclick=async()=>{ const v=+$('#ac_lim').value||0; if(v<=0) return toast('اكتب مبلغ'); try{ await setDoc(doc(db,'settings','close'),{lim:v},{merge:true}); log('حد المراجعة','',money(v)); toast('اتحفظ'); vAcct(); }catch(e){ err(e); } };
+  if($('#ac_aud')) $('#ac_aud').onclick=()=>showAudit();
   if($('#ac_csv')) $('#ac_csv').onclick=()=>{ const k=acTab==='arc'?'cbal':acTab==='arp'?'sbal':'inc'; acCsv('egy-'+k+'-'+today(),acFiles[k](acMon)); };
 }
+/* ---------------- v202: month close, audit before/after, reason above the limit ---------------- */
+const acCfg=()=>S.cfg?.close||{};
+const acNextM=m=>{ const d=new Date(m+'-15T12:00:00'); d.setMonth(d.getMonth()+1); return d.toLocaleDateString('en-CA').slice(0,7); };
+const acYM=v=>typeof v==='number'?dayKey(v).slice(0,7):String(v||'').slice(0,7);
+const acIsLocked=v=>{ const l=acCfg().ym||''; const m=acYM(v); return !!l&&!!m&&m<=l; };
+const acLim=()=>+acCfg().lim>0?+acCfg().lim:5000;
+function logC(a,ref,before,after){ log(a,ref,'كان: '+before+' ← بقى: '+after); }
+/* returns true when the change may go on: not in a closed month, or the manager gave a reason */
+function acGuard(what,v){ if(!acIsLocked(v)) return true; if(!isA()){ toast('الشهر ده مقفول ('+acYM(v)+'). كلّم المدير',5000); return false; }
+  const why=(prompt('⚠️ الشهر '+acYM(v)+' مقفول محاسبيا.\nاكتب سبب التعديل عشان يتسجل في سجل المراجعة ('+what+')')||'').trim(); if(!why) return false; log('تعديل في شهر مقفول',what,'السبب: '+why); return true; }
+/* above the limit a reason is asked and written in the audit log */
+function acReason(what,amt){ if(!(+amt>=acLim())) return ''; const why=(prompt('المبلغ '+money(amt)+' كبير (حد المراجعة '+money(acLim())+').\nاكتب سبب '+what)||'').trim(); return why||null; }
+async function acCloseTo(ym){ const C=acCfg(), snaps={}; const from=C.ym?acNextM(C.ym):ym; let m=from; const cur={ar:r2(acAgeCust().reduce((a,x)=>a+x.bal,0)),ap:r2(acAgeSup().reduce((a,x)=>a+x.bal,0)),st:r2([...S.items.values()].filter(i=>i.active!==false).reduce((a,i)=>a+(+S.costs.get(i.id)?.cost||0)*(+i.qty||0),0))};
+  while(m<=ym){ const R=acInc(m); snaps[m]={sales:R.sales,ret:R.ret,cogs:R.cogs,gp:R.gp,exp:R.expT,sal:R.sal,comm:R.comm,profit:R.profit,inv:R.inv,...cur,ts:Date.now(),by:ME}; m=acNextM(m); }
+  const lg=[...(C.log||[]),{ts:Date.now(),by:ME,k:'close',ym}].slice(-40);
+  await setDoc(doc(db,'settings','close'),{ym,snaps,log:lg},{merge:true}); log('إقفال شهر',ym,'لحد '+ym); toast('اتقفل لحد '+ym); }
+async function acReopen(){ const C=acCfg(); if(!C.ym) return; const why=(prompt('فتح شهر '+C.ym+' تاني. اكتب السبب')||'').trim(); if(!why) return; const pm=acPrevM(C.ym), prev=(C.snaps||{})[pm]?pm:'';
+  const lg=[...(C.log||[]),{ts:Date.now(),by:ME,k:'open',ym:C.ym,why}].slice(-40);
+  await updateDoc(doc(db,'settings','close'),{ym:prev,['snaps.'+C.ym]:deleteField(),log:lg}); log('فتح شهر مقفول',C.ym,'السبب: '+why); toast('اتفتح '+C.ym); }
+function acCloseTab(){ const C=acCfg(), cur=thisMonth(), prev=acPrevM(cur), lock=C.ym||'', sn=C.snaps||{};
+  const opts=[]; { let m=lock?acNextM(lock):prev; for(let i=0;i<24&&m<=prev;i++){ opts.push(m); m=acNextM(m); } }
+  const ms=Object.keys(sn).sort().reverse();
+  return `<div class="card" style="background:${lock?'#E6F6F3':'#F1EFE8'}"><b>${lock?'🔒 مقفول لحد شهر '+lock:'🔓 مفيش شهر مقفول لسه'}</b><p class="muted">بعد الإقفال محدش يقدر يلغي فاتورة أو يمسح مصروف بتاريخ شهر مقفول. المدير بس يقدر يعدّل بعد ما يكتب السبب، وبيتسجل في سجل المراجعة. الأرقام بتتحفظ وقت الإقفال.</p>
+   ${opts.length?`<div class="row" style="gap:8px;align-items:center"><label>اقفل لحد</label><select id="ac_cm" style="width:auto">${opts.map(m=>`<option>${m}</option>`).join('')}</select><button class="o s" id="ac_cl">🔒 اقفل</button></div>`:'<p class="muted">مفيش شهور تانية تتقفل. الشهر الحالي بيتقفل بعد ما يخلص.</p>'}
+   ${lock?`<div class="row" style="margin-top:8px"><button class="l s" id="ac_ro">🔓 افتح آخر شهر (${lock})</button></div>`:''}</div>
+   <div class="card"><b>حد المراجعة</b><p class="muted">أي إلغاء فاتورة أو مسح مصروف بمبلغ ${money(acLim())} أو أكتر بيطلب سبب ويتسجل في سجل المراجعة.</p><div class="row" style="gap:8px"><input id="ac_lim" type="number" value="${acLim()}" style="width:140px"><button class="l s" id="ac_ls">حفظ</button></div></div>
+   ${ms.length?`<div class="card" style="overflow:auto"><b>📌 الأرقام المحفوظة وقت الإقفال</b><table><tr><th>الشهر</th><th>صافي المبيعات</th><th>مجمل الربح</th><th>صافي الربح</th><th>الآن</th></tr>${ms.map(m=>{ const s=sn[m], L=acInc(m), d=r2(L.profit-(+s.profit||0)); return `<tr><td>${m}</td><td class="num">${num(r2(s.sales-s.ret))}</td><td class="num">${num(s.gp)}</td><td class="num"><b>${num(s.profit)}</b></td><td class="num" style="color:${Math.abs(d)<0.5?'#7A7F8C':'var(--r)'}">${Math.abs(d)<0.5?'مطابق':'فرق '+num(d)}</td></tr>`; }).join('')}</table></div>`:''}
+   ${(C.log||[]).length?`<div class="card"><b>سجل الإقفال والفتح</b>${[...C.log].reverse().slice(0,15).map(e=>`<div class="muted">${fmtD(e.ts)} · ${esc(uname(e.by))} · ${e.k==='close'?'قفل لحد '+e.ym:'فتح '+e.ym+' ('+esc(e.why||'')+')'}</div>`).join('')}</div>`:''}
+   <div class="row"><button class="l s" id="ac_aud">📜 سجل المراجعة</button></div>`; }
 function vFin(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(S.finErr){ $('#main').innerHTML='<div class="card warn">صفحة الوضع المالي مش قادرة تقرا بياناتها من قاعدة البيانات. جرّب تقفل الأبلكيشن وتفتحه تاني.</div>'; return; }
   const F=finCalc(), H=finHist(), base=finBase(H,F.t,finCmp), b=base?.h, d=base?r2(F.net-(+b.n||0)):null, pct=base&&Math.abs(+b.n)>0.5?d/Math.abs(+b.n)*100:null, st=d===null?'none':(pct!==null?Math.abs(pct)<0.5:Math.abs(d)<1)?'flat':d>0?'up':'down';
