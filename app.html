@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="215">
+<meta name="build" content="216">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=215;
+const BUILD=216;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -7153,7 +7153,7 @@ function siteBase(nm,M,mc){ let t=arNorm(nm); for(const w of [M&&M.mk,M&&M.ar,mc
 function siteHasMk(nm,M,mc){ const a=arNorm(nm); return [M&&M.mk,M&&M.ar,mc&&mc.name].some(w=>{ const x=arNorm(w||''); return x.length>1&&a.includes(x); }); }
 const siteYrsSh=(A,B)=>{ if(!A||!B) return 0; const n=Math.min(A.t,B.t)-Math.max(A.f,B.f)+1; return n>=Math.min(2,A.t-A.f+1,B.t-B.f+1)?n:0; };
 /* the saved section of a model; a model with no years saved on one generation's section without a manual pick (the old automatic guess) is asked again */
-const siteYcFor=(m,D)=>{ const c=m.yc&&D.cats.find(x=>x.id===m.yc); if(!c) return ''; if(m.ycPk) return c.id; const cy=carYrsAny(c.name); return !cy||siteYrsSh(carMYrs(m),cy)>0?c.id:''; };
+const siteYcFor=(m,D)=>{ const c=m.yc&&D.cats.find(x=>x.id===m.yc); if(!c) return ''; if(m.ycPk) return c.id; if(!c.show) return ''; const cy=carYrsAny(c.name); return !cy||siteYrsSh(carMYrs(m),cy)>0?c.id:''; };   // v216: a hidden section only by a manual pick
 function siteGuess(cand,m){ const a=sN(m.ar||''), e=sN(m.n||''); let best=null, bs=0;
   for(const c of cand){ const n=sN(c.name); let s=0; if(a&&n.startsWith(a+' ')) s=3; else if(e&&n.startsWith(e+' ')) s=2.5; else if(a&&a.length>2&&n.includes(a)) s=2; else if(e&&e.length>2&&n.includes(e)) s=2; else { const at=a.split(' ').filter(x=>x.length>1); if(at.length>1&&at.every(t=>n.includes(t))) s=1.5; }
     if(s>bs){ bs=s; best=c; } } return best; }
@@ -7165,16 +7165,17 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
   for(const it of siteItems()){ if(it.web===false) continue; for(const c of it.cars||[]) if(c.make&&!c.model) mkOnly.add(c.make); }   // v207: items that fit a whole make
   for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length&&!mkOnly.has(M.mk)) continue;
     const mkK='mk:'+M.mk, pk=sitePick[mkK]; let mc=null, how='';
-    if(pk&&pk!=='new'&&byId.get(pk)&&!byId.get(pk).pid){ mc=byId.get(pk); how='pick'; } else if(pk!=='new'){ if(M.yc&&byId.get(M.yc)){ mc=byId.get(M.yc); how='saved'; } else { mc=top.find(c=>[M.ar,M.mk].some(x=>x&&sN(x)===sN(c.name)))||null; how=mc?'name':''; } }
+    if(pk&&pk!=='new'&&byId.get(pk)&&!byId.get(pk).pid){ mc=byId.get(pk); how='pick'; } else if(pk!=='new'){ const sv=M.yc&&byId.get(M.yc), nmOk=c=>[M.ar,M.mk].some(x=>x&&sN(x)===sN(c.name)); if(sv&&sv.show){ mc=sv; how='saved'; } else { mc=top.find(c=>c.show&&nmOk(c))||null; how=mc?'name':(sv||top.some(c=>!c.show&&nmOk(c)))?'hid':''; } }   // v216: a hidden make section only by a manual pick
     const mk={M,mc,key:mkK,how,opts:top}; mkOf[M.mk]=mk; if(how!=='saved'&&how!=='name') makes.push(mk);
     if(mc&&!mc.img&&!lgSeen.has(mc.id)){ const u=mkLogoSrc(M.mk); if(u){ lgSeen.add(mc.id); const key='lg:'+M.mk; lg.push({key,M,mc,u,on:key in siteTick?!!siteTick[key]:true}); } }   // v213
     for(const m of ms){ const k=carKey(M.mk,m.n), nm=carSiteName(m), want=m.web===true, cand=mc?kids(mc.id):[], pk2=sitePick[k];
       let cat=null, isNew=false, sure=true;
       let ask=false, how=''; const Y=carMYrs(m), ycId=siteYcFor(m,D);
-      if(pk2==='new'){ isNew=true; how='pick'; } else if(pk2&&byId.get(pk2)){ cat=byId.get(pk2); how='pick'; } else if(ycId){ cat=byId.get(ycId); how='saved'; }
-      else { cat=cand.filter(c=>sN(c.name)===sN(nm)).sort((p,q)=>q.show-p.show)[0]||null; if(cat) how='name';
-        const vc=cand.filter(c=>c.show), b=siteBase(nm,M,mc);
-        if(!cat&&b&&!vc.some(c=>siteBase(c.name,M,mc)===b)&&cand.some(c=>!c.show&&siteBase(c.name,M,mc)===b)){ isNew=true; ask=true; sure=false; how='hid'; }   // v215: only a hidden section of this name
+      if(mk.how==='hid'){ isNew=true; ask=true; sure=false; how='hidmk'; }   // v216: the make's section is hidden: pick it first
+      else if(pk2==='new'){ isNew=true; how='pick'; } else if(pk2&&byId.get(pk2)){ cat=byId.get(pk2); how='pick'; } else if(ycId){ cat=byId.get(ycId); how='saved'; }
+      else { const vc=cand.filter(c=>c.show), b=siteBase(nm,M,mc), svH=!!(m.yc&&byId.get(m.yc)&&!byId.get(m.yc).show);   // v216: shown sections only
+        cat=vc.find(c=>sN(c.name)===sN(nm))||null; if(cat) how='name';
+        if(!cat&&!(b&&vc.some(c=>siteBase(c.name,M,mc)===b))&&(svH||cand.some(c=>!c.show&&(sN(c.name)===sN(nm)||(b&&siteBase(c.name,M,mc)===b))))){ isNew=true; ask=true; sure=false; how='hid'; }   // v215/v216: only a hidden section fits (same name, same base, or its old link)
         if(!cat&&!isNew){ const same=b?vc.filter(c=>siteBase(c.name,M,mc)===b):[], gen=same.filter(c=>!carYrsAny(c.name));
           if(Y){ const ov=same.filter(c=>siteYrsSh(Y,carYrsAny(c.name))>0).sort((p,q)=>siteYrsSh(Y,carYrsAny(q.name))-siteYrsSh(Y,carYrsAny(p.name)));
             cat=ov[0]||(gen.length===1?gen[0]:null); if(cat) how='base'; else if(same.length){ isNew=true; how='base'; } }   // another generation gets its own section
@@ -7186,27 +7187,29 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
       const r={k,M,m,nm,want,mk,cat,isNew,sure,cand,ren:null,img:false,show:null,only:0,dup:false,ask,how,share:false};
       if(cat){ if(taken.has(cat.id)){ if(!carYrsAny(cat.name)&&siteBase(cat.name,M,mc)===siteBase(nm,M,mc)) r.share=true; else r.dup=true; } else taken.set(cat.id,k); }   // v215: year models share a section with no years
       if(isNew&&!want){ r.noop=true; r.work=true; r.on=false; rows.push(r); continue; }
-      if(isNew){ r.img=!!m.ph; } else { if(siteOpt.ren&&cat.name!==nm&&!r.share&&!!carYrsAny(cat.name)===!!carYrsAny(nm)&&!(siteHasMk(cat.name,M,mc)&&!siteHasMk(nm,M,mc))) r.ren={from:cat.name,to:nm}; if(!r.share&&m.ph&&(m.ycPh!==m.ph||!cat.img)) r.img=true; if(cat.show!==want&&(!r.share||want)) r.show=want; } r.ds=!r.share&&!!(String(m.ds||'').trim()&&sHash(String(m.ds).trim())!==m.ycDs);   // v215: a rename never drops years or the make, and never touches a shared section
+      if(isNew){ r.img=!!m.ph; } else { if(siteOpt.ren&&cat.name!==nm&&!r.share&&!!carYrsAny(cat.name)===!!carYrsAny(nm)&&!(siteHasMk(cat.name,M,mc)&&!siteHasMk(nm,M,mc))) r.ren={from:cat.name,to:nm}; if(!r.share&&m.ph&&(m.ycPh!==m.ph||!cat.img)) r.img=true; if(cat.show!==want&&(!r.share||want)&&(cat.show||how==='pick'||m.ycPk)) r.show=want; } r.ds=!r.share&&!!(String(m.ds||'').trim()&&sHash(String(m.ds).trim())!==m.ycDs);   // v215: a rename never drops years or the make, and never touches a shared section
       if(cat){ const mine=new Set(carItems(M.mk,m.n).map(it=>siteProdOf(it,D,sku)).filter(Boolean).map(p=>p.id)); r.only=D.prods.filter(p=>p.cats&&p.cats.includes(cat.id)&&!mine.has(p.id)).length; }
       r.work=r.isNew||!!r.ren||r.img||r.show!==null||r.ds||(!!cat&&m.yc!==cat.id);
       if(!r.work){ same++; continue; }
-      r.on=r.dup?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
+      if(how==='hidmk') r.lock=true; r.on=r.dup||r.lock?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
   return {rows,makes,mkOf,same,sku,lg,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
 /* the brand section and the item-type section of a product: an existing top section with the same name, the one chosen before, or a choice the manager makes in the review */
 function siteTop(kind,name,D){ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk, top=D.cats.filter(c=>!c.pid), byId=id=>top.find(c=>c.id===id), pk=sitePick[key], sv=(siteCfg()[kind==='br'?'bmap':'tmap']||{})[nk];
   const t={key,kind,nk,name:String(name).trim(),n:0,opts:top,mode:'ask',how:'',cat:null,hint:null};
   if(pk==='skip') return {...t,mode:'skip',how:'pick'}; if(pk==='new') return {...t,mode:'new',how:'pick'}; if(pk&&byId(pk)) return {...t,mode:'cat',cat:byId(pk),how:'pick'};
   if(sv==='skip') return {...t,mode:'skip',how:'saved'}; if(sv&&byId(sv)) return {...t,mode:'cat',cat:byId(sv),how:'saved'};
-  const ex=top.find(c=>sN(c.name)===nk); if(ex) return {...t,mode:'cat',cat:ex,how:'name'};
+  const ex=top.find(c=>c.show&&sN(c.name)===nk); if(ex) return {...t,mode:'cat',cat:ex,how:'name'}; const exH=top.find(c=>!c.show&&sN(c.name)===nk); if(exH){ t.hint=exH; return t; }   // v216: a hidden section of this name is only a hint
   t.hint=top.find(c=>{ const n=sN(c.name); return n.length>2&&nk.length>2&&(n.includes(nk)||nk.includes(n)); })||null; return t; }
-function siteProdPlan(D,P0){ const map=siteMapM(), O=siteOpt, sku=P0.sku, catOk=id=>!!id&&D.cats.some(c=>c.id===id);
+function siteProdPlan(D,P0){ const map=siteMapM(), O=siteOpt, sku=P0.sku, cfg=siteCfg(), hidOk=new Set([...Object.values(sitePick),...Object.values(cfg.bmap||{}),...Object.values(cfg.tmap||{})].filter(x=>x&&x!=='new'&&x!=='skip'));
+  for(const M of carList()) for(const m of M.models||[]) if(m.ycPk&&m.yc) hidOk.add(m.yc);   // v216: hidden sections the manager picked
+  const useOk=id=>{ if(String(id).includes(':')) return true; const c=D.cats.find(x=>x.id===id); return !!c&&(c.show||hidOk.has(id)); }, catOk=id=>!!id&&useOk(id);
   const rowOf=new Map(P0.rows.filter(r=>r.on&&!r.dup&&!r.noop).map(r=>[r.k,r])), tops={}, top=(kind,name)=>{ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk; return tops[key]||(tops[key]=siteTop(kind,name,D)); };
   const modelCats=it=>{ const out=[];   // [section id or a token for a section this run will create, name]
     for(const c of it.cars||[]){ const M=carList().find(x=>x.mk===c.make);
-      if(M&&!c.model){ const mo=(P0.mkOf||{})[M.mk], kc=mo?(mo.mc?mo.mc.id:'k:'+M.mk):(catOk(M.yc)?M.yc:''); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); continue; }   // v207: the whole make
+      if(M&&!c.model){ const mo=(P0.mkOf||{})[M.mk], kc=mo?(mo.mc?mo.mc.id:mo.how==='hid'?'':'k:'+M.mk):(catOk(M.yc)?M.yc:''); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); continue; }   // v207: the whole make
       const m=M&&(M.models||[]).find(x=>x.n===c.model); if(!m) continue; const k=carKey(M.mk,m.n), r=rowOf.get(k);
       const mc=r?(r.isNew?'m:'+k:r.cat.id):siteYcFor(m,D); if(mc) out.push({id:mc,nm:carSiteName(m),t:'m'});
-      if(O.mk){ const kc=r?(r.mk.mc?r.mk.mc.id:'k:'+M.mk):(catOk(M.yc)?M.yc:''); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); } }
+      if(O.mk){ const mo=(P0.mkOf||{})[M.mk], kc=r?(r.mk.mc?r.mk.mc.id:r.mk.how==='hid'?'':'k:'+M.mk):(mo&&mo.mc?mo.mc.id:(catOk(M.yc)?M.yc:'')); if(kc) out.push({id:kc,nm:M.ar||M.mk,t:'k'}); } }
     return out; };
   const rows=[], blocked=[], links=[], usedP=new Map(), all=siteItems().sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')); let same=0;
   for(const it of all){ const e=map[it.id]; if(e&&e.p&&D.byP.has(e.p)&&!usedP.has(e.p)) usedP.set(e.p,it); }   // an item already linked to a product keeps it
@@ -7219,7 +7222,7 @@ function siteProdPlan(D,P0){ const map=siteMapM(), O=siteOpt, sku=P0.sku, catOk=
     const cats=new Map(); modelCats(it).forEach(x=>cats.set(x.id,x.nm));
     for(const [kind,on,name] of [['br',O.br,it.brand],['ty',O.ty,it.cat]]){ if(!on) continue; const t=top(kind,name); if(!t) continue; t.n++; if(t.mode==='cat') cats.set(t.cat.id,t.cat.name); else if(t.mode==='new') cats.set(t.key,t.name); }
     const pr=itPr(it), r={it,p,k:it.id,isNew:!p,price:null,old:p?p.price:null,desc:false,ph:false,adds:[],pend:[],rems:[],names:[],show:false,blk:'',noPh:false};
-    const put=(id,nm)=>{ if(String(id).includes(':')) r.pend.push(id); else r.adds.push(id); r.names.push(nm); };
+    const put=(id,nm)=>{ if(!useOk(id)) return; if(String(id).includes(':')) r.pend.push(id); else r.adds.push(id); r.names.push(nm); };   // v216: never into a hidden section unless picked
     if(!p){ if(!O.nw) continue; if(!(pr>0)){ blocked.push({it,why:'مالوش سعر قطاعي'}); continue; }
       r.price=pr; r.desc=!!itDs(it); r.ph=itPhOn(it); r.noPh=!r.ph; cats.forEach((nm,id)=>put(id,nm)); }
     else { links.push({it,p});
@@ -7233,7 +7236,7 @@ function siteProdPlan(D,P0){ const map=siteMapM(), O=siteOpt, sku=P0.sku, catOk=
 function siteTags(r){ const t=[]; const g=(c,x)=>t.push(`<span class="pill" style="background:${c};margin:1px 0 1px 4px;display:inline-block">${x}</span>`);
   if(r.noop){ g('#F2F4F7','الموديل مخفي ومالوش قسم على الموقع، مفيش حاجة تتعمل'); return t.join(''); }
   if(r.dup) g('#FDE8E8','⚠️ القسم ده متربط بموديل تاني');
-  if(r.ask) g('#FFF4E5',r.how==='hid'?'❓ القسم اللي بنفس الاسم على الموقع مستخبي (ممكن نسخة مكررة اتقفلت): اختاره أو «قسم جديد» وعلّم عليه':'❓ الموديل من غير سنين، والموقع فيه أقسام بسنين بس: اختار القسم أو «قسم جديد» وعلّم عليه'); if(r.share) g('#F2F4F7','🔗 قسم من غير سنين بيشيل كذا موديل');
+  if(r.ask) g('#FFF4E5',r.how==='hidmk'?'❓ قسم الماركة على الموقع مستخبي: اختار قسم الماركة فوق الأول':r.how==='hid'?'❓ القسم اللي يناسبه على الموقع مستخبي (ممكن نسخة مكررة اتقفلت): اختار قسم أو «قسم جديد» وعلّم عليه. القسم المستخبي مابيظهرش ومابيتحطش فيه حاجة غير لو اخترته بإيدك':'❓ الموديل من غير سنين، والموقع فيه أقسام بسنين بس: اختار القسم أو «قسم جديد» وعلّم عليه'); if(r.share) g('#F2F4F7','🔗 قسم من غير سنين بيشيل كذا موديل');
   if(r.isNew) g('#E6F6F3','➕ قسم جديد'+(r.mk.mc?'':' تحت ماركة جديدة')); if(r.ren) g('#FFF4E5','✏️ الاسم: '+esc(r.ren.from)+' ← '+esc(r.ren.to)); if(r.img) g('#EAF2FF','🖼️ الصورة'); if(r.ds) g('#EAF2FF','📝 الوصف');
   if(r.show===true) g('#E6F6F3','👁️ القسم يظهر'); if(r.show===false) g('#FDE8E8','🚫 القسم يتخفي');
   if(r.only) g('#F2F4F7','ℹ️ '+r.only+' منتج في القسم مش تبع الموديل في التطبيق');
@@ -7265,9 +7268,9 @@ async function siteReview(reload){ window._mRefresh=null;
     return `<div class="${t.mode==='ask'?'warn':'card'}" style="margin:4px 0;padding:6px 10px">قسم ${kn} <b>${esc(t.name)}</b> (${t.n} صنف)${t.mode==='ask'?' مش لاقيه على الموقع بنفس الاسم':''}: <select data-spk="${esc(t.key)}"><option value="" ${v==='ask'?'selected':''} disabled>اختار...</option>${t.hint?`<option value="${esc(t.hint.id)}">${esc(t.hint.name)} (يمكن ده)</option>`:''}<option value="new" ${v==='new'?'selected':''}>➕ اعمله قسم جديد</option>${t.opts.filter(c=>!t.hint||c.id!==t.hint.id).map(c=>`<option value="${esc(c.id)}" ${v===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="skip" ${v==='skip'?'selected':''}>🚫 ماتحطش الأصناف فيه</option></select></div>`; };
   const pl=PP.rows.filter(r=>sitePIs(r,sitePF)), plShow=pl.slice(0,200), topsShown=PP.tops.filter(t=>t.how!=='name'&&t.how!=='saved');
   const tabM=`${opt('so_ren','ren','غيّر اسم القسم على الموقع ليبقى زي اسم الموديل هنا (مش هيشيل سنين من اسم قسم أبدًا)')}
-   ${P0.makes.map(x=>`<div class="warn">ماركة <b>${esc(x.M.ar||x.M.mk)}</b>${x.how==='pick'?' مربوطة بقسم':' مش لاقيها على الموقع'}: <select data-spk="${esc(x.key)}"><option value="new" ${x.mc?'':'selected'}>➕ اعملها قسم جديد</option>${x.opts.map(c=>`<option value="${esc(c.id)}" ${x.mc&&x.mc.id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`).join('')}
+   ${P0.makes.map(x=>`<div class="warn">ماركة <b>${esc(x.M.ar||x.M.mk)}</b>${x.how==='pick'?' مربوطة بقسم':x.how==='hid'?' قسمها على الموقع مستخبي: اختار قسمها أو اعملها قسم جديد، وموديلاتها مستنية الاختيار ده':' مش لاقيها على الموقع'}: <select data-spk="${esc(x.key)}">${x.how==='hid'?'<option value="" selected disabled>اختار...</option>':''}<option value="new" ${x.mc||x.how==='hid'?'':'selected'}>➕ اعملها قسم جديد</option>${x.opts.map(c=>`<option value="${esc(c.id)}" ${x.mc&&x.mc.id===c.id?'selected':''}>${esc(c.name)}${c.show?'':' (مخفي)'}</option>`).join('')}</select></div>`).join('')}
    ${P0.lg.length?`<div class="card" style="margin:6px 0;padding:8px 10px"><b>🖼 لوجو الماركة على الموقع</b> <span class="muted" style="font-size:12px">أقسام ماركات على الموقع مالهاش صورة. اللوجو بيتاخد من «لوجوهات الماركات» في التطبيق.</span>${P0.lg.map(x=>`<label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:400"><input type="checkbox" data-slg="${esc(x.key)}" ${x.on?'checked':''} style="width:auto"><img src="${esc(x.u)}" alt="" style="height:24px;width:38px;object-fit:contain;background:#fff;flex:none">🖼 لوجو <b>${esc(x.M.ar||x.M.mk)}</b> <span class="muted">على قسم «${esc(x.mc.name)}»</span></label>`).join('')}</div>`:''}
-   ${P0.rows.length?`<div style="overflow:auto;max-height:44vh"><table><tr><th style="width:34px"></th><th>الموديل</th><th>القسم على الموقع</th><th>اللي هيتعمل</th></tr>${P0.rows.map(r=>`<tr><td><input type="checkbox" data-stk="${esc(r.k)}" ${r.on?'checked':''} ${r.dup||r.noop?'disabled':''} style="width:auto"></td><td><b>${esc(r.nm)}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${r.want?'يظهر':'مخفي'}</span></td><td>${sel(r)}</td><td>${siteTags(r)}</td></tr>`).join('')}</table></div>`:'<div class="ok">✅ مفيش تغييرات في الموديلات المحددة.</div>'}
+   ${P0.rows.length?`<div style="overflow:auto;max-height:44vh"><table><tr><th style="width:34px"></th><th>الموديل</th><th>القسم على الموقع</th><th>اللي هيتعمل</th></tr>${P0.rows.map(r=>`<tr><td><input type="checkbox" data-stk="${esc(r.k)}" ${r.on?'checked':''} ${r.dup||r.noop||r.lock?'disabled':''} style="width:auto"></td><td><b>${esc(r.nm)}</b><br><span class="muted">${esc(r.M.ar||r.M.mk)} · ${r.want?'يظهر':'مخفي'}</span></td><td>${sel(r)}</td><td>${siteTags(r)}</td></tr>`).join('')}</table></div>`:'<div class="ok">✅ مفيش تغييرات في الموديلات المحددة.</div>'}
    <p class="muted">${P0.same?`موديلات مطابقة ومفيهاش تغيير: ${P0.same}.`:''}</p>
    ${P0.rows.length?'<div class="row"><button class="l s" id="sr_all">علّم الكل</button><button class="l s" id="sr_none">شيل العلامات</button></div><p class="muted" style="font-size:12px">«علّم الكل» مابيعلّمش على الموديلات اللي عليها ⚠️ راجع: دي اختارلها القسم وعلّم عليها بإيدك.</p>':''}`;
   const tabP=`<div class="card" style="margin:6px 0;padding:8px 10px">${opt('so_nw','nw','اعمل على الموقع الأصناف اللي مش موجودة عليه')}${opt('so_pr','pr','خلّي سعر الصنف على الموقع = سعر القطاعي هنا')}${opt('so_ds','ds','حدّث وصف الصنف من الوصف المكتوب هنا')}${opt('so_ph','ph','حدّث صور الصنف من صوره هنا')}${opt('so_ty','ty','حط الصنف في قسم نوعه (زي فلتر هواء)')}${opt('so_br','br','حط الصنف في قسم ماركته')}${opt('so_mk','mk','حط الصنف في قسم ماركة العربية كمان')}${opt('so_vis','vis','ظهّر أو اخفي الصنف نفسه حسب علامة "يظهر على الموقع"')}${opt('so_rem','rem','خرّج الصنف المتشال من عليه "يظهر" من أقسام الموديلات')}</div>
