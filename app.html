@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="253">
+<meta name="build" content="254">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=253;
+const BUILD=254;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -330,33 +330,39 @@ function renderNoAccess(exists,err){
    Every write to customers goes through these wrappers, which stamp it with the server's time (_u); a deletion leaves a mark in settings/custDel.
    Two safety nets: the number of customers is compared with the server once per opening (a few reads), and everything is read again every 7 days. */
 const isCu=r=>{ const p=String((r&&r.path)||''); return p==='customers'||(p.startsWith('customers/')&&p.split('/').length===2); }, cuU=d=>({...d,_u:serverTimestamp()});
-const updateDoc=(r,d,...x)=>updateDoc0(r,isCu(r)?cuU(d):d,...x), setDoc=(r,d,...x)=>setDoc0(r,isCu(r)?cuU(d):d,...x), addDoc=(c,d)=>addDoc0(c,isCu(c)?cuU(d):d);
+const updateDoc=(r,d,...x)=>updateDoc0(r,isCu(r)?cuU(d):d,...x), setDoc=(r,d,...x)=>setDoc0(r,isCu(r)?cuU(d):d,...x), addDoc=(c,d)=>addDoc0(c,isCu(c)?cuU(OWNC()?{...d,vis:[ME]}:d):d);
 const deleteDoc=async r=>{ await deleteDoc0(r); if(isCu(r)) cuTomb([r.id]); };
 function writeBatch(d0){ const b=writeBatch0(d0), del=[]; return {set(r,d,...x){ b.set(r,isCu(r)?cuU(d):d,...x); return this; },update(r,d,...x){ b.update(r,isCu(r)?cuU(d):d,...x); return this; },delete(r){ b.delete(r); if(isCu(r)) del.push(r.id); return this; },async commit(){ await b.commit(); if(del.length) cuTomb(del); }}; }
 async function cuTomb(ids){ try{ const o={}, now=Date.now(); for(const [k,t] of Object.entries(S.cfg.custDel?.ids||{})) if(now-t>30*864e5) o[k]=deleteField(); for(const i of ids) o[i]=now; await setDoc0(doc(db,'settings','custDel'),{ids:o},{merge:true}); }catch(e){ console.warn('custDel',e); } }
 const CU={db:null,full:0};
-const cuOpen=()=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(new Error('idb timeout')),4000), q=indexedDB.open('egyCust_'+ME,1);
+const cuOpen=()=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(new Error('idb timeout')),4000), q=indexedDB.open((CU.v?'egyCustV_':'egyCust_')+ME,1);
   q.onupgradeneeded=()=>{ q.result.createObjectStore('c',{keyPath:'id'}); q.result.createObjectStore('m',{keyPath:'k'}); }; q.onsuccess=()=>{ clearTimeout(t); ok(q.result); }; q.onerror=()=>{ clearTimeout(t); no(q.error); }; });
 const cuTx=(mode,f)=>new Promise((ok,no)=>{ if(!CU.db) return ok(); const t=CU.db.transaction(['c','m'],mode); let r; t.oncomplete=()=>ok(r&&r()); t.onerror=t.onabort=()=>no(t.error); r=f(t.objectStore('c'),t.objectStore('m')); });
 const cuRow=d=>{ const x={id:d.id,...d.data()}, u=x._u; if(u&&u.toMillis) x._u=u.toMillis(); else if(typeof u!=='number') delete x._u; return x; };
 const cuShow=()=>{ try{ custScope(); }catch(e){ console.warn('custScope',e); } S._ld=(S._ld||0)|2; refresh('custs'); };
 function cuDelApply(){ const L=[]; for(const [k,t] of Object.entries(S.cfg.custDel?.ids||{})){ const c=S.custAll.get(k); if(c&&(+c._u||0)<=t){ S.custAll.delete(k); L.push(k); } }
   if(L.length){ cuTx('readwrite',c=>{ L.forEach(k=>c.delete(k)); }).catch(()=>{}); cuShow(); } }
-async function custSync(){ const me=ME; let m=null, R=[];
+/* v254 (Hossam Dec 24 6:28 PM): the database itself gives a rep or a driver only his customers. customers.vis = who may read the customer, kept by cuIxTick on the managers' and sales devices.
+   Until the first marking is finished (settings/custIx.rdy) his device reads the old way; from then on CU.v = 1, and the copy of all the customers is erased from his device. */
+const cuQ=(...w)=>{ const c=collection(db,'customers'), W=[...(CU.v?[where('vis','array-contains',ME)]:[]),...w]; return W.length?query(c,...W):c; };
+async function custSync(){ const me=ME; let m=null, R=[]; CU.v=0;
+  if(OWNC()){ for(let i=0;i<60&&!S._cfgL;i++) await new Promise(r=>setTimeout(r,200)); if(ME!==me||!P) return; CU.v=CU.den===ME||S.cfg.custIx?.rdy?1:0; if(CU.v) try{ if(CU.db) CU.db.close(); indexedDB.deleteDatabase('egyCust_'+ME); }catch(e){} }
   try{ CU.db=await cuOpen(); const x=await cuTx('readonly',(c,o)=>{ const a=o.get('m'), b=c.getAll(); return ()=>[a.result,b.result]; }); m=x[0]; R=x[1]||[]; }catch(e){ console.warn('custSync',e); CU.db=null; }
   if(ME!==me||!P) return; const age=m?Date.now()-m.full:Infinity;
   if(!R.length||!(age>=0&&age<(m.full<Date.parse('2026-12-28')?3:7)*864e5)) return cuListen(null);   // the first days: phones still on an older build write without the stamp
   R.forEach(c=>S.custAll.set(c.id,c)); cuDelApply(); cuShow(); cuListen(R.reduce((a,c)=>Math.max(a,+c._u||0),0)); }
-function cuListen(since){ const full=since==null, col=collection(db,'customers'); let first=true, saved=false, dirty=new Map(), un; CU.full=full?1:0;
-  un=onSnapshot(full?col:query(col,where('_u','>=',Timestamp.fromMillis(since))),{includeMetadataChanges:true},s=>{ const ch=s.docChanges(), srv=!s.metadata?.fromCache;
+function cuListen(since){ const full=since==null; let first=true, saved=false, dirty=new Map(), un; CU.full=full?1:0;
+  un=onSnapshot(full?cuQ():cuQ(where('_u','>=',Timestamp.fromMillis(since))),{includeMetadataChanges:true},s=>{ const ch=s.docChanges(), srv=!s.metadata?.fromCache;
     for(const c of ch){ const id=c.doc.id; if(c.type==='removed'){ S.custAll.delete(id); dirty.set(id,null); } else { const x=cuRow(c.doc); S.custAll.set(id,x); dirty.set(id,x); } }
     let gone=0; if(full&&srv&&!saved){ const ids=new Set(); s.forEach(d=>ids.add(d.id)); for(const k of [...S.custAll.keys()]) if(!ids.has(k)){ S.custAll.delete(k); gone++; } }
-    if(ch.length||first||gone) cuShow(); first=false; if(!srv||s.metadata?.hasPendingWrites) return;
+    if(srv) CU.srv=CU.srv||Date.now(); if(ch.length||first||gone) cuShow(); first=false; if(!srv||s.metadata?.hasPendingWrites) return;
     const D=dirty, all=full&&!saved; dirty=new Map();
     if(all||D.size) cuTx('readwrite',(c,o)=>{ if(all){ c.clear(); S.custAll.forEach(x=>c.put(x)); o.put({k:'m',full:Date.now()}); } else D.forEach((x,k)=>x?c.put(x):c.delete(k)); }).catch(e=>{ console.warn('cust save',e); cuTx('readwrite',(c,o)=>{ o.delete('m'); }).catch(()=>{}); });
-    if(!saved&&!full) setTimeout(()=>cuCount(un),3000); saved=true; },err); unsubs.push(un); }
+    if(!saved&&!full) setTimeout(()=>cuCount(un),3000); saved=true; },e=>{ if(OWNC()&&!CU.v&&/permission/.test(e.code||'')){ CU.den=ME; S.custAll.clear(); cuShow(); return custSync(); }   // the old way was closed while he was working
+    if(!full&&/failed-precondition/.test(e.code||'')) return cuListen(null);   // the index is not there yet
+    err(e); }); unsubs.push(un); }
 /* the number on the server against the number here: a difference that stays (a write from an old version, a lost mark) = read them all once */
-async function cuCount(un){ const bad=async()=>(await getCountFromServer(collection(db,'customers'))).data().count!==S.custAll.size;
+async function cuCount(un){ const bad=async()=>(await getCountFromServer(cuQ())).data().count!==S.custAll.size;
   try{ if(!P||!await bad()) return; await new Promise(r=>setTimeout(r,8000)); if(!P||!await bad()) return; un(); cuListen(null); }catch(e){ console.warn('cust count',e); } }
 function startData(){
   renderShell();
@@ -378,7 +384,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
-  { const pd0=addDays(today(),-62); unsubs.push(onSnapshot(can('admin','sales')?query(collection(db,'plans'),where('date','>=',pd0)):query(collection(db,'plans'),where('rep','==',ME)),mapL('plans','plans'),()=>{})); }
+  { const pd0=addDays(today(),-62); unsubs.push(onSnapshot(can('admin','sales')?query(collection(db,'plans'),where('date','>=',pd0)):query(collection(db,'plans'),where('rep','==',ME)),(f=>s=>{ S._plL=1; f(s); })(mapL('plans','plans')),()=>{})); }
   unsubs.push(onSnapshot(isA()?query(collection(db,'loans'),orderBy('ts','desc'),limit(1000)):query(collection(db,'loans'),where('u','==',ME)),mapL('loans','loans'),err));
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
@@ -518,6 +524,32 @@ function custScope(){
   }
   S.custs=m;
 }
+/* who may read each customer: the same cases as custScope, plus who registered him (his new-customer bonus is counted from them) */
+function cuVis(){ const V=new Map(), U=new Set(), RP=new Set(), nm=new Map(), ar=new Map(), add=(id,u)=>{ if(!id||!U.has(u)) return; let x=V.get(id); if(!x) V.set(id,x=new Set()); x.add(u); };
+  for(const u of S.users.values()) if(u.active!==false&&(u.role==='rep'||u.role==='delivery')){ U.add(u.id); if(u.role==='rep'){ RP.add(u.id); const n=arNorm(u.name||''); if(n) nm.set(n,[...(nm.get(n)||[]),u.id]); } }
+  const addR=(id,u)=>{ if(RP.has(u)) add(id,u); };
+  for(const o of S.orders.values()) if(o&&o.customerId) for(const u of o.members||[]) add(o.customerId,u);
+  for(const p of S.plans.values()) if(p&&Array.isArray(p.list)) for(const x of p.list) if(x&&x.cid) addR(x.cid,p.rep);
+  for(const a of Object.values((S.cfg.areas&&S.cfg.areas.m)||{})) if(a&&a.rep&&a.area){ const k=plNorm(a.area); ar.set(k,[...(ar.get(k)||[]),a.rep]); }
+  for(const [id,c] of S.custAll){ if(!c) continue; addR(id,c.rep); addR(id,c.createdBy); if(c.found) addR(id,c.found.by); if(!c.rep&&c.repName) for(const u of nm.get(arNorm(c.repName))||[]) addR(id,u);
+    if(c.area) for(const u of ar.get(plNorm(c.area))||[]) addR(id,u); if(Array.isArray(c.vlog)) for(const v of c.vlog) if(v) addR(id,v.by); }
+  return V; }
+/* the numbers already registered, for «الرقم ده متسجل» on a rep's phone: custIx/{last 2 digits} {h:[short marks]}. A mark fits thousands of numbers, so no number can be read from it */
+const cuMk=s=>{ let h=2166136261; for(const c of String(s)){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }, cuPh=p=>{ const n=normPhone(p); return n.length>=8?[n.slice(-2),((cuMk(n)^(cuMk(n)>>>16))&0xffff).toString(16).padStart(4,'0')]:null; };
+async function cuTaken(p){ const k=CU.v?cuPh(p):null; if(!k) return false; try{ const s=await getDoc(doc(db,'custIx',k[0])); return s.exists()&&(s.data().h||[]).includes(k[1]); }catch(e){ console.warn('custIx',e); return false; } }
+async function cuIxTick(){ if(CU.ix||!P||!can('admin','sales')||(CU.ixT||0)>Date.now()||!CU.srv||Date.now()-CU.srv<8000||(S._ld&7)!==7||!S._cfgL||!S._plL||!S.users.size||!S.custAll.size) return;
+  const A=isA(), cfg=S.cfg.custIx||{}; if(!A&&!cfg.rdy) return; const keep=!A||S.orders.size>=1500, V=cuVis(), W=[];   // sales only add; past 1,500 orders the older ones are not on the device, so nobody is removed
+  for(const [id,c] of S.custAll){ const old=Array.isArray(c.vis)?c.vis:[], w=new Set(V.get(id)||[]); if(keep) old.forEach(u=>w.add(u)); if(w.size!==old.length||old.some(u=>!w.has(u))) W.push([id,[...w].sort()]); }
+  const H={}, D=[]; if(A){ const by=new Map(); for(const c of S.custAll.values()) for(const p of [c.phone,c.phone2]){ const k=p?cuPh(p):null; if(k&&/^\d\d$/.test(k[0])){ let x=by.get(k[0]); if(!x) by.set(k[0],x=new Set()); x.add(k[1]); } }
+    for(let i=0;i<100;i++){ const k=String(i).padStart(2,'0'), h=[...(by.get(k)||[])].sort(), g=h.length?cuMk(h.join()).toString(36):''; if(((cfg.h||{})[k]||'')!==g){ H[k]=g; D.push([k,h]); } } }
+  if(!W.length&&!D.length&&(cfg.rdy||!A)) return; CU.ix=1;
+  try{ if(W.length>50){ const ok=await runTransaction(db,async tx=>{ const r=doc(db,'counters','custIx'), x=await tx.get(r), n=Date.now(); if(x.exists()&&n-(+x.data().ts||0)<300000&&x.data().by!==ME) return false; tx.set(r,{ts:n,by:ME}); return true; }); if(!ok){ CU.ixT=Date.now()+300000; return; } }   // one device does a long marking
+    for(let i=0;i<W.length;i+=400){ const b=writeBatch(db); W.slice(i,i+400).forEach(([id,vis])=>b.update(doc(db,'customers',id),{vis})); await b.commit(); }
+    if(D.length){ const b=writeBatch(db); D.forEach(([k,h])=>b.set(doc(db,'custIx',k),{h})); await b.commit(); }
+    if(A&&(D.length||!cfg.rdy)){ const u={...(D.length?{h:H}:{}),...(cfg.rdy?{}:{rdy:Date.now()})}; await setDoc(doc(db,'settings','custIx'),u,{merge:true}); S.cfg.custIx={...cfg,...u,h:{...(cfg.h||{}),...H}}; }
+    if(W.length>50) console.log('customers marked',W.length); }
+  catch(e){ console.warn('custIx',e); CU.ixT=Date.now()+600000; } finally{ CU.ix=0; } }
+setInterval(cuIxTick,15000);
 
 /* ---------------- helpers: money ---------------- */
 const paidOf=o=>(o.pays||[]).filter(p=>p.chq?.st!=='bounced').reduce((a,p)=>a+(+p.a||0),0)+offOf(o);
@@ -2103,6 +2135,7 @@ function custForm(id,after,preName=''){
     if($('#c_sup')){ const sv=$('#c_sup').value; if(sv){ const ot=supCust(sv); if(ot&&ot.id!==id) return toast('المورد ده مربوط بالعميل "'+ot.name+'"',5000); d.supId=sv; } else if(id&&c.supId) d.supId=deleteField(); }
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custAll.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!S.custs.has(dup.id)) return toast('الرقم ده متسجل لعميل تبع زميل تاني. لو العميل ده هيتنقل لك كلّم المدير',6000); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}"${dup.arch?' (مؤرشف، تقدر ترجّعه من ملفه بدل ما تعمل عميل جديد)':''}. دوس حفظ تاني لو متأكد`,dup.arch?6000:4000);}
+    if(!dup&&d.phone&&normPhone(d.phone)!==normPhone((c||{}).phone)&&await cuTaken(d.phone)) return toast('الرقم ده متسجل لعميل تبع زميل تاني. لو العميل ده هيتنقل لك كلّم المدير',6000);
     try{ let nid=id; if(id) await updateDoc(doc(db,'customers',id),{...d,updatedAt:Date.now()}); else { const r=await addDoc(collection(db,'customers'),{...d,createdAt:Date.now(),createdBy:ME}); nid=r.id; }
       const tpd=$('#c_tpd')?.value||'', tpa=$('#c_tpa')?.value||''; closeM(); toast('اتحفظ'); if(!id&&nid) setTimeout(()=>ncbToast(nid),1500); if(tpd&&tpa&&isA()){ if(tpd<today()) toast('اتحفظ، بس يوم التيلي سيلز عدّى فماتحددش',4000); else if(!tePlOk({...(c||{}),...d})) toast('اتحفظ، بس رقمه مش صح فماتحطش في خطة التيلي سيلز',4000); else if(await tePlAdd(tpa,tpd,[nid])){ tePlDay.a=tpa; log('خطة تيلي سيلز',d.name,tpd+' · '+uname(tpa)); toast(`اتحفظ، واتحدد يوم ${tpd} مع ${uname(tpa)}`,4000); } } after&&after(nid); }catch(e){err(e)} };
 }
@@ -3619,7 +3652,7 @@ function fvNew(){ window._mRefresh=null; const t=today(), p=S.plans.get(ME+'_'+t
     if(!area) return toast('اكتب المنطقة'); if(!name) return toast('اكتب اسم العميل'); if(!phone) return toast('اكتب رقم التليفون');
     if(!G&&P.role==='rep') return toast('لازم مكانك يتحدد الأول عشان العميل يتسجل على مكانه',5000);
     const dup=[...S.custAll.values()].find(x=>x.phone&&normPhone(x.phone)===normPhone(phone)); if(dup) return toast(S.custs.has(dup.id)?`الرقم ده متسجل للعميل "${dup.name}"${dup.area?' ('+dup.area+')':''}، يعني العميل مش جديد.`:'الرقم ده متسجل لعميل تبع زميل تاني، يعني العميل مش جديد.',6000);
-    busy=true; $('#fv_save').disabled=true;
+    busy=true; $('#fv_save').disabled=true; if(await cuTaken(phone)){ busy=false; if($('#fv_save')) $('#fv_save').disabled=false; return toast('الرقم ده متسجل لعميل تبع زميل تاني، يعني العميل مش جديد.',6000); }
     const ar=Object.values(m).find(a=>plNorm(a.area)===plNorm(area)), now=Date.now();
     const d={name,phone,area,gov:ar?.gov||'',tier:'w',addr:g('addr'),loc:G?`https://maps.google.com/?q=${G.la},${G.ln}`:'',ctype:'غير متعامل',reason:'',kind:g('kind'),spec:g('spec'),cmods:[],notes:g('note'),src:'visit',createdAt:now,createdBy:ME,
       found:{by:ME,ts:now,d:t,area,...(p?{pid:p.id}:{}),...(G?{g:G}:{})}};
