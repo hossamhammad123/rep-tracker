@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="205">
+<meta name="build" content="206">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=205;
+const BUILD=206;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -259,7 +259,7 @@ const isDelivered=o=>['delivered','collected'].includes(o.status)||!!o.stages?.d
 const PAYM = {cash:'كاش', transfer:'تحويل بنكي', wallet:'محفظة', cheque:'شيك'};
 
 let U=null, ME='', P=null; // auth user, my email, my profile
-const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), reads:{}, cfg:{}, pos:new Map(), cnt:{}, push:new Map()};
+const S = {items:new Map(), costs:new Map(), custs:new Map(), orders:new Map(), users:new Map(), sups:new Map(), purch:new Map(), att:new Map(), leaves:new Map(), tasks:new Map(), rcash:new Map(), deducts:new Map(), pay:new Map(), loans:new Map(), plans:new Map(), chats:new Map(), edq:new Map(), reads:{}, cfg:{}, pos:new Map(), cnt:{}, push:new Map()};
 S.custAll=S.custs; /* v190: every customer. S.custs = the customers this account may see (custScope) */
 const unsubs=[];
 let route='home', ordFilter='open', draft=null, ordGrp='status', ordRep='', ordArea='';
@@ -354,7 +354,7 @@ function startData(){
 }
 function err(e){console.error(e);toast('خطأ: '+e.message,5000)}
 let rT=null;
-function refresh(){ try{ if(OWNC()) custScope(); }catch(e){ console.warn('custScope',e); } try{ commMemo.clear(); }catch(e){} window._sAgeC=null; clearTimeout(rT); rT=setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} try{ ntBadge(); }catch(e){} try{ ordBadge(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
+function refresh(){ try{ if(OWNC()) custScope(); }catch(e){ console.warn('custScope',e); } try{ commMemo.clear(); }catch(e){} window._sAgeC=null; clearTimeout(rT); rT=setTimeout(()=>{ try{ dxLockUpd(); }catch(e){} try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} try{ ntBadge(); }catch(e){} try{ ordBadge(); }catch(e){} if(chatPanel&&route!=='chat'&&$('#chList')){ chatRefreshUI(); if($('#modal').style.display==='block') return; } if(route==='chat'&&$('#chList')&&$('#modal').style.display!=='block'){ chatRefreshUI(); return; } if($('#modal').style.display!=='block' || route==='new') render(); else if(window._mRefresh) window._mRefresh(); },120); }
 
 /* v190 (Hossam Dec 23 11:37 PM): a sales rep (مسئول مبيعات, or any role made from it) sees only his own customers: he is their seller,
    their area is his (المناطق), he registered them and no seller is set yet, they are on his invoices/quotes/visit plans, or he visited them.
@@ -617,7 +617,7 @@ function vHome(){
   </div>
   <div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
-  ${annCard()}${probCard()}${missCard()}${earlyCard()}${otCard()}
+  ${annCard()}${probCard()}${dxCard()}${isA()?'':myDocsCard(1)}${missCard()}${earlyCard()}${otCard()}
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
@@ -1150,6 +1150,25 @@ function instDue(o){ // installments with unpaid part, cumulative coverage by pa
   let pool=paidOf(o)+retOf(o); return (o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{const cov=Math.min(+x.a||0,Math.max(0,pool)); pool-=cov; return {...x,left:(+x.a||0)-cov};});
 }
 function payLabel(p){ return `${money(p.a)} ${PAYM[p.m]||''}${p.chq?` (شيك ${esc(p.chq.no||'')} ${esc(p.chq.bank||'')} استحقاق ${esc(p.chq.due||'')} · ${({pending:'لسه',cleared:'اتصرف',bounced:'ارتد ❌'})[p.chq.st]||''})`:''} · ${fmtD(p.ts)} · ${esc(uname(p.by))}`; }
+/* v199 (Hossam Dec 24 2:21 AM): a manager can change the seller of a quote or an invoice. Commission follows o.rep, so it moves with it */
+function repForm(id){ const o=S.orders.get(id); if(!o||!isA()) return; const old=o.rep||'', kind=o.type==='estimate'?'عرض السعر':'الفاتورة', nm=x=>x?(x===WEB?'الموقع':uname(x)):'مفيش';
+  const reps=[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo&&['rep','sales','admin'].includes(u.role)); if(old&&old!==WEB&&!reps.some(u=>u.id===old)&&S.users.get(old)) reps.unshift(S.users.get(old));
+  const pm=[...new Set((o.pays||[]).filter(p=>p.ts&&(!p.chq||p.chq.st!=='bounced')).map(p=>dayKey(p.ts).slice(0,7)))].sort(), PD=old&&old!==WEB?((S.pay.get(old)||{}).commPaid||{}):{}, paidM=pm.filter(m=>PD[m]);
+  window._mRefresh=null;
+  openM(`<div class="row"><b class="grow" style="font-size:18px">✏️ البائع في ${ordLbl(o)}</b><button class="l s" id="rp_x">✕</button></div>
+   <p class="muted">${esc(o.customerName||'')} · ${money(o.total)} · البائع دلوقتي: <b>${esc(nm(old))}</b></p>
+   <label>البائع</label><select id="rp_s"><option value="">— من غير بائع</option>${o.src==='web'||old===WEB?`<option value="web" ${old===WEB?'selected':''}>الموقع</option>`:''}${reps.map(u=>`<option value="${esc(u.id)}" ${u.id===old?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>
+   ${o.type==='invoice'&&pm.length?`<div class="warn" id="rp_w">💵 عمولة التحصيلات اللي اتسجلت على ${kind} دي هتتحسب للبائع الجديد.${paidM.length?`<br>⚠️ عمولة ${paidM.map(m=>'شهر '+m).join(' و')} اتصرفت لـ ${esc(nm(old))} قبل كده. راجعها في «العمولات».`:''}</div>`:''}
+   <button class="o" id="rp_ok" style="width:100%;margin-top:10px">💾 احفظ البائع</button>`);
+  $('#rp_x').onclick=()=>openOrder(id);
+  $('#rp_ok').onclick=async()=>{ const nw=$('#rp_s').value; if(nw===old) return openOrder(id); $('#rp_ok').disabled=true;
+    try{ const M=new Set(o.members||[]); if(old&&old!==o.createdBy&&old!==o.driver) M.delete(old); if(nw) M.add(nw); const ts=Date.now();
+      await updateDoc(doc(db,'orders',id),{rep:nw,members:[...M],repLog:arrayUnion({f:old,t:nw,by:ME,ts}),updatedAt:ts,updatedBy:ME});
+      log('تغيير البائع',(o.type==='estimate'?'est ':'inv ')+o.no,nm(old)+' ← '+nm(nw));
+      const x={g:'o_'+id,u:ordPg(o.type),i:id,k:'order'};
+      if(nw&&nw!==WEB) hrPush(nw,'🧾 '+ordLbl(o)+' بقت باسمك',(o.customerName||'')+' · '+money(o.total)+(o.type==='invoice'?'. عمولتها هتتحسبلك':''),x);
+      if(old&&old!==WEB) hrPush(old,'🧾 '+ordLbl(o)+' اتنقلت لـ '+nm(nw),(o.customerName||'')+' · '+money(o.total),x);
+      toast('✅ البائع بقى '+nm(nw)); openOrder(id); }catch(e){ err(e); $('#rp_ok').disabled=false; } }; }
 function openOrder(id){
   const draw=again=>{ const o=S.orders.get(id); if(!o){closeM();return;}
     const paid=paidOf(o), ret=retOf(o), rem=dueOf(o);
@@ -1161,7 +1180,7 @@ function openOrder(id){
     const live=o.type==='invoice'&&o.status!=='cancelled';
     const inst=instDue(o), LB=lfBox(o);
     const H=(`<div class="row" id="ordM"><b class="grow" style="font-size:18px">${ordLbl(o)}</b><button class="l s" onclick="closeM()">✕</button></div>
-    <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
+    <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${isA()&&o.status!=='cancelled'?` · <a href="#" id="o_rep" style="white-space:nowrap">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
     <div style="margin:6px 0"><b class="cnm" style="font-size:22px">${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
     ${o.type==='invoice'?stepsHTML(o):''}
     ${LB}
@@ -1206,6 +1225,7 @@ function openOrder(id){
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
     if($('#pm')) $('#pm').onchange=e=>$('#chqf').style.display=e.target.value==='cheque'?'flex':'none';
     if($('#shgo')) $('#shgo').onclick=()=>shipForm(o.id);
+    if($('#o_rep')) $('#o_rep').onclick=ev=>{ ev.preventDefault(); repForm(o.id); };
     if($('#pcol')) $('#pcol').onclick=()=>collectForm(ME,()=>openOrder(o.id),o.customerId);
     lfBindBox(o); offBind(o);
     if($('#in_make')) $('#in_make').onclick=()=>makeInst(o);
@@ -5487,7 +5507,7 @@ function vMe(){
      :`<div class="row" style="margin-top:6px"><span>حضور: <b>${tm(a.ci.ts)}</b> ${locA(a.ci.loc)}</span><span>انصراف: <b>${a.co?tm(a.co.ts):'—'}</b> ${a.co?(a.co.man?'<span class="muted">✍️ حدده المدير</span>':locA(a.co.loc)):''}</span><span>المدة: <b class="num">${hrs(attMs(a))}</b></span>${lateOf(ME,a)>+hrCfg().grace?`<span style="color:var(--r)">متأخر ${fmtMin(lateOf(ME,a))}</span>`:''}${isEarly(ME,a)?`<span style="color:#b26a00">انصراف بدري ${fmtMin(earlyOf(ME,a))}${!isA()&&earlyActive(t)?' · '+ESL[earlySt(ME,t)]:''}</span>`:''}</div>
        ${a.co?'<div class="ok">يومك اتسجل. شكراً 👋</div>':`<button class="r" id="coBtn" style="width:100%;padding:14px;font-size:17px;margin-top:8px">🔴 تسجيل انصراف</button>${!isA()&&earlyActive(t)?`<p class="muted">ميعاد انصرافك ${t12(shiftOf(ME,t).e)}. الانصراف قبله بـ ${+hrCfg().earlyMin||15} دقيقة أو أكتر محتاج موافقة المدير.</p>`:''}${!isA()&&hrCfg().otOn&&!isOffDay(t)&&!S.leaves.has(otId(ME,t))&&cairoMin(Date.now())>=toMin(shiftOf(ME,t).e)?`<button class="o" id="otGo" style="width:100%;margin-top:6px">⏱️ مكمّل شغل؟ سجّل أوفر تايم</button>`:''}`}${hasOt(ME,t)?`<div class="ok">${otTxt(ME,t)}</div>`:''}`}
    <div class="row" style="margin-top:8px"><span class="muted grow">الشهر ده: ${myAtt.length} يوم · ${hrs(mMs)}${(()=>{const L=lateStats(ME,m1.slice(0,7));return ` · تأخير ${L.late} يوم (${fmtMin(L.lateMin)}) · غياب ${L.absNo}${L.ded?` · خصم ${L.ded} يوم`:''}`;})()}</span><button class="l s" id="myAtt">📅 سجل حضوري</button><button class="l s" id="lvNew">🏖️ طلب إجازة / إذن</button></div></div>
-  ${servCard()}${eosMeCard()}${lvCard()}${cdyCard()}${annCard()}
+  ${servCard()}${myDocsCard()}${eosMeCard()}${lvCard()}${cdyCard()}${annCard()}
   ${coverCard()}
   ${tgtMeCard()}${ncbMeCard()}
   ${isA()?'':promoCoach(ME)}
@@ -5662,7 +5682,7 @@ function vHR(){
   let body='';
   if(hrTab==='emp'){ const rows=hrRows(m), by={}; rows.forEach(r=>{ const k=roleName(S.users.get(r.e)||{role:r.role}); by[k]=(by[k]||0)+1; });
     const kp=(v,l,c)=>`<div class="card" style="flex:1;min-width:110px;text-align:center"><b class="num" style="font-size:20px;color:${c||'inherit'}">${v}</b><div class="muted">${l}</div></div>`;
-    body=probCard()+`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(r2(hrSum(rows,'promo')+hrSum(rows,'nb')+hrSum(rows,'bon'))),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
+    body=probCard()+dxCard()+`<div class="row">${kp(rows.length,'عدد الموظفين')}${kp(money(hrSum(rows,'sal')),'إجمالي المرتبات')}${kp(money(hrSum(rows,'comm')),'العمولات','var(--t)')}${kp(money(r2(hrSum(rows,'promo')+hrSum(rows,'nb')+hrSum(rows,'bon'))),'الحوافز والمكافآت','var(--t)')}${kp(money(hrSum(rows,'ded')),'الخصومات والسلف','var(--r)')}${kp(money(hrSum(rows,'net')),'صافي المرتبات')}</div>
      <div class="row noprint" style="margin:4px 0"><p class="muted grow" style="margin:0">${Object.entries(by).map(([r,n])=>`${esc(r)}: ${n}`).join(' · ')}</p><button class="l s" id="ncbAll">🌟 مكافأة تكويد العملاء الجداد</button></div>
      <div class="card" style="overflow:auto"><table><tr><th>الاسم</th><th>الوظيفة</th><th>تاريخ التعيين</th><th>المرتب</th><th>رصيد الإجازات</th><th>خصم غياب وتأخير</th><th>خصومات يدوية</th><th>سلف</th><th>العمولة</th><th>حوافز ومكافآت</th><th>أوفر تايم</th><th>الصافي</th></tr>
      ${rows.map(r=>`<tr data-huf="${esc(r.e)}" style="cursor:pointer"><td>${uAv(r.e,28)} <b>${esc(r.name)}</b>${hrTag(r.e)}</td><td>${esc(roleName(S.users.get(r.e)||{role:r.role}))}</td><td>${(h=>h?`${esc(h)}<br><span class="muted">${servTxt(h)}</span>`:'<span class="muted">—</span>')(payOf(r.e).hired)}</td><td class="num">${r.sal?money(r.sal):'<span class="muted">—</span>'}</td><td>${r.lvBal==null?'<span class="muted">—</span>':!r.lvOk?`<span class="muted">يتفتح ${dTxt(r.lvOkD)}</span>`:`${Math.max(0,r.lvBal)} من ${r.lvTot}`}</td><td class="num" style="color:var(--r)">${r.att?money(r.att):'—'}</td><td class="num" style="color:var(--r)">${r.man?money(r.man):'—'}</td><td class="num" style="color:var(--r)">${r.ln?money(r.ln):'—'}</td><td class="num">${r.comm?money(r.comm):'—'}</td><td class="num">${r.promo||r.nb||r.bon?money(r2((+r.promo||0)+(+r.nb||0)+(+r.bon||0))):'—'}${r.nb?`<br><span class="muted">🌟 ${r.nbN} عميل جديد</span>`:''}</td><td class="num">${r.ot?money(r.ot):'—'}</td><td class="num"><b>${money(r.net)}</b></td></tr>`).join('')}</table>
@@ -6435,7 +6455,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
 }
 
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
-const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2,probM:3,lvWait:6,lvY1:15,lvY2:21,lvY3:30,lvY3y:10,eosComm:90};
+const HR0={start:'09:00',end:'17:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2,probM:3,lvWait:6,lvY1:15,lvY2:21,lvY3:30,lvY3y:10,eosComm:90,dxWarn:30};
 const hrCfg=()=>({...HR0,...(S.cfg.hr||{})});
 const toMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
 const cairoMin=ts=>{const [h,m]=new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour12:false}).split(':').map(Number);return (h%24)*60+m;};
@@ -6587,7 +6607,7 @@ function hrForm(){
     <div class="row"><div class="grow"><label>الساعة العادية ×</label><input type="number" step="0.05" min="0" id="h_or" value="${H.otRate}"></div><div class="grow"><label>الساعة بالليل ×</label><input type="number" step="0.05" min="0" id="h_on" value="${H.otNight}"></div><div class="grow"><label>الليل يبدأ من</label><input type="time" id="h_ot2" value="${H.otNightAt}"></div><div class="grow"><label>يوم الإجازة ×</label><input type="number" step="0.05" min="0" id="h_oo" value="${H.otOff}"></div></div>
     <p class="muted">سعر الساعة = أجر اليوم ÷ عدد ساعات شغله العادية. مثال: أجر اليوم 160 و8 ساعات يبقى الساعة 20 ج، وساعة الأوفر تايم ${money(20*(+H.otRate||0))}. يوم الإجازة أقصى حد فيه يوم شغل كامل.</p></div>
    <div class="card" style="margin:10px 0;padding:10px"><b>📜 قواعد عقد العمل</b>
-    <div class="row"><div class="grow"><label>فترة الاختبار (شهور، أقصى حد 3)</label><input type="number" id="h_pm" min="0" max="3" step="1" value="${H.probM}"></div><div class="grow"><label>الرصيد السنوي يتفتح بعد (شهور)</label><input type="number" id="h_lw" min="0" step="1" value="${H.lvWait}"></div><div class="grow"><label>عمولة بعد ترك العمل لحد (يوم)</label><input type="number" id="h_ec" min="0" step="1" value="${H.eosComm}"></div></div>
+    <div class="row"><div class="grow"><label>فترة الاختبار (شهور، أقصى حد 3)</label><input type="number" id="h_pm" min="0" max="3" step="1" value="${H.probM}"></div><div class="grow"><label>الرصيد السنوي يتفتح بعد (شهور)</label><input type="number" id="h_lw" min="0" step="1" value="${H.lvWait}"></div><div class="grow"><label>عمولة بعد ترك العمل لحد (يوم)</label><input type="number" id="h_ec" min="0" step="1" value="${H.eosComm}"></div><div class="grow"><label>تنبيه انتهاء المستندات قبلها بـ (يوم)</label><input type="number" id="h_dxw" min="1" max="120" step="1" value="${H.dxWarn}"></div></div>
     <div class="row"><div class="grow"><label>إجازة السنة الأولى (يوم)</label><input type="number" id="h_l1" min="0" step="1" value="${H.lvY1}"></div><div class="grow"><label>من السنة التانية (يوم)</label><input type="number" id="h_l2" min="0" step="1" value="${H.lvY2}"></div><div class="grow"><label>بعد ${H.lvY3y} سنين خدمة (يوم)</label><input type="number" id="h_l3" min="0" step="1" value="${H.lvY3}"></div></div>
     <p class="muted">الأرقام دي من عقد العمل. رصيد السنة الأولى بيتحسب بنسبة المدة اللي اشتغلها الموظف بعد ما يكمّل مدة الاستحقاق.</p></div>
    <label>أيام الإجازة الأسبوعية</label><div class="chips">${DW.map((d,k)=>`<label class="chip" style="margin:0"><input type="checkbox" data-off="${k}" ${H.off.includes(k)?'checked':''} style="width:auto"> ${d}</label>`).join('')}</div>
@@ -6607,7 +6627,7 @@ function hrForm(){
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
   drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();}; holEd(H);
   $('#h_save').onclick=async()=>{ const d={start:$('#h_s').value||'09:00',end:$('#h_e').value||'17:00',grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
-      hol:[...new Set(holSt.l)].sort(),holN:Object.fromEntries(Object.entries(holSt.n).filter(([d,n])=>n&&holSt.l.includes(d))),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),upd:Date.now(),by:ME};
+      hol:[...new Set(holSt.l)].sort(),holN:Object.fromEntries(Object.entries(holSt.n).filter(([d,n])=>n&&holSt.l.includes(d))),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),dxWarn:Math.min(120,Math.max(1,Math.round(+$('#h_dxw').value||30))),upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
 
@@ -7638,12 +7658,12 @@ function startChatData(){
   const q = isA()? query(collection(db,'chats'),orderBy('ts','desc'),limit(800)) : query(collection(db,'chats'),where('members','array-contains',ME));
   let first=true;
   unsubs.push(onSnapshot(q,s=>{
-    s.docChanges().forEach(c=>{ if(c.type==='removed'){S.chats.delete(c.doc.id);return;}
+    let edCh=0; s.docChanges().forEach(c=>{ const dd=c.doc.data?c.doc.data():null; if((dd&&dd.type==='edoc')||S.edq.has(c.doc.id)){ if(c.type==='removed') S.edq.delete(c.doc.id); else S.edq.set(c.doc.id,{id:c.doc.id,...dd}); edCh=1; return; } if(c.type==='removed'){S.chats.delete(c.doc.id);return;}
       const d={id:c.doc.id,...c.doc.data()}; const old=S.chats.get(d.id); S.chats.set(d.id,d);
       if(d.last&&d.last.by!==ME&&(d.members||[]).includes(ME)&&d.last.ts>(S.dlv[d.id]||0)){ S.dlv[d.id]=d.last.ts; setDoc(doc(db,'chatReads',ME),{d:{[d.id]:d.last.ts}},{merge:true}).catch(()=>{}); }
       if(!first && d.last && d.last.by!==ME && (d.members||[]).includes(ME) && d.last.ts>chatT0 && (!old||old.last?.ts!==d.last.ts)) chatNotify(d);
     });
-    first=false; chatBadge(); chatRefreshUI();
+    first=false; chatBadge(); chatRefreshUI(); if(edCh) refresh();
   },err));
   { let lastIn=Date.now(), lastBeat=0; const beat=()=>{ if(document.visibilityState==='visible'&&Date.now()-lastIn<60000&&Date.now()-lastBeat>45000){ lastBeat=Date.now(); setDoc(doc(db,'pres',ME),{pr:lastBeat},{merge:true}).catch(()=>{}); } };
     ['pointerdown','keydown','touchstart','mousemove','scroll'].forEach(ev=>window.addEventListener(ev,()=>{ lastIn=Date.now(); beat(); },{passive:true,capture:true}));
@@ -7966,7 +7986,7 @@ function emailForm(o){ const u=S.users.get(o); if(!u) return; if(o===ME) return 
     B.onclick=async()=>{ B.disabled=true; busy=true; try{ await mvRun(o,n,plan,(d,t)=>{ if($('#em_s')) $('#em_s').innerHTML=`<p class="muted">⏳ بيتنقل ${d} من ${t}. ماتقفلش الصفحة.</p>`; }); busy=false; closeM(); toast('✅ الإيميل اتغيّر. خلّي '+u.name+' يدخل بالإيميل الجديد',7000); }
       catch(x){ busy=false; console.error(x); if($('#em_s')) $('#em_s').innerHTML=`<div class="warn">النقل وقف: ${esc(x.message||x)}. البيانات محفوظة. افتح الموظف القديم تاني ودوس "كمّل النقل".</div>`; } }; }; }
 /* ---------- employee file: hire date (pay.hired) + contract + 6 documents. Collection empDocs: admin only (rules) ---------- */
-const EDOC=[['contract','📜 عقد العمل'],['d1','🪪 صورة البطاقة'],['d2','👶 شهادة الميلاد'],['d3','🎓 المؤهل الدراسي'],['d4','🎖️ الموقف من التجنيد'],['d5','⚖️ الفيش الجنائي'],['d6','📄 مستند آخر']];
+const EDOC=[['contract','📜 عقد العمل'],['d1','🪪 صورة البطاقة'],['d2','👶 شهادة الميلاد'],['d3','🎓 المؤهل الدراسي'],['d4','🎖️ الموقف من التجنيد'],['d5','⚖️ الفيش الجنائي'],['d7','🚗 رخصة القيادة'],['d6','📄 مستند آخر']];
 const arN=(n,one,two,few,many)=>n===1?one:n===2?two:n+' '+(n%100>=3&&n%100<=10?few:many);
 /* from h to the day "to" (today when missing): years, months and days */
 function servTxt(h,to){ const t=to||today(); if(!/^\d{4}-\d\d-\d\d$/.test(h||'')||h>t) return ''; let n=(+t.slice(0,4)-+h.slice(0,4))*12+(+t.slice(5,7))-(+h.slice(5,7)); while(n>0&&addMon(h,n)>t) n--;
@@ -8006,10 +8026,24 @@ let edBusy=false;
 async function empDocsDraw(e){ const box=$('#edocs'); if(!box) return; let M={};
   try{ const sn=await getDocs(query(collection(db,'empDocs'),where('e','==',e))); sn.forEach(d=>{ const x=d.data(); M[x.slot]={id:d.id,...x}; }); }catch(x){ if($('#edocs')) $('#edocs').innerHTML='<p class="muted">مش قادر أفتح المستندات: '+esc(x.code||x.message)+'</p>'; return; }
   if(!$('#edocs')) return;
-  box.innerHTML=EDOC.map(([k,l])=>{ const x=M[k]; return `<div class="row" data-edrow="${k}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="grow"><b>${l}</b><div class="muted" style="overflow-wrap:anywhere">${x?`${esc(x.name)} · ${fileSize(x.size)} · ${fmtD(x.ts)}`:'مفيش ملف'}</div></div>${x?`<button class="t s" data-edv="${k}">👁️ افتح</button><button class="l s" data-edd="${k}">🗑️ مسح</button>`:`<label class="chip" style="margin:0;cursor:pointer">📎 ارفع<input type="file" data-edu="${k}" accept="image/*,application/pdf" style="display:none"></label>`}</div>`; }).join('');
+  const X=(S.pay.get(e)||{}).dx||{}, t=today(), Q=edPend(e), L=dxLocked(e), U=(S.pay.get(e)||{}).unl, OP=dxList(e).filter(x=>x.left<0&&dxOpenFor(e,x)), adm=(S.users.get(e)||{}).role==='admin';
+  box.innerHTML=(L.length?`<div class="warn" data-dxlk>⛔ البرنامج مقفول عند ${esc(uname(e))} لأن ${L.map(x=>'«'+x.l+'»').join(' و')} ${L.length>1?'انتهوا':'انتهت'}. هيتفتح لما توافق على نسخة أحدث يرفعها، أو تفتحهوله هنا.<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;align-items:center"><span>افتحه لمدة</span><select id="dx_od" style="width:auto">${DXO.map(([v,l])=>`<option value="${v}" ${v==='7'?'selected':''}>${l}</option>`).join('')}</select><button class="t s" id="dx_open">🔓 افتح البرنامج</button></div></div>`:'')
+   +(OP.length&&!adm?`<div class="ok" data-dxop>🔓 البرنامج مفتوح عنده ${U&&U.till?'لحد يوم '+dTxt(U.till):'لحد ما المستند يتجدد'} مع إن ${OP.map(x=>'«'+x.l+'»').join(' و')} ${OP.length>1?'منتهيين':'منتهية'}. <button class="l s" id="dx_close">🔒 اقفله تاني</button></div>`:'')
+   +EDOC.map(([k,l])=>{ const x=M[k], dx=X[k]&&/^\d{4}-\d\d-\d\d$/.test(X[k].d||'')?{k,l,d:X[k].d,left:dayDiff(t,X[k].d)}:null, r=Q.filter(q=>q.slot===k).pop();
+     return `<div data-edrow="${k}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${l}</b>${dx?' '+dxBadge(dx):''}<div class="muted" style="overflow-wrap:anywhere">${x?`${esc(x.name)} · ${fileSize(x.size)} · ${fmtD(x.ts)}`:'مفيش ملف'}</div></div>${x?`<button class="t s" data-edv="${k}">👁️ افتح</button><button class="l s" data-edd="${k}">🗑️ مسح</button>`:`<label class="chip" style="margin:0;cursor:pointer">📎 ارفع<input type="file" data-edu="${k}" accept="image/*,application/pdf" style="display:none"></label>`}</div>
+      <div class="row" style="gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap"><span class="muted" style="font-size:13px">📅 تاريخ الانتهاء</span><input type="date" data-edx="${k}" value="${esc(dx?dx.d:'')}" style="width:auto;padding:4px 8px">${dx?`<button class="l s" data-edxc="${k}">✕ مالوش تاريخ</button>`:'<span class="muted" style="font-size:12px">سيبه فاضي لو المستند مابينتهيش</span>'}</div>
+      ${r?`<div class="ok" style="margin:6px 0" data-edq="${esc(r.id)}">📥 ${esc(uname(e))} رفع نسخة جديدة يوم ${dTxt(dayKey(r.ts))}: ${esc(r.name)} · ${fileSize(r.size)}<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px;align-items:center"><button class="l s" data-edqv="${esc(r.id)}">👁️ افتحها</button><span>بتنتهي يوم</span><input type="date" data-edqd="${esc(r.id)}" value="${esc(r.d)}" style="width:auto;padding:4px 8px"><button class="t s" data-edqa="${esc(r.id)}">✅ وافق</button></div><div class="row" style="margin-top:6px;gap:6px"><input data-edqw="${esc(r.id)}" class="grow" maxlength="200" placeholder="سبب الرفض (لو هترفضها)"><button class="r s" data-edqn="${esc(r.id)}">❌ ارفض</button></div></div>`:''}</div>`; }).join('');
   box.querySelectorAll('[data-edu]').forEach(i=>i.onchange=()=>{ if(i.files[0]) empDocUp(e,i.dataset.edu,i.files[0]); });
   box.querySelectorAll('[data-edv]').forEach(b=>b.onclick=()=>empDocOpen(M[b.dataset.edv]));
-  box.querySelectorAll('[data-edd]').forEach(b=>b.onclick=()=>empDocDel(e,M[b.dataset.edd],1)); }
+  box.querySelectorAll('[data-edd]').forEach(b=>b.onclick=()=>empDocDel(e,M[b.dataset.edd],1));
+  box.querySelectorAll('[data-edx]').forEach(i=>i.onchange=()=>dxSet(e,i.dataset.edx,i.value));
+  box.querySelectorAll('[data-edxc]').forEach(b=>b.onclick=()=>dxSet(e,b.dataset.edxc,''));
+  const rq=id=>Q.find(q=>q.id===id);
+  box.querySelectorAll('[data-edqv]').forEach(b=>b.onclick=()=>{ const r=rq(b.dataset.edqv); if(r) empDocOpen({...r,req:r.id}); });
+  box.querySelectorAll('[data-edqa]').forEach(b=>b.onclick=()=>{ const r=rq(b.dataset.edqa); if(r){ b.disabled=true; edApprove(r,box.querySelector(`[data-edqd="${r.id}"]`).value); } });
+  box.querySelectorAll('[data-edqn]').forEach(b=>b.onclick=()=>{ const r=rq(b.dataset.edqn); if(r){ b.disabled=true; edReject(r,box.querySelector(`[data-edqw="${r.id}"]`).value); } });
+  if($('#dx_open')) $('#dx_open').onclick=()=>{ $('#dx_open').disabled=true; dxOpen(e,$('#dx_od').value); };
+  if($('#dx_close')) $('#dx_close').onclick=()=>{ $('#dx_close').disabled=true; dxClose(e); }; }
 async function empDocUp(e,slot,f){ if(edBusy) return toast('استنى الملف اللي بيترفع يخلص'); const pdf=f.type==='application/pdf', img=/^image\//.test(f.type)&&f.type!=='image/svg+xml'; if(!pdf&&!img) return toast('ارفع صورة أو PDF بس');
   edBusy=true; try{ let buf, mime=f.type; toast('📎 بيترفع...',120000);
     if(img){ const u=await resizeImg(f,2000,.82); const b=atob(u.split(',')[1]); buf=new Uint8Array(b.length); for(let i=0;i<b.length;i++) buf[i]=b.charCodeAt(i); mime='image/jpeg'; } else buf=new Uint8Array(await f.arrayBuffer());
@@ -8018,7 +8052,7 @@ async function empDocUp(e,slot,f){ if(edBusy) return toast('استنى المل�
     for(let i=0;i<n;i++){ const part=buf.subarray(i*FILE_PART,(i+1)*FILE_PART); let t=''; for(let j=0;j<part.length;j+=0x8000) t+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000)); await setDoc(doc(db,'empDocs',base+'_'+i),{of:e,fid,i,d:btoa(t)}); toast('📎 بيترفع '+Math.round((i+1)/n*100)+'%',120000); }
     await setDoc(doc(db,'empDocs',e+'__'+slot),{e,slot,name:String(f.name||'ملف').slice(0,120),mime,size:buf.length,n,fid,ts:Date.now(),by:ME}); log('رفع مستند موظف',uname(e),(EDOC.find(x=>x[0]===slot)||[])[1]); toast('✅ الملف اتحفظ'); }
   catch(x){ err(x); } finally{ edBusy=false; empDocsDraw(e); } }
-async function empDocOpen(x){ try{ toast('⏳ بيتفتح...',60000); const parts=[]; for(let i=0;i<x.n;i++){ const sn=await getDoc(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); if(!sn.exists()) throw new Error('جزء من الملف مش موجود'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
+async function empDocOpen(x){ try{ toast('⏳ بيتفتح...',60000); const parts=[]; for(let i=0;i<x.n;i++){ const sn=await getDoc(x.req?doc(collection(db,'chats',x.req,'files'),x.fid+'_'+i):doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); if(!sn.exists()) throw new Error('جزء من الملف مش موجود'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
     const pdf=x.mime==='application/pdf', url=URL.createObjectURL(new Blob(parts,{type:pdf?'application/pdf':'image/jpeg'})), o=document.createElement('div'); o.id='edView'; o.style.cssText='position:fixed;inset:0;z-index:9999;background:#111c;display:flex;flex-direction:column;padding:10px;gap:8px';
     o.innerHTML=`<div class="row"><b class="grow" style="color:#fff">${esc((EDOC.find(k=>k[0]===x.slot)||[])[1]||'')}</b><a class="t s" id="edDl" style="text-decoration:none;padding:6px 12px;border-radius:9px;background:var(--t);color:#fff">⬇️ تنزيل</a><button class="l s" id="edX">✕ قفل</button></div><div style="flex:1;overflow:auto;background:#fff;border-radius:10px;text-align:center">${pdf?`<iframe src="${url}" style="width:100%;height:100%;border:0"></iframe>`:`<img src="${url}" style="max-width:100%">`}</div>`;
     document.body.appendChild(o); const a=$('#edDl'); a.href=url; a.download=x.name.replace(/\.[^.]+$/,'')+(pdf?'.pdf':'.jpg'); $('#edX').onclick=()=>{ o.remove(); URL.revokeObjectURL(url); }; toast('اتفتح',800); }catch(e){ err(e); } }
@@ -8027,6 +8061,115 @@ function empDocDel(e,x,step){ const r=document.querySelector(`[data-edrow="${x.s
   r.innerHTML=`<div class="warn grow" style="margin:0">${step===1?`<b>تأكيد 1 من 2:</b> عايز تمسح ${l} (${esc(x.name)})؟`:`<b>تأكيد 2 من 2:</b> الملف هيتمسح نهائي ومش هيرجع. متأكد؟`}<div class="row" style="margin-top:8px"><button class="l s grow" data-edno>لأ، سيبه</button><button class="r s grow" data-edyes disabled>${step===1?'أيوه، كمّل':'امسح نهائي'}</button></div></div>`;
   const y=r.querySelector('[data-edyes]'); setTimeout(()=>{ y.disabled=false; },900); r.querySelector('[data-edno]').onclick=()=>empDocsDraw(e);
   y.onclick=async()=>{ if(step===1) return empDocDel(e,x,2); y.disabled=true; try{ const bt=writeBatch(db); bt.delete(doc(db,'empDocs',x.id)); for(let i=0;i<x.n;i++) bt.delete(doc(db,'empDocs',x.e+'__'+x.slot+'__'+x.fid+'_'+i)); await bt.commit(); log('مسح مستند موظف',uname(e),l+' · '+x.name); toast('الملف اتمسح'); }catch(z){ err(z); } empDocsDraw(e); }; }
+/* ---------- v199 (Hossam Dec 24 2:21 AM): expiry dates on the employee's documents (ID card, driving licence...), a countdown next to each,
+   notifications to the employee and the managers before the end, and the app locked for the employee once one has ended, until a manager opens it
+   or approves a newer copy the employee uploaded. Dates live in pay/{e}.dx (manager writes, the employee reads his own); the manager's opening in pay/{e}.unl.
+   An employee's newer copy is a chats doc of type 'edoc' (members [the employee]) with the file parts in its files subcollection: the existing chat rules
+   already let him write it and only managers read it, so no rules change. Those docs never show as chats (startChatData keeps them in S.edq). ---------- */
+const DXO=[['1','يوم واحد'],['3','3 أيام'],['7','أسبوع'],['14','أسبوعين'],['30','شهر'],['x','لحد ما المستند يتجدد']];
+function dxW(){ return Math.min(120,Math.max(1,Math.round(+hrCfg().dxWarn||30))); }
+function dxLab(k){ return (EDOC.find(z=>z[0]===k)||[])[1]||k; }
+function dxList(e){ const X=(S.pay.get(e)||{}).dx||{}, t=today(); return EDOC.filter(([k])=>X[k]&&/^\d{4}-\d\d-\d\d$/.test(X[k].d||'')).map(([k,l])=>({k,l,d:X[k].d,left:dayDiff(t,X[k].d),w:X[k].w||[],ts:X[k].ts||0})); }
+function dxOpenFor(e,x){ const u=(S.pay.get(e)||{}).unl; return !!(u&&u.slots&&u.slots[x.k]===x.d&&(!u.till||u.till>=today())); }
+/* the documents that keep this employee's app locked now. Managers are never locked */
+function dxLocked(e){ const u=S.users.get(e); if(!u||u.active===false||u.movedTo||u.role==='admin') return []; return dxList(e).filter(x=>x.left<0&&!dxOpenFor(e,x)); }
+const dxDays=n=>arN(n,'يوم','يومين','أيام','يوم');
+function dxLeftTxt(left,d){ if(left<0) return '⛔ منتهي من '+dxDays(-left); if(left===0) return '⚠️ النهارده آخر يوم'; return '⏳ فاضل '+(left>60?servTxt(today(),d):dxDays(left)); }
+function dxBadge(x){ const W=dxW(), c=x.left<0?['#FDECEC','#B42318']:x.left<=W?['#FFF4E5','#8A4B00']:['#E6F6F3','#126B60']; return `<span class="pill" data-dxb="${x.k}" style="background:${c[0]};color:${c[1]};white-space:nowrap">${dxLeftTxt(x.left,x.d)}</span>`; }
+function edAll(){ return [...(S.edq||new Map()).values()].filter(r=>r&&r.type==='edoc'&&r.last); }
+function edPend(e){ return edAll().filter(r=>r.st==='pending'&&(!e||r.e===e)).sort((a,b)=>(a.ts||0)-(b.ts||0)); }
+/* the latest request of mine for one document that still matters: waiting, or refused after the last date the manager set */
+function edMine(k){ const X=((S.pay.get(ME)||{}).dx||{})[k]||{}; return edAll().filter(r=>r.e===ME&&r.slot===k).sort((a,b)=>(b.ts||0)-(a.ts||0)).find(r=>r.st==='pending'||(r.st==='no'&&(r.ts||0)>(X.ts||0)))||null; }
+function dxReqLine(r){ if(!r) return ''; if(r.st==='pending') return `<div class="ok" style="margin:6px 0" data-dxst="wait">⏳ رفعت نسخة جديدة يوم ${dTxt(dayKey(r.ts))} (بتنتهي ${dTxt(r.d)}) ومستنية موافقة المدير.</div>`;
+  return `<div class="warn" style="margin:6px 0" data-dxst="no">❌ المدير رفض النسخة اللي رفعتها${r.dec&&r.dec.why?': '+esc(r.dec.why):''}. ارفع نسخة تانية.</div>`; }
+function dxUpBox(k){ return `<div class="row" data-dxup="${k}" style="flex-wrap:wrap;gap:6px;margin-top:6px;align-items:flex-end"><div class="grow" style="min-width:150px"><label style="margin:0">تاريخ انتهاء النسخة الجديدة</label><input type="date" data-dxd min="${addDays(today(),1)}"></div><label class="chip" style="margin:0;cursor:pointer">📎 اختار الملف<input type="file" data-dxf accept="image/*,application/pdf" style="display:none"></label><span class="muted" data-dxn style="overflow-wrap:anywhere"></span><button class="o s" data-dxs>📤 ابعتها للمدير</button></div>`; }
+function dxMeRow(x){ const r=edMine(x.k); return `<div data-dxme="${x.k}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="flex-wrap:wrap;gap:6px"><b class="grow">${x.l}</b>${dxBadge(x)}</div><div class="muted">${x.left<0?'انتهى':'بينتهي'} يوم ${dTxt(x.d)}${x.left<0&&dxOpenFor(ME,x)?' · 🔓 المدير فاتحلك البرنامج'+(((S.pay.get(ME)||{}).unl||{}).till?' لحد يوم '+dTxt(S.pay.get(ME).unl.till):''):''}</div>${dxReqLine(r)}${r&&r.st==='pending'?'':dxUpBox(x.k)}</div>`; }
+/* صفحتي: my documents that have an end date. soon = only when one is close to its end */
+function myDocsCard(soon){ const L=dxList(ME).filter(x=>!soon||x.left<=dxW()); if(!L.length) return '';
+  return `<div class="card" id="dxMe" style="${L.some(x=>x.left<=dxW())?'border:2px solid #F5C58A;background:#FFFBF5':''}"><b>📂 مستنداتي</b><p class="muted" style="margin:4px 0">لو مستند خلص قبل ما يتجدد، البرنامج بيتقفل لحد ما ترفع نسخة أحدث والمدير يوافق عليها.</p>${L.map(dxMeRow).join('')}</div>`; }
+/* manager: copies waiting for approval, locked employees, documents close to their end */
+function dxCard(){ if(!isA()) return ''; const W=dxW(), Q=edPend(), rows=[];
+  for(const u of S.users.values()){ if(u.active===false||u.movedTo) continue; for(const x of dxList(u.id)) if(x.left<=W) rows.push({u,x,lock:x.left<0&&u.role!=='admin'&&!dxOpenFor(u.id,x),open:x.left<0&&dxOpenFor(u.id,x)}); }
+  if(!rows.length&&!Q.length) return ''; rows.sort((a,b)=>(b.lock-a.lock)||(a.x.left-b.x.left)); const hot=Q.length||rows.some(r=>r.lock);
+  return `<div class="card noprint" id="dxCard" style="border:2px solid ${hot?'#C0392B':'#F5C58A'};background:#FFFBF5"><b>📂 مستندات الموظفين (${Q.length+rows.length})</b>
+   ${Q.map(r=>`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><div class="grow"><b>${esc(uname(r.e))}</b> · ${dxLab(r.slot)}<div class="muted">📥 رفع نسخة جديدة يوم ${dTxt(dayKey(r.ts))} · بتنتهي ${dTxt(r.d)} · مستنية موافقتك</div></div><button class="o s" data-dxu="${esc(r.e)}">راجعها</button></div>`).join('')}
+   ${rows.map(({u,x,lock,open})=>`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><div class="grow"><b>${esc(u.name)}</b> · ${x.l}<div class="muted">${x.left<0?'انتهى':'بينتهي'} يوم ${dTxt(x.d)}${lock?' · ⛔ البرنامج مقفول عنده':open?' · 🔓 فتحتهوله':''}</div></div>${dxBadge(x)}<button class="l s" data-dxu="${esc(u.id)}">📁 الملف</button></div>`).join('')}</div>`; }
+/* open the employee's file with the documents part unfolded */
+function dxFile(e){ userForm(e); setTimeout(()=>{ const d=$('#u_file'); if(d){ d.open=true; try{ d.scrollIntoView({block:'start'}); }catch(z){} } },60); }
+function dxPayLocal(e,f){ const p={...(S.pay.get(e)||{})}; f(p); S.pay.set(e,p); }
+async function dxSet(e,k,v){ if(v&&!/^\d{4}-\d\d-\d\d$/.test(v)) return; try{
+    await setDoc(doc(db,'pay',e),{dx:{[k]:v?{d:v,by:ME,ts:Date.now(),w:[]}:deleteField()}},{merge:true}); dxPayLocal(e,p=>{ p.dx={...(p.dx||{})}; if(v) p.dx[k]={d:v,by:ME,ts:Date.now(),w:[]}; else delete p.dx[k]; });
+    log('تاريخ انتهاء مستند موظف',uname(e),dxLab(k)+' · '+(v||'اتشال'));
+    if(v&&v<today()&&(S.users.get(e)||{}).role!=='admin') toast('⚠️ التاريخ ده عدّى، فالبرنامج هيتقفل عند '+uname(e)+' لحد ما يجدده أو تفتحهوله',6000); else toast(v?'📅 اتحفظ: '+dxLeftTxt(dayDiff(today(),v),v):'التاريخ اتشال'); }catch(x){ err(x); } empDocsDraw(e); }
+async function dxOpen(e,v){ const slots={}; for(const x of dxList(e)) if(x.left<0) slots[x.k]=x.d; if(!Object.keys(slots).length) return; const till=v==='x'?'':addDays(today(),Math.max(1,+v||7)-1), names=Object.keys(slots).map(k=>'«'+dxLab(k)+'»').join(' و');
+  try{ const u={slots,till,by:ME,ts:Date.now()}; await setDoc(doc(db,'pay',e),{unl:u},{merge:true}); dxPayLocal(e,p=>{ p.unl=u; });
+    log('فتح البرنامج لموظف مستنده منتهي',uname(e),names+' · '+(till?'لحد '+till:'لحد ما يتجدد'));
+    hrPush(e,'🔓 المدير فتحلك البرنامج',till?'لحد يوم '+dTxt(till)+'. جدّد '+names+' وارفع النسخة الجديدة من «صفحتي» قبلها.':'جدّد '+names+' وارفع النسخة الجديدة من «صفحتي».'); toast('🔓 البرنامج اتفتح عند '+uname(e)); }catch(x){ err(x); } empDocsDraw(e); }
+async function dxClose(e){ try{ await setDoc(doc(db,'pay',e),{unl:deleteField()},{merge:true}); dxPayLocal(e,p=>{ delete p.unl; }); log('قفل البرنامج تاني لموظف مستنده منتهي',uname(e),'');
+    hrPush(e,'🔒 البرنامج اتقفل تاني','لحد ما ترفع نسخة أحدث من المستند اللي خلص والمدير يوافق عليها.'); toast('🔒 اتقفل تاني'); }catch(x){ err(x); } empDocsDraw(e); }
+/* employee: send a newer copy of one of his documents to the managers */
+async function edReqUp(k,f,d){ if(edBusy) return toast('استنى الملف اللي بيترفع يخلص'); if(!f) return toast('اختار صورة المستند أو ملف PDF'); if(!/^\d{4}-\d\d-\d\d$/.test(d||'')||d<=today()) return toast('اكتب تاريخ انتهاء النسخة الجديدة (بعد النهارده)');
+  const pdf=f.type==='application/pdf', img=/^image\//.test(f.type)&&f.type!=='image/svg+xml'; if(!pdf&&!img) return toast('ارفع صورة أو PDF بس');
+  edBusy=true; try{ let buf, mime=f.type; toast('📎 بيترفع...',120000);
+    if(img){ const u=await resizeImg(f,2000,.82); const b=atob(u.split(',')[1]); buf=new Uint8Array(b.length); for(let i=0;i<b.length;i++) buf[i]=b.charCodeAt(i); mime='image/jpeg'; } else buf=new Uint8Array(await f.arrayBuffer());
+    if(!buf.length) throw new Error('الملف فاضي'); if(buf.length>FILE_MAX){ toast('الملف كبير ('+fileSize(buf.length)+'). أقصى حجم 5 ميجا',6000); return; }
+    const n=Math.ceil(buf.length/FILE_PART), fid=Date.now().toString(36)+Math.random().toString(36).slice(2,8), id='ed_'+fid, ts=Date.now();
+    await setDoc(doc(db,'chats',id),{type:'edoc',members:[ME],by:ME,ts,e:ME,slot:k,name:String(f.name||'ملف').slice(0,120),mime,size:buf.length,n,fid,d,st:'pending'});
+    for(let i=0;i<n;i++){ const part=buf.subarray(i*FILE_PART,(i+1)*FILE_PART); let t=''; for(let j=0;j<part.length;j+=0x8000) t+=String.fromCharCode.apply(null,part.subarray(j,j+0x8000)); await setDoc(doc(collection(db,'chats',id,'files'),fid+'_'+i),{by:ME,fid,i,d:btoa(t),ts:Date.now()}); toast('📎 بيترفع '+Math.round((i+1)/n*100)+'%',120000); }
+    const last={t:'📎 '+dxLab(k),by:ME,ts:Date.now()}; await updateDoc(doc(db,'chats',id),{last,ts:last.ts});
+    S.edq.set(id,{id,type:'edoc',members:[ME],by:ME,ts:last.ts,e:ME,slot:k,name:String(f.name||'ملف').slice(0,120),mime,size:buf.length,n,fid,d,st:'pending',last});
+    log('رفع نسخة جديدة من مستند',dxLab(k),'بتنتهي '+d); pushTo(pushAdmins(),{t:'📥 '+uname(ME)+' رفع نسخة جديدة من «'+dxLab(k).replace(/^\S+\s/,'')+'»',b:'بتنتهي يوم '+dTxt(d)+'. راجعها ووافق عليها من ملف الموظف.',g:'edq_'+ME,u:'hr',i:ME,k:'dx'});
+    toast('✅ اتبعتت للمدير. هتتفتح بعد موافقته',5000); }
+  catch(x){ err(x); } finally{ edBusy=false; refresh(); dxLockUpd(); } }
+/* manager: approve a newer copy: it replaces the old file of that document and its end date */
+async function edApprove(r,d){ if(!r||!isA()) return; if(!/^\d{4}-\d\d-\d\d$/.test(d||'')) return toast('اكتب تاريخ انتهاء النسخة الجديدة'); if(d<today()) return toast('التاريخ ده عدّى، اكتب تاريخ انتهاء النسخة الجديدة');
+  if(edBusy) return toast('استنى الملف اللي بيترفع يخلص'); edBusy=true;
+  try{ toast('⏳ بيتنقل لملف الموظف...',60000); const old=await getDoc(doc(db,'empDocs',r.e+'__'+r.slot)), fid=Date.now().toString(36)+Math.random().toString(36).slice(2,8), base=r.e+'__'+r.slot+'__'+fid;
+    for(let i=0;i<r.n;i++){ const sn=await getDoc(doc(collection(db,'chats',r.id,'files'),r.fid+'_'+i)); if(!sn.exists()) throw new Error('جزء من الملف مش موجود. خلّي الموظف يرفعه تاني'); await setDoc(doc(db,'empDocs',base+'_'+i),{of:r.e,fid,i,d:sn.data().d}); }
+    await setDoc(doc(db,'empDocs',r.e+'__'+r.slot),{e:r.e,slot:r.slot,name:r.name,mime:r.mime,size:r.size,n:r.n,fid,ts:Date.now(),by:ME,src:'emp',req:r.id});
+    if(old.exists()){ const o=old.data(); if(o.fid&&o.fid!==fid){ const bt=writeBatch(db); for(let i=0;i<(o.n||0);i++) bt.delete(doc(db,'empDocs',r.e+'__'+r.slot+'__'+o.fid+'_'+i)); await bt.commit(); } }
+    const dx={d,by:ME,ts:Date.now(),w:[]}; await setDoc(doc(db,'pay',r.e),{dx:{[r.slot]:dx}},{merge:true}); dxPayLocal(r.e,p=>{ p.dx={...(p.dx||{}),[r.slot]:dx}; });
+    const dec={by:ME,ts:Date.now(),d}; await updateDoc(doc(db,'chats',r.id),{st:'ok',dec}); S.edq.set(r.id,{...r,st:'ok',dec});
+    log('موافقة على نسخة جديدة من مستند',uname(r.e),dxLab(r.slot)+' · بتنتهي '+d);
+    hrPush(r.e,'✅ المدير وافق على «'+dxLab(r.slot).replace(/^\S+\s/,'')+'» الجديدة','بتنتهي يوم '+dTxt(d)+'.'+(dxLocked(r.e).length?'':' البرنامج مفتوح عندك.')); toast('✅ اتوافق واتحفظت في ملفه'); }
+  catch(x){ err(x); } finally{ edBusy=false; empDocsDraw(r.e); refresh(); } }
+async function edReject(r,why){ if(!r||!isA()) return; why=String(why||'').trim().slice(0,200);
+  try{ const dec={by:ME,ts:Date.now(),why}; await updateDoc(doc(db,'chats',r.id),{st:'no',dec}); S.edq.set(r.id,{...r,st:'no',dec}); log('رفض نسخة جديدة من مستند',uname(r.e),dxLab(r.slot)+(why?' · '+why:''));
+    hrPush(r.e,'❌ المدير رفض «'+dxLab(r.slot).replace(/^\S+\s/,'')+'» اللي رفعتها',why||'ارفع نسخة أوضح أو كلّم المدير.'); toast('اترفضت واتبعتله السبب'); }catch(x){ err(x); } empDocsDraw(r.e); refresh(); }
+/* the lock screen on the employee's own app */
+let dxK='';
+function dxLockUpd(){ try{ const el=document.getElementById('dxLock'); if(!P||!ME||!S.users.size){ if(el) el.remove(); dxK=''; return; } const L=dxLocked(ME);
+    if(!L.length){ if(el){ el.remove(); toast('🔓 البرنامج اتفتح',3000); } dxK=''; return; }
+    const R=L.map(x=>edMine(x.k)), key=JSON.stringify([today(),L.map(x=>x.k+x.d),R.map(r=>r?r.id+r.st:'')]); if(el&&key===dxK) return; dxK=key;
+    const h=`<div style="max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:18px 14px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.08)"><div style="font-size:54px">⛔</div><h2 style="margin:6px 0">البرنامج مقفول</h2><p>${L.length>1?'المستندات دي انتهت ولازم تتجدد':'المستند ده انتهى ولازم يتجدد'} عشان البرنامج يتفتح:</p>
+      <div style="text-align:start">${L.map((x,i)=>`<div data-dxme="${x.k}" style="padding:10px 0;border-top:1px solid var(--line)"><div class="row" style="flex-wrap:wrap;gap:6px"><b class="grow">${x.l}</b>${dxBadge(x)}</div><div class="muted">انتهى يوم ${dTxt(x.d)}</div>${dxReqLine(R[i])}${R[i]&&R[i].st==='pending'?'':dxUpBox(x.k)}</div>`).join('')}</div>
+      <p class="muted" style="margin-top:12px">البرنامج هيتفتح أول ما المدير يوافق على النسخة الجديدة، أو لو المدير فتحهولك.</p><button class="l" id="dxOut">🚪 خروج</button></div>`;
+    const box=el||document.createElement('div'); box.id='dxLock'; box.className='noprint'; box.style.cssText='position:fixed;inset:0;z-index:58;background:#EEF1F6;overflow:auto;padding:24px 12px'; box.innerHTML=h; if(!el) document.body.appendChild(box);
+    const o=document.getElementById('dxOut'); if(o) o.onclick=()=>signOut(auth); }catch(e){ console.warn('dxLockUpd',e); } }
+/* a manager's open app sends the notifications once per step: dxWarn days before (30), then 14, 7, 3, 1, the last day and the day after the end */
+let dxBusy=false;
+async function dxTick(){ if(!P||!ME||!isA()||dxBusy||!S.users.size) return; const h=Math.floor(cairoMin(Date.now())/60); if(h<8||h>=21) return; dxBusy=true;
+  try{ const W=dxW(), TH=[...new Set([W,14,7,3,1,0].filter(n=>n<=W))].sort((a,b)=>b-a);
+    for(const u of [...S.users.values()]){ if(u.active===false||u.movedTo) continue;
+      for(const x of dxList(u.id)){ let st=null; if(x.left<0) st='x'; else for(const n of TH) if(x.left<=n) st=n; if(st===null||x.w.includes(st)) continue;
+        const done=st==='x'?[...TH,'x']:TH.filter(n=>n>=st); let go=false;
+        await runTransaction(db,async tx=>{ const r=doc(db,'pay',u.id), sn=await tx.get(r), cur=(((sn.exists()?sn.data():{}).dx||{})[x.k])||{}; if(cur.d!==x.d||(cur.w||[]).includes(st)){ go=false; return; } go=true; tx.set(r,{dx:{[x.k]:{w:done}}},{merge:true}); });
+        dxPayLocal(u.id,p=>{ p.dx={...(p.dx||{})}; p.dx[x.k]={...(p.dx[x.k]||{}),w:done}; }); if(!go) continue;
+        const l=x.l.replace(/^\S+\s/,''), lk=u.role!=='admin';
+        const me=st==='x'?{t:'⛔ «'+l+'» انتهت'+(lk?' والبرنامج اتقفل':''),b:lk?'البرنامج مقفول لحد ما ترفع نسخة أحدث والمدير يوافق عليها، أو المدير يفتحهولك.':'جدّدها وحط النسخة الجديدة في ملفك.'}
+          :st===0?{t:'⚠️ النهارده آخر يوم في «'+l+'»',b:'جدّدها وارفع النسخة الجديدة من «صفحتي» النهارده'+(lk?'، وإلا البرنامج هيتقفل من بكرة لحد ما تتجدد.':'.')}
+          :{t:'📂 «'+l+'» هتنتهي بعد '+dxDays(x.left),b:'بتنتهي يوم '+dTxt(x.d)+'. جدّدها وارفع النسخة الجديدة من «صفحتي» قبلها'+(lk?' عشان البرنامج مايتقفلش.':'.')};
+        const ad=st==='x'?{t:'⛔ «'+l+'» بتاعة '+u.name+' انتهت',b:lk?'البرنامج اتقفل عنده لحد ما يرفع نسخة أحدث وتوافق عليها، أو تفتحهوله من ملف الموظف.':'انتهت يوم '+dTxt(x.d)+'.'}
+          :{t:'📂 «'+l+'» بتاعة '+u.name+(st===0?' بتنتهي النهارده':' هتنتهي بعد '+dxDays(x.left)),b:'يوم '+dTxt(x.d)+'.'+(lk?' لو خلصت قبل ما تتجدد البرنامج هيتقفل عنده.':'')};
+        await pushTo([u.id],{...me,g:'dx_'+x.k,u:'me',k:'req',ttl:43200,self:1});
+        await pushTo(pushAdmins().filter(a=>a!==u.id),{...ad,g:'dx_'+u.id+'_'+x.k,u:'hr',i:u.id,k:'dx',ttl:43200,self:1});
+        log('تنبيه انتهاء مستند',u.name,x.l+' · '+(st==='x'?'انتهى':st===0?'آخر يوم':'فاضل '+x.left)); } }
+  }catch(e){ console.warn('dxTick',e); }finally{ dxBusy=false; } }
+setInterval(()=>{ dxLockUpd(); dxTick(); },60000); setTimeout(()=>{ dxLockUpd(); dxTick(); },7000);
+document.addEventListener('change',ev=>{ const i=ev.target.closest&&ev.target.closest('[data-dxf]'); if(!i) return; const b=i.closest('[data-dxup]'), n=b&&b.querySelector('[data-dxn]'); if(n) n.textContent=i.files[0]?i.files[0].name:''; });
+document.addEventListener('click',ev=>{ const t=ev.target; if(!t.closest) return;
+  const s=t.closest('[data-dxs]'); if(s){ const b=s.closest('[data-dxup]'); if(b) edReqUp(b.dataset.dxup,(b.querySelector('[data-dxf]').files||[])[0],b.querySelector('[data-dxd]').value); return; }
+  const u=t.closest('[data-dxu]'); if(u){ ev.preventDefault(); dxFile(u.dataset.dxu); } });
 async function backupNow(full){
   const cols=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele','fin'];
   if(full) cols.push('empDocs','itemPhotos','custPhotos','purPh','chats','chatReads');
@@ -9710,6 +9853,7 @@ function pushOpen(d){
   if(k==='cust'){ go('custs'); if(i) setTimeout(()=>when(S.custs,()=>custView(i)),250); return; }
   if(k==='stk'){ go('stk'); return; }
   if(k==='task'){ go('tasks'); if(i) setTimeout(()=>when(S.tasks,()=>openTask(i)),250); return; }
+  if(k==='dx'){ if(isA()&&i&&i!==ME){ go('hr'); setTimeout(()=>dxFile(i),500); } else go('me'); return; }
   if(k==='req'){ if(d.u==='team'&&isA()){ if(['lv','pay','cash','att'].includes(d.s)) teamTab=d.s; return go('team'); }
     go('me'); if(d.s==='cash') setTimeout(()=>treasuryView(ME),300); return; }
   if(k==='po'){ supTab='open'; go('supply'); if(i) setTimeout(()=>when(S.pos,()=>poView(i)),250); return; }
