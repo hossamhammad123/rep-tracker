@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="216">
+<meta name="build" content="217">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=216;
+const BUILD=217;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1620,11 +1620,11 @@ function carClean(s,M){ let t=String(s||'').replace(/\s+/g,' ').trim(); const st
   const u=t; st(CYR_ANY); if(t===u) st(CY_RE); return t; }
 /* a make typed another way ("مرسيدس" for "مرسيدس بنز", "هيونداى") is found by its logo name */
 const carMkBySlug=(L,mk)=>{ const s=mkSlug(mk); return s?L.find(x=>mkSlug(x.mk)===s||(x.ar&&mkSlug(x.ar)===s))||null:null; };
-function carCanon(make,model,from,to,L0){ const mk=String(make||'').trim(), md=String(model||'').trim(), L=L0||carList(), M=mk?(L.find(x=>arNorm(x.mk)===arNorm(mk)||arNorm(x.ar)===arNorm(mk))||carMkBySlug(L,mk)):null;
+function carCanon(make,model,from,to,L0,nw){ const mk=String(make||'').trim(), md=String(model||'').trim(), L=L0||carList(), M=mk?(L.find(x=>arNorm(x.mk)===arNorm(mk)||arNorm(x.ar)===arNorm(mk))||carMkBySlug(L,mk)):null;
   if(!M) return {make:mk,model:md,ok:!mk&&!md,mkOk:false};
   const yr=y=>(+y.y1?{f:+y.y1,t:+y.y2||9999}:null)||carYrsAny(y.ar)||carYrsAny(y.n), yIn=!(+from)&&!(+to)?carYrsAny(md):null, f=+from||(yIn?yIn.f:0), t=+to||(yIn&&yIn.t<9999?yIn.t:0), rf=f||t, rt=t||9999;   // v215: "N16 2003-2012" typed in the model column
   let m=null; if(md){ const n0=arNorm(md), b=carBase(md), A=M.models||[], ex=A.filter(y=>arNorm(y.n)===n0||arNorm(y.ar)===n0), MN={mk:arNorm(M.mk),ar:arNorm(M.ar)}, cn=s=>s?carClean(arNorm(s),MN):'', c0=cn(md), KB=new Set([b,...ex.flatMap(y=>[carBase(y.n),carBase(y.ar)])].filter(Boolean)), KC=new Set([c0,...ex.flatMap(y=>[cn(y.n),cn(y.ar)])].filter(Boolean)), C=[...new Set([...ex,...A.filter(y=>KB.has(carBase(y.n))||(y.ar&&KB.has(carBase(y.ar)))||KC.has(cn(y.n))||(y.ar&&KC.has(cn(y.ar))))])], plain=C.filter(y=>!yr(y));
-    if(rf){ const sh=y=>{ const Y=yr(y); if(!Y) return 0; const s=Math.min(rt,Y.t)-Math.max(rf,Y.f)+1; return s>=Math.min(2,rt-rf+1,Y.t-Y.f+1)?s:0; }, fit=C.filter(y=>sh(y)>0).sort((p,q)=>sh(q)-sh(p)||ex.includes(q)-ex.includes(p)); m=fit[0]||null; }   // v215: a row with years goes to the model of its years (the import adds it when missing), never to the plain model
+    if(rf){ const sh=y=>{ const Y=yr(y); if(!Y) return 0; const s=Math.min(rt,Y.t)-Math.max(rf,Y.f)+1; return s>=Math.min(2,rt-rf+1,Y.t-Y.f+1)?s:0; }, inY=y=>{ const Y=yr(y); return !!Y&&Y.f<=rf&&rt<=Y.t; }, st=y=>{ const Y=yr(y); return Y&&Y.f<=rf&&rf<=Y.t?1:0; }, fit=C.filter(y=>sh(y)>0&&(!nw||!nw.has(y)||inY(y))).sort((p,q)=>sh(q)-sh(p)||st(q)-st(p)||ex.includes(q)-ex.includes(p)); m=fit[0]||null; }   // v217: a model made in this run takes only rows inside its years; a tie goes to the model of the start year   // v215: a row with years goes to the model of its years (the import adds it when missing), never to the plain model
     else m=(ex.length===1?ex[0]:null)||plain.find(y=>ex.includes(y))||plain[0]||(C.length===1?C[0]:null); }
   return {make:M.mk,model:m?m.n:md,ok:!md||!!m,mkOk:true}; }
 /* "make - model" with optional years after it: "هيونداي - توسان - 2015-2020" or "Hyundai - Tucson (2015-2020)" */
@@ -1634,6 +1634,8 @@ function impCar(s){ const p=String(s||'').split(/\s+-\s+/).map(x=>x.trim()).filt
 /* v215: two models of one make with the same name once years are taken off (either name: "Tucson" / "توسان 2015-2020") */
 function impCarSame(L,mk,a,b){ const M=L.find(z=>z.mk===mk), o=n=>M&&(M.models||[]).find(z=>z.n===n), ks=m=>m?[carBase(m.n),carBase(m.ar)].filter(Boolean):[], A=ks(o(a)), B=ks(o(b)); return A.some(k=>B.includes(k)); }
 /* v194: cars the list doesn't have are added at import time: a model under its make with the row's years (the make too if missing) */
+/* v217: the models this import or move run made, for carCanon */
+const impNw=P=>new Set([...P.nMd.values()].map(v=>v.m));
 function impCarAdd(P,x){ const mk=String(x.make||'').trim().slice(0,40), md=String(x.model||'').trim().slice(0,50), f=+x.from||0, t=+x.to||0; if(!mk) return false;
   let M=P.L.find(y=>arNorm(y.mk)===arNorm(mk)||arNorm(y.ar)===arNorm(mk))||carMkBySlug(P.L,mk); if(!M){ M={mk,ar:mk,models:[]}; P.L.push(M); P.nMk.add(mk); }
   if(!md) return true; M.models=M.models||[];
@@ -1700,7 +1702,7 @@ function itemImport(){
       const c1={make:g('make'),model:g('model'),from:g('from')?+g('from'):'',to:g('to')?+g('to'):''};
       if(!g('cat')||!(code||c1.model||c1.make||allC)){ bad++; continue; }
       const cars=[], cm=[]; let cok=true;
-      if(!allC) for(const x of [c1,...sp(g('extra_cars')).map(impCar)]){ if(!x.make&&!x.model) continue; let c=carCanon(x.make,x.model,x.from,x.to,P.L); if(!c.ok&&impCarAdd(P,x)) c=carCanon(x.make,x.model,x.from,x.to,P.L);
+      if(!allC) for(const x of [c1,...sp(g('extra_cars')).map(impCar)]){ if(!x.make&&!x.model) continue; let c=carCanon(x.make,x.model,x.from,x.to,P.L,impNw(P)); if(!c.ok&&impCarAdd(P,x)) c=carCanon(x.make,x.model,x.from,x.to,P.L,impNw(P));
         cm.push({src:[x.make,x.model].filter(Boolean).join(' '),y:[x.from,x.to].filter(Boolean).join('-'),ok:c.ok,nw:!c.ok?'':P.nMd.has(c.make+'|'+c.model)?'md':P.nMk.has(c.make)?'mk':'',to:c.ok?impCarLbl(c.make,c.model,P.L):''}); if(!c.ok){ miss.add([x.make,x.model].filter(Boolean).join(' ')); if(!cars.length) cok=false; } if(!cars.some(y=>y.make===c.make&&y.model===c.model)){ const hasY=!!(+x.from||+x.to), same=y=>y.make===c.make&&impCarSame(P.L,c.make,c.model,y.model);   // v215: plain model = repeat of the same model with years
           if(!(!hasY&&cars.some(y=>(+y.from||+y.to)&&same(y)))){ if(hasY) for(let i=cars.length-1;i>=0;i--) if(!(+cars[i].from||+cars[i].to)&&same(cars[i])) cars.splice(i,1); cars.push({make:c.make,model:c.model,from:x.from,to:x.to}); } } }
       const pw=+g('pricew')||0, d={name:'',autoName:true,cat:g('cat'),brand:g('brand'),code,spec:g('spec').slice(0,40),oems:sp(g('oem')),barcode:'',cars,qty:+g('qty')||0,reorder:0,shelf:'',unit:'قطعة',priceW:pw,priceR:pw>0?rpOf(pw):(+g('pricer')||0),supplier:'',desc:g('desc'),sup:'',web:true,thumb:'',photoCount:0,active:true,createdAt:Date.now(),createdBy:ME,updatedAt:Date.now(),updatedBy:ME,imported:true};
@@ -6844,7 +6846,7 @@ function carRelinkPlan(){ const L=JSON.parse(JSON.stringify(carList())), P={L,nM
   for(const it of S.items.values()){ if(it.active===false||!it.imported) continue;
     (it.cars||[]).forEach((c,i)=>{ const f=+c.from||0, t=+c.to||0; if(!c.make||!c.model||(!f&&!t)) return;
       const M=L.find(x=>x.mk===c.make), y=M&&(M.models||[]).find(z=>z.n===c.model); if(!y||carMYrs(y)) return;
-      let r=carCanon(c.make,c.model,f,t,L); if(!r.ok&&impCarAdd(P,{make:c.make,model:carSiteName(y)||c.model,from:f,to:t})) r=carCanon(c.make,c.model,f,t,L);
+      let r=carCanon(c.make,c.model,f,t,L,impNw(P)); if(!r.ok&&impCarAdd(P,{make:c.make,model:carSiteName(y)||c.model,from:f,to:t})) r=carCanon(c.make,c.model,f,t,L,impNw(P));
       if(r.ok&&r.model&&r.model!==c.model) out.push({it,i,mk:M.mk,old:c.model,nw:r.model,isNew:P.nMd.has(M.mk+'|'+r.model)}); }); }
   return {L,P,out}; }
 function carRelinkForm(){ const Pl=carRelinkPlan(); if(!Pl.out.length) return toast('مفيش أصناف محتاجة تتنقل');
@@ -7151,6 +7153,7 @@ async function siteLoad(){ const [c,p]=await Promise.all([siteCall('all',{p:'/ca
 const carMYrs=m=>(+m.y1?{f:+m.y1,t:+m.y2||9999}:null)||carYrsAny(m.ar)||carYrsAny(m.n);
 function siteBase(nm,M,mc){ let t=arNorm(nm); for(const w of [M&&M.mk,M&&M.ar,mc&&mc.name]){ const x=arNorm(w||''); if(x) t=carClean(t,{mk:x}); } return sN(carClean(t,null)); }
 function siteHasMk(nm,M,mc){ const a=arNorm(nm); return [M&&M.mk,M&&M.ar,mc&&mc.name].some(w=>{ const x=arNorm(w||''); return x.length>1&&a.includes(x); }); }
+const siteYrSt=(Y,nm)=>{ const z=carYrsAny(nm); return z&&Y&&z.f<=Y.f&&Y.f<=z.t?1:0; };   // v217: the section that holds the model's start year
 const siteYrsSh=(A,B)=>{ if(!A||!B) return 0; const n=Math.min(A.t,B.t)-Math.max(A.f,B.f)+1; return n>=Math.min(2,A.t-A.f+1,B.t-B.f+1)?n:0; };
 /* the saved section of a model; a model with no years saved on one generation's section without a manual pick (the old automatic guess) is asked again */
 const siteYcFor=(m,D)=>{ const c=m.yc&&D.cats.find(x=>x.id===m.yc); if(!c) return ''; if(m.ycPk) return c.id; if(!c.show) return ''; const cy=carYrsAny(c.name); return !cy||siteYrsSh(carMYrs(m),cy)>0?c.id:''; };   // v216: a hidden section only by a manual pick
@@ -7177,7 +7180,7 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
         cat=vc.find(c=>sN(c.name)===sN(nm))||null; if(cat) how='name';
         if(!cat&&!(b&&vc.some(c=>siteBase(c.name,M,mc)===b))&&(svH||cand.some(c=>!c.show&&(sN(c.name)===sN(nm)||(b&&siteBase(c.name,M,mc)===b))))){ isNew=true; ask=true; sure=false; how='hid'; }   // v215/v216: only a hidden section fits (same name, same base, or its old link)
         if(!cat&&!isNew){ const same=b?vc.filter(c=>siteBase(c.name,M,mc)===b):[], gen=same.filter(c=>!carYrsAny(c.name));
-          if(Y){ const ov=same.filter(c=>siteYrsSh(Y,carYrsAny(c.name))>0).sort((p,q)=>siteYrsSh(Y,carYrsAny(q.name))-siteYrsSh(Y,carYrsAny(p.name)));
+          if(Y){ const ov=same.filter(c=>siteYrsSh(Y,carYrsAny(c.name))>0).sort((p,q)=>siteYrsSh(Y,carYrsAny(q.name))-siteYrsSh(Y,carYrsAny(p.name))||siteYrSt(Y,q.name)-siteYrSt(Y,p.name));
             cat=ov[0]||(gen.length===1?gen[0]:null); if(cat) how='base'; else if(same.length){ isNew=true; how='base'; } }   // another generation gets its own section
           else if(gen.length===1){ cat=gen[0]; how='base'; }
           else if(same.length){ isNew=true; ask=true; sure=false; }   // only sections of generations: the manager picks one, or a new section
@@ -7185,7 +7188,7 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
             if(g&&gy&&!Y){ isNew=true; ask=true; sure=false; } else if(g&&(!gy||siteYrsSh(Y,gy)>0)){ cat=g; sure=false; how='guess'; } else isNew=true; } } }
       if(isNew&&!want&&pk2!=='new') continue;   // nothing on the site to hide
       const r={k,M,m,nm,want,mk,cat,isNew,sure,cand,ren:null,img:false,show:null,only:0,dup:false,ask,how,share:false};
-      if(cat){ if(taken.has(cat.id)){ if(!carYrsAny(cat.name)&&siteBase(cat.name,M,mc)===siteBase(nm,M,mc)) r.share=true; else r.dup=true; } else taken.set(cat.id,k); }   // v215: year models share a section with no years
+      if(cat){ if(taken.has(cat.id)){ const cy=carYrsAny(cat.name); if(siteBase(cat.name,M,mc)===siteBase(nm,M,mc)&&(!cy||siteYrsSh(Y,cy)>0)) r.share=true; else r.dup=true; } else taken.set(cat.id,k); }   // v217: year models whose years overlap a year section share it too   // v215: year models share a section with no years
       if(isNew&&!want){ r.noop=true; r.work=true; r.on=false; rows.push(r); continue; }
       if(isNew){ r.img=!!m.ph; } else { if(siteOpt.ren&&cat.name!==nm&&!r.share&&!!carYrsAny(cat.name)===!!carYrsAny(nm)&&!(siteHasMk(cat.name,M,mc)&&!siteHasMk(nm,M,mc))) r.ren={from:cat.name,to:nm}; if(!r.share&&m.ph&&(m.ycPh!==m.ph||!cat.img)) r.img=true; if(cat.show!==want&&(!r.share||want)&&(cat.show||how==='pick'||m.ycPk)) r.show=want; } r.ds=!r.share&&!!(String(m.ds||'').trim()&&sHash(String(m.ds).trim())!==m.ycDs);   // v215: a rename never drops years or the make, and never touches a shared section
       if(cat){ const mine=new Set(carItems(M.mk,m.n).map(it=>siteProdOf(it,D,sku)).filter(Boolean).map(p=>p.id)); r.only=D.prods.filter(p=>p.cats&&p.cats.includes(cat.id)&&!mine.has(p.id)).length; }
