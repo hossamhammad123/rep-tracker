@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="240">
+<meta name="build" content="241">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=240;
+const BUILD=241;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -384,7 +384,7 @@ function startData(){
   setTimeout(ntPrune,25000);
   if(!isA()){ S.cexpMine=new Map(); unsubs.push(onSnapshot(query(collection(db,'cexp'),where('by','==',ME)),mapL('cexp','cexpMine'),()=>{})); }
   if(isA()){ S.cexp=new Map(); S.csch=new Map(); unsubs.push(onSnapshot(collection(db,'cexp'),mapL('cexp','cexp'),()=>{})); unsubs.push(onSnapshot(collection(db,'csch'),mapL('csch','csch'),()=>{})); S.fin=new Map(); unsubs.push(onSnapshot(collection(db,'fin'),s=>{ s.docChanges().forEach(c=>c.type==='removed'?S.fin.delete(c.doc.id):S.fin.set(c.doc.id,c.doc.data())); S.finOk=true; S.finErr=false; refresh('fin'); },()=>{ S.finErr=true; })); }
-  unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>{S.cnt[d.id]=+d.data().n||0; if(d.id==='ycseen') S.ycSeen=d.data().ids||{};});S._ld=(S._ld||0)|8;refresh('cnt')},()=>{}));
+  unsubs.push(onSnapshot(collection(db,'counters'),s=>{s.forEach(d=>{S.cnt[d.id]=+d.data().n||0; if(d.id==='ycseen') S.ycSeen=d.data().ids||{}; if(d.id==='plists') S.plists=d.data().l||[];});S._ld=(S._ld||0)|8;refresh('cnt')},()=>{}));
   setTimeout(promoNotify,8000); pushInit(); locGuard();
   startChatData(); startCallData(); setTimeout(colRemind,4000); setInterval(colRemind,30*60*1000); setTimeout(pushDaily,12000); setInterval(cdTick,1000); setInterval(pushDaily,30*60*1000); setTimeout(taskRemind,6000); setInterval(taskRemind,60*1000);
   if(isA()) unsubs.push(onSnapshot(collection(db,'itemCosts'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.costs.delete(c.doc.id):S.costs.set(c.doc.id,c.doc.data()));refresh('costs')},err));
@@ -9195,12 +9195,28 @@ function plistHTML(l){
   return `<div class="inv" style="width:190mm;padding:6mm;font-family:Cairo,Tahoma,sans-serif" dir="rtl">${plHead(l.length)}${body}${plFoot()}</div>`;
 }
 /* v187 (Hossam 11:16 PM): the PDF is cut into A4 pages here, so the contact footer sits at the bottom of every page (page x of y under it when there are several) */
-function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
+/* ===== v241 (Hossam Dec 24 4:05 PM): every price list is valid for a time (3 days unless changed). The PDF says who made it, when, for how long and until when; a PDF cannot count, so the line opens pl.html, which counts down.
+   The app keeps the last 60 lists with a counter: counters/plists {n,l:[{id,t,by,ts,ex,n,c}]}. ===== */
+const PV_OPT=[[1,'يوم واحد'],[2,'يومين'],[3,'3 أيام'],[5,'5 أيام'],[7,'أسبوع'],[14,'أسبوعين'],[30,'شهر']], PV_URL='https://hossamhammad123.github.io/rep-tracker/pl.html';
+const pvDays=()=>{ let d=0; try{ d=+localStorage.getItem('plDays')||0; }catch(e){} return PV_OPT.some(x=>x[0]===d)?d:3; }, pvTxt=d=>(PV_OPT.find(x=>x[0]===d)||[0,d+' يوم'])[1];
+const pvAt=(t,y)=>{ const d=new Date(t), o={timeZone:'Africa/Cairo'}; return d.toLocaleDateString('ar-EG-u-nu-latn',{...o,weekday:'long',day:'numeric',month:'long',...(y?{year:'numeric'}:{})})+' الساعة '+d.toLocaleTimeString('ar-EG-u-nu-latn',{...o,hour:'numeric',minute:'2-digit'}); };
+let PV=null; const pvNew=()=>{ const ts=Date.now(), d=pvDays(); return PV={ts,d,ex:ts+d*864e5,by:ME||''}; };
+const pvLink=v=>PV_URL+'#s='+v.ts+'&e='+v.ex+(v.by?'&b='+encodeURIComponent(uname(v.by)):'');
+const pvStrip=()=>PV?`<div class="plval" style="margin:2mm 0 1mm;padding:1.6mm 3mm;border:1.5px solid ${IVC.g};border-radius:2mm;font-size:12px;font-weight:700;color:${IVC.n};line-height:1.7"><b style="font-weight:800">القائمة سارية لمدة ${pvTxt(PV.d)}</b>، لحد ${pvAt(PV.ex,1)} · <span data-url="${esc(pvLink(PV))}" style="color:#1558B0;font-weight:800">دوس هنا تشوف باقي قد إيه</span>${PV.by?`<br>عملها: <b style="font-weight:800">${esc(uname(PV.by))}</b> يوم ${pvAt(PV.ts,1)}`:''}</div>`:'';
+const pvLeft=ex=>{ const m=Math.floor((ex-Date.now())/60000); if(m<0) return ''; const d=Math.floor(m/1440), h=Math.floor(m%1440/60), k=m%60, U=(n,a,b,c)=>n===1?a:n===2?b:n<=10?n+' '+c:n+' '+a; return 'باقي '+([d?U(d,'يوم','يومين','أيام'):'',h?U(h,'ساعة','ساعتين','ساعات'):'',d?'':k?U(k,'دقيقة','دقيقتين','دقايق'):''].filter(Boolean).join(' و')||'أقل من دقيقة'); };
+async function pvSave(v,t,n,c){ if(!v||v.saved) return; v.saved=1; const r={id:v.ts.toString(36)+Math.random().toString(36).slice(2,6),t:String(t||'قائمة أسعار').slice(0,90),by:v.by,ts:v.ts,ex:v.ex,n,...(c?{c:String(c).slice(0,80)}:{})};
+  try{ await runTransaction(db,async tx=>{ const f=doc(db,'counters','plists'), s=await tx.get(f), l=(s.exists()&&s.data().l)||[]; const L=[r,...l].slice(0,60); tx.set(f,{n:L.length,l:L}); }); if(!(S.plists||[]).some(x=>x.id===r.id)) S.plists=[r,...(S.plists||[])]; pvDraw(); }catch(e){ v.saved=0; console.warn('plists',e); } }
+function pvHist(){ const L=(S.plists||[]).filter(x=>isA()||x.by===ME).sort((a,b)=>b.ts-a.ts), now=Date.now(), on=L.filter(x=>x.ex>now), off=L.filter(x=>x.ex<=now); if(!L.length) return '<p class="muted">لسه مفيش قوائم اتعملت.</p>';
+  const row=x=>{ const lf=pvLeft(x.ex), soon=x.ex-now<864e5/2; return `<div style="border-top:1px solid var(--line);padding:7px 0"><div class="row"><b class="grow">${esc(x.t)}${x.c?' · '+esc(x.c):''}</b><span class="pill" style="background:${!lf?'#FDECEA;color:#B42318':soon?'#FFF1D1;color:#6b4a00':'#E6F6F3;color:#08795f'}">${lf?'⏳ '+lf:'انتهت'}</span></div><div class="muted" style="font-size:13px">عملها ${esc(uname(x.by))} يوم ${pvAt(x.ts)} · ${+x.n||0} صنف · ${lf?'سارية لحد':'انتهت'} ${pvAt(x.ex)}</div></div>`; };
+  return (on.map(row).join('')||'<p class="muted">مفيش قوائم سارية دلوقتي.</p>')+(off.length?`<details id="pvOff"><summary class="muted" style="cursor:pointer;padding:6px 0">قوائم انتهت (${off.length})</summary>${off.map(row).join('')}</details>`:''); }
+function pvDraw(){ const b=$('#pvH'); if(!b) return; const o=!!$('#pvOff')?.open; b.innerHTML=pvHist(); if(o&&$('#pvOff')) $('#pvOff').open=true; }
+setInterval(pvDraw,20000);
+function plistPages(l){ const v=pvNew(), T=String(PLF.title||'قائمة أسعار'), host=document.createElement('div'); host.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
   const ft=plFoot(), th=plTh(), mini=`<div style="display:flex;justify-content:space-between;align-items:center;gap:4mm;font-size:11px;font-weight:800;padding-bottom:1.5mm;border-bottom:1.5px solid ${IVC.g};color:${IVC.n}"><span>${esc(T)} <span style="display:inline-block;font-size:9.5px;font-weight:700;color:#4A6288;border:1px solid #CBD2DE;border-radius:3mm;padding:0 1.6mm;line-height:1.5;vertical-align:middle">تابع</span></span><span dir="ltr" style="letter-spacing:.5px">EGY FILTER · ${SITE_UP}</span></div>`;
   const pg=()=>{ const d=document.createElement('div'); d.className='inv plpg'; d.dir='rtl'; d.style.cssText='width:210mm;height:296mm;min-height:0;padding:9mm 10mm 6mm;margin:0;box-sizing:border-box;background:#fff;font-family:Cairo,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden;box-shadow:none';
     d.innerHTML=`<div class="plb" style="flex:1 1 auto;min-height:0;overflow:hidden"></div><div class="plfw" style="flex:none">${ft}</div><div class="plpn" style="flex:none;text-align:center;font-size:9.5px;font-weight:600;color:${IVC.s};padding-top:1.5mm;min-height:4mm">&nbsp;</div>`; host.appendChild(d); return d; };
   const pages=[]; let P, B, tb; const fits=()=>B.scrollHeight<=B.clientHeight+1;
-  const grp=PLF.grp!==false, page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?(grp&&PLF.lay!=='tbl'?plHead2(l.length):plHead(l.length)):mini)+(grp?'':`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`); tb=grp?null:B.querySelector('table'); pages.push(P); };
+  const grp=PLF.grp!==false, page=first=>{ P=pg(); B=P.querySelector('.plb'); B.innerHTML=(first?(grp&&PLF.lay!=='tbl'?plHead2(l.length):plHead(l.length))+pvStrip():mini)+(grp?'':`<table style="margin-top:6px;width:100%;border-collapse:collapse">${th}</table>`); tb=grp?null:B.querySelector('table'); pages.push(P); };
   page(1);
   if(!grp) l.forEach((i,k)=>{ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k); tb.appendChild(tr); if(fits()||tb.rows.length<=2) return; tr.remove(); page(0); tb.appendChild(tr); });
   else if(PLF.lay!=='tbl'){ let Cs=null, col=0, pgT=null;
@@ -9233,19 +9249,19 @@ function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host
           if(!fits()){ tr.remove(); if(o.tbl.rows.length<=1){ o.els.forEach(e=>e.remove()); o=fresh(k>0); } else o=fresh(true); o.tbl.appendChild(tr); }
           k++; shown=true; } } } }
   if(pages.length===1) pages[0].querySelector('.plpn').textContent=''; else pages.forEach((p,k)=>{ p.querySelector('.plpn').textContent=`${T} · صفحة ${k+1} من ${pages.length}`; });
-  return {host,pages}; }
+  return {host,pages,v}; }
 async function plistRender(b,q){ try{ await plImgs(b.host); return await ivPdf(b.pages,{margin:0,image:{type:'jpeg',quality:q||.92},html2canvas:{scale:q&&q<.9?1.5:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}); }finally{ b.host.remove(); } }
 /* v185 (Hossam 9:51 PM): the price list ends with a footer to reach the company, all as QR codes: company WhatsApp, website, WhatsApp channel, and the employee who made the list (name, number, WhatsApp) */
 function plFoot(){ const u=S.users.get(ME), ok=!!u&&/^201\d{9}$/.test(normPhone(u.phone)), nm=ME?uname(ME):'';
   return `<div class="plft" style="margin-top:5mm;padding-top:3mm;border-top:1.5px solid ${IVC.g};display:flex;gap:4mm;align-items:center;break-inside:avoid;page-break-inside:avoid;color:${IVC.n}">
-   <div style="flex:1;min-width:0;line-height:1.75"><div style="font-size:14px;font-weight:800">للتواصل مع الشركة</div><div style="font-size:12px;font-weight:700">واتساب الشركة: <span dir="ltr" data-url="${ivWa(CO.phone)}" style="color:${IVC.g};font-weight:800">${CO.phone}</span> · <span dir="ltr" data-url="https://${CO.site}" style="font-weight:800;letter-spacing:.5px">${SITE_UP}</span></div>${nm?`<div style="font-size:12px;font-weight:700">اتعملت بواسطة: <b style="font-weight:800">${esc(nm)}</b>${ok?` · <span dir="ltr">${esc(phoneLocal(u.phone))}</span>`:''}</div>`:''}<div style="font-size:10px;font-weight:700;color:${IVC.s}">الأسعار قابلة للتغيير · شكراً لتعاملكم معنا</div></div>
+   <div style="flex:1;min-width:0;line-height:1.75"><div style="font-size:14px;font-weight:800">للتواصل مع الشركة</div><div style="font-size:12px;font-weight:700">واتساب الشركة: <span dir="ltr" data-url="${ivWa(CO.phone)}" style="color:${IVC.g};font-weight:800">${CO.phone}</span> · <span dir="ltr" data-url="https://${CO.site}" style="font-weight:800;letter-spacing:.5px">${SITE_UP}</span></div>${nm?`<div style="font-size:12px;font-weight:700">عملها: <b style="font-weight:800">${esc(nm)}</b>${ok?` · <span dir="ltr">${esc(phoneLocal(u.phone))}</span>`:''}</div>`:''}<div style="font-size:10px;font-weight:700;color:${IVC.s}">${PV?`القائمة سارية ${pvTxt(PV.d)}، لحد ${pvAt(PV.ex)}`:'الأسعار قابلة للتغيير'} · شكراً لتعاملكم معنا</div></div>
    <div style="display:flex;gap:3mm;flex:none">${ivQRT(ivWa(CO.phone),'واتساب الشركة',IVC.n)}${ivQRT('https://'+CO.site,'الموقع',IVC.n)}${ivQRT(CO_CH,'قناة الواتساب',IVC.n)}${ok?ivQRT(ivWa(u.phone),'واتساب '+esc(String(nm).split(' ')[0]),IVC.n):''}</div></div>`; }
 async function plistPDF(l,mode){
   if(!l.length) return toast('مفيش أصناف في القائمة');
   if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني',5000);
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const name=`${(PLF.title||'قائمة-أسعار').replace(/\s+/g,'-')}-${today()}.pdf`;
-  try{ await mkLogosLoad(); const pdf=await plistRender(plistPages(l)); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()};
+  try{ await mkLogosLoad(); const b0=plistPages(l), pdf=await plistRender(b0); pvSave(b0.v,PLF.title,l.length); window._pdfLast={name,pages:pdf.internal.getNumberOfPages(),w:pdf.internal.pageSize.getWidth(),h:pdf.internal.pageSize.getHeight()};
     if(mode==='share'){ const f=new File([pdf.output('blob')],name,{type:'application/pdf'});
       if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],text:PLF.title}); else pdf.save(name); }
     else pdfShow(pdf,name);
@@ -9274,14 +9290,16 @@ function vPList(){ if(!MKLG) mkLogosLoad().then(()=>{ if(route==='plist') vPList
     <label style="margin:0"><input type="checkbox" id="pf_img" ${PLF.showImg?'checked':''} style="width:auto"> صورة</label>
     <label style="margin:0"><input type="checkbox" id="pf_grp" ${PLF.grp!==false?'checked':''} style="width:auto"> 📂 أقسام حسب النوع وماركة العربية</label>${PLF.grp!==false?`<label style="margin:0">شكل الـPDF <select id="pf_lay" style="width:auto"><option value="">🗂️ كروت في عمودين</option><option value="tbl" ${PLF.lay==='tbl'?'selected':''}>📋 جدول</option></select></label>`:''}
     <label style="margin:0" title="بتظهر لما سعر الكمية الصغيرة يكون في القائمة"><input type="checkbox" id="pf_pl" ${PLF.plLine!==false?'checked':''} style="width:auto"> جملة «${esc(plTxt())}»</label></div>
-   <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><button class="l s" id="pf_clr">شيل الفلتر</button></div>
+   <div class="row" style="margin-top:6px"><input id="pf_title" class="grow" value="${esc(PLF.title)}" placeholder="عنوان القائمة"><label style="margin:0">⏳ سارية لمدة <select id="pf_days" style="width:auto">${PV_OPT.map(([d,t])=>`<option value="${d}" ${d===pvDays()?'selected':''}>${t}</option>`).join('')}</select></label><button class="l s" id="pf_clr">شيل الفلتر</button></div>
    <div class="row" style="margin-top:8px"><span class="grow"><b id="pf_n">${l.length}</b> صنف</span><button class="o" id="pf_pdf">📄 PDF</button>${navigator.share?'<button class="l" id="pf_sh">📤 مشاركة</button>':''}</div></div>
+   <details class="card" id="pvC" ${vPList._o?'open':''}><summary style="cursor:pointer;font-weight:800">⏳ القوائم اللي اتعملت والوقت الباقي عليها</summary><div id="pvH">${pvHist()}</div></details>
    ${PLF.grp!==false?plPrev(l):`<div class="card" style="padding:0;overflow:auto;max-height:60vh"><table><tr><th>الصنف</th><th>الكود</th>${PLF.showOem?'<th>OEM</th>':''}<th>جملة</th><th>${rpLbl(1)}</th><th>متاح</th></tr>${l.slice(0,200).map(i=>`<tr><td>${esc(i.name)}${supTxt(i)?`<br><span class="muted" style="font-size:12px">${supTxt(i)}</span>`:''}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td>${PLF.showOem?`<td><bdi dir="ltr">${esc((i.oems||[]).join(' / '))||'—'}</bdi></td>`:''}<td class="num">${money(i.priceW)}</td><td class="num">${money(i.priceR)}</td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">مفيش أصناف بالفلتر ده</td></tr>'}</table>${l.length>200?`<p class="muted" style="padding:6px">المعاينة أول 200 صنف، والـ PDF فيه كل ${l.length}.</p>`:''}</div>`}`;
   const bind=(id,k,ev='onchange',f=e=>e.target.value)=>{ $('#'+id)[ev]=e=>{PLF[k]=f(e); if(k==='make')PLF.model=''; vPList();}; };
   ['cat','brand','make','model'].forEach(k=>{ const b=$('#pf_'+k); if(b) b.onclick=()=>plPick(k); }); bind('pf_pr','price'); bind('pf_st','stock','onchange',e=>e.target.checked);
   ['cars:showCars','oem:showOem','av:showQty','img:showImg','pl:plLine'].forEach(s=>{const [i,k]=s.split(':'); $('#pf_'+i).onchange=e=>{PLF[k]=e.target.checked;};}); $('#pf_oem').onchange=e=>{PLF.showOem=e.target.checked; vPList();};
   $('#pf_grp').onchange=e=>{PLF.grp=e.target.checked; vPList();}; if($('#pf_lay')) $('#pf_lay').onchange=e=>{PLF.lay=e.target.value; vPList();};
   $('#pf_q').onchange=e=>{PLF.q=e.target.value;vPList();}; $('#pf_code').onchange=e=>{PLF.code=e.target.value;vPList();}; $('#pf_title').oninput=e=>{PLF.title=e.target.value;};
+  $('#pf_days').onchange=e=>{ try{ localStorage.setItem('plDays',e.target.value); }catch(x){} }; $('#pvC').ontoggle=e=>{ vPList._o=e.target.open; };
   $('#pf_clr').onclick=()=>{PLF={...PLF,cat:[],brand:[],make:[],model:[],q:'',code:'',stock:false};vPList();};
   $('#pf_pdf').onclick=()=>plistPDF(plItems(),'save'); if($('#pf_sh')) $('#pf_sh').onclick=()=>plistPDF(plItems(),'share');
 }
@@ -11776,9 +11794,9 @@ function teCustMakes(c){ const tx=' '+[c.cars,c.spec,c.name,c.notes,c.kind].filt
 const teWaItems=(mks,tier,stock)=>[...S.items.values()].filter(i=>i.active!==false&&+(tier==='r'?i.priceR:i.priceW)>0&&(!mks.length||(i.cars||[]).some(c=>mks.includes(c.make)))&&(!stock||avOf(i)>0)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','ar')||(a.brand||'').localeCompare(b.brand||'','ar')||a.name.localeCompare(b.name,'ar'));
 const teWaTitle=mks=>mks.length?'قائمة أسعار '+mks.map(m=>teMkAr(m)||m).join(' و '):'قائمة الأسعار الكاملة';
 /* one PDF per choice per day, built once and kept, so the click during the call has nothing to wait for */
-function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),tier,stock?1:0,mks.join(',')].join('|'); if(TEPDF.has(k)) return TEPDF.get(k); const items=teWaItems(mks,tier,stock), title=teWaTitle(mks);
+function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),Math.floor(Date.now()/18e5),pvDays(),tier,stock?1:0,mks.join(',')].join('|'); if(TEPDF.has(k)) return TEPDF.get(k); const items=teWaItems(mks,tier,stock), title=teWaTitle(mks);
   const p=(async()=>{ if(!items.length) return null; await mkLogosLoad(); const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true,grpMk:mks,cat:[],brand:[],make:[],model:[]}; try{ b=plistPages(items); }finally{ PLF=keep; }
-    const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf', pdf=await plistRender(b,.85); return new File([pdf.output('blob')],name,{type:'application/pdf'}); })();
+    const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf', pdf=await plistRender(b,.85); const fl=new File([pdf.output('blob')],name,{type:'application/pdf'}); fl._v=b.v; return fl; })();
   p.catch(()=>TEPDF.delete(k)); if(TEPDF.size>5) TEPDF.delete(TEPDF.keys().next().value); TEPDF.set(k,p); return p; }
 function teWaWarm(cid){ const c=S.custs.get(cid); if(!c||teMine()?.cur?.c!==cid) return; const m=teCustMakes(c).spec, t=c.tier==='r'?'r':'w'; if(teWaItems(m,t,false).length<=300) teWaFile(m,t,false).catch(()=>{}); }
 function teWaForm(cid){ const c=S.custs.get(cid), ph=tePhone(c); if(!c||!ph) return toast('رقم العميل مش صالح للواتساب');
@@ -11798,7 +11816,7 @@ function teWaForm(cid){ const c=S.custs.get(cid), ph=tePhone(c); if(!c||!ph) ret
     $('#tw_s').textContent=`⏳ بجهز الـ PDF (${items.length} صنف)...`;
     teWaFile(mks,tier,stock).then(f=>{ if(my!==tok||!$('#tw_go')||!f) return; file=f; file._t=teWaTitle(mks); file._n=items.length; $('#tw_s').textContent=`✅ الـ PDF جاهز: ${items.length} صنف`; $('#tw_go').disabled=false; }).catch(e=>{ if(my===tok&&$('#tw_s')) $('#tw_s').textContent='مقدرتش أجهز الملف: '+(e.message||e); }); };
   $('#tw_add').onchange=e=>{ const m=e.target.value; if(m){ shown.push(m); sel.add(m); upd(); } }; $('#tw_st').onchange=e=>{ stock=e.target.checked; upd(); }; upd();
-  $('#tw_go').onclick=()=>{ if(!file) return; const text=$('#tw_t').value.trim(), enc=encodeURIComponent(text), f=file;
+  $('#tw_go').onclick=()=>{ if(file) pvSave(file._v,file._t,file._n,c.name); if(!file) return; const text=$('#tw_t').value.trim(), enc=encodeURIComponent(text), f=file;
     if(gMobile()&&navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],text}).catch(()=>{});
     else { const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
       if(teCfg().wa==='app') location.href=`whatsapp://send?phone=${ph}&text=${enc}`; else window.open(`https://web.whatsapp.com/send?phone=${ph}&text=${enc}`,'egywa'); }
