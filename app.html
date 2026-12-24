@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="221">
+<meta name="build" content="222">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=221;
+const BUILD=222;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -7244,7 +7244,7 @@ const siteSlug=(txt,D)=>{ let s=String(txt).toLowerCase().replace(/[^a-z0-9]+/g,
 const siteProdOf=(it,D,sku)=>{ const e=siteMapM()[it.id], p=e&&e.p&&D.byP.get(e.p); return p||(it.code?sku.get(sKey(it.code)):null)||null; };
 function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.filter(c=>!c.pid), kids=id=>D.cats.filter(c=>c.pid===id);
   const sku=new Map(); for(const p of D.prods) for(const s of p.skus){ const k=sKey(s); if(k&&!sku.has(k)) sku.set(k,p); }
-  const rows=[], makes=[], taken=new Map(), mkOnly=new Set(), mkOf={}, lg=[], lgSeen=new Set(); let same=0;
+  const rows=[], makes=[], taken=new Map(), wantCat=new Set(), mkOnly=new Set(), mkOf={}, lg=[], lgSeen=new Set(); let same=0;
   for(const it of siteItems()){ if(it.web===false) continue; for(const c of it.cars||[]) if(c.make&&!c.model) mkOnly.add(c.make); }   // v207: items that fit a whole make
   for(const M of carList()){ const ms=(M.models||[]).filter(m=>m.web===true||m.web===false); if(!ms.length&&!mkOnly.has(M.mk)) continue;
     const mkK='mk:'+M.mk, pk=sitePick[mkK]; let mc=null, how='';
@@ -7269,12 +7269,16 @@ function sitePlan(D){ const byId=new Map(D.cats.map(c=>[c.id,c])), top=D.cats.fi
       if(isNew&&!want&&pk2!=='new') continue;   // nothing on the site to hide
       const r={k,M,m,nm,want,mk,cat,isNew,sure,cand,ren:null,img:false,show:null,only:0,dup:false,ask,how,share:false};
       if(cat){ if(taken.has(cat.id)){ const cy=carYrsAny(cat.name); if(siteBase(cat.name,M,mc)===siteBase(nm,M,mc)&&(!cy||siteYrsSh(Y,cy)>0)) r.share=true; else r.dup=true; } else taken.set(cat.id,k); }   // v217: year models whose years overlap a year section share it too   // v215: year models share a section with no years
+      if(cat&&want) wantCat.add(cat.id);
       if(isNew&&!want){ r.noop=true; r.work=true; r.on=false; rows.push(r); continue; }
       if(isNew){ r.img=!!m.ph; } else { if(siteOpt.ren&&cat.name!==nm&&!r.share&&!!carYrsAny(cat.name)===!!carYrsAny(nm)&&!(siteHasMk(cat.name,M,mc)&&!siteHasMk(nm,M,mc))) r.ren={from:cat.name,to:nm}; if(!r.share&&m.ph&&(m.ycPh!==m.ph||!cat.img)) r.img=true; if(cat.show!==want&&(!r.share||want)&&(cat.show||how==='pick'||m.ycPk)) r.show=want; } r.ds=!r.share&&!!(String(m.ds||'').trim()&&sHash(String(m.ds).trim())!==m.ycDs);   // v215: a rename never drops years or the make, and never touches a shared section
-      if(cat){ const mine=new Set(carItems(M.mk,m.n).map(it=>siteProdOf(it,D,sku)).filter(Boolean).map(p=>p.id)); r.only=D.prods.filter(p=>p.cats&&p.cats.includes(cat.id)&&!mine.has(p.id)).length; }
+      if(cat){ const mine=new Set(carItems(M.mk,m.n).map(it=>siteProdOf(it,D,sku)).filter(Boolean).map(p=>p.id)); r.only=D.prods.filter(p=>p.cats&&p.cats.includes(cat.id)&&!mine.has(p.id)).length;
+        // v222: a hidden model never hides a section that still holds other models' shown products, nor (a plain model) a section of years
+        if(r.show===false&&((!Y&&carYrsAny(cat.name))||D.prods.some(p=>p.vis&&p.cats&&p.cats.includes(cat.id)&&!mine.has(p.id)))) r.show=null; }
       r.work=r.isNew||!!r.ren||r.img||r.show!==null||r.ds||(!!cat&&m.yc!==cat.id);
       if(!r.work){ same++; continue; }
       if(how==='hidmk') r.lock=true; r.on=r.dup||r.lock?false:(k in siteTick?!!siteTick[k]:sure); rows.push(r); } }
+  for(const r of rows.filter(r=>r.show===false&&r.cat&&wantCat.has(r.cat.id))){ r.show=null; if(!(r.ren||r.img||r.ds||r.m.yc!==r.cat.id)){ rows.splice(rows.indexOf(r),1); same++; } }   // v222: a shown model uses it too
   return {rows,makes,mkOf,same,sku,lg,noCats:D.prods.length>0&&D.prods.every(p=>p.cats==null)}; }
 /* the brand section and the item-type section of a product: an existing top section with the same name, the one chosen before, or a choice the manager makes in the review */
 function siteTop(kind,name,D){ const nk=sN(name); if(!nk) return null; const key=kind+':'+nk, top=D.cats.filter(c=>!c.pid), byId=id=>top.find(c=>c.id===id), pk=sitePick[key], sv=(siteCfg()[kind==='br'?'bmap':'tmap']||{})[nk];
