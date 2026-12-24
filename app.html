@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="254">
+<meta name="build" content="255">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=254;
+const BUILD=255;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -618,7 +618,7 @@ const MENU=[['الرئيسية',['home','me','chat','nt','tasks','learn','game']
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','lines'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='game'? r!=='pbx' : k==='learn'? can('admin','rep') : (k==='quotes'||k==='linkc')? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='dplan'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','lines'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='game'? r!=='pbx' : k==='learn'? r!=='pbx' : (k==='quotes'||k==='linkc')? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='dplan'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
 function visTabs(){ const L=tabsFor(P?.role).filter(([k])=>k!=='reg'||isA()||!!S.cfg.reg?.v), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
@@ -9737,28 +9737,30 @@ function regBody(p){ const tb=(p||[]).filter(x=>String(x).includes('|')), tx=(p|
   return (tx.length?`<ol style="margin:6px 0;padding-inline-start:22px;line-height:1.85">${tx.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'')+(tb.length?`<div style="overflow:auto"><table>${tb.map((r,i)=>`<tr>${c(r).map(y=>i?`<td>${y}</td>`:`<th>${y}</th>`).join('')}</tr>`).join('')}</table></div>`:''); }
 /* ===== v228 (Hossam 2:18 PM Dec 24): the interactive training video inside the app. learn/rep/ is a page of its own (screens with made-up data, recorded voice);
    its assistant asks through trainAsk: the relay adds the guide itself and allows 15 questions a day per person, then the written answers take over ===== */
-const LEARN={rep:{dir:'learn/rep/',key:'egyTrainRep2',n:20},boss:{dir:'learn/boss/',key:'egyTrainBoss1',n:42}};
-let learnPick='boss'; // managers have their own video and can look at the reps' one; everyone else sees only the reps'
-const learnG=()=>P?.role==='admin'?learnPick:'rep', learnOf=()=>LEARN[learnG()];
+const LEARN={rep:{dir:'learn/rep/',key:'egyTrainRep2',n:20},boss:{dir:'learn/boss/',key:'egyTrainBoss1',n:42},
+  sales:{dir:'learn/sales/',key:'egyTrainSales1',n:15},warehouse:{dir:'learn/warehouse/',key:'egyTrainWh1',n:11},delivery:{dir:'learn/delivery/',key:'egyTrainDlv1',n:8}};
+const learnRole=r=>r!=='boss'&&LEARN[r]?r:'';   // every role has its own video
+let learnPick='boss'; // managers have their own video and can look at the reps' one; everyone else sees only the one of his role
+const learnG=()=>P?.role==='admin'?learnPick:learnRole(P?.role)||'rep', learnOf=()=>LEARN[learnG()];
 const learnDone=()=>{ try{ return new Set((JSON.parse(localStorage.getItem(learnOf().key)||'{}').done)||[]).size; }catch(e){ return 0; } };
-function learnCard(){ if(P?.role!=='rep'||!vis('learn')) return ''; const L=learnOf(), d=Math.min(learnDone(),L.n); if(d>=L.n) return '';
+function learnCard(){ if(!learnRole(P?.role)||!vis('learn')) return ''; const L=learnOf(), d=Math.min(learnDone(),L.n); if(d>=L.n) return '';
   return `<div class="card" id="learnCard"><div class="row"><div class="grow"><b>🎓 اتعلم التطبيق</b><p class="muted" style="margin:4px 0 0">${d?`خلصت ${d} من ${L.n} قسم. كمّل من مكان ما وقفت.`:'فيديو بالصوت يشرحلك شغلك كله، وتقدر تسأل المساعد وتراجع أي نقطة.'}</p></div><button class="o s" onclick="go('learn')">${d?'كمّل':'ابدأ'}</button></div></div>`; }
 function learnFit(){ const f=$('#lrnF'); if(!f) return; const bb=$('#bbar'), b=bb&&getComputedStyle(bb).display!=='none'?bb.offsetHeight:0; try{ trnDraw(); }catch(e){} f.style.height=Math.max(420,innerHeight-(f.getBoundingClientRect().top+scrollY)-b-8)+'px'; }
 function vLearn(){ if($('#lrnF')&&!$('#lrnF').dataset.g) return learnFit();   // a data change redraws the page: keep the video where it is
-  $('#main').innerHTML=`<div id="lrnW"><div id="lrnTop"><div id="trnB"></div><button id="lrnBk">→ رجوع للتطبيق</button>${P?.role==='admin'?`<select id="lrnG" aria-label="الفيديو"><option value="boss">فيديو المدير</option><option value="rep">فيديو المندوب</option></select>`:''}</div><iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe></div>`; $('#lrnBk').onclick=()=>go(vis('home')?'home':'me'); const sel=$('#lrnG'); if(sel){ sel.value=learnPick; sel.onchange=()=>{ learnPick=sel.value; $('#lrnF').src=learnOf().dir+'index.html?v='+BUILD; }; } learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
+  $('#main').innerHTML=`<div id="lrnW"><div id="lrnTop"><div id="trnB"></div><button id="lrnBk">→ رجوع للتطبيق</button>${P?.role==='admin'?`<select id="lrnG" aria-label="الفيديو"><option value="boss">فيديو المدير</option><option value="rep">فيديو المندوب</option><option value="sales">فيديو المبيعات والكول سنتر</option><option value="warehouse">فيديو المخزن</option><option value="delivery">فيديو التوصيل</option></select>`:''}</div><iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe></div>`; $('#lrnBk').onclick=()=>go(vis('home')?'home':'me'); const sel=$('#lrnG'); if(sel){ sel.value=learnPick; sel.onchange=()=>{ learnPick=sel.value; $('#lrnF').src=learnOf().dir+'index.html?v='+BUILD; }; } learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
 addEventListener('resize',learnFit);
 window.trainAsk=async o=>(await siteCall('train',{g:learnG(),q:String(o.q||''),cur:o.cur||'',hist:o.hist||[]})).text;
 /* ===== v239 (Hossam 3:00 PM Dec 24): mandatory training for new employees. users.train={on,min,at,from}: every work day the app opens on the training (video + game) from his start time, or from `at`, until he has done `min` minutes of it; it ends for good when the video and the basics exam are finished. Minutes count only while the page is in front and he is doing something. Progress is kept in his own pres document (tr) ===== */
 const TRN0={auto:true,min:30,at:''}, trnCfg=()=>({...TRN0,...(S.cfg.train||{})}), trnU=()=>S.users.get(ME)?.train||null;
 let trnS=null, trnLast=0, trnAct=0, trnCap='', trnSave=0, trnWas=false, trnBusy=false;
-const trnVid=r=>r==='rep'?LEARN.rep.n:0;                       // only the reps have a video of their own
+const trnVid=r=>LEARN[learnRole(r)]?.n||0;
 const trnGm=()=>S.pres[ME]?.gm||gameMine||null, trnMins=()=>Math.max(5,+trnU()?.min||trnCfg().min);
-const trnVDone=()=>{ try{ return new Set((JSON.parse(localStorage.getItem(LEARN.rep.key)||'{}').done)||[]); }catch(e){ return new Set(); } };
+const trnVDone=()=>{ try{ return new Set((JSON.parse(localStorage.getItem(learnOf().key)||'{}').done)||[]); }catch(e){ return new Set(); } };
 const trnVOk=()=>!trnVid(P?.role)||!vis('learn')||trnVDone().size>=trnVid(P.role), trnGOk=()=>!vis('game')||!!trnGm()?.l?.a6, trnAll=()=>trnVOk()&&trnGOk();
 /* his saved progress is read once, so another phone continues from the same place */
 async function trnLoad(){ if(trnBusy||trnS) return; trnBusy=true; let t={}; try{ const d=await getDoc(doc(db,'pres',ME)), x=d.exists()?d.data():{}; t=x.tr||{}; if(x.gm&&!gameMine) gameMine=x.gm; }catch(e){ trnBusy=false; return; }
   let l={}; try{ l=JSON.parse(localStorage.getItem('trn_'+ME)||'{}'); }catch(e){} const ds=today(); trnS={d:ds,s:Math.max(t.d===ds?+t.s||0:0,l.d===ds?+l.s||0:0),end:t.end||0};
-  if((t.L||[]).length) try{ const k=LEARN.rep.key, o=JSON.parse(localStorage.getItem(k)||'{}'); o.done=[...new Set([...(o.done||[]),...t.L])]; localStorage.setItem(k,JSON.stringify(o)); }catch(e){}
+  if((t.L||[]).length) try{ const k=learnOf().key, o=JSON.parse(localStorage.getItem(k)||'{}'); o.done=[...new Set([...(o.done||[]),...t.L])]; localStorage.setItem(k,JSON.stringify(o)); }catch(e){}
   trnBusy=false; trnTick(); }
 function trnPut(x){ if(!trnS) return; try{ localStorage.setItem('trn_'+ME,JSON.stringify({d:trnS.d,s:trnS.s})); }catch(e){} trnSave=Date.now(); const D=[...trnVDone()]; setDoc(doc(db,'pres',ME),{tr:{d:trnS.d,s:Math.round(trnS.s),L:D,v:D.length,ts:Date.now(),...(x||{})}},{merge:true}).catch(e=>console.warn('trnPut',e)); }
 /* is it his training time now */
