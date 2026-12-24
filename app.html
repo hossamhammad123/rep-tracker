@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="204">
+<meta name="build" content="205">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=204;
+const BUILD=205;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -6007,7 +6007,7 @@ const acFiles={
 function acPrevM(m){ const d=new Date(m+'-15T12:00:00'); d.setMonth(d.getMonth()-1); return d.toLocaleDateString('en-CA').slice(0,7); }
 function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(!acMon) acMon=thisMonth();
-  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب'],['ast','🏢 الأصول والإهلاك'],['bud','🎯 الموازنة'],['rec','🏦 تسوية البنك'],['cls','🔒 الإقفال والمراجعة']];
+  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب'],['ast','🏢 الأصول والإهلاك'],['bud','🎯 الموازنة'],['rec','🏦 تسوية البنك'],['lg','📒 القيود وميزان المراجعة'],['cls','🔒 الإقفال والمراجعة']];
   const bar=`<div class="row" style="flex-wrap:wrap;gap:6px">${T.map(([k,l])=>`<button class="${acTab===k?'o':'l'} s" data-act="${k}">${l}</button>`).join('')}</div>`;
   const mpick=`<div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>الشهر</label><input type="month" id="ac_m" value="${acMon}"></div>`;
   let body='';
@@ -6030,6 +6030,7 @@ function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدي�
   else if(acTab==='ast') body=acAstTab();
   else if(acTab==='bud') body=acBudTab();
   else if(acTab==='rec') body=acRecTab();
+  else if(acTab==='lg') body=acLedgerTab();
   else if(acTab==='cls') body=acCloseTab();
   else { const F=[['sales','فواتير المبيعات',1],['coll','التحصيلات',1],['purch','فواتير الشراء',1],['exp','المصروفات',1],['inc','قائمة الدخل',1],['cbal','أرصدة العملاء وأعمارها',0],['sbal','أرصدة الموردين وأعمارها',0],['stock','قيمة المخزون بالتكلفة',0]];
     body=mpick+`<p class="muted">كل زرار بينزّل ملف بيفتح في Excel. ${'الملفات المرتبطة بشهر بتاخد الشهر اللي فوق، والباقي صورة النهارده.'}</p><div class="row" style="flex-wrap:wrap;gap:8px">${F.map(([k,l,mo])=>`<button class="l" data-acf="${k}">📥 ${l}${mo?' ('+acMon+')':''}</button>`).join('')}</div>`; }
@@ -6043,6 +6044,10 @@ function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدي�
     $('#rc_file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; sy(); acRecS.L=acStmtLines(await f.text()); acRecS.res=null; if(!acRecS.L.length) toast('مقدرتش أقرا سطور من الملف. لازم فيه عمود تاريخ وعمود مبلغ',6000); vAcct(); };
     $('#rc_go').onclick=()=>{ sy(); if(!acRecS.L) return toast('ارفع ملف الكشف الأول'); acRecS.res=acRecRun(); vAcct(); };
     if($('#rc_csv')) $('#rc_csv').onclick=()=>{ const R=acRecS.res; acCsv('egy-bank-diff-'+today(),[['النوع','التاريخ','المبلغ','البيان'],...R.bankOnly.map(b=>['في البنك ومش عندنا',b.d,b.a,b.t]),...R.appOnly.map(e=>['عندنا ومش في البنك',e.d,e.a,e.t||''])]); }; }
+  document.querySelectorAll('[data-lga]').forEach(r=>r.onclick=()=>{ lgAcc=r.dataset.lga; vAcct(); });
+  if($('#lg_x')) $('#lg_x').onclick=()=>{ lgAcc=''; vAcct(); };
+  if($('#lg_j')) $('#lg_j').onclick=()=>{ const rows=[['التاريخ','البيان','المرجع','الحساب','مدين','دائن']]; for(const e of acJournal()) for(const l of e.ls) rows.push([e.ts?e.d:'افتتاحي',e.desc,e.ref,l[0].startsWith('6:')?lgName(l[0]):l[0]+' '+lgName(l[0]),l[1]||'',l[2]||'']); acCsv('egy-journal-'+today(),rows); };
+  if($('#lg_t')) $('#lg_t').onclick=()=>{ const to=acMon+'-31', TB=acTB(acJournal(),to); acCsv('egy-trial-balance-'+acMon,[['الحساب','الاسم','النوع','مدين','دائن','الرصيد'],...TB.map(x=>[x.c,lgName(x.c),lgType(x.c),x.dr,x.cr,x.b])]); };
   if($('#ac_cl')) $('#ac_cl').onclick=async()=>{ const ym=$('#ac_cm').value; if(!ym) return; if(!confirm('تقفل كل الشهور لحد '+ym+'؟ بعدها أي تعديل على فاتورة أو مصروف فيها هيحتاج سبب منك.')) return; try{ await acCloseTo(ym); vAcct(); }catch(e){ err(e); } };
   if($('#ac_ro')) $('#ac_ro').onclick=async()=>{ try{ await acReopen(); vAcct(); }catch(e){ err(e); } };
   if($('#ac_ls')) $('#ac_ls').onclick=async()=>{ const v=+$('#ac_lim').value||0; if(v<=0) return toast('اكتب مبلغ'); try{ await setDoc(doc(db,'settings','close'),{lim:v},{merge:true}); log('حد المراجعة','',money(v)); toast('اتحفظ'); vAcct(); }catch(e){ err(e); } };
@@ -6134,6 +6139,52 @@ function acRecTab(){ const A=trAccs(), S0=acRecS; if(!S0.f){ S0.f=thisMonth()+'-
   ${lst('🔴 في كشف البنك ومش متسجل عندنا',R.bankOnly,b=>`<tr><td>${b.d}</td><td class="num"><b>${num(b.a)}</b></td><td>${esc(b.t)}</td></tr>`)}
   ${lst('🟠 متسجل عندنا ومش ظاهر في البنك',R.appOnly,e=>`<tr><td>${e.d}</td><td class="num"><b>${num(e.a)}</b></td><td>${esc(e.t||'')}</td></tr>`)}
   <div class="row"><button class="l s" id="rc_csv">📥 تحميل الفروقات</button></div>`:''}`; }
+/* ---------------- v205: automatic double-entry ledger (derived from the app's own records) ---------------- */
+const LGR={'1100':'النقدية والبنوك','1200':'العملاء','1300':'المخزون','1400':'عهد الموظفين','1410':'سلف الموظفين','1500':'الأصول الثابتة (بالتكلفة)','1590':'مجمع الإهلاك','2100':'الموردين','3100':'رأس المال والأرصدة الافتتاحية','3200':'فروق المخزون الافتتاحي','4100':'المبيعات','4200':'مرتجعات المبيعات','5100':'تكلفة البضاعة المباعة','6100':'مرتبات وعمولات','6900':'إهلاك الأصول'};
+const lgName=c=>LGR[c]||(String(c).startsWith('6:')?'مصروف: '+c.slice(2):c);
+const lgType=c=>{ c=String(c); return c[0]==='1'?'أصول':c[0]==='2'?'خصوم':c[0]==='3'?'حقوق ملكية':c[0]==='4'?'إيرادات':c[0]==='5'?'تكلفة مبيعات':'مصروفات'; };
+const lgOrd=c=>String(c).startsWith('6:')?'6500'+c:String(c);
+function acJournal(){ const J=[], costOf=id=>+S.costs.get(id)?.cost||0;
+  const add=(ts,desc,ref,...ls)=>{ ls=ls.filter(l=>Math.abs(l[1])>0.004||Math.abs(l[2])>0.004); if(ls.length) J.push({ts,d:dayKey(ts),desc,ref,ls}); };
+  const sg=(ts,desc,ref,acct,v,other)=>{ v=r2(v); if(!v) return; v>0?add(ts,desc,ref,[acct,v,0],[other,0,v]):add(ts,desc,ref,[other,-v,0],[acct,0,-v]); };
+  const t0=0;
+  for(const c of S.custs.values()) if(+c.opening) sg(t0,'رصيد افتتاحي عميل: '+c.name,'cust '+c.id,'1200',+c.opening,'3100');
+  for(const s of S.sups.values()) if(+s.opening) sg(t0,'رصيد افتتاحي مورد: '+s.name,'sup '+s.id,'3100',+s.opening,'2100');
+  for(const a of trAccs()) if(+a.open) sg(t0,'رصيد افتتاحي حساب: '+a.name,'acc '+a.id,'1100',+a.open,'3100');
+  for(const a of acAssets()){ const p=+a.p||+a.v||0; if(p>0) add(a.d?new Date(a.d+'T12:00:00').getTime():t0,'أصل: '+a.n,'asset '+a.id,['1500',p,0],['3100',0,p]); }
+  for(const o of S.orders.values()){ if(!liveInv(o)) continue; const tot=+o.total||0, ts=o.createdAt||0, ref='inv '+(o.no||o.id);
+    let cg=0; for(const l of o.lines||[]) cg+=costOf(l.itemId)*(+l.qty||0); cg=r2(cg);
+    add(ts,'فاتورة بيع #'+(o.no||'')+' '+(o.customerName||''),ref,['1200',tot,0],['4100',0,tot]);
+    if(cg) add(ts,'تكلفة فاتورة #'+(o.no||''),ref,['5100',cg,0],['1300',0,cg]);
+    for(const r of o.returns||[]){ const rt=+r.total||0; let rc=0; for(const l of r.lines||[]) rc+=costOf(l.itemId)*(+l.qty||0); rc=r2(rc); add(r.ts||ts,'مرتجع فاتورة #'+(o.no||''),ref,['4200',rt,0],['1200',0,rt]); if(rc) add(r.ts||ts,'مرتجع بضاعة فاتورة #'+(o.no||''),ref,['1300',rc,0],['5100',0,rc]); }
+    for(const p of o.pays||[]){ if(p.chq?.st==='bounced') continue; const a=+p.a||0; add(p.ts||ts,'تحصيل فاتورة #'+(o.no||''),ref,['1100',a,0],['1200',0,a]); }
+    for(const x of o.offs||[]){ const a=+x.a||0; add(x.ts||ts,'تسوية بتوريد فاتورة #'+(o.no||''),ref,['2100',a,0],['1200',0,a]); } }
+  for(const p of S.purch.values()){ const ts=p.ts||0, tot=+p.total||0, ret=+p.retTotal||0, ref='pur '+(p.no||p.id); add(ts,'فاتورة شراء '+(p.no||'')+' '+(p.supplierName||''),ref,['1300',tot,0],['2100',0,tot]); if(ret) add(ts,'مرتجع شراء '+(p.no||''),ref,['2100',ret,0],['1300',0,ret]); }
+  for(const s of S.sups.values()){ for(const x of s.pays||[]){ const a=+x.a||0; add(x.ts||0,'دفعة لمورد '+s.name,'sup '+s.id,['2100',a,0],['1100',0,a]); }
+    for(const x of supRets(s)){ const a=+x.total||0; add(x.ts||0,'مرتجع لمورد '+s.name,'sup '+s.id,[x.settle==='cash'?'1100':'2100',a,0],['1300',0,a]); } }
+  for(const x of S.cexp?.values()||[]){ if(x.st==='pending'||x.st==='rejected') continue; const a=+x.a||0, ts=x.date?new Date(x.date+'T12:00:00').getTime():(x.ts||0), c=(x.cat||'أخرى')==='مرتبات وعمولات'?'6100':'6:'+(x.cat||'أخرى'); add(ts,'مصروف: '+(x.cat||'')+' '+(x.payee||''),'exp '+x.id,[c,a,0],['1100',0,a]); }
+  for(const x of S.rcash?.values()||[]){ const a=+x.a||0, ts=x.decidedAt||x.ts||0;
+    if(x.type==='adv') add(x.ts||0,'عهدة لـ '+uname(x.u),'cash '+x.id,['1400',a,0],['1100',0,a]);
+    else if(x.type==='exp'&&x.st==='approved'){ const c=(x.cat||'أخرى')==='مرتبات وعمولات'?'6100':'6:'+(x.cat||'أخرى'); add(ts,'مصروف '+uname(x.u)+': '+(x.cat||''),'cash '+x.id,[c,a,0],[x.acc?'1100':'1400',0,a]); } }
+  for(const x of S.loans?.values()||[]) if(x.st==='approved'&&x.acc){ const a=+x.a||0; add(x.decidedAt||x.ts||0,'سلفة لـ '+uname(x.u),'loan '+x.id,['1410',a,0],['1100',0,a]); }
+  const nowM=thisMonth(); for(const a of acAssets()){ const p=+a.p||0, y=+a.y||0; if(p<=0||y<=0||!a.d) continue; let m=acNextM(a.d.slice(0,7)); const life=Math.round(y*12); for(let i=0;i<life&&m<=nowM;i++){ const mo=r2(p/life); add(new Date(m+'-28T12:00:00').getTime(),'إهلاك '+a.n+' '+m,'asset '+a.id,['6900',mo,0],['1590',0,mo]); m=acNextM(m); } }
+  const bal={}; for(const e of J) for(const l of e.ls) bal[l[0]]=(bal[l[0]]||0)+l[1]-l[2];
+  const stock=r2([...S.items.values()].filter(i=>i.active!==false).reduce((a,i)=>a+costOf(i.id)*(+i.qty||0),0)); const dif=r2(stock-(bal['1300']||0)); if(dif) sg(t0,'تسوية المخزون الافتتاحي (الفرق بين قيمة المخزون الفعلية وحركة الدفتر)','stock','1300',dif,'3200');
+  return J.sort((a,b)=>a.ts-b.ts); }
+function acTB(J,to){ const T={}; for(const e of J){ if(e.d>to&&e.ts>0) continue; for(const l of e.ls){ const t=T[l[0]]=T[l[0]]||{dr:0,cr:0}; t.dr+=l[1]; t.cr+=l[2]; } }
+  return Object.entries(T).map(([c,t])=>({c,dr:r2(t.dr),cr:r2(t.cr),b:r2(t.dr-t.cr)})).sort((a,b)=>lgOrd(a.c).localeCompare(lgOrd(b.c))); }
+let lgAcc='';
+function acLedgerTab(){ const to=acMon+'-'+String(new Date(+acMon.slice(0,4),+acMon.slice(5,7),0).getDate()).padStart(2,'0'), J=acJournal(), TB=acTB(J,to);
+  const sd=TB.reduce((a,x)=>a+x.dr,0), sc=TB.reduce((a,x)=>a+x.cr,0), okB=Math.abs(sd-sc)<0.5;
+  const g=p=>r2(TB.filter(x=>x.c[0]===p).reduce((a,x)=>a+x.b,0)), assets=g('1'), liab=-g('2'), eq=-g('3'), rev=-(g('4')), exp=g('5')+g('6'), prof=r2(rev-exp);
+  const arL=(TB.find(x=>x.c==='1200')||{b:0}).b, apL=-(TB.find(x=>x.c==='2100')||{b:0}).b, arS=r2([...S.custs.values()].reduce((a,c)=>a+custBalance(c.id),0)), apS=r2([...S.sups.values()].reduce((a,s)=>a+supBal(s),0));
+  let det=''; if(lgAcc){ let run=0; const E=J.filter(e=>(e.d<=to||e.ts===0)&&e.ls.some(l=>l[0]===lgAcc)); det=`<div class="card"><div class="row"><b class="grow">دفتر الأستاذ: ${esc(lgName(lgAcc))}</b><button class="l s" id="lg_x">✕</button></div><div style="overflow:auto;max-height:420px"><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${E.map(e=>{ const l=e.ls.filter(x=>x[0]===lgAcc).reduce((a,x)=>[a[0]+x[1],a[1]+x[2]],[0,0]); run+=l[0]-l[1]; return `<tr><td>${e.ts?e.d:'افتتاحي'}</td><td>${esc(e.desc)}</td><td class="num">${l[0]?num(r2(l[0])):''}</td><td class="num">${l[1]?num(r2(l[1])):''}</td><td class="num">${num(r2(run))}</td></tr>`; }).join('')}</table></div></div>`; }
+  return `<p class="muted">القيود دي بتتعمل أوتوماتيك من فواتيرك ومشترياتك وتحصيلاتك ومصروفاتك، من غير ما حد يدخّل قيود بإيده. هي تقديرية وتتراجع مع المحاسب قبل الاعتماد.</p>
+  <div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>لحد آخر شهر</label><input type="month" id="ac_m" value="${acMon}"><button class="l s" id="lg_j">📥 دفتر اليومية</button><button class="l s" id="lg_t">📥 ميزان المراجعة</button></div>
+  <div class="kpis"><div class="kpi"><span>ميزان المراجعة</span><b class="num" style="color:${okB?'var(--t)':'var(--r)'}">${okB?'✅ متوازن':'❌ غير متوازن'}</b><span>مدين ${num(r2(sd))} / دائن ${num(r2(sc))}</span></div><div class="kpi"><span>الأصول</span><b class="num">${money(r2(assets))}</b></div><div class="kpi"><span>الخصوم</span><b class="num">${money(r2(liab))}</b></div><div class="kpi"><span>حقوق الملكية + الربح</span><b class="num">${money(r2(eq+prof))}</b><span>ربح الفترة كلها ${num(prof)}</span></div></div>
+  <div class="card" style="background:#F6F8FA"><b>مطابقة مع الأرصدة الفرعية</b><div class="row"><span class="grow">العملاء: الدفتر ${num(r2(arL))} / كشوف الحساب ${num(arS)}</span><b style="color:${Math.abs(arL-arS)<1?'var(--t)':'#B8860B'}">${Math.abs(arL-arS)<1?'✅':'فرق '+num(r2(arL-arS))}</b></div><div class="row"><span class="grow">الموردين: الدفتر ${num(r2(apL))} / كشوف الحساب ${num(apS)}</span><b style="color:${Math.abs(apL-apS)<1?'var(--t)':'#B8860B'}">${Math.abs(apL-apS)<1?'✅':'فرق '+num(r2(apL-apS))}</b></div><p class="muted">الفرق في العملاء غالبا فواتير اتعملت ولسه ماتسلمتش (الدفتر بيسجلها وقت إنشاء الفاتورة، وكشف الحساب بعد التسليم).</p></div>
+  <div style="overflow:auto"><table><tr><th>الحساب</th><th>النوع</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${TB.map(x=>`<tr data-lga="${esc(x.c)}" style="cursor:pointer"><td>${esc(x.c.startsWith('6:')?'':x.c+' ')}${esc(lgName(x.c))}</td><td class="muted">${lgType(x.c)}</td><td class="num">${x.dr?num(x.dr):''}</td><td class="num">${x.cr?num(x.cr):''}</td><td class="num"><b>${num(x.b)}</b></td></tr>`).join('')}<tr style="font-weight:700"><td colspan=2>الإجمالي</td><td class="num">${num(r2(sd))}</td><td class="num">${num(r2(sc))}</td><td></td></tr></table></div>
+  <p class="muted">دوس على أي حساب تشوف حركته. الأرصدة الافتتاحية وفرق المخزون الافتتاحي بتتحط في حقوق الملكية. الإيراد والتكلفة بيتسجلوا وقت إنشاء الفاتورة، والمرتبات من المصروفات المسجلة بتصنيف مرتبات.</p>${det}`; }
 function vFin(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(S.finErr){ $('#main').innerHTML='<div class="card warn">صفحة الوضع المالي مش قادرة تقرا بياناتها من قاعدة البيانات. جرّب تقفل الأبلكيشن وتفتحه تاني.</div>'; return; }
   const F=finCalc(), H=finHist(), base=finBase(H,F.t,finCmp), b=base?.h, d=base?r2(F.net-(+b.n||0)):null, pct=base&&Math.abs(+b.n)>0.5?d/Math.abs(+b.n)*100:null, st=d===null?'none':(pct!==null?Math.abs(pct)<0.5:Math.abs(d)<1)?'flat':d>0?'up':'down';
