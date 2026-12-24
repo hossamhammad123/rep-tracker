@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="237">
+<meta name="build" content="238">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=237;
+const BUILD=238;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3009,6 +3009,43 @@ function trkApForm(id){ const o=S.orders.get(id); if(!o) return; const days=trkD
    <div class="row" style="margin-top:10px"><button class="t grow" id="ta_ok">💾 حفظ</button>${o.appt?'<button class="r" id="ta_x">شيل الميعاد</button>':''}<button class="l" id="ta_c">رجوع</button></div>`);
   const put=async ap=>{ try{ await updateDoc(doc(db,'orders',id),{appt:ap?ap:deleteField()}); if(o.trk&&o.trk.t) setDoc(doc(db,'track',o.trk.t),{appt:ap?{d:ap.d,s:ap.s,ts:ap.ts}:null},{merge:true}).catch(()=>{}); log(ap?'ميعاد توصيل':'شيل ميعاد التوصيل','inv '+o.no,ap?apptTxt(ap):''); openOrder(id); }catch(e){ err(e); } };
   $('#ta_ok').onclick=()=>put({d:$('#ta_d').value,s:$('#ta_s').value,ts:Date.now(),src:'s',by:ME}); if($('#ta_x')) $('#ta_x').onclick=()=>put(null); $('#ta_c').onclick=()=>openOrder(id); }
+/* ===== v238 (Hossam Dec 24 3:17 PM): the chat button of the website, beside WhatsApp. The visitor writes a name, what they are and a mobile number (c.html), the conversation lands here on top of the chat page: wch/{key} + msgs.
+   lf = who wrote last: 'c' the customer (waiting for an answer), 'm' us, 'x' closed without an answer. The wch document is readable with its key by the visitor, so no staff email goes in it. ===== */
+const WC={sub:null,m:new Map(),first:true,open:'',msgs:[],un:null};
+const wcMay=()=>isA()||can('sales'), wcWait=()=>[...WC.m.values()].filter(x=>x.lf==='c'&&!x.bl).length;
+function wcSync(){ if(WC.sub||!ME||!P||!wcMay()) return; WC.sub=onSnapshot(query(collection(db,'wch'),where('lt','>=',Date.now()-30*864e5),orderBy('lt','desc'),limit(60)),s=>{ const nw=[];
+    s.docChanges().forEach(c=>{ if(c.type==='removed'){ WC.m.delete(c.doc.id); return; } const d={id:c.doc.id,...c.doc.data()}, o=WC.m.get(d.id); WC.m.set(d.id,d); if(d.lf==='c'&&!d.bl&&(!o||o.lt!==d.lt)&&Date.now()-d.lt<600000) nw.push(d); });
+    nw.forEach(d=>wcNew(d,WC.first)); WC.first=false; try{ chatBadge(); chatRefreshUI(); }catch(e){} if(WC.open) wcBtns(); },e=>{ console.warn('wch',e); setTimeout(()=>{ WC.sub=null; },300000); }); }
+/* a new message: a sound and a card on the open devices; the first device that sees it sends the notification to the others */
+async function wcNew(d,first){ if(!first&&!(WC.open===d.id&&$('#wc_m')&&!document.hidden)){ chatBeep(); wcPop(d); if(document.hidden&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('🌐 '+d.n+' من شات الموقع',{body:d.lx,tag:d.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{ window.focus(); wcChat(d.id); n.close(); }; }catch(e){} } }
+  try{ const won=await runTransaction(db,async tx=>{ const r=doc(db,'wch',d.id), x=await tx.get(r); if(!x.exists()||(+x.data().np||0)>=d.lt||x.data().lf!=='c') return false; tx.update(r,{np:d.lt}); return true; }); if(!won) return;
+    const L=pushOffice(), pa=await Promise.all(L.map(prAct)), to=L.filter((e,i)=>e===ME?document.hidden:Date.now()-pa[i]>=100000); if(to.length) pushTo(to,{t:'🌐 '+d.n+' من شات الموقع',b:d.lx,g:'wch-'+d.id,k:'web',i:d.id,u:'chat',self:1}); }catch(e){ console.warn('wch push',e); } }
+function wcPop(d){ let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); } const old=box.querySelector(`[data-pop="${CSS.escape(d.id)}"]`); if(old) old.remove(); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=d.id;
+  el.innerHTML=`<div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(d.n)}</b><button class="popx" title="قفل">✕</button></div><div class="muted" style="font-size:12px">شات الموقع · ${esc(d.k)}</div><div class="popmsg">${esc(d.lx)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
+  el.onclick=e=>{ el.remove(); if(!e.target.classList.contains('popx')) wcChat(d.id); }; box.prepend(el); while(box.children.length>4) box.lastChild.remove(); setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); },12000); }
+function wcListHTML(){ if(!wcMay()) return ''; const q=($('#chQ')?.value||'').trim().toLowerCase(), L=[...WC.m.values()].filter(x=>!q||(x.n+' '+x.ph+' '+x.k).toLowerCase().includes(q)).sort((a,b)=>(b.lf==='c')-(a.lf==='c')||b.lt-a.lt); if(!L.length) return '';
+  const row=x=>`<div class="chi" data-wch="${esc(x.id)}"><div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(x.k)}</span></b><span class="muted" style="font-size:11px">${shortT(x.lt)}</span></div><div class="row" style="flex-wrap:nowrap"><span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.bl?'⛔ متوقفة':(x.lf==='m'&&x.an?esc(x.an)+': ':'')+esc(x.lx)}</span>${x.lf==='c'&&!x.bl?'<span class="pill" style="background:#FDECEA;color:#B42318;font-size:11px">محتاج رد</span>':''}</div></div></div>`;
+  const top=L.filter((x,i)=>(x.lf==='c'&&!x.bl)||i<3||q), rest=L.filter(x=>!top.includes(x));
+  return `<div id="wcList"><div class="muted" style="padding:6px 10px 2px;font-size:12px">🌐 شات الموقع</div>${top.map(row).join('')}${rest.length?`<details><summary class="muted" style="padding:4px 10px;cursor:pointer;font-size:13px">محادثات أقدم من الموقع (${rest.length})</summary>${rest.map(row).join('')}</details>`:''}<div style="border-bottom:1px solid var(--line);margin:4px 0 6px"></div></div>`; }
+const wcCust=x=>{ const p=normPhone(x.ph); return [...S.custs.values()].find(c=>normPhone(c.phone)===p)||[...((S.custAll&&S.custAll.values())||[])].find(c=>normPhone(c.phone)===p); };
+function wcClose(){ WC.open=''; if(WC.un){ WC.un(); WC.un=null; } WC.msgs=[]; }
+function wcChat(id){ if(!wcMay()) return; const x=WC.m.get(id); if(!x) return toast('المحادثة دي مش ظاهرة دلوقتي'); wcClose(); WC.open=id; window._mRefresh=null;
+  openM(`<div class="row"><div class="grow" style="min-width:0"><b>🌐 ${esc(x.n)}</b><div class="muted" style="font-size:13px">${esc(x.k)} · <span dir="ltr">${esc(x.ph)}</span></div></div><button class="l s" id="wc_x">✕</button></div><div class="row" id="wc_b" style="gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+   <div id="wc_m" style="max-height:48vh;min-height:120px;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px"><p class="muted">⏳</p></div>
+   <div class="row" id="wc_r" style="flex-wrap:nowrap"><textarea id="wc_in" class="grow" rows="1" maxlength="1000" placeholder="اكتب رد للعميل" style="resize:none"></textarea><button class="o" id="wc_s">إرسال</button></div><p class="muted" style="font-size:12px;margin:6px 0 0">ردك بيظهر للعميل في الشات على الموقع باسمك الأول. لو قفل الموقع، كمّل معاه واتساب.</p>`);
+  $('#wc_x').onclick=()=>{ wcClose(); closeM(); }; wcBtns();
+  const send=async()=>{ const i=$('#wc_in'), tx=i.value.trim().slice(0,1000); if(!tx) return; i.value=''; const c=WC.m.get(id)||x, ts=Math.max(Date.now(),(+c.lt||0)+1), n=String(S.users.get(ME)?.name||'خدمة العملاء').split(' ')[0], b=writeBatch(db); b.set(doc(collection(db,'wch',id,'msgs')),{f:'m',tx,ts,n}); b.update(doc(db,'wch',id),{lt:ts,lx:tx.slice(0,120),lf:'m',an:n}); try{ await b.commit(); log('رد على شات الموقع',x.n,tx.slice(0,80)); }catch(e){ i.value=tx; err(e); } };
+  $('#wc_s').onclick=send; $('#wc_in').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android|iPhone/.test(navigator.userAgent)){ e.preventDefault(); send(); } }; if(!pvMob()) setTimeout(()=>$('#wc_in')?.focus(),60);
+  WC.un=onSnapshot(query(collection(db,'wch',id,'msgs'),orderBy('ts','desc'),limit(150)),s=>{ if(WC.open!==id) return; if(!$('#wc_m')) return wcClose(); WC.msgs=[]; s.forEach(d=>WC.msgs.push({id:d.id,...d.data()})); WC.msgs.sort((a,b)=>a.ts-b.ts); wcMsgs(); },e=>{ const b=$('#wc_m'); if(b) b.innerHTML=`<p class="muted">مش قادر أفتح الرسايل: ${esc(e.message)}</p>`; }); }
+function wcMsgs(){ const b=$('#wc_m'); if(!b) return; b.innerHTML=WC.msgs.map(m=>`<div style="align-self:${m.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${m.f==='c'?'#F1F3F5':'#FFF1E2'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;overflow-wrap:anywhere"><div style="font-size:11px;color:#667">${m.f==='c'?'العميل':esc(m.n||'')} · ${fmtD(m.ts)}</div>${m.pt?`<div style="font-size:12px">📦 من صفحة: ${/^\/products\/[^\s"'<>]+$/.test(m.pg||'')?`<a href="https://${CO.site}${esc(m.pg)}" target="_blank" rel="noopener">${esc(m.pt)}</a>`:esc(m.pt)}</div>`:''}${esc(m.tx)}</div>`).join('')||'<p class="muted">مفيش رسايل.</p>'; b.scrollTop=b.scrollHeight; }
+function wcBtns(){ const b=$('#wc_b'), x=WC.m.get(WC.open); if(!b||!x) return; const c=wcCust(x), own=c&&S.custs.has(c.id);
+  b.innerHTML=`<a class="wcb" href="tel:${esc(x.ph)}">📞 اتصال</a><a class="wcb" href="${ivWa(x.ph)}" target="_blank" rel="noopener">واتساب</a>${c?(own?'<button class="l s" id="wc_c">📂 ملف العميل</button>':`<span class="pill">عميل ${esc(uname(c.rep||''))||'مندوب تاني'}</span>`):'<button class="l s" id="wc_n">➕ سجّله كعميل</button>'}${x.lf==='c'&&!x.bl?'<button class="l s" id="wc_d">✓ تم من غير رد</button>':''}${isA()?`<button class="l s" id="wc_bl">${x.bl?'رجّع المحادثة':'⛔ وقف المحادثة'}</button>`:''}`;
+  const up=v=>updateDoc(doc(db,'wch',x.id),v).catch(err);
+  if($('#wc_c')) $('#wc_c').onclick=()=>{ wcClose(); custView(c.id); }; if($('#wc_n')) $('#wc_n').onclick=()=>{ const n=x.n, ph=x.ph; wcClose(); custForm(null,null,n); if($('#c_phone')) $('#c_phone').value=ph; };
+  if($('#wc_d')) $('#wc_d').onclick=()=>up({lf:'x'}); if($('#wc_bl')) $('#wc_bl').onclick=()=>{ up({bl:!x.bl}); log(x.bl?'رجّع محادثة موقع':'وقف محادثة موقع',x.n,''); }; const r=$('#wc_r'); if(r) r.style.display=x.bl?'none':''; }
+document.head.insertAdjacentHTML("beforeend","<style>.wcb{display:inline-block;background:#fff;color:var(--n);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:700;text-decoration:none}</style>");
+document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-wch]'); if(a){ e.preventDefault(); wcChat(a.dataset.wch); } });
+setInterval(wcSync,4000);
 /* --- customer messages: every message is written twice (track/{t}/msgs for the customer's page, tin/{id} for staff). Staff devices keep ONE listener on tin (last 10 days) --- */
 const TC={sub:null,m:{},open:'',first:true,ids:new Set(),seen:(()=>{ try{ return JSON.parse(localStorage.getItem('tcSeen')||'{}'); }catch(e){ return {}; } })(),done:{}};
 const tcOrder=t=>[...S.orders.values()].find(o=>(o.trk&&o.trk.t===t)||(o.qtrk&&o.qtrk.t===t));
@@ -7910,7 +7947,7 @@ const callOfChat=id=>liveCalls().find(c=>c.chat===id);
 const callBanner=()=>{ if(!isA()) return ''; const L=liveCalls(); if(!L.length) return ''; return L.map(c=>`<div class="chi" data-ch="${esc(c.chat)}" style="background:#FDECEA;border:1px solid #E5483B"><div class="chav" style="background:#E5483B;color:#fff">${c.video?'📹':'📞'}</div><div class="grow"><b>${c.st==='live'?'مكالمة شغالة دلوقتي':'بيرن دلوقتي'}</b><div class="muted">${esc((c.members||[]).map(uname).join('، '))}${c.rec?' · 🔴 بتتسجل':''}</div></div><span class="chbad" style="background:#E5483B">●</span></div>`).join(''); };
 const chatTick=(m,c)=>{ if(!c||m.by!==ME||m.k==='call') return ''; const o=(c.members||[]).filter(x=>x!==ME); if(!o.length) return '<span class="tk">✓</span>'; let rd=true,dl=true; for(const u of o){ const x=S.rd[u]||{}, r=+(x.r?.[c.id])||0, dv=Math.max(+(x.d?.[c.id])||0,r); if(r<m.ts) rd=false; if(dv<m.ts) dl=false; } return rd?'<span class="tk rd">✓✓</span>':dl?'<span class="tk">✓✓</span>':'<span class="tk">✓</span>'; };
 const chatUnread=c=>!!(c.last&&c.last.by!==ME&&(c.members||[]).includes(ME)&&c.last.ts>(S.reads[c.id]||0));
-const unreadCount=()=>[...S.chats.values()].filter(chatUnread).length;
+const unreadCount=()=>[...S.chats.values()].filter(chatUnread).length+wcWait();
 function chatTitle(c){
   if(!c) return '';
   if(c.type==='dm'){ const o=(c.members||[]).find(e=>e!==ME)||ME; if(!(c.members||[]).includes(ME)) return (c.members||[]).map(uname).join(' ↔ '); return uname(o); }
@@ -8017,8 +8054,8 @@ function chatListHTML(){
   const q=($('#chQ')?.value||'').trim().toLowerCase();
   if(q) list=list.filter(c=>(chatTitle(c)+' '+(c.members||[]).map(uname).join(' ')).toLowerCase().includes(q));
   list.sort((a,b)=>(b.last?.ts||b.ts||0)-(a.last?.ts||a.ts||0));
-  if(!list.length) return tcListHTML()+'<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>';
-  return callBanner()+tcListHTML()+list.map(c=>{const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
+  if(!list.length) return wcListHTML()+tcListHTML()+'<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>';
+  return callBanner()+wcListHTML()+tcListHTML()+list.map(c=>{const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
     <div class="chav">${esc(chatIcon(c))}</div>
     <div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(chatTitle(c))}</b><span class="muted" style="font-size:11px">${shortT(c.last?.ts||c.ts)}</span></div>
     <div class="row" style="flex-wrap:nowrap">${lc?`<span class="grow" style="color:#E5483B;font-weight:700">${lc.video?'📹':'📞'} في مكالمة دلوقتي</span>`:`<span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lastPreview(c))}</span>`}${u?'<span class="chbad">●</span>':''}</div></div></div>`}).join('');
@@ -10555,6 +10592,7 @@ function pushOpen(d){
   const when=(map,fn,n=0)=>{ if(map.has(i)) return fn(); if(n<40) setTimeout(()=>when(map,fn,n+1),400); };
   if(k==='loc'){ go('me'); setTimeout(()=>{ try{ window.__glPing&&window.__glPing(true); }catch(e){} },900); return; }
   if(k==='chat'||k==='call'){ if(i&&S.chats.has(i)) return openChat(i); go('chat'); if(i) when(S.chats,()=>openChat(i),1); return; }
+  if(k==='web'){ go('chat'); if(i) setTimeout(()=>when(WC.m,()=>wcChat(i)),250); return; }
   if(k==='order'){ go(ordPg(S.orders.get(i)?.type)); if(i) setTimeout(()=>when(S.orders,()=>openOrder(i)),250); return; }
   if(k==='cust'){ go('custs'); if(i) setTimeout(()=>when(S.custs,()=>custView(i)),250); return; }
   if(k==='stk'){ go('stk'); return; }
