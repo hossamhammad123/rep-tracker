@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="228">
+<meta name="build" content="229">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -118,7 +118,10 @@ a.chip{text-decoration:none;color:var(--n);display:inline-block}
 #chHost .chside{overflow:auto}
 @media(max-width:900px){#chFab{bottom:76px}#chPanel{bottom:144px;inset-inline-end:10px;height:min(540px,calc(100dvh - 210px))}}
 @media print{#chFab,#chPanel{display:none!important}}
-body.lrn .flyFab,body.lrn #chFab{display:none!important}body.lrn main{padding:6px 6px 0!important}
+body.lrn .flyFab,body.lrn #chFab{display:none!important}body.lrn main{padding:6px 6px 0!important}#lrnBk{display:none}
+@media(max-width:900px),(max-height:520px){ /* v229 (Hossam 2:39 PM Dec 24): the training video takes the whole phone screen, with a way back */
+body.lrn{overflow:hidden}#lrnW{position:fixed;inset:0;z-index:45;background:#001D3E;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#lrnBk{display:block;flex:none;align-self:stretch;border:0;background:#00142B;color:#fff;font:inherit;font-weight:700;text-align:start;padding:0 16px;min-height:42px;cursor:pointer}#lrnF{flex:1;min-height:0;height:auto!important;border-radius:0!important}}
 .flyFab{position:fixed;inset-inline-end:24px;width:46px;height:46px;border-radius:50%;border:0;color:#fff;font-size:21px;box-shadow:0 3px 12px rgba(0,0,0,.28);z-index:40;cursor:pointer;display:none;padding:0}
 #tkFab{bottom:86px;background:#1E9E78}#aiFab{bottom:140px;background:#6C4BD8}
 .flyFab .bdg{position:absolute;top:-5px;inset-inline-start:-5px;margin:0}
@@ -204,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=228;
+const BUILD=229;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -9444,7 +9447,7 @@ function learnCard(){ if(P?.role!=='rep'||!vis('learn')) return ''; const L=lear
   return `<div class="card" id="learnCard"><div class="row"><div class="grow"><b>🎓 اتعلم التطبيق</b><p class="muted" style="margin:4px 0 0">${d?`خلصت ${d} من ${L.n} قسم. كمّل من مكان ما وقفت.`:'فيديو بالصوت يشرحلك شغلك كله، وتقدر تسأل المساعد وتراجع أي نقطة.'}</p></div><button class="o s" onclick="go('learn')">${d?'كمّل':'ابدأ'}</button></div></div>`; }
 function learnFit(){ const f=$('#lrnF'); if(!f) return; const bb=$('#bbar'), b=bb&&getComputedStyle(bb).display!=='none'?bb.offsetHeight:0; f.style.height=Math.max(420,innerHeight-(f.getBoundingClientRect().top+scrollY)-b-8)+'px'; }
 function vLearn(){ if($('#lrnF')) return learnFit();   // a data change redraws the page: keep the video where it is
-  $('#main').innerHTML=`<iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe>`; learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
+  $('#main').innerHTML=`<div id="lrnW"><button id="lrnBk">→ رجوع للتطبيق</button><iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe></div>`; $('#lrnBk').onclick=()=>go(vis('home')?'home':'me'); learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
 addEventListener('resize',learnFit);
 window.trainAsk=async o=>(await siteCall('train',{g:'rep',q:String(o.q||''),cur:o.cur||'',hist:o.hist||[]})).text;
 function regCard(){ if(!regAsk()) return ''; return `<div class="card" id="regCard" style="border:2px solid #C9A227"><b>📜 اللائحة الداخلية للشركة</b><p class="muted" style="margin:4px 0">${regPub().v>1?'اتنشرت نسخة جديدة من اللائحة.':'اللائحة اتنشرت.'} اقراها وأكّد إنك قريتها.</p><button class="o s" onclick="go('reg')">اقرا اللائحة</button></div>`; }
