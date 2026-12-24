@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="198">
+<meta name="build" content="200">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=198;
+const BUILD=200;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -537,14 +537,14 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
 function visTabs(){ const L=tabsFor(P?.role), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
@@ -581,7 +581,7 @@ function render(){
   if(!P||!$('#main'))return; if(!S._cfgL&&!isFA()){ if(!S._cfgT) S._cfgT=setTimeout(()=>{ S._cfgL=1; render(); },8000); $('#main').innerHTML='<p class="muted">⏳ بيحمّل...</p>'; return; } setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} },0); { const h=$('#hdrRole'), x=P.name+' · '+roleName(P), ph=(S.users.get(ME)||P||{}).ph, k=x+'|'+(phOk(ph)?ph.length+ph.slice(-24):''); if(h&&h.dataset.k!==k){ h.dataset.k=k; h.innerHTML=uAv(ME,22)+' '+esc(x); } }
   if(route==='dash') route='reports'; if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav(); drawSub(); try{ ordBadge(); }catch(e){}
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams,ship:vShip})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,cams:vCams,ship:vShip})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -5642,6 +5642,76 @@ function finChartBind(P){ const box=$('#finCh'); if(!box||P.length<2) return; co
   const hide=()=>{ tip.style.display='none'; cx.style.display='none'; cd.style.display='none'; };
   hit.onpointermove=e=>{ const r=svg.getBoundingClientRect(), px=(e.clientX-r.left)/r.width*W, day=(px-x0)/(x1-x0)*span; let b=0, bd=1e9; P.forEach((p,i)=>{ const d=Math.abs(dayDiff(P[0].d,p.d)-day); if(d<bd){ bd=d; b=i; } }); show(b); };
   hit.onpointerleave=hide; hit.onblur=hide; hit.onfocus=()=>show(cur); hit.onkeydown=e=>{ if(e.key==='ArrowRight'){ show(cur+1); e.preventDefault(); } else if(e.key==='ArrowLeft'){ show(cur-1); e.preventDefault(); } }; }
+/* ---------------- v200: accounting pack (aging, income statement, accountant files) ---------------- */
+let acTab='arc', acMon='';
+const ACB=[['0-30',0,30],['31-60',31,60],['61-90',61,90],['+90',91,1e9]];
+function acAge(ts){ return Math.max(0,Math.floor((Date.now()-(+ts||Date.now()))/864e5)); }
+function acBk(d){ return ACB.findIndex(b=>d>=b[1]&&d<=b[2]); }
+/* customers: the balance is spread on the newest delivered invoices first, the rest is old (opening balance) */
+function acAgeCust(){ const by={}; for(const o of S.orders.values()){ if(liveInv(o)&&isDelivered(o)&&o.customerId) (by[o.customerId]=by[o.customerId]||[]).push(o); }
+  const out=[]; for(const c of S.custs.values()){ const bal=r2(custBalance(c.id)); if(bal<=0.009) continue; const b=[0,0,0,0]; let rem=bal, oldest=0;
+    for(const o of (by[c.id]||[]).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0))){ if(rem<=0.009) break; const v=Math.min(rem,Math.max(0,(+o.total||0)-retOf(o))); if(v<=0) continue; const d=acAge(o.createdAt); b[acBk(d)]+=v; rem-=v; oldest=Math.max(oldest,d); }
+    if(rem>0.009){ b[3]+=rem; oldest=Math.max(oldest,91); }
+    out.push({id:c.id,name:c.name,phone:c.phone||'',bal,b:b.map(r2),oldest}); }
+  return out.sort((a,b)=>b.bal-a.bal); }
+function acAgeSup(){ const by={}; for(const p of S.purch.values()) if(p.supplierId) (by[p.supplierId]=by[p.supplierId]||[]).push(p);
+  const out=[]; for(const s of S.sups.values()){ const bal=r2(supBal(s)); if(bal<=0.009) continue; const b=[0,0,0,0]; let rem=bal, oldest=0;
+    for(const p of (by[s.id]||[]).sort((x,y)=>(y.ts||0)-(x.ts||0))){ if(rem<=0.009) break; const v=Math.min(rem,Math.max(0,(+p.total||0)-(+p.retTotal||0))); if(v<=0) continue; const d=acAge(p.ts); b[acBk(d)]+=v; rem-=v; oldest=Math.max(oldest,d); }
+    if(rem>0.009){ b[3]+=rem; oldest=Math.max(oldest,91); }
+    out.push({id:s.id,name:s.name,phone:s.phone||'',bal,b:b.map(r2),oldest}); }
+  return out.sort((a,b)=>b.bal-a.bal); }
+/* income statement of one month */
+function acInc(m){ const R={m,inv:0,sales:0,ret:0,cogs:0,cogsRet:0,miss:0,exp:{},expT:0,sal:0,comm:0};
+  for(const o of S.orders.values()){ if(!liveInv(o)) continue; const ratio=invRatio(o);
+    if(inMon(o.createdAt,m)){ R.inv++; R.sales+=+o.total||0; for(const l of o.lines||[]){ const c=+S.costs.get(l.itemId)?.cost||0; if(!c) R.miss++; R.cogs+=c*(+l.qty||0); } }
+    for(const r of o.returns||[]) if(inMon(r.ts,m)){ R.ret+=+r.total||0; for(const l of r.lines||[]){ R.cogsRet+=(+S.costs.get(l.itemId)?.cost||0)*(+l.qty||0); } } }
+  for(const x of S.cexp.values()){ if(x.st==='pending'||x.st==='rejected') continue; const dk=x.date||(x.ts?dayKey(x.ts):''); if(!dk.startsWith(m)) continue; if((x.cat||'')==='مرتبات وعمولات') continue; const k=x.cat||'أخرى'; R.exp[k]=(R.exp[k]||0)+(+x.a||0); R.expT+=+x.a||0; }
+  try{ const rows=hrRows(m); R.comm=r2(rows.reduce((a,r)=>a+(+r.comm||0)+(+r.promo||0),0)); R.sal=r2(rows.reduce((a,r)=>a+(+r.net||0),0)-R.comm); }catch(e){}
+  R.sales=r2(R.sales); R.ret=r2(R.ret); R.cogs=r2(R.cogs-R.cogsRet); R.net=r2(R.sales-R.ret); R.gp=r2(R.net-R.cogs); R.expT=r2(R.expT); R.profit=r2(R.gp-R.expT-R.sal-R.comm);
+  return R; }
+function acCsv(name,rows){ const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"'; const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
+const acCust=id=>S.custs.get(id)?.name||'';
+const acFiles={
+  sales:m=>[['رقم','التاريخ','العميل','المندوب','الإجمالي','المرتجع','المدفوع','المتبقي','الحالة'],...[...S.orders.values()].filter(o=>liveInv(o)&&inMon(o.createdAt,m)).sort((a,b)=>a.createdAt-b.createdAt).map(o=>[o.no||'',dayKey(o.createdAt),acCust(o.customerId),uname(sellerOf(o)),r2(o.total),r2(retOf(o)),r2(paidOf(o)),r2(dueOf(o)),o.status||''])],
+  coll:m=>{ const r=[['التاريخ','رقم الفاتورة','العميل','المبلغ','الطريقة']]; const L=[]; for(const o of S.orders.values()) for(const p of o.pays||[]) if(inMon(p.ts,m)) L.push([dayKey(p.ts),o.no||'',acCust(o.customerId),r2(p.a),p.m||'']); return [...r,...L.sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]; },
+  purch:m=>[['رقم','التاريخ','المورد','الإجمالي','مرتجع'],...[...S.purch.values()].filter(p=>inMon(p.ts,m)).sort((a,b)=>a.ts-b.ts).map(p=>[p.no||'',dayKey(p.ts),p.supplierName||'',r2(p.total),r2(p.retTotal)])],
+  exp:m=>[['التاريخ','التصنيف','المستفيد','المبلغ','طريقة الدفع','ملاحظة'],...[...S.cexp.values()].filter(x=>x.st!=='pending'&&x.st!=='rejected'&&(x.date||(x.ts?dayKey(x.ts):'')).startsWith(m)).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>[x.date||'',x.cat||'',x.payee||'',r2(x.a),x.m||'',x.note||''])],
+  cbal:()=>[['العميل','التليفون','الرصيد','0-30','31-60','61-90','+90'],...acAgeCust().map(c=>[c.name,c.phone,c.bal,...c.b])],
+  sbal:()=>[['المورد','التليفون','الرصيد','0-30','31-60','61-90','+90'],...acAgeSup().map(c=>[c.name,c.phone,c.bal,...c.b])],
+  stock:()=>[['الصنف','الكود','الكمية','التكلفة','القيمة'],...[...S.items.values()].filter(i=>i.active!==false&&(+i.qty||0)!==0).map(i=>{ const c=+S.costs.get(i.id)?.cost||0, q=+i.qty||0; return [i.name,i.code||'',q,c,r2(c*q)]; })],
+  inc:m=>{ const R=acInc(m); return [['البند','المبلغ'],['المبيعات',R.sales],['المرتجعات',-R.ret],['صافي المبيعات',R.net],['تكلفة البضاعة المباعة',-R.cogs],['مجمل الربح',R.gp],...Object.entries(R.exp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>['مصروف: '+k,-r2(v)]),['المرتبات',-R.sal],['العمولات والحوافز',-R.comm],['صافي الربح',R.profit]]; }
+};
+function acPrevM(m){ const d=new Date(m+'-15T12:00:00'); d.setMonth(d.getMonth()-1); return d.toLocaleDateString('en-CA').slice(0,7); }
+function vAcct(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
+  if(!acMon) acMon=thisMonth();
+  const T=[['arc','👥 أعمار ديون العملاء'],['arp','🏭 أعمار ديون الموردين'],['inc','📊 قائمة الدخل'],['pack','📦 حزمة المحاسب']];
+  const bar=`<div class="row" style="flex-wrap:wrap;gap:6px">${T.map(([k,l])=>`<button class="${acTab===k?'o':'l'} s" data-act="${k}">${l}</button>`).join('')}</div>`;
+  const mpick=`<div class="row" style="margin:8px 0;align-items:center;gap:8px"><label>الشهر</label><input type="month" id="ac_m" value="${acMon}"></div>`;
+  let body='';
+  if(acTab==='arc'||acTab==='arp'){ const L=acTab==='arc'?acAgeCust():acAgeSup(), tot=[0,0,0,0]; L.forEach(r=>r.b.forEach((v,i)=>tot[i]+=v)); const sum=r2(tot.reduce((a,b)=>a+b,0));
+    const old=L.filter(r=>r.oldest>60).slice(0,10);
+    body=`<div class="kpis">${ACB.map((b,i)=>`<div class="kpi"><span>${b[0]} يوم</span><b class="num" style="${i>=2&&tot[i]>0?'color:var(--r)':''}">${money(r2(tot[i]))}</b><span>${sum>0?(tot[i]/sum*100).toFixed(0)+'%':''}</span></div>`).join('')}<div class="kpi"><span>الإجمالي</span><b class="num">${money(sum)}</b><span>${L.length} ${acTab==='arc'?'عميل':'مورد'}</span></div></div>
+    <p class="muted">${acTab==='arc'?'الرصيد بيتوزع على أحدث الفواتير المسلمة الأول، وأي باقي بيتحسب قديم (رصيد افتتاحي).':'الرصيد بيتوزع على أحدث فواتير الشراء الأول، وأي باقي بيتحسب قديم (رصيد افتتاحي).'}</p>
+    ${old.length?`<div class="card" style="background:#FFF4E5"><b>⚠️ أقدم ${acTab==='arc'?'مديونيات عملاء':'مستحقات موردين'} (أكتر من 60 يوم)</b>${old.map(r=>`<div class="row"><span class="grow">${esc(r.name)}</span><b class="num">${money(r.bal)}</b><span class="muted">${r.oldest>=91?'+90':r.oldest} يوم</span></div>`).join('')}</div>`:''}
+    <div style="overflow:auto"><table><tr><th>${acTab==='arc'?'العميل':'المورد'}</th><th>الرصيد</th>${ACB.map(b=>`<th>${b[0]}</th>`).join('')}</tr>${L.map(r=>`<tr><td>${esc(r.name)}</td><td class="num"><b>${num(r.bal)}</b></td>${r.b.map(v=>`<td class="num">${v?num(v):'-'}</td>`).join('')}</tr>`).join('')||'<tr><td colspan=6 class="muted">مفيش أرصدة مفتوحة</td></tr>'}</table></div>
+    <div class="row" style="margin-top:8px"><button class="l s" id="ac_csv">📥 تحميل Excel</button></div>`; }
+  else if(acTab==='inc'){ const R=acInc(acMon), P=acInc(acPrevM(acMon));
+    const ln=(l,a,b,o={})=>{ const d=r2(a-b); return `<tr style="${o.b?'font-weight:700;background:#F6F8FA':''}"><td>${l}</td><td class="num">${num(a)}</td><td class="num">${num(b)}</td><td class="num" style="color:${d===0?'#7A7F8C':(d>0)===!o.neg?'var(--t)':'var(--r)'}">${d>0?'+':''}${num(d)}</td></tr>`; };
+    const cats=[...new Set([...Object.keys(R.exp),...Object.keys(P.exp)])].sort((a,b)=>(R.exp[b]||0)-(R.exp[a]||0));
+    body=mpick+`<div class="kpis"><div class="kpi"><span>صافي المبيعات</span><b class="num">${money(R.net)}</b><span>${R.inv} فاتورة</span></div><div class="kpi"><span>مجمل الربح</span><b class="num">${money(R.gp)}</b><span>${R.net>0?'هامش '+(R.gp/R.net*100).toFixed(1)+'%':''}</span></div><div class="kpi"><span>صافي الربح</span><b class="num" style="color:${R.profit<0?'var(--r)':'var(--t)'}">${money(R.profit)}</b><span>${R.net>0?(R.profit/R.net*100).toFixed(1)+'% من المبيعات':''}</span></div></div>
+    <div style="overflow:auto"><table><tr><th>البند</th><th>${acMon}</th><th>${acPrevM(acMon)}</th><th>الفرق</th></tr>
+    ${ln('المبيعات',R.sales,P.sales)}${ln('المرتجعات',-R.ret,-P.ret)}${ln('صافي المبيعات',R.net,P.net,{b:1})}${ln('تكلفة البضاعة المباعة',-R.cogs,-P.cogs)}${ln('مجمل الربح',R.gp,P.gp,{b:1})}
+    ${cats.map(k=>ln('مصروف: '+esc(k),-(R.exp[k]||0),-(P.exp[k]||0))).join('')}${ln('المرتبات (من الموارد البشرية)',-R.sal,-P.sal)}${ln('العمولات والحوافز',-R.comm,-P.comm)}${ln('صافي الربح',R.profit,P.profit,{b:1})}</table></div>
+    <p class="muted">المصروفات هنا المعتمدة بتاريخ الشهر (مش الثابتة المجدولة). المرتبات والعمولات من صفحة الموارد البشرية للشهر ده، ومش بتتحسب تاني من المصروفات.${R.miss?` ⚠️ ${R.miss} بند مبيع من غير تكلفة متسجلة، فتكلفتهم صفر.`:''}</p>
+    <div class="row"><button class="l s" id="ac_csv">📥 تحميل Excel</button></div>`; }
+  else { const F=[['sales','فواتير المبيعات',1],['coll','التحصيلات',1],['purch','فواتير الشراء',1],['exp','المصروفات',1],['inc','قائمة الدخل',1],['cbal','أرصدة العملاء وأعمارها',0],['sbal','أرصدة الموردين وأعمارها',0],['stock','قيمة المخزون بالتكلفة',0]];
+    body=mpick+`<p class="muted">كل زرار بينزّل ملف بيفتح في Excel. ${'الملفات المرتبطة بشهر بتاخد الشهر اللي فوق، والباقي صورة النهارده.'}</p><div class="row" style="flex-wrap:wrap;gap:8px">${F.map(([k,l,mo])=>`<button class="l" data-acf="${k}">📥 ${l}${mo?' ('+acMon+')':''}</button>`).join('')}</div>`; }
+  $('#main').innerHTML=`<div class="card">${bar}${body}</div>`;
+  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ acTab=b.dataset.act; vAcct(); });
+  if($('#ac_m')) $('#ac_m').onchange=e=>{ acMon=e.target.value||thisMonth(); vAcct(); };
+  document.querySelectorAll('[data-acf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.acf; acCsv('egy-'+k+'-'+(acFiles[k].length?acMon:'')+'-'+today(),acFiles[k](acMon)); });
+  if($('#ac_csv')) $('#ac_csv').onclick=()=>{ const k=acTab==='arc'?'cbal':acTab==='arp'?'sbal':'inc'; acCsv('egy-'+k+'-'+today(),acFiles[k](acMon)); };
+}
 function vFin(){ if(!isA()){ $('#main').innerHTML='<p class="muted">للمدير بس.</p>'; return; }
   if(S.finErr){ $('#main').innerHTML='<div class="card warn">صفحة الوضع المالي مش قادرة تقرا بياناتها من قاعدة البيانات. جرّب تقفل الأبلكيشن وتفتحه تاني.</div>'; return; }
   const F=finCalc(), H=finHist(), base=finBase(H,F.t,finCmp), b=base?.h, d=base?r2(F.net-(+b.n||0)):null, pct=base&&Math.abs(+b.n)>0.5?d/Math.abs(+b.n)*100:null, st=d===null?'none':(pct!==null?Math.abs(pct)<0.5:Math.abs(d)<1)?'flat':d>0?'up':'down';
