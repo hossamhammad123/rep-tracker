@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="218">
+<meta name="build" content="219">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=218;
+const BUILD=219;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -8956,16 +8956,24 @@ function plistPages(l){ const T=String(PLF.title||'قائمة أسعار'), host
     cols();
     for(const t of plGroups(l)){ let shown=false;
       for(const g of t.makes){ let k=0, card=null, els=[];
+        /* v219 (Hossam 11:41 AM): a make is one box. It goes whole under what is already in the column, else it starts the next column or a new page; only a make longer than a whole column runs on with «تابع» */
+        const tryC=()=>{ const p0=pgT, E=[]; if(pgT!==t.cat){ E.push(put(Cs[col],plTp2(t.cat,shown))); pgT=t.cat; } const c=put(Cs[col],plCard(g,false)); E.push(c); for(const i of g.items) put(c,plCRow(i,g.mk)); if(fits()) return true; E.forEach(e=>e.remove()); pgT=p0; return false; };
+        const emp=!Cs[col].children.length; let ok=tryC(); if(!ok&&!emp){ next(); ok=tryC(); }
+        if(ok){ shown=true; continue; }
         const open=cont=>{ els=[]; if(pgT!==t.cat){ els.push(put(Cs[col],plTp2(t.cat,shown))); pgT=t.cat; } card=put(Cs[col],plCard(g,cont)); els.push(card); };
         open(false);
         for(const i of g.items){ const r=put(card,plCRow(i,g.mk));
           if(!fits()){ r.remove(); const empty=!card.querySelector('.plcr'); if(empty) els.forEach(e=>e.remove()); next(); open(!empty||k>0); card.appendChild(r); }
           k++; shown=true; } } } }
-  else { const add=h=>{ const w=document.createElement('div'); w.innerHTML=h; const e=w.firstElementChild; B.appendChild(e); return e; }; let pgT=null;
+  else { const add=h=>{ const w=document.createElement('div'); w.innerHTML=h; const e=w.firstElementChild; B.appendChild(e); return e; }; let pgT=null, used=false;
     for(const t of plGroups(l)){ let shown=false;
       for(const g of t.makes){ let k=0;
         const open=cont=>{ const els=[]; if(pgT!==t.cat){ els.push(add(plTpHead(t.cat,shown))); pgT=t.cat; } els.push(add(plMkHead(g,cont))); const tbl=add(PLMT+th+'</table>'); els.push(tbl); return {els,tbl}; };
         const fresh=cont=>{ page(0); pgT=null; return open(cont); };
+        /* v219: a make's table goes whole under what is already on the page, else on a new page; only a make longer than a page runs on with «تابع» */
+        const tryT=()=>{ const p0=pgT, w=open(false); g.items.forEach((i,j)=>{ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,j,g.mk); w.tbl.appendChild(tr); }); if(fits()) return true; w.els.forEach(e=>e.remove()); pgT=p0; return false; };
+        let ok=tryT(); if(!ok&&used){ page(0); pgT=null; used=false; ok=tryT(); }
+        used=true; if(ok){ shown=true; continue; }
         let o=open(false); if(!fits()){ o.els.forEach(e=>e.remove()); if(o.els[0].classList.contains('pltp')) pgT=null; o=fresh(false); }
         for(const i of g.items){ const tr=document.createElement('tr'); tr.innerHTML=plTds(i,k,g.mk); o.tbl.appendChild(tr);
           if(!fits()){ tr.remove(); if(o.tbl.rows.length<=1){ o.els.forEach(e=>e.remove()); o=fresh(k>0); } else o=fresh(true); o.tbl.appendChild(tr); }
