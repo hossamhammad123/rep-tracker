@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="207">
+<meta name="build" content="208">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -203,7 +203,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=207;
+const BUILD=208;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -537,14 +537,14 @@ function stepsHTML(o){
 }
 
 /* ---------------- shell / routing ---------------- */
-const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',stk:'🧮 الجرد والتسويات',rop:'📈 تخطيط المخزون',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
+const TL={tele:'🎧 التيلي سيلز',home:'🏠 الرئيسية',emap:'🛰️ حركة الموظفين على الخريطة',lines:'📱 خطوط تليفون الشركة',actc:'⚠️ تحتاج أكشن',me:'🙋 صفحتي',chat:'💬 المحادثات',nt:'🔔 الإشعارات',tasks:'✅ المهام',new:'➕ طلبية جديدة',quotes:'📝 عروض الأسعار',orders:'🧾 الطلبيات المؤكدة',custs:'👥 العملاء',plist:'🏷️ قوائم الأسعار',promos:'🔥 العروض',coll:'💰 التحصيلات',cal:'📅 كاليندر التحصيلات',stmt:'📑 كشوف الحساب',comm:'💵 العمولات',items:'📦 الأصناف',cars:'🚗 موديلات السيارات',supply:'🚚 التوريدات',purch:'🏭 المشتريات',plan:'🗓️ خطة الزيارة',map:'🗺️ خط السير على الخريطة',vdone:'✅ تم زيارتهم',track:'📍 تتبع المناديب أثناء الزيارات والتوصيل',dash:'📊 الداشبورد',prof:'💹 الأرباح',sold:'📦 تقرير البنود المباعة',fin:'🏛️ الوضع المالي',acct:'📚 المحاسبة',cpay:'💸 المصروفات',tre:'🏦 الخزينة',hr:'🧑‍💼 الموظفين',reports:'📈 التقارير',ai:'🤖 المساعد',team:'🕒 الفريق',settings:'⚙️ الإعدادات',whs:'🏬 المخازن',inc:'📥 بنود اتطلبت ومتوقع وصولها',stx:'🔁 التحويل بين المخازن',stk:'🧮 الجرد والتسويات',rop:'📈 تخطيط المخزون',cams:'📹 كاميرات المخزن',ship:'🚚 الشحن والتوصيل'};
 /* the menu, in groups (side menu on desktop, drawer on phones) */
-const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','stk','rop']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
+const MENU=[['الرئيسية',['home','me','chat','nt','tasks']],['المساعد',['ai']],['التيلي سيلز',['tele']],['المبيعات',['quotes','orders']],['العملاء',['custs','actc']],['الأصناف',['items','cars','plist','promos']],['المخازن',['whs','inc','stx','stk','rop']],['الشحن والتوصيل',['ship']],['الحسابات',['coll','cpay','tre','stmt','comm','prof','fin','acct']],['التوريدات',['supply']],['الزيارات',['plan','map','track']],['الموارد البشرية',['hr','team','emap','lines']],['التقارير',['reports','sold']],['الإعدادات',['settings']]];
 /* pages that open from inside another page, and the page each one belongs to */
 const SUBP={quotes:['new'],coll:['cal'],plan:['vdone'],supply:['purch']}, PARN=Object.fromEntries(Object.entries(SUBP).flatMap(([p,l])=>l.map(k=>[k,p])));
 const TABS=MENU.flatMap(g=>g[1]).flatMap(k=>[k,...(SUBP[k]||[])]).map(k=>[k,TL[k]]);
 /* pages each built-in role can reach (r = users.role) */
-function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
+function tabsFor(r){ const A=r==='admin', can=(...x)=>x.includes(r); return TABS.filter(([k])=> ['settings','purch','team','prof','sold','fin','acct','cpay','hr','tre','emap','actc','cars','lines'].includes(k)? A : k==='tele'? can('admin','sales') : k==='home'? r!=='rep' : k==='quotes'? can('admin','sales','rep') : k==='new'? can('admin','sales','rep') : k==='supply'? can('admin','sales','warehouse') : k==='coll'? can('admin','sales','rep','delivery') : k==='cal'? can('admin','sales','rep') : k==='dash'? can('admin','sales') : k==='plan'? can('admin','sales','rep') : k==='plist'? can('admin','sales','rep') : k==='map'||k==='vdone'? can('admin','sales','rep') : (k==='comm'||k==='promos'||k==='ai')? can('admin','sales','rep') : k==='stmt'? can('admin','sales') : k==='track'? A : k==='reports'? can('admin','sales','rep') : (k==='whs'||k==='inc'||k==='stx'||k==='cams'||k==='ship'||k==='stk'||k==='rop')? can('admin','sales','warehouse') : true); }
 /* pages this account sees: its base role's pages minus the pages its role hides (v161) */
 function visTabs(){ const L=tabsFor(P?.role), d=roleDef(P), off=rlOffSet(d); PG_ALWAYS.forEach(k=>off.delete(k)); return off.size?L.filter(([k])=>!off.has(k)):L; }
 function renderShell(){
@@ -581,7 +581,7 @@ function render(){
   if(!P||!$('#main'))return; if(!S._cfgL&&!isFA()){ if(!S._cfgT) S._cfgT=setTimeout(()=>{ S._cfgL=1; render(); },8000); $('#main').innerHTML='<p class="muted">⏳ بيحمّل...</p>'; return; } setTimeout(()=>{ try{ drawFab(); }catch(e){} try{ drawFly(); }catch(e){} },0); { const h=$('#hdrRole'), x=P.name+' · '+roleName(P), ph=(S.users.get(ME)||P||{}).ph, k=x+'|'+(phOk(ph)?ph.length+ph.slice(-24):''); if(h&&h.dataset.k!==k){ h.dataset.k=k; h.innerHTML=uAv(ME,22)+' '+esc(x); } }
   if(route==='dash') route='reports'; if(!visTabs().some(t=>t[0]===route)) route=visTabs()[0][0];
   drawNav(); drawSub(); try{ ordBadge(); }catch(e){}
-  ({tele:()=>vTele(),actc:vActC,emap:vEmap,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,stk:vStk,rop:vRop,cams:vCams,ship:vShip})[route]();
+  ({tele:()=>vTele(),actc:vActC,emap:vEmap,lines:vLines,nt:vNt,home:vHome,new:vNew,orders:vOrders,quotes:vQuotes,items:vItems,cars:vCars,plist:vPList,map:vMap,vdone:vVisited,custs:vCusts,coll:vColl,cal:vCal,dash:vDash,plan:vPlan,track:vTrack,supply:vSupply,purch:vPurch,reports:vDash,prof:vProfit,sold:vSold,fin:vFin,acct:vAcct,cpay:vCPay,hr:vHR,tre:vTre,comm:vComm,promos:vPromos,stmt:vStmt,ai:vAI,me:vMe,tasks:vTasks,team:vTeam,settings:vSettings,chat:vChat,whs:vWhs,inc:vInc,stx:vStx,stk:vStk,rop:vRop,cams:vCams,ship:vShip})[route]();
   if(route!=='chat'&&typeof stopMsgs==='function') stopMsgs();
   chatBadge();
 }
@@ -8017,6 +8017,89 @@ const arN=(n,one,two,few,many)=>n===1?one:n===2?two:n+' '+(n%100>=3&&n%100<=10?f
 /* from h to the day "to" (today when missing): years, months and days */
 function servTxt(h,to){ const t=to||today(); if(!/^\d{4}-\d\d-\d\d$/.test(h||'')||h>t) return ''; let n=(+t.slice(0,4)-+h.slice(0,4))*12+(+t.slice(5,7))-(+h.slice(5,7)); while(n>0&&addMon(h,n)>t) n--;
   const y=Math.floor(n/12), m=n%12, d=dayDiff(addMon(h,n),t); return [y&&arN(y,'سنة','سنتين','سنين','سنة'),m&&arN(m,'شهر','شهرين','شهور','شهر'),d&&arN(d,'يوم','يومين','أيام','يوم')].filter(Boolean).join(' و')||'أول يوم'; }
+/* v208: company phone lines (manager page). One admin-only doc empDocs/co_lines, so no rules change:
+   m:{id:{num,op,e,rcv,pk,price,ren,cyc,wa,note,hist:[{e,f,t}],off,ts,by}}. e = the employee who has the line, rcv = the day he got it,
+   ren + cyc = renewal date and how often it repeats, wa = the link that opens the line's WhatsApp Web page, hist = who had it before */
+const LN={d:null,at:0,q:'',busy:0}, LN_OPS=['فودافون','أورنج','اتصالات','WE'], LN_CYC={m:['كل شهر',1],q:['كل 3 شهور',3],h:['كل 6 شهور',6],y:['كل سنة',12],o:['مرة واحدة',0]};
+const lnDig=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g,'');
+const lnNorm=n=>{ let d=lnDig(n); if(/^0020/.test(d)) d='0'+d.slice(4); else if(/^201\d{9}$/.test(d)) d='0'+d.slice(2); return d; };
+const lnOpOf=n=>({'010':'فودافون','011':'اتصالات','012':'أورنج','015':'WE'})[lnNorm(n).slice(0,3)]||'';
+const lnFmt=n=>{ const d=lnNorm(n); return d.length===11?d.slice(0,3)+' '+d.slice(3,7)+' '+d.slice(7):d; };
+const lnCy=l=>LN_CYC[l&&l.cyc||'m']||LN_CYC.m;
+/* the next renewal on or after today: the saved date moved forward by the cycle */
+function lnNext(l,t){ t=t||today(); const r=l&&l.ren; if(!/^\d{4}-\d\d-\d\d$/.test(r||'')) return ''; const k=lnCy(l)[1]; if(!k||r>=t) return r; let n=k; while(addMon(r,n)<t&&n<1200) n+=k; return addMon(r,n); }
+function lnLeft(d){ if(!d) return ''; const n=dayDiff(today(),d), c=n<0?['#FDECEC','#B42318']:n<=3?['#FFF4E5','#8A4B00']:['#E6F6F3','#126B60'];
+  return `<span class="pill" data-lnleft style="background:${c[0]};color:${c[1]};white-space:nowrap">${n<0?'⛔ عدّى من '+dxDays(-n):n===0?'⚠️ النهارده':'⏳ فاضل '+dxDays(n)}</span>`; }
+/* only http(s) links; a link typed without https:// gets it; anything else is refused (null) */
+const lnWa=u=>{ u=String(u||'').trim(); if(!u) return ''; if(!/^https?:\/\//i.test(u)) u='https://'+u; try{ const x=new URL(u); return /^https?:$/.test(x.protocol)&&x.hostname.includes('.')?x.href:null; }catch(e){ return null; } };
+async function lnLoad(force){ if(!force&&LN.d&&Date.now()-LN.at<60000) return LN.d;
+  try{ const s=await getDoc(doc(db,'empDocs','co_lines')); LN.d=(s.exists()&&s.data().m)||{}; }catch(e){ err(e); if(!LN.d) LN.d={}; } LN.at=Date.now(); return LN.d; }
+function vLines(){ if(!isA()) return; const M=$('#main');
+  if(!LN.d){ M.innerHTML='<div class="card muted">⏳ بيحمّل خطوط الشركة…</div>'; if(!LN.busy){ LN.busy=1; lnLoad(true).then(()=>{ LN.busy=0; if(route==='lines') vLines(); }); } return; }
+  if(Date.now()-LN.at>60000&&!LN.busy){ LN.busy=1; lnLoad(true).then(()=>{ LN.busy=0; if(route==='lines'&&$('#modal').style.display!=='block') vLines(); }); }
+  const t=today(), all=Object.entries(LN.d).map(([id,l])=>({...l,id,nx:lnNext(l,t)})), on=all.filter(l=>!l.off), off=all.filter(l=>l.off);
+  const qd=lnDig(LN.q), qa=arNorm(LN.q), hit=l=>!LN.q.trim()||(!!qd&&lnNorm(l.num).includes(qd))||(!!qa&&[l.e?uname(l.e):'',l.pk,l.op,l.note].some(v=>arNorm(v).includes(qa)));
+  const key=l=>(l.nx||'9999')+lnNorm(l.num), L=on.filter(hit).sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:0);
+  const withE=on.filter(l=>l.e).length, soon=on.filter(l=>l.nx&&dayDiff(t,l.nx)<=3).length, mon=on.reduce((a,l)=>{ const k=lnCy(l)[1]; return a+(k&&+l.price>0?+l.price/k:0); },0);
+  const card=l=>{ const u=l.e?S.users.get(l.e):null, h=(l.hist||[]).filter(x=>x.e), wa=lnWa(l.wa), hot=!l.off&&l.nx&&dayDiff(t,l.nx)<=3;
+    return `<div class="lnC" data-ln="${esc(l.id)}" style="border:1px solid ${hot?'#F5C58A':'var(--line)'};border-radius:14px;padding:12px;background:#fff">
+     <div class="row" style="gap:8px;align-items:center"><b class="grow" style="font-size:18px"><bdi dir="ltr" data-lnnum>${esc(lnFmt(l.num))}</bdi>${l.op?` <span class="pill" style="font-size:11px">${esc(l.op)}</span>`:''}</b>${l.off?`<button class="l s" data-lnon="${esc(l.id)}">↩️ رجّعه</button>`:`<button class="l s" data-lne="${esc(l.id)}">✏️ تعديل</button>`}</div>
+     <div class="row" style="gap:8px;align-items:center;margin-top:8px">${l.e?uAv(l.e,36):'<span style="font-size:26px;line-height:1">🏢</span>'}<div class="grow" style="min-width:0">${l.e?`<b data-lnwho>${esc(u&&u.name||uname(l.e))}</b><div class="muted" style="font-size:12.5px">${l.rcv&&l.rcv<=t?`معاه من <b data-lndur>${servTxt(l.rcv,t)}</b> · استلمه يوم ${dTxt(l.rcv)}`:l.rcv?`هيستلمه يوم ${dTxt(l.rcv)}`:'يوم الاستلام مش متسجل'}</div>`:'<b data-lnwho>في الشركة</b><div class="muted" style="font-size:12.5px">مش مع حد دلوقتي</div>'}${h.length?`<div class="muted" style="font-size:12px" data-lnwas>كان مع: ${h.slice(-3).reverse().map(x=>esc(uname(x.e))).join('، ')}${h.length>3?' +'+(h.length-3):''}</div>`:''}</div></div>
+     <div style="margin-top:8px;font-size:13.5px">📦 ${l.pk?`<b>${esc(l.pk)}</b>`:'<span class="muted">الباقة مش متسجلة</span>'}${+l.price>0?` · ${money(+l.price)} ${esc(lnCy(l)[0])}`:''}</div>
+     <div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span class="grow" style="font-size:13.5px">🔄 ${l.nx?`التجديد يوم <b>${dTxt(l.nx)}</b>`:'<span class="muted">ميعاد التجديد مش متسجل</span>'}</span>${l.off?'':lnLeft(l.nx)}</div>
+     ${l.note?`<div class="muted" style="font-size:12.5px;margin-top:6px">📝 ${esc(l.note)}</div>`:''}
+     <div style="margin-top:10px">${wa?`<a class="l s" style="text-decoration:none;display:inline-block" href="${esc(wa)}" target="_blank" rel="noopener" data-lnwa="${esc(l.id)}">💬 افتح واتساب ويب بتاع الخط</a>`:`<span class="muted" style="font-size:12px">مفيش لينك واتساب ويب${l.off?'':` · <a href="#" data-lne="${esc(l.id)}">حطّه</a>`}</span>`}</div></div>`; };
+  const grid=x=>`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin-bottom:10px">${x}</div>`;
+  M.innerHTML=`<div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">📱 خطوط تليفون الشركة</h2><button class="t" id="ln_add">➕ خط جديد</button></div>
+   <div class="kpis"><div class="kpi"><span>الخطوط</span><b class="num">${on.length}</b></div><div class="kpi"><span>مع موظفين</span><b class="num">${withE}</b></div><div class="kpi"><span>في الشركة</span><b class="num">${on.length-withE}</b></div><div class="kpi"><span>الباقات في الشهر تقريبًا</span><b class="num">${money(Math.round(mon))}</b></div></div>
+   ${soon?`<div class="card" id="ln_soon" style="border:2px solid #F5C58A;background:#FFFBF5">🔔 <b>${soon}</b> ${soon===1?'خط ميعاد تجديده':'خطوط ميعاد تجديدهم'} خلال 3 أيام أو عدّى</div>`:''}
+   ${on.length?`<input id="ln_q" placeholder="🔍 رقم الخط أو اسم الموظف أو الباقة" value="${esc(LN.q)}" style="margin-bottom:10px">`+(L.length?grid(L.map(card).join('')):'<div class="card muted">مفيش خط بالبحث ده.</div>'):'<div class="card muted">لسه مفيش خطوط. دوس «➕ خط جديد» وسجّل أول خط.</div>'}
+   ${off.length?foldCard('lnOff',`<b>🗃️ خطوط اتلغت (${off.length})</b>`,grid(off.map(card).join(''))):''}`;
+  $('#ln_add').onclick=()=>lnForm('');
+  M.querySelectorAll('[data-lne]').forEach(b=>b.onclick=e=>{ e.preventDefault(); lnForm(b.dataset.lne); });
+  M.querySelectorAll('[data-lnon]').forEach(b=>b.onclick=()=>lnOff(b.dataset.lnon,false));
+  const q=$('#ln_q'); if(q) q.oninput=()=>{ LN.q=q.value; clearTimeout(LN.t); LN.t=setTimeout(()=>{ const p=q.selectionStart; vLines(); const n=$('#ln_q'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(x){} } },250); }; }
+function lnForm(id){ if(!isA()||!LN.d) return; const isNew=!id, l0=isNew?{cyc:'m'}:{...(LN.d[id]||{})}, t=today();
+  const us=[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  if(l0.e&&!us.some(u=>u.id===l0.e)) us.unshift(S.users.get(l0.e)||{id:l0.e,name:uname(l0.e)});
+  const H=(l0.hist||[]).filter(x=>x.e); window._mRefresh=null;
+  openM(`<div class="row"><b class="grow" style="font-size:18px">${isNew?'➕ خط جديد':'✏️ الخط <bdi dir="ltr">'+esc(lnFmt(l0.num))+'</bdi>'}</b><button class="l s" id="ln_x">✕</button></div>
+   <label>رقم الخط</label><input id="ln_n" inputmode="tel" dir="ltr" value="${esc(l0.num||'')}" placeholder="01xxxxxxxxx">
+   <label>شركة الخط</label><select id="ln_op"><option value="">—</option>${LN_OPS.map(o=>`<option ${o===(l0.op||'')?'selected':''}>${o}</option>`).join('')}</select>
+   <label>الموظف اللي معاه الخط</label><select id="ln_e"><option value="">مش مع حد (في الشركة)</option>${us.map(u=>`<option value="${esc(u.id)}" ${u.id===l0.e?'selected':''}>${esc(u.name||u.id)}</option>`).join('')}</select>
+   <div id="ln_rw"><label id="ln_rl">استلم الخط من الشركة يوم</label><input type="date" id="ln_r" value="${esc(l0.rcv||(isNew?t:''))}"></div>
+   <div class="muted" id="ln_mv" style="font-size:12.5px"></div>
+   <label>الباقة</label><input id="ln_pk" value="${esc(l0.pk||'')}" placeholder="مثلا: فليكس 100">
+   <div class="row" style="gap:8px"><div class="grow"><label>سعر الباقة (ج.م)</label><input type="number" min="0" step="any" id="ln_pr" value="${l0.price!=null&&l0.price!==''?esc(String(l0.price)):''}"></div><div class="grow"><label>بتتجدد</label><select id="ln_cy">${Object.entries(LN_CYC).map(([k,[tx]])=>`<option value="${k}" ${k===(l0.cyc||'m')?'selected':''}>${tx}</option>`).join('')}</select></div></div>
+   <label>ميعاد التجديد</label><input type="date" id="ln_rn" value="${esc(l0.ren||'')}"><div class="muted" id="ln_nx" style="font-size:12.5px"></div>
+   <label>لينك صفحة الواتساب ويب بتاعة الخط</label><input id="ln_wa" dir="ltr" value="${esc(l0.wa||'')}" placeholder="https://…">
+   <label>ملاحظات</label><input id="ln_nt" value="${esc(l0.note||'')}">
+   ${H.length?`<div style="margin-top:10px" id="ln_h"><b>👥 كان مع</b>${H.slice().reverse().map(x=>`<div class="muted" style="font-size:12.5px">${esc(uname(x.e))}: ${x.f?'من '+dTxt(x.f)+' ':''}لحد ${dTxt(x.t)}${x.f&&x.t&&x.f<x.t?' ('+servTxt(x.f,x.t)+')':''}</div>`).join('')}</div>`:''}
+   <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="t grow" id="ln_sv">💾 حفظ</button>${!isNew&&!l0.off?'<button class="l" id="ln_del">🗃️ الخط اتلغى</button>':''}</div>`);
+  const upd=()=>{ const e=$('#ln_e').value, ch=!isNew&&e!==(l0.e||'');
+    $('#ln_rw').style.display=e||(ch&&l0.e)?'':'none'; $('#ln_rl').textContent=e?'استلم الخط من الشركة يوم':'رجّع الخط للشركة يوم';
+    $('#ln_mv').innerHTML=ch&&l0.e?`↔️ الخط هيتنقل من <b>${esc(uname(l0.e))}</b> ${e?'لـ <b>'+esc(uname(e))+'</b>':'للشركة'}، و${esc(uname(l0.e))} هيتسجل في «كان مع».`:'';
+    const rn=$('#ln_rn').value, nx=lnNext({ren:rn,cyc:$('#ln_cy').value},t); $('#ln_nx').innerHTML=nx&&nx!==rn?`التجديد الجاي يوم ${dTxt(nx)}`:''; };
+  $('#ln_e').onchange=()=>{ $('#ln_r').value=!isNew&&$('#ln_e').value!==(l0.e||'')?t:(l0.rcv||t); upd(); };
+  $('#ln_n').oninput=()=>{ const o=lnOpOf($('#ln_n').value), s=$('#ln_op'); if(o&&(!s.value||s.dataset.auto)){ s.value=o; s.dataset.auto='1'; } };
+  $('#ln_op').onchange=()=>{ delete $('#ln_op').dataset.auto; };
+  $('#ln_rn').onchange=upd; $('#ln_cy').onchange=upd; upd();
+  $('#ln_x').onclick=closeM; $('#ln_sv').onclick=()=>lnSave(id,l0); if($('#ln_del')) $('#ln_del').onclick=()=>lnOff(id,true); }
+async function lnSave(id,l0){ const isNew=!id, t=today(), num=lnNorm($('#ln_n').value);
+  if(num.length<8){ toast('اكتب رقم الخط صح'); $('#ln_n').focus(); return; }
+  if(Object.entries(LN.d).some(([k,l])=>k!==id&&!l.off&&lnNorm(l.num)===num)){ toast('الرقم ده متسجل قبل كده'); $('#ln_n').focus(); return; }
+  const wa=lnWa($('#ln_wa').value); if(wa===null){ toast('لينك الواتساب ويب مش مظبوط'); $('#ln_wa').focus(); return; }
+  const e=$('#ln_e').value, d=$('#ln_r').value||'', pr=$('#ln_pr').value.trim(), hist=[...(l0.hist||[])];
+  if(!isNew&&l0.e&&e!==l0.e) hist.push({e:l0.e,f:l0.rcv||'',t:d||t});
+  const o={num,op:$('#ln_op').value||lnOpOf(num),e,rcv:e?d:'',pk:$('#ln_pk').value.trim(),price:pr===''?null:Math.max(0,+pr||0),ren:$('#ln_rn').value||'',cyc:$('#ln_cy').value||'m',wa:wa||'',note:$('#ln_nt').value.trim(),hist,off:!!l0.off,ts:Date.now(),by:ME};
+  if(isNew) o.at=Date.now();
+  const nid=id||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), b=$('#ln_sv'); b.disabled=true;
+  try{ await setDoc(doc(db,'empDocs','co_lines'),{m:{[nid]:o}},{merge:true}); LN.d[nid]={...(LN.d[nid]||{}),...o}; LN.at=Date.now();
+    log(isNew?'إضافة خط شركة':'تعديل خط شركة',lnFmt(num),[e?'مع '+uname(e):'في الشركة',!isNew&&l0.e&&e!==l0.e?'اتنقل من '+uname(l0.e):'',o.pk].filter(Boolean).join(' · '));
+    toast('✅ اتحفظ'); closeM(); }catch(x){ b.disabled=false; err(x); } }
+async function lnOff(id,off){ const l=LN.d&&LN.d[id]; if(!l||!isA()) return;
+  try{ await setDoc(doc(db,'empDocs','co_lines'),{m:{[id]:{off,offAt:off?Date.now():null,ts:Date.now(),by:ME}}},{merge:true}); Object.assign(l,{off,offAt:off?Date.now():null}); LN.at=Date.now();
+    log(off?'إلغاء خط شركة':'رجوع خط شركة',lnFmt(l.num),''); toast(off?'الخط اتنقل لـ«خطوط اتلغت»':'الخط رجع'); if(off) closeM(); else vLines(); }catch(x){ err(x); } }
 /* work anniversary. users.hired is the staff-readable copy of pay.hired */
 const hiredOf=e=>S.users.get(e)?.hired||(e===ME||isA()?(S.pay.get(e)||{}).hired:'')||'';
 const annDay=(h,y)=>{ const md=h.slice(5); return y+'-'+(md==='02-29'&&!(y%4===0&&(y%100!==0||y%400===0))?'02-28':md); };
