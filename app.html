@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="284">
+<meta name="build" content="285">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,7 +209,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=284;
+const BUILD=285;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -5912,7 +5912,16 @@ function getPos(){ return new Promise(res=>{ if(!navigator.geolocation) return r
 /* v281 (Hossam Dec 25 1:26 PM): a spoken welcome right after check-in. welcome/list.json = {on:true, clips:[{f:'1.mp3', t:'the words', am:1}]} ; am = only before noon. No file, or on:false = nothing plays */
 let wcmL=null;
 const wcmLoad=()=>wcmL||(wcmL=fetch('welcome/list.json?d='+today()).then(r=>r.ok?r.json():null).then(j=>j&&j.on&&Array.isArray(j.clips)&&j.clips.length?j.clips.filter(c=>c&&/^[\w-]+\.mp3$/.test(c.f)):[]).catch(()=>{ wcmL=null; return []; }));
-async function wcmPlay(){ try{ const am=cairoMin(Date.now())<720, L=(await wcmLoad()).filter(c=>am||!c.am); if(!L.length) return;
+const wcmCfg=()=>S.cfg.welcome||{};   // settings/welcome {off, x:[clips switched off]}
+function wcmCard(){ return `<details class="card" id="wcm_card" ${wcmO?'open':''}><summary style="cursor:pointer"><b>☀️ رسالة الترحيب بصوت ملك</b> <span class="muted">${wcmCfg().off?'موقوفة':'شغّالة'}</span></summary><p class="muted">بتشتغل مرة أول ما الموظف يسجّل حضور، ورسالة مختلفة كل يوم. الموظف اللي قافل أصوات التطبيق عنده بتظهرله مكتوبة بس.</p><button class="${wcmCfg().off?'o':'l'} s" id="wcm_sw">${wcmCfg().off?'شغّلها':'وقّفها'}</button><div id="wcm_l" style="margin-top:8px"></div></details>`; }
+let wcmA=null, wcmO=false;
+function wcmBind(){ const d=$('#wcm_card'); if(!d) return; const put=async(o,m)=>{ try{ await setDoc(doc(db,'settings','welcome'),{...o,by:ME,ts:Date.now()},{merge:true}); S.cfg.welcome={...wcmCfg(),...o}; log('رسالة الترحيب','',m); toast('اتحفظ'); return true; }catch(e){ err(e); return false; } };
+  $('#wcm_sw').onclick=async()=>{ const off=!wcmCfg().off; if(await put({off},off?'إيقاف':'تشغيل')){ const b=$('#wcm_sw'); b.textContent=off?'شغّلها':'وقّفها'; b.className=(off?'o':'l')+' s'; d.querySelector('summary span').textContent=off?'موقوفة':'شغّالة'; } };
+  d.ontoggle=async()=>{ wcmO=d.open; if(!d.open){ if(wcmA) wcmA.pause(); return; } const L=await wcmLoad(), box=$('#wcm_l'); if(!box) return;
+    box.innerHTML=L.length?L.map(c=>`<div class="row" style="border-top:1px solid var(--line);padding:8px 0;align-items:center"><button class="l s" data-wp="${esc(c.f)}" aria-label="اسمع">▶️</button><span class="grow">${esc(c.t||'')}${c.am?' <span class="muted" style="font-size:12px">(قبل 12 الضهر بس)</span>':''}</span><label style="margin:0;white-space:nowrap"><input type="checkbox" data-wx="${esc(c.f)}" style="width:auto" ${(wcmCfg().x||[]).includes(c.f)?'':'checked'}> تشتغل</label></div>`).join(''):'<p class="muted">مفيش تسجيلات.</p>';
+    box.querySelectorAll('[data-wp]').forEach(b=>b.onclick=()=>{ const f='welcome/'+b.dataset.wp, same=wcmA&&!wcmA.paused&&wcmA.dataset.f===f; if(wcmA) wcmA.pause(); if(same) return; wcmA=new Audio(f); wcmA.dataset.f=f; wcmA.play().catch(()=>toast('ماقدرتش أشغّل الصوت')); });
+    box.querySelectorAll('[data-wx]').forEach(k=>k.onchange=async()=>{ const x=new Set(wcmCfg().x||[]); k.checked?x.delete(k.dataset.wx):x.add(k.dataset.wx); if(!await put({x:[...x]},(k.checked?'تشغيل ':'إيقاف ')+k.dataset.wx)) k.checked=!k.checked; }); }; }
+async function wcmPlay(){ try{ if(wcmCfg().off) return; const am=cairoMin(Date.now())<720, L=(await wcmLoad()).filter(c=>(am||!c.am)&&!(wcmCfg().x||[]).includes(c.f)); if(!L.length) return;
     const n=Math.floor(Date.parse(today()+'T00:00:00Z')/864e5), c=L[n%L.length], old=document.getElementById('wcm'); if(old) old.remove();
     const d=document.createElement('div'); d.id='wcm'; d.setAttribute('role','status'); d.innerHTML=`<div class="row"><b class="grow">☀️ أهلاً يا ${esc(String(uname(ME)).split(' ')[0])}</b><button class="l s" id="wcm_r" aria-label="اسمع تاني">🔊</button><button class="l s" id="wcm_x" aria-label="اقفل">✕</button></div><p>${esc(c.t||'')}</p>`; document.body.appendChild(d);
     let src=null, tm0=0, gone=false; const bye=ms=>{ clearTimeout(tm0); tm0=setTimeout(()=>{ gone=true; try{ src&&src.stop(); }catch(e){} d.remove(); },ms); };
@@ -7998,7 +8007,7 @@ function vSettings(){
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">المستخدمين</b>${isFA()?'<button class="t s" id="unew">+ مستخدم</button>':''}</div>
    <p class="muted">كل واحد بيدخل بحساب جوجل بتاعه. ضيف الإيميل والدور، وابعتله لينك الصفحة دي.</p>
    <table><tr><th>الاسم</th><th>الإيميل</th><th>الدور</th><th>الحالة</th></tr>${us.filter(u=>!u.movedTo).map(u=>`<tr data-u="${esc(u.id)}" class="nb" style="cursor:pointer"><td><b>${esc(u.name)}</b></td><td dir="ltr" style="text-align:right">${esc(u.id)}</td><td>${roleName(u)||u.role}</td><td>${u.movingTo?'⚠️ نقل الإيميل ماخلصش':u.active===false?(u.left?'انتهت خدمته '+dTxt(u.left.d):'موقوف'):'شغال'}</td></tr><tr data-u="${esc(u.id)}" style="cursor:pointer"><td colspan="4" style="padding-top:0">${servLine(u.id)}</td></tr>`).join('')}</table></div>
-   ${rpCard()}${epCard()}${pmCard()}
+   ${rpCard()}${epCard()}${pmCard()}${wcmCard()}
    ${rlCard()}
    <div class="card"><div class="row"><b class="grow">سجل العمليات</b><button class="l s" id="audit">📜 افتح السجل</button></div><p class="muted">كل تغيير مهم (مراحل، دفعات، مرتجعات، إلغاء، مشتريات) بيتسجل باسم اللي عمله ووقته.</p></div>
    <div class="card"><div class="row"><b class="grow">📍 قفل اللوكيشن على المندوب</b><button class="${locSwOff()?'o':'l'} s" id="locsw">${locSwOff()?'موقوف: شغّله':'شغّال: وقّفه'}</button></div><p class="muted">من أول ما المندوب يسجّل حضور لحد الانصراف. لو اللوكيشن مقفول التطبيق بيتقفل، وليه مهلتين كل واحدة ${LG_MIN} دقيقة، وبعدهم مش بيفتح غير لما يشغّله. لو في موبايل مش راضي يكمل وقّفه مؤقتاً.</p></div>
@@ -8008,7 +8017,7 @@ function vSettings(){
    ${waCard()}
    ${backupCard()}
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
-  if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); rpBind(); epBind(); pmBindS(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
+  if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); rpBind(); epBind(); wcmBind(); pmBindS(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
   $('#locsw').onclick=async()=>{ const off=!locSwOff(); try{ await setDoc(doc(db,'settings','loc'),{off,v:2,ts:Date.now(),by:ME}); S.cfg.loc={off,v:2}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
