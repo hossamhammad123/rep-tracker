@@ -1,0 +1,121 @@
+<script>
+/* EGY FILTER store look. Runs before the theme's Vue app mounts, so everything added inside #app is plain HTML
+   and clicks are handled on document. Remove both code boxes in YouCan to get the old look back. */
+(function () {
+  var TEL = '01070139489', WA = 'https://wa.me/201141127461';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var el = function (h) { var t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+  var esc = function (s) { return s.replace(/[&<>"{}]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var P = {
+    air: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.500 2.500 0 1 1-2.500 2.500"/>',
+    oil: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>',
+    ac: '<path d="M12 2v20M4 7l16 10M20 7L4 17M12 6l-2.500-2M12 6l2.500-2M12 18l-2.500 2M12 18l2.500 2"/>',
+    brk: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 5.500v1M12 17.500v1M5.500 12h1M17.500 12h1"/>',
+    ins: '<rect x="7" y="3" width="10" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h10"/>',
+    home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+    car: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.500" cy="16.500" r="1.800"/><circle cx="16.500" cy="16.500" r="1.800"/>',
+    srch: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    cart: '<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="10" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
+    wa: '<path d="M4 20l1.300-4A8 8 0 1 1 8.300 19zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1 0-2-1-2-2l1-1-1-2z"/>',
+    tel: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'
+  };
+  var ic = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[k] + '</svg>'; };
+  var PARTS = [
+    ['air', 'فلتر هواء', '/collections/fltr-hoaaa'],
+    ['oil', 'فلتر زيت', '/collections/fltr-zyt'],
+    ['ins', 'حشوة زيت', '/collections/hsho-z-yt'],
+    ['ac', 'فلتر تكييف', '/collections/fltr-tkyyf'],
+    ['brk', 'تيل فرامل', '/search?q=' + encodeURIComponent('تيل فرامل')]
+  ];
+  var step = function (f) { try { f(); } catch (e) { if (window.console) console.warn('ef', e); } };
+
+  // logo, search and phone in the header
+  step(function () {
+    $$('.header-brand,.navigation-brand,.checkout-brand').forEach(function (b) { b.innerHTML = '<span class="ef-logo" role="img" aria-label="EGY FILTER"></span>'; });
+    var hw = $('#header-wrapper .header-container');
+    if (hw) hw.appendChild(el(
+      '<div class="ef-sbar"><div class="container"><form class="ef-search" action="/search"><input name="q" type="search" required placeholder="ابحث باسم الصنف أو العربية" aria-label="بحث"><button type="submit" aria-label="بحث">' + ic('srch') + '</button></form><a class="ef-tel" href="tel:' + TEL + '">' + ic('tel') + '<b>' + TEL + '</b></a></div></div>'));
+    var q = new URLSearchParams(location.search).get('q');
+    if (q && hw) $('.ef-search input').setAttribute('value', q);
+  });
+
+  // side menu
+  step(function () {
+    var n = $('.navigation-list');
+    if (!n) return;
+    PARTS.map(function (p) { return [p[1], p[2]]; }).concat([['كل العربيات', '/#ef-makes'], ['اتصل بينا ' + TEL, 'tel:' + TEL], ['واتساب', WA]]).forEach(function (x) {
+      n.appendChild(el('<li><a href="' + x[1] + '"><span>' + x[0] + '</span></a></li>'));
+    });
+  });
+
+  // homepage: car picker and part types
+  step(function () {
+    var slider = $('.slider-container'), secs = $$('.categories-list-section');
+    if (!slider || !secs[0]) return;
+    secs[0].id = 'ef-makes';
+    var q = function (t) { return '/search?q=' + encodeURIComponent(t); };
+    var L = { 'فلتر هواء': PARTS[0][2], 'فلتر زيت': PARTS[1][2], 'فلتر تكييف': PARTS[3][2], 'تيل فرامل': PARTS[4][2], 'فلتر بنزين': q('فلتر بنزين'), 'فلتر فتيس': q('فلتر فتيس') };
+    var tags = function (a) { return '<div class="ef-tags">' + a.map(function (t) { return '<a href="' + L[t] + '" data-t="' + t + '">' + t + '</a>'; }).join('') + '</div>'; };
+    var hero = el('<section class="ef-hero"><div class="container ef-hg"><div class="ef-ht"><h1>فلاتر عربيتك بالماركة والموديل</h1><p>دوس على ماركة عربيتك، واختار عربيتك من الصور، وهنوريك اللي يركب عليها بسعره. اطلب من الموقع وادفع لما تستلم.</p><a class="ef-gold" href="#ef-makes">اختار ماركة عربيتك</a></div><div class="ef-stage">' + tags(['فلتر هواء', 'فلتر تكييف', 'فلتر بنزين']) + '<svg viewBox="0 0 900 400" role="img" aria-label="رسم عربية من الجنب عليه أماكن الفلاتر وتيل الفرامل"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6cab"/><stop offset="1" stop-color="#1d4279"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe3f7"/><stop offset="1" stop-color="#6f9ac9"/></linearGradient><clipPath id="bc"><path d="M40 278C38 236 62 214 122 202L262 180C326 122 398 88 506 86 612 84 684 116 748 176L836 192C864 200 872 230 868 282L846 304H56Z"/></clipPath></defs><ellipse cx="455" cy="366" rx="425" ry="15" fill="#071a38"/><path d="M40 278C38 236 62 214 122 202L262 180C326 122 398 88 506 86 612 84 684 116 748 176L836 192C864 200 872 230 868 282L846 304H56Z" fill="url(#b)"/><g clip-path="url(#bc)"><path d="M30 262H880V320H30Z" fill="#16335f"/><path d="M118 206 262 183C326 125 398 91 506 89 612 87 684 119 748 179L836 195" fill="none" stroke="#8fb6e3" stroke-width="5"/><path d="M70 226 120 214 292 196V262H60Z" fill="#0c2345" stroke="#8fb6e3" stroke-width="2" stroke-dasharray="7 6"/></g><path d="M300 178C350 132 408 110 484 108V178Z" fill="url(#g)"/><path d="M502 108C594 104 654 128 704 176L502 178Z" fill="url(#g)"/><path d="M350 178 412 122 440 115 376 178ZM560 177 536 109 556 109 584 177Z" fill="#fff" opacity=".35"/><path d="M493 180V296M300 184 310 296M716 182C700 214 684 226 676 240" fill="none" stroke="#132e57" stroke-width="3"/><path d="M424 206h42M636 206h42" stroke="#a9c8ec" stroke-width="7" stroke-linecap="round"/><path d="M46 236C62 224 82 220 98 220L92 240 44 252Z" fill="#fff3cf"/><path d="M866 222 838 214 842 242 869 248Z" fill="#e2504a"/><path d="M134 304A76 76 0 0 1 286 304ZM624 304A76 76 0 0 1 776 304Z" fill="#071a38"/><g id="w"><circle cx="210" cy="304" r="62" fill="#0a1220"/><circle cx="210" cy="304" r="42" fill="#b9c4d2"/><circle cx="210" cy="304" r="34" fill="#6d7b8e"/><path d="M210 304V266M210 304 246 292M210 304 232 335M210 304 188 335M210 304 174 292" stroke="#dfe6ee" stroke-width="9"/><circle cx="210" cy="304" r="9" fill="#33425a"/></g><use href="#w" x="490"/><g class="part" stroke="#fff4d0" stroke-width="2" fill="#efb62f"><g data-p="فلتر هواء"><rect x="156" y="212" width="66" height="22" rx="4"/><path d="M168 212v22M179 212v22M190 212v22M201 212v22M212 212v22" stroke="#7a5200"/></g><g data-p="فلتر تكييف"><path d="M268 206 300 196 304 236 272 246Z"/><path d="M276 204l4 40M284 201l4 40M292 199l4 40" stroke="#7a5200"/></g><g data-p="فلتر بنزين"><rect x="560" y="262" width="58" height="24" rx="12"/><path d="M546 274h14M618 274h14" stroke-width="5"/></g><g data-p="فلتر زيت"><rect x="84" y="242" width="32" height="44" rx="5"/><path d="M84 253h32" stroke="#7a5200"/></g><g data-p="فلتر فتيس"><path d="M300 276H366L356 298H310Z"/><path d="M318 287h30" stroke="#7a5200" stroke-dasharray="4 4"/></g><g data-p="تيل فرامل"><path d="M722 268A42 42 0 0 1 741 312L727 309A28 28 0 0 0 714 280Z"/></g></g><g class="lead" fill="none" stroke="#efb62f" stroke-width="2.5"><path d="M150 0V120L188 210"/><path d="M450 0V60L288 196"/><path d="M750 0V120L594 260"/><path d="M150 400V384L100 288"/><path d="M450 400V384L340 300"/><path d="M750 400V384L734 314"/></g></svg>' + tags(['فلتر زيت', 'فلتر فتيس', 'تيل فرامل']) + '</div></div></section>');
+    slider.before(hero);
+    hero.after(secs[0]);
+    var h = $('.heading-primary', secs[0]); if (h) h.textContent = 'عربيتك ماركتها إيه؟';
+    secs[secs.length - 1].after(el('<section class="ef-steps"><div class="container"><h2>الطلب في 3 خطوات</h2><ol><li><b>اختار عربيتك</b>الماركة باللوجو، وبعدها عربيتك من الصور.</li><li><b>اطلب من الموقع</b>ضيف اللي محتاجه للسلة واكتب عنوانك.</li><li><b>ادفع لما تستلم</b>هنكلمك نأكد الطلب وميعاد التوصيل.</li></ol></div></section>'));
+  });
+  var lit = function (e) {
+    var a = e.target.closest && e.target.closest('.ef-tags a'), g = $('.ef-stage .part'); if (!g) return;
+    $$('[data-p]', g).forEach(function (x) { x.classList.toggle('on', !!a && x.getAttribute('data-p') === a.getAttribute('data-t')); });
+    g.classList.toggle('dim', !!a);
+  };
+  document.addEventListener('mouseover', lit); document.addEventListener('focusin', lit);
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target : null, p;
+    if (!t) return;
+    if ((p = t.closest('.ef-stage [data-p]'))) { var a = $('.ef-tags a[data-t="' + p.getAttribute('data-p') + '"]'); if (a) location.href = a.href; }
+    else if (t.closest('.ef-ts')) { e.preventDefault(); scrollTo(0, 0); $('.ef-search input').focus(); }
+  });
+
+  // make pages: headings, and our logo where a model has no picture
+  step(function () {
+    var s = $('.sub-categories'), g = $('.products-grid');
+    if (s) { s.before(el('<h2 class="ef-h">اختار عربيتك</h2>')); if (g) g.before(el('<h2 class="ef-h">كل الأصناف</h2>')); }
+    $$('.category-thumbnail img').forEach(function (i) {
+      if (/product-default/.test(i.getAttribute('data-src') || i.src)) {
+        i.parentNode.classList.add('ef-noimg');
+        i.setAttribute('data-src', getComputedStyle(document.documentElement).getPropertyValue('--lg').replace(/^\s*url\(["']?|["']?\)\s*$/g, ''));
+      }
+    });
+  });
+
+  // product page: brand, car, code and OEM as a table above the full description.
+  // The product is drawn by Vue, so wait for it and put ours back if it redraws.
+  var product = function () {
+    var d = $('.single-description'); if (!d || d.closest('.product-details').querySelector('.ef-ask')) return;
+    var t = d.textContent.replace(/\s+/g, ' '), r = [], m;
+    if ((m = t.match(/ماركة (.{2,40}?) مناسب/))) r.push(['الماركة', m[1]]);
+    if ((m = t.match(/لسيارة ([^.]{2,60})\./))) r.push(['العربية', m[1]]);
+    if ((m = t.match(/كود[^:.]{0,20}: ?([\w-]+)/))) r.push(['الكود', m[1]]);
+    if ((m = t.match(/OEM[^:.]{0,20}: ?([\w\-\/,، ]{4,80})/))) r.push(['رقم OEM', m[1].trim()]);
+    if (r.length > 1) d.before(el('<table class="ef-spec"><tbody>' + r.map(function (x) { return '<tr><th>' + x[0] + '</th><td><bdi>' + esc(x[1]) + '</bdi></td></tr>'; }).join('') + '</tbody></table>'));
+    var w = d.closest('.product-details'), name = ($('.single-title', w) || {}).textContent || document.title;
+    w.appendChild(el('<a class="ef-ask" target="_blank" rel="noopener" href="' + WA + '?text=' + encodeURIComponent('عايز أسأل عن: ' + name.trim() + '\n' + location.origin + location.pathname) + '">' + ic('wa') + ' اسأل عن الصنف واتساب</a>'));
+  };
+  if (/^\/products\//.test(location.pathname)) window.addEventListener('load', function () {
+    var n = 0, iv = setInterval(function () { step(product); if (++n > 40) clearInterval(iv); }, 250);
+  });
+
+  // footer and phone bottom bar
+  step(function () {
+    var f = $('footer.footer .container');
+    if (f) f.innerHTML = '<div class="ef-ft"><span class="ef-logo" role="img" aria-label="EGY FILTER"></span><p>فلاتر موثوقة من مصدر مضمون</p><p class="ef-fb"><a href="tel:' + TEL + '">' + ic('tel') + ' ' + TEL + '</a><a href="' + WA + '" target="_blank" rel="noopener">' + ic('wa') + ' واتساب</a></p></div>';
+    var p = location.pathname, on = p === '/' ? 0 : /^\/(collections|products)/.test(p) ? 1 : p === '/search' ? 2 : p === '/cart' ? 3 : -1;
+    if (/^\/checkout/.test(p)) document.documentElement.classList.add('ef-co');
+    else document.body.appendChild(el('<nav class="ef-tab" aria-label="روابط سريعة">' + [['home', 'الرئيسية', '/'], ['car', 'العربيات', '/#ef-makes'], ['srch', 'بحث', '/search', 'ef-ts'], ['cart', 'السلة', '/cart'], ['wa', 'واتساب', WA]].map(function (x, i) {
+      return '<a class="' + (x[3] || '') + (i === on ? ' on' : '') + '" href="' + x[2] + '">' + ic(x[0]) + x[1] + '</a>';
+    }).join('') + '</nav>'));
+    document.body.appendChild(el('<a class="ef-wa" aria-label="واتساب" target="_blank" rel="noopener" href="' + WA + '">' + ic('wa') + '</a>'));
+  });
+  if (location.hash === '#ef-makes') window.addEventListener('load', function () { setTimeout(function () { var s = $('#ef-makes'); if (s) s.scrollIntoView(); }, 300); });
+})();
+</script>
