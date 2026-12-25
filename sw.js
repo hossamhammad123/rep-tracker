@@ -23,6 +23,12 @@ self.addEventListener('push',e=>{
       await self.registration.showNotification(d.t||'EGY FILTER',{body:d.b||'',icon:ICON,dir:'rtl',lang:'ar',data:{k:'olink',tk},tag:'olink-'+tk,renotify:true,vibrate:[200,100,200]});
       return;
     }
+    /* the supplier's page (s.html): while it is open in front it shows the line itself; iPhone always shows one */
+    if(d.k==='sup'&&!d.u){
+      if(!ios&&all.some(c=>c.url.indexOf('s.html')>=0&&c.focused&&c.visibilityState==='visible')) return;
+      await self.registration.showNotification(d.t||'EGY FILTER',{body:d.b||'',icon:ICON,dir:'rtl',lang:'ar',data:{k:'supn',g:String(d.g||'n').slice(0,2)},tag:'sup-'+String(d.i||d.ts||''),vibrate:[200,100,200]});
+      return;
+    }
     /* the open page plays its own sound / shows its own line */
     vis.forEach(c=>c.postMessage({push:d}));
     /* always a system notification too, except for a chat message while the chat page itself is open and focused */
@@ -43,6 +49,14 @@ self.addEventListener('notificationclick',e=>{
       const c=all.find(x=>x.url.indexOf(pg)>=0&&x.url.indexOf('k='+tk)>=0);
       if(c){ try{ await c.focus(); }catch(x){} return; }
       await self.clients.openWindow(pg+'?k='+tk+(d.k==='tchat'?'&c=1':''));
+    })());
+    return;
+  }
+  if(d.k==='supn'){
+    e.waitUntil((async()=>{
+      const all=await self.clients.matchAll({type:'window',includeUncontrolled:true}), c=all.find(x=>x.url.indexOf('s.html')>=0);
+      if(c){ try{ await c.focus(); }catch(x){} c.postMessage({supGo:d.g}); return; }
+      await self.clients.openWindow('s.html?g='+d.g);
     })());
     return;
   }
