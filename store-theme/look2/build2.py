@@ -19,7 +19,7 @@ j = js.index("  // make pages: headings")
 js = js[:i] + rd(D + 'hero.js').replace('SVGHERE', "'" + svg + "'") + js[j:]
 js = R(js, 'اختار الموديل</h2>', 'اختار عربيتك</h2>')
 head = R(head, '</style>', rd(D + 'new.css').strip() + '\n</style>')
-head = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">\n' + head
+head = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&amp;display=swap">\n' + head
 open(D + 'new_head.txt', 'w', encoding='utf8').write(head)
 open(D + 'new_foot.txt', 'w', encoding='utf8').write(js)
 open(D + 'nf.js', 'w', encoding='utf8').write(re.sub(r'</?script[^>]*>', '', js))
