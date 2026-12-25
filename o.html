@@ -66,9 +66,11 @@ const dTxt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{tim
 /* ---- prices: retail under Q pieces of an item, wholesale from Q; an offer is used when it is cheaper ---- */
 const today=()=>cairo().d, ofOn=p=>(!p.f||today()>=p.f)&&(!p.u||today()<=p.u);
 const ofOf=i=>{ const l=I.of.filter(p=>ofOn(p)&&(p.s==='item'?p.k===i.i:p.s==='cat'?p.k===i.t:p.k===i.b)); return l.find(p=>p.s==='item')||l[0]||null; };
-function price(i,q){ const w=+i.w||0, r=+i.r||0, who=(q<I.q&&r>0)||!w, base=who?r:w, p=ofOf(i); if(p){ const x=p.p>0?p.p:r2(base*(1-p.o/100)); if(x>0&&x<base) return {v:x,b:base,of:p,w:!who}; } return {v:base,b:base,w:!who}; }
+/* v295: an item sold by the packet (pk pieces): whole packets only, wholesale at once */
+const pkUp=(i,q)=>i&&i.pk&&q>0?Math.ceil(q/i.pk)*i.pk:q, pcs=n=>n>=3&&n<=10?'قطع':'قطعة', pkT=i=>`📦 بيتباع بالباكيت (${i.pk} ${pcs(i.pk)})`, pkQ=(i,q)=>`${q/i.pk} باكيت × ${i.pk} ${pcs(i.pk)}`;
+function price(i,q){ const w=+i.w||0, r=+i.r||0, who=!i.pk&&(q<I.q&&r>0)||!w, base=who?r:w, p=ofOf(i); if(p){ const x=p.p>0?p.p:r2(base*(1-p.o/100)); if(x>0&&x<base) return {v:x,b:base,of:p,w:!who}; } return {v:base,b:base,w:!who}; }
 const ofTxt=p=>(p.p>0?'بسعر '+money(p.p):'خصم '+p.o+'%')+(p.u?' لحد '+dTxt(p.u):'');
-const lines=()=>Object.entries(D.c).filter(([k,q])=>q>0&&BY.has(k)).map(([k,q])=>{ const i=BY.get(k), p=price(i,q); return {i,q,p,t:r2(p.v*q)}; }), total=()=>r2(lines().reduce((a,l)=>a+l.t,0));
+const lines=()=>Object.entries(D.c).filter(([k,q])=>q>0&&BY.has(k)).map(([k,q0])=>{ const i=BY.get(k), q=pkUp(i,q0), p=price(i,q); return {i,q,p,t:r2(p.v*q)}; }), total=()=>r2(lines().reduce((a,l)=>a+l.t,0));
 
 /* ---- the link works 3 days from the day it was sent; then the customer asks here to open it again, and his phone is told when we do ---- */
 const till=()=>+L.exp||(+L.ts||0)+3*864e5, alive=()=>!!L.on&&till()>Date.now(), whenT=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
@@ -138,21 +140,21 @@ function msg(t,x){ $('#m').innerHTML=`<div class="c" style="margin-top:50px"><h2
 const pic=id=>{ const u=TH[id]; return u&&/^(data:image\/|https:\/\/)/.test(u)?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="no" data-th="${esc(id)}">📦</div>`; };
 
 /* ---- the catalog ---- */
-const okCar=(i,f)=>!f.mk||i.al||(i.m||[]).some(m=>m[0]===f.mk&&(!f.md||m[1]===f.md)&&(!f.y||!m[2]||(m[2]<=+f.y&&+f.y<=(m[3]||9999))));
+const ALC='كل العربيات', okCar=(i,f)=>f.mk===ALC?!!i.al:!f.mk||i.al||(i.m||[]).some(m=>m[0]===f.mk&&(!f.md||m[1]===f.md)&&(!f.y||!m[2]||(m[2]<=+f.y&&+f.y<=(m[3]||9999))));
 const tk0=t=>norm(t); /* «فلتر هوا» and «فلتر هواء» are one type */
 const match=(f)=>{ const tk=norm(f.q).split(' ').filter(Boolean); return IT.filter(i=>(!f.t||tk0(i.t)===tk0(f.t))&&(!f.b||i.b===f.b)&&okCar(i,f)&&(!f.of||ofOf(i))&&tk.every(k=>i.z.includes(k))); };
 const opt=(l,v,all)=>`<option value="">${all}</option>`+l.map(x=>`<option ${String(x)===String(v)?'selected':''}>${esc(x)}</option>`).join(''), uniq=a=>[...new Set(a)].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'ar'));
 function draw(){ if(view==='cat') drawCat(); else if(view==='rev') drawRev(); else drawSent(); bar(); }
 const cnt=(l,f)=>{ const m=new Map(); for(const i of l) for(const v of new Set(f(i))) if(v) m.set(v,(m.get(v)||0)+1); return [...m.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'ar')); };
-const logo=n=>{ const g=(I.lg||{})[n]; return /^[a-z0-9-]+$/.test(g||'')?`<img src="logos/${g}.png" alt="">`:`<i>${esc(String(n).trim().charAt(0))}</i>`; };
+const logo=n=>{ const g=n===ALC?'all-cars':(I.lg||{})[n]; return /^[a-z0-9-]+$/.test(g||'')?`<img src="logos/${g}.png" alt="">`:`<i>${esc(String(n).trim().charAt(0))}</i>`; };
 const row=(k,l,v,all)=>l.length>1||v?`<div class="sc"><button data-f="${k}" data-v="" class="${v?'':'on'}">${all}</button>${l.map(([x])=>`<button data-f="${k}" data-v="${esc(x)}" class="${String(x)===String(v)?'on':''}" aria-pressed="${String(x)===String(v)}">${esc(x)}</button>`).join('')}</div>`:'';
 const hd=(t,h)=>h?`<div class="fh">${t}</div>${h}`:'';
 /* the same way as the app's catalog: the car's make first, then its models and years; every row shows only what the other choices leave */
-function filters(){ const G=x=>match({...F,q:'',of:false,...x}), mks=cnt(G({mk:'',md:'',y:''}),i=>(i.m||[]).map(m=>m[0])), top=allMk?mks:mks.slice(0,11);
+function filters(){ const G=x=>match({...F,q:'',of:false,...x}), mks=cnt(G({mk:'',md:'',y:''}),i=>(i.m||[]).map(m=>m[0])), top=allMk?mks:mks.slice(0,11); if(!F.mk&&G({}).some(i=>i.al)) top.unshift([ALC]);
   const mine=i=>(i.m||[]).filter(m=>m[0]===F.mk), mds=F.mk?cnt(G({md:'',y:''}),i=>mine(i).map(m=>m[1])):[], ys=new Set(); if(F.md) for(const i of G({y:''})) for(const m of mine(i)) if(m[1]===F.md&&m[2]) for(let y=Math.max(1980,m[2]);y<=Math.min(new Date().getFullYear()+1,m[3]||9999);y++) ys.add(y);
   const ts=new Map(); for(const [t,n] of cnt(G({t:''}),i=>[i.t])){ const k=tk0(t), o=ts.get(k); ts.set(k,o?[o[0],o[1]+n]:[t,n]); }
   return `${F.mk?`<div class="fh">العربية</div><div class="fbar">${logo(F.mk)}<b>${esc(F.mk)}</b><button data-f="mk" data-v="">غيّر الماركة</button></div>${F.md?`<div class="fbar" style="margin-top:8px"><b>${esc(F.md)}</b><button data-f="md" data-v="">غيّر الموديل</button></div>`:mds.length?`<div class="fh">اختار الموديل</div><div class="md">${mds.map(([x])=>x).sort((a,b)=>String(a).localeCompare(String(b),'ar')).map(x=>`<button data-f="md" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}${ys.size>1?`<label for="fy">سنة الموديل</label><select id="fy">${opt([...ys].sort((a,b)=>b-a),F.y,'كل السنين')}</select>`:''}`
-    :mks.length?`<div class="fh">اختار ماركة العربية</div><div class="mk">${top.map(([m])=>`<button data-f="mk" data-v="${esc(m)}">${logo(m)}<span>${esc(m)}</span></button>`).join('')}${mks.length>top.length?`<button data-allmk="1"><i>+</i><span>باقي الماركات</span></button>`:''}</div>`:''}
+    :top.length?`<div class="fh">اختار ماركة العربية</div><div class="mk">${top.map(([m])=>`<button data-f="mk" data-v="${esc(m)}">${logo(m)}<span>${esc(m)}</span></button>`).join('')}${!allMk&&mks.length>11?`<button data-allmk="1"><i>+</i><span>باقي الماركات</span></button>`:''}</div>`:''}
    ${hd('نوع الفلتر',row('t',[...ts.values()],F.t,'كل الأنواع'))}${hd('ماركة الفلتر',row('b',cnt(G({b:''}),i=>[i.b]),F.b,'كل الماركات'))}`; }
 function drawFil(){ $('#fil').innerHTML=filters(); if($('#fy')) $('#fy').onchange=e=>setF('y',e.target.value); }
 function setF(k,v){ F[k]=v; if(k==='mk'){ F.md=''; F.y=''; F.b=''; F.t=''; allMk=false; } if(k==='md') F.y=''; F.of=false; lim=40; drawFil(); list(); }
@@ -167,18 +169,19 @@ const odT=n=>'بالطلب'+(n>0?' · خلال '+(n===1?'يوم':n===2?'يومي
 function soCut(){ if(!ALL) return; IT=ALL.filter(i=>!soOff(i)); BY=new Map(IT.map(i=>[i.i,i])); }
 function list(){ const l=match(F); $('#cnt').innerHTML=`${F.of?'ظاهر أصناف العروض بس. <a href="#" data-all="1">اعرض الكل</a>':''}`;
   $('#ls').innerHTML=l.slice(0,lim).map(card).join('')||'<p class="mu">مفيش أصناف بالبحث ده. ابعتلنا اسم العربية وسنة الموديل واتساب ونساعدك.</p>'; if(l.length>lim) $('#ls').insertAdjacentHTML('beforeend',`<button data-more="1" style="grid-column:1/-1">اعرض أكتر</button>`); }
-function card(i){ const q=D.c[i.i]||0, w=+i.w||0, r=+i.r||0, p1=price(i,1), pw=price(i,I.q), one=(p,t)=>`${t} ${p.of?`<s>${num(p.b)}</s> `:''}<b>${money(p.v)}</b>`;
-  return `<div class="it ${q?'in':''}" id="i_${esc(i.i)}">${pic(i.i)}<div><b>${esc(i.n)}</b><small>${esc(i.c)}</small> ${p1.of||pw.of?'<span class="pill o">🔥 عرض</span>':''}${i.a?'':`<span class="pill">${i.od!=null?odT(i.od):'بيتوفر بالطلب'}</span>`}
-    <div class="pr">${r>0&&w>0&&r!==w?one(p1,'قطاعي')+' · '+one(pw,'جملة'):one(p1,'')}</div></div>
+function card(i){ const q=pkUp(i,D.c[i.i]||0), w=+i.w||0, r=+i.r||0, p1=price(i,1), pw=price(i,I.q), one=(p,t)=>`${t} ${p.of?`<s>${num(p.b)}</s> `:''}<b>${money(p.v)}</b>`;
+  return `<div class="it ${q?'in':''}" id="i_${esc(i.i)}">${pic(i.i)}<div><b>${esc(i.n)}</b><small>${esc(i.c)}</small> ${p1.of||pw.of?'<span class="pill o">🔥 عرض</span>':''}${i.a?'':`<span class="pill">${i.od!=null?odT(i.od):'بيتوفر بالطلب'}</span>`}${i.pk?`<br><span class="pill">${pkT(i)}</span>`:''}
+    <div class="pr">${i.pk?one(pw,'جملة')+` · الباكيت <b>${money(r2(pw.v*i.pk))}</b>`:r>0&&w>0&&r!==w?one(p1,'قطاعي')+' · '+one(pw,'جملة'):one(p1,'')}</div></div>
     <div class="q"><button data-m="${esc(i.i)}" aria-label="قلل">−</button><input inputmode="numeric" data-q="${esc(i.i)}" value="${q||''}" placeholder="0" aria-label="الكمية"><button data-p="${esc(i.i)}" aria-label="زوّد">+</button><span class="h">${q?hint(i,q):''}</span></div></div>`; }
-function hint(i,q){ const p=price(i,q), t=`<b style="display:inline">${money(p.v*q)}</b>`, d=I.q-q, w=price(i,I.q); if(p.w&&+i.r>+i.w) return t+' <span class="pill k">سعر الجملة ✓</span>'; return d>0&&w.v<p.v?`${t}<br>زوّد ${d} وتاخد سعر الجملة ${money(w.v)}`:t; }
-function setQ(id,n,keep){ n=Math.max(0,Math.min(9999,Math.floor(+n||0))); if(n) D.c[id]=n; else delete D.c[id]; save(); const el=document.getElementById('i_'+id); if(el&&view==='cat'){ el.classList.toggle('in',!!n); el.querySelector('.h').innerHTML=n?hint(BY.get(id),n):''; if(!keep) el.querySelector('input').value=n||''; } bar(); }
+function hint(i,q){ const p=price(i,q), t=`<b style="display:inline">${money(p.v*q)}</b>`, d=I.q-q, w=price(i,I.q); if(i.pk) return `${t}<br>${pkQ(i,q)}`; if(p.w&&+i.r>+i.w) return t+' <span class="pill k">سعر الجملة ✓</span>'; return d>0&&w.v<p.v?`${t}<br>زوّد ${d} وتاخد سعر الجملة ${money(w.v)}`:t; }
+const step=(id,d)=>{ const i=BY.get(id), k=i&&i.pk||1; setQ(id,Math.max(0,pkUp(i,D.c[id]||0)+d*k)); };
+function setQ(id,n,keep){ const it=BY.get(id); n=pkUp(it,Math.max(0,Math.min(9999,Math.floor(+n||0)))); if(n>9999) n-=it.pk; if(n) D.c[id]=n; else delete D.c[id]; save(); const el=document.getElementById('i_'+id); if(el&&view==='cat'){ el.classList.toggle('in',!!n); el.querySelector('.h').innerHTML=n?hint(BY.get(id),n):''; if(!keep) el.querySelector('input').value=n||''; } bar(); }
 function bar(){ const l=lines(), b=$('#bar'); b.classList.toggle('hide',!l.length||view==='sent'); if(view==='cat') b.innerHTML=`<div><b>${l.length===1?'صنف واحد':l.length===2?'صنفين':l.length+' أصناف'}</b><br><span class="mu">الإجمالي ${money(total())}</span></div><button class="go" data-go="rev">راجع الطلب</button>`;
   else b.innerHTML=`<div><b>${money(total())}</b><br><span class="mu">إجمالي الطلب</span></div><button class="go" id="snd" ${busy?'disabled':''}>${busy?'بيتبعت...':'ابعت الطلب'}</button>`; }
 
 /* ---- review: lines, appointment, location, phone, note ---- */
 function drawRev(){ const l=lines(); if(!l.length){ view='cat'; return drawCat(); } const ds=days(); if(D.d&&!ds.includes(D.d)){ D.d=''; save(); }
-  $('#m').innerHTML=`${banner()}<button data-go="cat" style="margin-top:10px">→ رجوع للكتالوج</button><h2>طلبك</h2><table><tr><th>الصنف</th><th style="width:78px">الكمية</th><th>الإجمالي</th></tr>${l.map(x=>`<tr><td><b>${esc(x.i.n)}</b><br><span class="mu">${money(x.p.v)} · ${x.p.of?'عرض':x.p.w&&+x.i.r>+x.i.w?'جملة':'قطاعي'}${x.i.a?'':' · '+(x.i.od!=null?odT(x.i.od):'بيتوفر بالطلب')}</span></td><td><input inputmode="numeric" data-rq="${esc(x.i.i)}" value="${x.q}" aria-label="الكمية" style="text-align:center;padding:6px"></td><td><b>${money(x.t)}</b></td></tr>`).join('')}</table>
+  $('#m').innerHTML=`${banner()}<button data-go="cat" style="margin-top:10px">→ رجوع للكتالوج</button><h2>طلبك</h2><table><tr><th>الصنف</th><th style="width:78px">الكمية</th><th>الإجمالي</th></tr>${l.map(x=>`<tr><td><b>${esc(x.i.n)}</b><br><span class="mu">${money(x.p.v)} · ${x.p.of?'عرض':x.p.w&&(x.i.pk||+x.i.r>+x.i.w)?'جملة':'قطاعي'}${x.i.pk?' · 📦 '+pkQ(x.i,x.q):''}${x.i.a?'':' · '+(x.i.od!=null?odT(x.i.od):'بيتوفر بالطلب')}</span></td><td><input inputmode="numeric" data-rq="${esc(x.i.i)}" value="${x.q}" aria-label="الكمية" style="text-align:center;padding:6px"></td><td><b>${money(x.t)}</b></td></tr>`).join('')}</table>
    <h2>ميعاد التوصيل</h2><p class="mu" style="margin:0 0 8px">أقرب ميعاد${gv()?' لـ'+esc(gv()):''} هو ${esc(dTxt(ds[0]))}.</p><div class="chips" id="ds">${ds.map(d=>`<button data-d="${d}" class="${d===D.d?'on':''}" aria-pressed="${d===D.d}">${esc(dTxt(d))}</button>`).join('')}</div>
    ${D.d?`<label>الوقت</label><div class="chips">${I.sl.map((s,k)=>`<button data-s="${k}" class="${s===D.s?'on':''}" aria-pressed="${s===D.s}">${esc(s)}</button>`).join('')}</div>`:''}
    <h2>مكان التوصيل</h2><div class="chips"><button data-nl="0" class="${D.nl?'':'on'}">عنواني المسجل${L.a?' ('+esc(L.a)+')':''}</button><button data-nl="1" class="${D.nl?'on':''}">مكان جديد</button></div>
@@ -206,19 +209,19 @@ function drawSent(){ const s=sent; if(!s){ view='cat'; return drawCat(); } $('#m
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button id="pdf" class="go">⬇️ نزّل PDF</button><button data-go="cat">اعمل طلب جديد</button><a class="btn" href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></div><div class="er" id="er"></div>`; $('#pdf').onclick=()=>pdf($('#pdf')); }
 
 /* ---- PDF: the company's own invoice paper (inv.js is made from the app's invoice, so both look the same) ---- */
-const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=271'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
-const pLine=x=>{ const q=x.p.of?0:!x.p.w&&+x.i.w>0&&+x.i.r>+x.i.w?1:0; return {n:x.i.n,c:x.i.c,q:x.q,p:x.p.v,t:x.t,k:x.p.of?'p':x.p.w?'w':'r',...(q?{w:+x.i.w}:{})}; };
+const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=295'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
+const pLine=x=>{ const q=x.p.of?0:!x.p.w&&+x.i.w>0&&+x.i.r>+x.i.w?1:0; return {n:x.i.n,c:x.i.c,q:x.q,p:x.p.v,t:x.t,k:x.p.of?'p':x.p.w?'w':'r',...(x.i.pk?{pk:x.i.pk}:{}),...(q?{w:+x.i.w}:{})}; };
 async function pdf(b){ const s=view==='sent'?sent:null, l=s?s.l:lines().map(pLine), d=s?s.d:D.d, sl=s?s.s:D.s, tx=b.textContent, w0=l.find(x=>x.w>0); b.disabled=true; b.textContent='بيجهز...';
-  const o={type:'estimate',kind:'طلب شراء',no:s&&s.no||'',createdAt:s?s.ts:Date.now(),customerName:L.cn||'',phone:s?s.ph||'':phone(D.ph),total:s?s.tot:total(),lines:l.map(x=>({itemId:'',name:x.n,code:x.c,qty:x.q,price:x.p,pt:x.k||(x.q<I.q?'r':'w'),...(x.k==='p'?{promo:1}:{}),...(x.w?{tq:I.q,pw:x.w}:{})})),
+  const o={type:'estimate',kind:'طلب شراء',no:s&&s.no||'',createdAt:s?s.ts:Date.now(),customerName:L.cn||'',phone:s?s.ph||'':phone(D.ph),total:s?s.tot:total(),lines:l.map(x=>({itemId:'',name:x.n,code:x.c,qty:x.q,price:x.p,pt:x.k||(x.q<I.q?'r':'w'),...(x.k==='p'?{promo:1}:{}),...(x.pk?{pk:x.pk}:{}),...(x.w?{tq:I.q,pw:x.w}:{})})),
    note:[d?`ميعاد التوصيل المطلوب: ${dTxt(d)} ${sl||''}`:'','الأسعار والكميات بتتأكد في عرض السعر النهائي.'].filter(Boolean).join(' · ')};
   try{ await invJs(); await EGYINV.pdf(()=>EGYINV.html(o,{q:I.q,rp:w0?(w0.p/w0.w-1)*100:null}),s&&s.no?`EGY-FILTER-Q${s.no}.pdf`:'EGY-FILTER-order.pdf'); }
   catch(e){ console.warn(e); if($('#er')) $('#er').textContent='ماقدرناش نجهز الـ PDF، جرّب تاني'; } finally{ b.disabled=false; b.textContent=tx; } }
 
 document.addEventListener('click',e=>{ const a=e.target.closest('[data-m],[data-p],[data-go],[data-of],[data-all],[data-more],[data-d],[data-s],[data-nl],[data-f],[data-allmk],#snd,#ask'); if(!a) return; const s=a.dataset;
-  if(a.id==='ask') ask(); else if(s.f) setF(s.f,s.v); else if(s.allmk){ allMk=true; drawFil(); } else if(s.p) setQ(s.p,(D.c[s.p]||0)+1); else if(s.m) setQ(s.m,(D.c[s.m]||0)-1); else if(a.id==='snd') send();
+  if(a.id==='ask') ask(); else if(s.f) setF(s.f,s.v); else if(s.allmk){ allMk=true; drawFil(); } else if(s.p) step(s.p,1); else if(s.m) step(s.m,-1); else if(a.id==='snd') send();
   else if(s.go){ view=s.go; draw(); scrollTo(0,0); } else if(s.of){ F={q:'',t:'',b:'',mk:'',md:'',y:'',of:true}; lim=40; drawCat(); $('#ls').scrollIntoView(); } else if(s.all){ e.preventDefault(); F.of=false; list(); } else if(s.more){ lim+=60; list(); }
   else if(s.d){ D.d=D.d===s.d?'':s.d; if(!D.d) D.s=''; save(); keep(drawRev); } else if(s.s){ D.s=I.sl[+s.s]; save(); keep(drawRev); } else if(s.nl){ D.nl=s.nl==='1'; save(); keep(drawRev); } });
 document.addEventListener('input',e=>{ const s=e.target.dataset||{}; if(s.q) setQ(s.q,digits(e.target.value).replace(/\D/g,''),1); });
-document.addEventListener('change',e=>{ const s=e.target.dataset||{}; if(s.rq){ setQ(s.rq,digits(e.target.value).replace(/\D/g,'')); keep(draw); } });
+document.addEventListener('change',e=>{ const s=e.target.dataset||{}; if(s.q) setQ(s.q,D.c[s.q]||0); if(s.rq){ setQ(s.rq,digits(e.target.value).replace(/\D/g,'')); keep(draw); } });
 start();
 </script></body></html>

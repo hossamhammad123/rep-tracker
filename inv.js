@@ -40,7 +40,7 @@ const ivSt={
 };
 const PT_TXT={r:'قطاعي',w:'جملة',e:'عميل نهائي',p:'عرض',x:'سعر خاص'};
 /* price kind of a new line, same rule as tierPrice */
-function tierKind(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='e') return 'e'; if(c?.tier==='r') return 'r'; const R=rpCfg(); if(R.auto&&q!=null&&+q<R.q&&+i.priceR>0) return 'r'; return 'w'; }
+function tierKind(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='e') return 'e'; if(bkD(i)&&+i.priceW>0) return 'w'; if(c?.tier==='r') return 'r'; const R=rpCfg(); if(R.auto&&q!=null&&+q<R.q&&+i.priceR>0) return 'r'; return 'w'; }
 /* a price typed by hand: wholesale or retail when it equals one of them, else a special price */
 function ptGuess(l){ const i=S.items.get(l.itemId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0; return w>0&&Math.abs(p-w)<0.005?'w':r>0&&Math.abs(p-r)<0.005?'r':i&&p>0&&Math.abs(p-epOf(i))<0.005?'e':'x'; }
 /* what the invoice says for a line; old lines without the mark are judged from the customer and the item prices */
@@ -95,7 +95,7 @@ const ivEGP=n=>`${num(n)}<span style="font-size:7.5px;font-weight:700"> ج.م</s
 /* v177: "نسخة العميل" / "نسخة السواق" on the two copies printed when an invoice goes out */
 const ivCopy=op=>op&&op.copy?`<div style="margin-top:1mm;display:inline-block;border:1.2px solid ${IVC.g};border-radius:4px;padding:0 2mm;font-size:9.5px;font-weight:800;color:${IVC.n}">${op.copy==='d'?'نسخة السواق: ترجع موقّعة':'نسخة العميل'}</div>`:'';
 const ivTH=()=>{ const h=(t,a)=>`<th style="${ivSt.th}${a?';text-align:'+a:''}">${t}</th>`; return `<tr>${h('#','center')}${h('الصنف')}${h('الكود','center')}${h('الكمية','center')}${h('نوع السعر','center')}${h('سعر القطعة')}${h('الإجمالي')}</tr>`; };
-function ivRow(o,l,k){ const pt=ivPT(l,o), sub=l.tq?(l.rtw?'رجع جملة بالخصم':`أقل من ${+l.tq} ${rpPcs(+l.tq)}`):'', note=l.tq?(l.rtw?rtDone(l):rtHint(l)):'';
+function ivRow(o,l,k){ const pt=ivPT(l,o), sub=l.tq?(l.rtw?'رجع جملة بالخصم':`أقل من ${+l.tq} ${rpPcs(+l.tq)}`):'', note=l.tq?(l.rtw?rtDone(l):rtHint(l)):l.pk>1&&!(l.qty%l.pk)?`بالباكيت: ${num(l.qty/l.pk)} باكيت × ${l.pk} ${rpPcs(l.pk)}`:'';
   const td=x=>`${ivSt.td};${x||''}`;
   return `<tr style="break-inside:avoid;page-break-inside:avoid"><td style="${td('text-align:center')}">${k+1}</td>`+
    `<td style="${td('overflow-wrap:anywhere')}"><div style="font-weight:700">${esc(l.name)}</div>${note?`<div style="${ivSt.sm}">${esc(note)}</div>`:''}</td>`+
