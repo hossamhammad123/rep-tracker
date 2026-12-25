@@ -135,7 +135,7 @@ async function openLoc(){ const pane=$('#locPane'); pane.innerHTML=`<div id="lma
 function fitInv(){ const z=$('#invZ'), el=$('#invBox .inv'); if(!z||!el) return; z.style.zoom=''; const w=el.offsetWidth, bw=$('#invBox').clientWidth-12; z.style.zoom=w>bw&&bw>0?String(Math.max(.4,bw/w)):''; }
 window.addEventListener('resize',fitInv);
 /* the paper, its font and the PDF are the app's own (inv.js is made from app.html) */
-const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=260'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
+const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=271'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
 async function getPdf(){ const src=[...document.querySelectorAll('#invBox .inv')]; if(!src.length) return toast('الفاتورة مش متاحة'); const b=$('#pdfBtn'); b.disabled=true; b.textContent='بيجهز...';
   try{ await invJs(); const p=await EGYINV.pdf(src.map(x=>x.outerHTML).join(''),EST()?`عرض-سعر-Q${D.no}.pdf`:`فاتورة-${D.no}.pdf`); window._tPdf={pages:p.internal.getNumberOfPages()}; }
   catch(e){ console.warn(e); toast('ماقدرناش نجهز الـ PDF، جرّب تاني'); } finally{ b.disabled=false; b.textContent='⬇️ نزّل PDF'; } }

@@ -202,7 +202,7 @@ function drawSent(){ const s=sent; if(!s){ view='cat'; return drawCat(); } $('#m
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button id="pdf" class="go">⬇️ نزّل PDF</button><button data-go="cat">اعمل طلب جديد</button><a class="btn" href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></div><div class="er" id="er"></div>`; $('#pdf').onclick=()=>pdf($('#pdf')); }
 
 /* ---- PDF: the company's own invoice paper (inv.js is made from the app's invoice, so both look the same) ---- */
-const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=260'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
+const invJs=()=>window.EGYINV?Promise.resolve():new Promise((ok,no)=>{ const x=document.createElement('script'); x.src='inv.js?v=271'; x.onload=ok; x.onerror=()=>{ x.remove(); no(new Error('inv.js')); }; document.head.appendChild(x); });
 const pLine=x=>{ const q=x.p.of?0:!x.p.w&&+x.i.w>0&&+x.i.r>+x.i.w?1:0; return {n:x.i.n,c:x.i.c,q:x.q,p:x.p.v,t:x.t,k:x.p.of?'p':x.p.w?'w':'r',...(q?{w:+x.i.w}:{})}; };
 async function pdf(b){ const s=view==='sent'?sent:null, l=s?s.l:lines().map(pLine), d=s?s.d:D.d, sl=s?s.s:D.s, tx=b.textContent, w0=l.find(x=>x.w>0); b.disabled=true; b.textContent='بيجهز...';
   const o={type:'estimate',kind:'طلب شراء',no:s&&s.no||'',createdAt:s?s.ts:Date.now(),customerName:L.cn||'',phone:s?s.ph||'':phone(D.ph),total:s?s.tot:total(),lines:l.map(x=>({itemId:'',name:x.n,code:x.c,qty:x.q,price:x.p,pt:x.k||(x.q<I.q?'r':'w'),...(x.k==='p'?{promo:1}:{}),...(x.w?{tq:I.q,pw:x.w}:{})})),

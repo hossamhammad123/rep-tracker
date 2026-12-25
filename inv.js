@@ -38,16 +38,16 @@ const ivSt={
   sm:`font-size:8.5px;font-weight:600;color:${IVC.s};line-height:1.35`,
   tt:`font-size:10.5px;font-weight:600;padding:2px 2px 2.8px;border-bottom:.8px solid ${IVC.l};color:${IVC.d};background:#fff;line-height:1.4`
 };
-const PT_TXT={r:'قطاعي',w:'جملة',p:'عرض',x:'سعر خاص'};
+const PT_TXT={r:'قطاعي',w:'جملة',e:'عميل نهائي',p:'عرض',x:'سعر خاص'};
 /* price kind of a new line, same rule as tierPrice */
-function tierKind(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='r') return 'r'; const R=rpCfg(); if(R.auto&&q!=null&&+q<R.q&&+i.priceR>0) return 'r'; return 'w'; }
+function tierKind(i,q){ const c=S.custs.get(draft?.customerId); if(c?.tier==='e') return 'e'; if(c?.tier==='r') return 'r'; const R=rpCfg(); if(R.auto&&q!=null&&+q<R.q&&+i.priceR>0) return 'r'; return 'w'; }
 /* a price typed by hand: wholesale or retail when it equals one of them, else a special price */
-function ptGuess(l){ const i=S.items.get(l.itemId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0; return w>0&&Math.abs(p-w)<0.005?'w':r>0&&Math.abs(p-r)<0.005?'r':'x'; }
+function ptGuess(l){ const i=S.items.get(l.itemId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0; return w>0&&Math.abs(p-w)<0.005?'w':r>0&&Math.abs(p-r)<0.005?'r':i&&p>0&&Math.abs(p-epOf(i))<0.005?'e':'x'; }
 /* what the invoice says for a line; old lines without the mark are judged from the customer and the item prices */
 function ivPT(l,o){ if(l.promo) return 'p'; if(l.tq) return 'r'; if(PT_TXT[l.pt]) return l.pt;
   const i=S.items.get(l.itemId), c=S.custs.get(o.customerId), p=+l.price||0, w=+i?.priceW||0, r=+i?.priceR||0;
-  if(c?.tier==='r'&&!l.manual) return 'r';
-  if(w>0&&Math.abs(p-w)<0.005) return 'w'; if(r>0&&Math.abs(p-r)<0.005) return 'r';
+  if(c?.tier==='e'&&!l.manual) return 'e'; if(c?.tier==='r'&&!l.manual) return 'r';
+  if(w>0&&Math.abs(p-w)<0.005) return 'w'; if(r>0&&Math.abs(p-r)<0.005) return 'r'; if(i&&p>0&&Math.abs(p-epOf(i))<0.005) return 'e';
   return l.manual?'x':c?.tier==='r'?'r':'w'; }
 const ivDate=ts=>{ if(!ts) return ''; try{ const P={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(new Date(+ts)).forEach(x=>P[x.type]=x.value);
   return `${P.day}/${P.month}/${P.year} · ${P.hour}:${P.minute} ${/^p/i.test(P.dayPeriod||'')?'م':'ص'}`; }catch(e){ return fmtD(ts); } };
