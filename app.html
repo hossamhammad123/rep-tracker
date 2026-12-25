@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="315">
+<meta name="build" content="316">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d2145">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -234,7 +234,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=315;
+const BUILD=316;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3272,7 +3272,8 @@ function olForm(id,note){ const c=S.custs.get(id); if(!c) return; window._mRefre
 /* v246 (Hossam Dec 24 4:59 PM): one general link for people who are not our customers yet. oln/{G} with gl:1, open 4 days. The visitor writes his data (olg/{T}, T = his own key, made on his phone) and sees the catalog;
    the first open office device makes him a customer (customers/ol_{T}) with his own link oln/{T}. When the general link is closed his data comes as a request, and he becomes a customer only after our approval.
    A number we already have joins that customer, and his page shows only what he typed himself. */
-const OLG_DAYS=4, OG={sub:null,gs:null,m:new Map(),g:null,run:new Set()}, ogOpen=()=>!!(OG.g&&OG.g.on&&(+OG.g.exp||0)>Date.now());
+/* v316: the general link has no end date until he asks for one (a date far ahead, so the rules stay as they are). For days again: OLG_DAYS=4 */
+const OLG_DAYS=0, OLG_NO=Date.UTC(2099,0,1), olgNo=g=>(+g.exp||0)>=OLG_NO, OLG_T=OLG_DAYS?OLG_DAYS+' أيام':'من غير تاريخ انتهاء', OG={sub:null,gs:null,m:new Map(),g:null,run:new Set()}, ogOpen=()=>!!(OG.g&&OG.g.on&&(+OG.g.exp||0)>Date.now());
 const ogAuto=r=>!!(OG.g&&r.g===OG.g.id&&OG.g.on&&r.ts<=(+OG.g.exp||0)), ogSame=r=>{ const p=normPhone(r.ph); return p?[...S.custAll.values()].find(c=>normPhone(c.phone)===p||normPhone(c.phone2)===p):null; }, ogWait=()=>[...OG.m.values()].filter(r=>!ogAuto(r)).sort((a,b)=>b.ts-a.ts);
 const ogT=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n), ogLoc=r=>r.la!=null&&r.ln!=null&&isFinite(r.la)&&isFinite(r.ln)?`https://www.google.com/maps?q=${+r.la},${+r.ln}`:'';
 function ogSync(){ if(!olReady()||!S.custAll.size) return; const bad=k=>e=>{ console.warn('olg',e); setTimeout(()=>{ OG[k]=null; },300000); };
@@ -3310,17 +3311,17 @@ function vLinkC(){ const all=[...S.custs.values()].filter(c=>(c.src==='link'||c.
   $('#lc_q').oninput=e=>{ lcQ=e.target.value; draw(); }; document.querySelectorAll('[data-lcf]').forEach(b=>b.onclick=()=>{ lcF=b.dataset.lcf; vLinkC(); }); draw(); }
 /* the window behind «لينك عام لعميل جديد» in the customers page */
 function ogForm(note){ if(!olMay()) return; window._mRefresh=null; const g=OG.g, on=ogOpen(), u=g?olLink(g.id):'', W=ogWait(), L=[...S.custAll.values()].filter(c=>c.src==='link'||c.gln).sort((a,b)=>glTs(b)-glTs(a)).slice(0,8);
-  const tx=g?`اتفرج على كتالوج ${CO.name} بالأصناف والأسعار. ولما تحب تطلب، سجّل بياناتك مرة واحدة وحدد الكميات وميعاد التوصيل.\nاللينك شغال لحد ${olWhen(g.exp)}.\n${u}`:'';
+  const tx=g?`اتفرج على كتالوج ${CO.name} بالأصناف والأسعار. ولما تحب تطلب، سجّل بياناتك مرة واحدة وحدد الكميات وميعاد التوصيل.${olgNo(g)?'':`\nاللينك شغال لحد ${olWhen(g.exp)}.`}\n${u}`:'';
   openM(`<div class="row" id="og_box"><b class="grow" style="font-size:18px">🔗 لينك عام لعميل جديد</b><button class="l s" onclick="closeM()">✕</button></div>
    ${note?`<div class="card" id="og_note" style="background:#F1FAF7">${esc(note)}</div>`:''}
    ${W.map(r=>{ const s=ogSame(r), lc=ogLoc(r); return `<div class="card" style="border:2px solid #E0C35A;background:#FFFBEA"><b>${esc(ogT(r.n,80))}</b> <span class="muted">${fmtD(r.ts)}</span><div style="line-height:1.9">${[ogKd(r),r.gv,r.ar,r.ad].map(x=>esc(ogT(x,200))).filter(Boolean).join(' · ')}<br>${ogSay(r)==='1'?`<b>قال إنه عميل حالي</b>${s?'':'، ورقمه مش متسجل عندنا'}<br>`:ogSay(r)==='0'?'<b>قال إنه عميل جديد</b><br>':''}📞 <span dir="ltr">${esc(ogT(r.ph,11))}</span>${lc?` · <a href="${esc(lc)}" target="_blank" rel="noopener">📍 المكان</a>`:''}${s?`<br>⚠️ الرقم ده متسجل عندنا للعميل «${esc(s.name)}»، ولو وافقت هيتربط بيه.`:''}</div><div class="row" style="margin-top:8px"><button class="t" data-ogy="${esc(r.id)}">موافق، سجّله وافتح له</button><button class="l" data-ogn="${esc(r.id)}">ارفض</button></div></div>`; }).join('')}
-   <p class="muted">ابعت اللينك ده لأي حد أو انشره. العميل بيتفرج على الكتالوج الأول من غير تسجيل، ولما يحب يطلب بيسجل بياناته ويتكوّد عندنا لوحده ويبقى له لينك خاص بيه. بعد ما اللينك يتقفل، بيبعت بياناته ويستنى موافقتك.</p>
-   ${on?`<p id="og_till">✅ شغال لحد <b>${esc(olWhen(g.exp))}</b>، وبعدها بيتقفل لوحده.</p><input id="og_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px"><a id="og_wa" href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a><button class="l" id="og_c">📋 انسخ اللينك</button><button class="l" id="og_on">⏱️ خليه ${OLG_DAYS} أيام من دلوقتي</button><button class="l" id="og_off" style="color:var(--r)">اقفله</button></div>`
-     :`${g?`<p id="og_till">🔒 اللينك مقفول. اللي يفتحه دلوقتي بيبعت بياناته ويستنى موافقتك.</p>`:''}<div class="row"><button class="o" id="og_on">${g?`🔓 افتحه ${OLG_DAYS} أيام`:`اعمل اللينك (${OLG_DAYS} أيام)`}</button>${g?'<button class="l" id="og_c">📋 انسخ اللينك</button>':''}</div>`}<p class="muted" id="og_m"></p>
+   <p class="muted">ابعت اللينك ده لأي حد أو انشره. العميل بيتفرج على الكتالوج الأول من غير تسجيل، ولما يحب يطلب بيسجل بياناته ويتكوّد عندنا لوحده ويبقى له لينك خاص بيه. لو قفلت اللينك، اللي يفتحه بيبعت بياناته ويستنى موافقتك.</p>
+   ${on?`<p id="og_till">${olgNo(g)?'✅ مفتوح <b>من غير تاريخ انتهاء</b>، ومش بيتقفل غير لما تقفله بنفسك.':`✅ شغال لحد <b>${esc(olWhen(g.exp))}</b>، وبعدها بيتقفل لوحده.`}</p><input id="og_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px"><a id="og_wa" href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a><button class="l" id="og_c">📋 انسخ اللينك</button>${olgNo(g)&&!OLG_DAYS?'':`<button class="l" id="og_on">⏱️ خليه ${OLG_T}${OLG_DAYS?' من دلوقتي':''}</button>`}<button class="l" id="og_off" style="color:var(--r)">اقفله</button></div>`
+     :`${g?`<p id="og_till">🔒 اللينك مقفول. اللي يفتحه دلوقتي بيبعت بياناته ويستنى موافقتك.</p>`:''}<div class="row"><button class="o" id="og_on">${g?`🔓 افتحه ${OLG_T}`:`اعمل اللينك (${OLG_T})`}</button>${g?'<button class="l" id="og_c">📋 انسخ اللينك</button>':''}</div>`}<p class="muted" id="og_m"></p>
    ${L.length?`<details><summary><b>آخر اللي سجلوا من اللينك</b></summary>${L.map(c=>`<div class="row" style="margin-top:6px"><span class="grow">${esc(c.name)} <span class="muted">${esc(c.area||'')} · ${fmtD(glTs(c))}</span></span><button class="l s" data-ogc="${esc(c.id)}">افتح</button></div>`).join('')}</details>`:''}`);
   const bad=(e,b)=>{ console.warn(e); if(b) b.disabled=false; if($('#og_m')) $('#og_m').textContent=/permission/i.test(e.code||e.message||'')?'صلاحيات اللينك العام لسه ما اتنشرتش على قاعدة البيانات.':e.message||'ماقدرناش نعمل اللينك'; };
-  $('#og_on').onclick=async e=>{ const b=e.currentTarget; b.disabled=true; $('#og_m').textContent='بنجهز الكتالوج واللينك...'; try{ if(!olReady()) throw new Error('البيانات لسه بتحمّل. استنى لحظة وجرّب تاني.'); if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.');
-      const id=g?g.id:trkTok(), d={gl:1,on:true,cn:'',cs:OL.meta.s,ts:Date.now(),exp:Date.now()+OLG_DAYS*864e5,vp:tVp()}; await setDoc(doc(db,'oln',id),d); OG.g={id,...d}; log(g?'فتح اللينك العام للعملاء':'لينك عام للعملاء الجداد',OLG_DAYS+' أيام',''); ogForm(); }catch(x){ bad(x,b); } };
+  if($('#og_on')) $('#og_on').onclick=async e=>{ const b=e.currentTarget; b.disabled=true; $('#og_m').textContent='بنجهز الكتالوج واللينك...'; try{ if(!olReady()) throw new Error('البيانات لسه بتحمّل. استنى لحظة وجرّب تاني.'); if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.');
+      const id=g?g.id:trkTok(), d={gl:1,on:true,cn:'',cs:OL.meta.s,ts:Date.now(),exp:OLG_DAYS?Date.now()+OLG_DAYS*864e5:OLG_NO,vp:tVp()}; await setDoc(doc(db,'oln',id),d); OG.g={id,...d}; log(g?'فتح اللينك العام للعملاء':'لينك عام للعملاء الجداد',OLG_T,''); ogForm(); }catch(x){ bad(x,b); } };
   if($('#og_off')) $('#og_off').onclick=async e=>{ const b=e.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent='متأكد؟ دوس تاني'; return; } b.disabled=true; try{ await updateDoc(doc(db,'oln',g.id),{on:false}); OG.g={...g,on:false}; log('قفل اللينك العام للعملاء','',''); ogForm(); }catch(x){ bad(x,b); } };
   if($('#og_c')) $('#og_c').onclick=()=>{ try{ navigator.clipboard.writeText(u).then(()=>toast('اتنسخ اللينك العام')).catch(()=>toast(u,9000)); }catch(e){ toast(u,9000); } };
   document.querySelectorAll('[data-ogy]').forEach(b=>b.onclick=async()=>{ const r=OG.m.get(b.dataset.ogy); if(!r) return ogForm(); b.disabled=true; b.textContent='بيتسجل...'; try{ const x=await ogAccept(r,0); if(!x) return ogForm('الطلب ده اترد عليه من جهاز تاني.'); ogForm((x.ex?'✅ اتربط بالعميل المتسجل عندنا، ':'✅ اتسجل عميل جديد، ')+(x.ok?'ووصله إشعار إن اللينك اتفتح.':'بس الإشعار ماوصلش لموبايله، فابعتله اللينك واتساب.'));

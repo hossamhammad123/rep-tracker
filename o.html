@@ -78,7 +78,7 @@ const ofTxt=p=>(p.p>0?'بسعر '+money(p.p):'خصم '+p.o+'%')+(p.u?' لحد '+
 const lines=()=>Object.entries(D.c).filter(([k,q])=>q>0&&BY.has(k)).map(([k,q0])=>{ const i=BY.get(k), q=pkUp(i,q0), p=price(i,q); return {i,q,p,t:r2(p.v*q)}; }), total=()=>r2(lines().reduce((a,l)=>a+l.t,0));
 
 /* ---- the link works 3 days from the day it was sent; then the customer asks here to open it again, and his phone is told when we do ---- */
-const till=()=>+L.exp||(+L.ts||0)+3*864e5, alive=()=>!!L.on&&till()>Date.now(), whenT=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
+const till=()=>+L.exp||(+L.ts||0)+3*864e5, alive=()=>!!L.on&&till()>Date.now(), /* a date years ahead = no end date (v316) */ tillT=()=>till()>Date.now()+3e10?'':'اللينك شغال لحد '+whenT(till()), whenT=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
 let shut=false, rq=null, rqN=null, rqE='', rqB=false;
 const NT_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), NT_OK=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&!!(window.crypto&&crypto.subtle);
 const NT_SA=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
@@ -110,7 +110,7 @@ async function general(){ G=K; GL=L; I=await info(); let r=null; try{ r=JSON.par
   if(r&&r.t){ const p=await getDoc(doc(db,'oln',r.t)); if(p.exists()){ K=r.t; L=p.data(); try{ history.replaceState(null,'','?k='+K); }catch(e){} return true; }
     const q=await getDoc(doc(db,'olg',r.t)); if(q.exists()&&q.data().st!=='x'){ K=r.t; if(gAlive()){ enter(r); return true; } R=r; waiting(); return false; } R=r; if(q.exists()) gE='ماقدرناش نفتح اللينك بالبيانات دي. راجعها وابعتها تاني أو كلّمنا واتساب.'; LS.del('olg_'+G); }
   if(gAlive()){ guest=true; rgO=!!gE; return true; } drawReg(); return false; }
-function enter(r){ L={gl:0,on:true,cn:r.n,cs:GL.cs,a:r.ar,g:r.gv,pm:String(r.ph).slice(-4),ts:GL.ts,exp:GL.exp,vp:GL.vp}; const un=onSnapshot(doc(db,'oln',K),s=>{ if(!s.exists()) return; L=s.data(); un&&setTimeout(un,0); try{ history.replaceState(null,'','?k='+K); }catch(e){} if($('#till')) $('#till').textContent='اللينك شغال لحد '+whenT(till()); },()=>{}); }
+function enter(r){ L={gl:0,on:true,cn:r.n,cs:GL.cs,a:r.ar,g:r.gv,pm:String(r.ph).slice(-4),ts:GL.ts,exp:GL.exp,vp:GL.vp}; const un=onSnapshot(doc(db,'oln',K),s=>{ if(!s.exists()) return; L=s.data(); un&&setTimeout(un,0); try{ history.replaceState(null,'','?k='+K); }catch(e){} if($('#till')) $('#till').textContent=tillT(); },()=>{}); }
 const reDraw=()=>{ if(guest) return keep(draw); const y=scrollY; drawReg(); scrollTo(0,y); };
 function drawReg(){ $('#bar').classList.add('hide'); $('#m').innerHTML=`<div class="cn">لينك الشراء مقفول دلوقتي<b>EGY FILTER</b><span>ابعت بياناتك واطلب فتحه، وهنرد عليك.</span></div><div class="w10">اشتري ${I.q} قطع من البند واحصل على سعر الجملة</div>${regForm()}`; regOn(); }
 const regTop=()=>guest?`<details class="rg" id="rg" ${rgO?'open':''}><summary><b>📝 سجّل بياناتك</b><span>مرة واحدة بس، وممكن تسيبها لحد ما تحب تطلب.</span></summary><div>${regForm()}</div></details>`:'';
@@ -174,7 +174,7 @@ const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
 /* a make or a model is ticked or unticked; the type and brand stay only while they still lead to items */
 function setCar(k,v){ if(k==='mk'){ if(v===ALC) F.mk=F.mk.includes(ALC)?[]:[ALC]; else F.mk=flip(F.mk.filter(x=>x!==ALC),v); F.md=F.md.filter(x=>F.mk.includes(x.split('|')[0])); } else if(k==='md') F.md=flip(F.md,v); else { F.mk=[]; F.md=[]; }
   F.y=''; const g=x=>match({...F,q:'',of:false,...x}).length; if(!g({})){ if(F.b&&g({b:''})) F.b=''; else if(F.t&&g({t:''})) F.t=''; else F.b=F.t=''; } F.of=false; lim=40; const y=scrollY; drawFil(); list(); scrollTo(0,y); }
-const banner=q=>`<div class="cn">${guest?'أهلاً بيك في<b>EGY FILTER</b><span>اتفرج على الأصناف والأسعار براحتك، وسجّل بياناتك لما تحب تطلب.</span><br>':`العميل<b>${esc(L.cn||'')}</b>`}<span id="till">اللينك شغال لحد ${esc(whenT(till()))}</span>${q?`<input id="q" type="search" aria-label="بحث" placeholder="دوّر باسم الفلتر أو الكود أو العربية" value="${esc(F.q)}">`:''}</div><div class="w10">اشتري ${I.q} قطع من البند واحصل على سعر الجملة</div>`;
+const banner=q=>`<div class="cn">${guest?'أهلاً بيك في<b>EGY FILTER</b><span>اتفرج على الأصناف والأسعار براحتك، وسجّل بياناتك لما تحب تطلب.</span><br>':`العميل<b>${esc(L.cn||'')}</b>`}<span id="till">${esc(tillT())}</span>${q?`<input id="q" type="search" aria-label="بحث" placeholder="دوّر باسم الفلتر أو الكود أو العربية" value="${esc(F.q)}">`:''}</div><div class="w10">اشتري ${I.q} قطع من البند واحصل على سعر الجملة</div>`;
 function drawCat(){ const of=I.of.filter(p=>ofOn(p)&&IT.some(i=>ofOf(i)===p));
   $('#m').innerHTML=`${banner(1)}${regTop()}${sent?`<div class="cd"><div class="okb">${sent.no?'طلبك رقم Q'+esc(sent.no)+' وصلنا':'طلبك الأخير اتبعت'}</div><button data-go="sent" style="margin-top:8px">افتح الطلب</button></div>`:''}
    ${of.length?`<div class="of"><b>🔥 عروض ليك</b>${of.map(p=>`<button data-of="${esc(p.i)}">${esc(p.n)}: <span style="color:#8a3b00">${esc(ofTxt(p))}</span></button>`).join('')}</div>`:''}
@@ -254,7 +254,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape') vdX(); });
 /* the logo goes back to the first page of the catalog; the basket stays */
 $('#hm').onclick=e=>{ e.preventDefault(); if(ALL&&!shut&&!busy){ view='cat'; gone=null; sureE=false; F={q:'',t:'',b:'',mk:[],md:[],y:'',of:false}; allMk=false; lim=40; draw(); } scrollTo(0,0); };
 /* v299: a page left open takes a new version by itself when he comes back to it and is not in the middle of something; once per version */
-const VER=314; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
+const VER=316; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
 document.addEventListener('visibilitychange',vUp); setInterval(vUp,3e5); setTimeout(vUp,3000);
 start();
 </script></body></html>
