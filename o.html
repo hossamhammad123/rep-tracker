@@ -254,7 +254,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape') vdX(); });
 /* the logo goes back to the first page of the catalog; the basket stays */
 $('#hm').onclick=e=>{ e.preventDefault(); if(ALL&&!shut&&!busy){ view='cat'; gone=null; sureE=false; F={q:'',t:'',b:'',mk:[],md:[],y:'',of:false}; allMk=false; lim=40; draw(); } scrollTo(0,0); };
 /* v299: a page left open takes a new version by itself when he comes back to it and is not in the middle of something; once per version */
-const VER=318; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
+const VER=320; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
 document.addEventListener('visibilitychange',vUp); setInterval(vUp,3e5); setTimeout(vUp,3000);
 start();
 
