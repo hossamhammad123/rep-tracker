@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="282">
+<meta name="build" content="283">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,13 +209,13 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=282;
+const BUILD=283;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
-    const m=tx.match(/<meta name="build" content="(\d+)"/); if(m&&+m[1]>BUILD&&updSeen!==+m[1]){ updSeen=+m[1]; if(typeof drawPushBar==='function') drawPushBar(); } }catch(e){} }
+    const m=tx.match(/<meta name="build" content="283(\d+)"/); if(m&&+m[1]>BUILD&&updSeen!==+m[1]){ updSeen=+m[1]; if(typeof drawPushBar==='function') drawPushBar(); } }catch(e){} }
 const APP_ICON=(document.querySelector('link[rel="apple-touch-icon"]')||{}).href||'icon.svg';
 const GCID='67180231094-t8sne6qhi799b6ap5vrgh1fhalhukjgf.apps.googleusercontent.com';
 let gErr='', gWait=false;
@@ -4526,7 +4526,7 @@ function uRolePut(){ if(!isFA()) return {}; const v=$('#u_role').value, c=v.star
 const uRoleOpts=()=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')+(crList().length?`<optgroup label="أدوار انت عملتها">${crList().map(r=>`<option value="cr:${esc(r.id)}">${esc(r.name)} (بيبدأ من ${esc(ROLES[r.base])})</option>`).join('')}</optgroup>`:'');
 function rlCard(){ if(!isFA()) return ''; const B=rlCfg().bi||{}, C=crList(), cnt=n=>n||'<span class="muted">—</span>';
   return `<div class="card" id="rlCard"><div class="row"><b class="grow">🛡️ الأدوار والصلاحيات</b><button class="t s" id="rlNew">➕ دور جديد</button></div>
-   <p class="muted">اعمل دور بالاسم اللي تحبه، واختار الصفحات اللي يشوفها والحاجات اللي يقدر يعملها. وتقدر تعدّل صفحات الأدوار الموجودة كمان. دور «مدير» بيشوف كل حاجة ومبيتعدّلش.</p><p class="muted">🔒 «مسئول مبيعات» وأي دور بيبدأ منه بيشوف اللي يخصه بس: عملاؤه (هو البياع بتاعهم أو في مناطقه أو سجلهم)، وفواتيره وعروض أسعاره، وخط سيره وزياراته، والتحصيل والتقارير بتاعته. «مسئول توصيل» بيشوف عملاء طلباته بس. نسمة للمدير بس.</p>
+   <p class="muted">اعمل دور بالاسم اللي تحبه، واختار الصفحات اللي يشوفها والحاجات اللي يقدر يعملها. وتقدر تعدّل صفحات الأدوار الموجودة كمان. دور «مدير» بيشوف كل حاجة ومبيتعدّلش.</p><p class="muted">🔒 «مسئول مبيعات» وأي دور بيبدأ منه بيشوف اللي يخصه بس: عملاؤه (هو البياع بتاعهم أو في مناطقه أو سجلهم)، وفواتيره وعروض أسعاره، وخط سيره وزياراته، والتحصيل والتقارير بتاعته. «مسئول توصيل» بيشوف عملاء طلباته بس. ملك للمدير بس.</p>
    <div style="overflow:auto"><table><tr><th>الدور</th><th>بيبدأ من</th><th>الصفحات</th><th>الموظفين</th></tr>
    ${Object.keys(ROLES).map(k=>`<tr${k==='admin'?'':` data-rlb="${k}" style="cursor:pointer"`}><td><b>${esc(ROLES[k])}</b>${k==='admin'?'':' <span class="muted">✏️</span>'}</td><td class="muted">${k==='admin'?'كل الصلاحيات':'دور أساسي'}${rlEdited(B[rlBk(k)])?' · <span style="color:#b26a00">متعدّل</span>':''}</td><td class="num">${k==='admin'?TABS.length:rlShown(k,B[rlBk(k)])}</td><td class="num">${cnt(rlOfB(k).filter(u=>u.active!==false).length)}</td></tr>`).join('')}
    ${C.map(r=>`<tr data-rlc="${esc(r.id)}" style="cursor:pointer;background:#F4F8FF"><td><b>${esc(r.name)}</b> <span class="muted">✏️</span></td><td>${esc(ROLES[r.base])}</td><td class="num">${rlShown(r.base,r)}</td><td class="num">${cnt(rlOfC(r.id).filter(u=>u.active!==false).length)}</td></tr>`).join('')}
