@@ -49,7 +49,7 @@ const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').r
 const digits=v=>String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x));
 const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} },del:k=>{ try{ localStorage.removeItem(k); }catch(e){} }};
 let K=(new URLSearchParams(location.search).get('k')||'').trim(); const WA='https://wa.me/201141127461';
-let L=null, I=null, IT=[], BY=new Map(), TH={}, view='cat', lim=40, F={q:'',t:'',b:'',mk:'',md:'',y:'',of:false}, allMk=false, busy=false, sent=null, unsub=null;
+let SO={}, ALL=null, L=null, I=null, IT=[], BY=new Map(), TH={}, view='cat', lim=40, F={q:'',t:'',b:'',mk:'',md:'',y:'',of:false}, allMk=false, busy=false, sent=null, unsub=null;
 let D={c:{},d:'',s:'',nt:'',ph:'',nl:false,la:null,ln:null,lu:'',ad:'',gv:''};
 const save=()=>LS.set('ol_'+K,JSON.stringify(D));
 /* ---- the catalog stays on this device; only the parts that changed are read again ---- */
@@ -61,7 +61,7 @@ const cairo=()=>{ const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cair
 const addD=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }, wd=d=>new Date(d+'T12:00:00Z').getUTCDay();
 const isW=d=>!I.off.includes(wd(d))&&!I.hol.includes(d);
 const gv=()=>D.nl&&D.gv?D.gv:L.g, lag=()=>{ const g=norm(gv()), k=Object.keys(I.gl).find(x=>norm(x)===g); return k?I.gl[k]:I.lag; };
-function days(){ const c=cairo(), [n,within]=lag(), st=c.h>=17?addD(c.d,1):c.d; let d=addD(st,n), g=0; if(within) while(!isW(d)&&d>st) d=addD(d,-1); if(within&&n&&d<=st) d=addD(st,n); const out=[]; while(out.length<12&&g++<60){ if(isW(d)) out.push(d); d=addD(d,1); } return out; }
+function days(){ const c=cairo(), [n,within]=lag(), od=lines().reduce((m,x)=>Math.max(m,x.i.a?0:+x.i.od||0),0), st=addD(c.d,(c.h>=17?1:0)+od); let d=addD(st,n), g=0; if(within) while(!isW(d)&&d>st) d=addD(d,-1); if(within&&n&&d<=st) d=addD(st,n); const out=[]; while(out.length<12&&g++<60){ if(isW(d)) out.push(d); d=addD(d,1); } return out; }
 const dTxt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'});
 /* ---- prices: retail under Q pieces of an item, wholesale from Q; an offer is used when it is cheaper ---- */
 const today=()=>cairo().d, ofOn=p=>(!p.f||today()>=p.f)&&(!p.u||today()<=p.u);
@@ -129,9 +129,10 @@ async function start(){ if(!/^[A-Za-z0-9]{12,40}$/.test(K)) return msg('اللي
     const n=await getDoc(doc(db,'olc',L.cs+'_i')); if(!n.exists()) return msg('الكتالوج بيتجهز','جرّب تاني بعد شوية، أو ابعت طلبك واتساب.'); I=JSON.parse(n.data().j);
     const C=await Promise.all(Object.entries(I.C).map(([k,h])=>part(k,h))); for(const c of C) if(c) IT.push(...c); if(!IT.length) throw new Error('empty');
   }catch(e){ console.warn(e); return msg('ماقدرناش نفتح الكتالوج','جرّب تاني بعد شوية، أو ابعت طلبك واتساب.'); }
-  for(const i of IT){ i.z=norm([i.n,i.c,i.b,i.t,i.x,...(i.m||[]).map(m=>m[0]+' '+m[1])].join(' ')); BY.set(i.i,i); } IT.sort((a,b)=>(b.a-a.a)||a.n.localeCompare(b.n,'ar'));
+  for(const i of IT){ i.z=norm([i.n,i.c,i.b,i.t,i.x,...(i.m||[]).map(m=>m[0]+' '+m[1])].join(' ')); BY.set(i.i,i); } IT.sort((a,b)=>(b.a-a.a)||a.n.localeCompare(b.n,'ar')); ALL=IT; soCut();
   try{ D={...D,...JSON.parse(LS.get('ol_'+K)||'{}')}; }catch(e){} if(!D.c||typeof D.c!=='object') D.c={}; try{ sent=JSON.parse(LS.get('ols_'+K)||'null'); }catch(e){}
   draw(); if(sent) watch();
+  onSnapshot(collection(db,'supOn'),s=>{ const o={}; s.forEach(d=>{ o[d.id]=d.data(); }); SO=o; const n=IT.length, h=IT.map(i=>i.i).join(); soCut(); if((n!==IT.length||h!==IT.map(i=>i.i).join())&&!shut&&!busy&&view!=='sent') view==='cat'?(list(),bar()):keep(draw); },()=>{});
   for(const [k,h] of Object.entries(I.T)) part(k,h).then(v=>{ if(v){ Object.assign(TH,v); for(const el of document.querySelectorAll('[data-th]')) if(TH[el.dataset.th]) el.outerHTML=pic(el.dataset.th); } }).catch(()=>{}); }
 function msg(t,x){ $('#m').innerHTML=`<div class="c" style="margin-top:50px"><h2>${esc(t)}</h2><p class="mu">${esc(x)}</p><a class="btn go" href="${WA}" target="_blank" rel="noopener">كلّمنا واتساب</a></div>`; $('#bar').classList.add('hide'); }
 const pic=id=>{ const u=TH[id]; return u&&/^(data:image\/|https:\/\/)/.test(u)?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="no" data-th="${esc(id)}">📦</div>`; };
@@ -161,10 +162,13 @@ function drawCat(){ const of=I.of.filter(p=>ofOn(p)&&IT.some(i=>ofOf(i)===p));
    ${of.length?`<div class="of"><b>🔥 عروض ليك</b>${of.map(p=>`<button data-of="${esc(p.i)}">${esc(p.n)}: <span style="color:#8a3b00">${esc(ofTxt(p))}</span></button>`).join('')}</div>`:''}
    <input id="q" type="search" aria-label="بحث" placeholder="دوّر باسم الفلتر أو الكود أو العربية" value="${esc(F.q)}" style="margin-top:10px"><div id="fil"></div><p class="mu" id="cnt" style="margin:12px 0 0"></p><div id="ls"></div>`;
   $('#q').oninput=e=>{ F.q=e.target.value; F.of=false; lim=40; list(); }; drawFil(); list(); }
+/* items their supplier has hidden (supOn): not shown and not sold from this moment, also on a page that is open */
+const odT=n=>'بالطلب'+(n>0?' · خلال '+(n===1?'يوم':n===2?'يومين':n<=10?n+' أيام':n+' يوم'):''), soOff=i=>{ const o=i.s&&SO[i.s]; return !!(o&&(o.stop||(o.off&&o.off[i.i]))); };
+function soCut(){ if(!ALL) return; IT=ALL.filter(i=>!soOff(i)); BY=new Map(IT.map(i=>[i.i,i])); }
 function list(){ const l=match(F); $('#cnt').innerHTML=`${F.of?'ظاهر أصناف العروض بس. <a href="#" data-all="1">اعرض الكل</a>':''}`;
   $('#ls').innerHTML=l.slice(0,lim).map(card).join('')||'<p class="mu">مفيش أصناف بالبحث ده. ابعتلنا اسم العربية وسنة الموديل واتساب ونساعدك.</p>'; if(l.length>lim) $('#ls').insertAdjacentHTML('beforeend',`<button data-more="1" style="grid-column:1/-1">اعرض أكتر</button>`); }
 function card(i){ const q=D.c[i.i]||0, w=+i.w||0, r=+i.r||0, p1=price(i,1), pw=price(i,I.q), one=(p,t)=>`${t} ${p.of?`<s>${num(p.b)}</s> `:''}<b>${money(p.v)}</b>`;
-  return `<div class="it ${q?'in':''}" id="i_${esc(i.i)}">${pic(i.i)}<div><b>${esc(i.n)}</b><small>${esc(i.c)}</small> ${p1.of||pw.of?'<span class="pill o">🔥 عرض</span>':''}${i.a?'':'<span class="pill">بيتوفر بالطلب</span>'}
+  return `<div class="it ${q?'in':''}" id="i_${esc(i.i)}">${pic(i.i)}<div><b>${esc(i.n)}</b><small>${esc(i.c)}</small> ${p1.of||pw.of?'<span class="pill o">🔥 عرض</span>':''}${i.a?'':`<span class="pill">${i.od!=null?odT(i.od):'بيتوفر بالطلب'}</span>`}
     <div class="pr">${r>0&&w>0&&r!==w?one(p1,'قطاعي')+' · '+one(pw,'جملة'):one(p1,'')}</div></div>
     <div class="q"><button data-m="${esc(i.i)}" aria-label="قلل">−</button><input inputmode="numeric" data-q="${esc(i.i)}" value="${q||''}" placeholder="0" aria-label="الكمية"><button data-p="${esc(i.i)}" aria-label="زوّد">+</button><span class="h">${q?hint(i,q):''}</span></div></div>`; }
 function hint(i,q){ const p=price(i,q), t=`<b style="display:inline">${money(p.v*q)}</b>`, d=I.q-q, w=price(i,I.q); if(p.w&&+i.r>+i.w) return t+' <span class="pill k">سعر الجملة ✓</span>'; return d>0&&w.v<p.v?`${t}<br>زوّد ${d} وتاخد سعر الجملة ${money(w.v)}`:t; }
@@ -174,7 +178,7 @@ function bar(){ const l=lines(), b=$('#bar'); b.classList.toggle('hide',!l.lengt
 
 /* ---- review: lines, appointment, location, phone, note ---- */
 function drawRev(){ const l=lines(); if(!l.length){ view='cat'; return drawCat(); } const ds=days(); if(D.d&&!ds.includes(D.d)){ D.d=''; save(); }
-  $('#m').innerHTML=`${banner()}<button data-go="cat" style="margin-top:10px">→ رجوع للكتالوج</button><h2>طلبك</h2><table><tr><th>الصنف</th><th style="width:78px">الكمية</th><th>الإجمالي</th></tr>${l.map(x=>`<tr><td><b>${esc(x.i.n)}</b><br><span class="mu">${money(x.p.v)} · ${x.p.of?'عرض':x.p.w&&+x.i.r>+x.i.w?'جملة':'قطاعي'}${x.i.a?'':' · بيتوفر بالطلب'}</span></td><td><input inputmode="numeric" data-rq="${esc(x.i.i)}" value="${x.q}" aria-label="الكمية" style="text-align:center;padding:6px"></td><td><b>${money(x.t)}</b></td></tr>`).join('')}</table>
+  $('#m').innerHTML=`${banner()}<button data-go="cat" style="margin-top:10px">→ رجوع للكتالوج</button><h2>طلبك</h2><table><tr><th>الصنف</th><th style="width:78px">الكمية</th><th>الإجمالي</th></tr>${l.map(x=>`<tr><td><b>${esc(x.i.n)}</b><br><span class="mu">${money(x.p.v)} · ${x.p.of?'عرض':x.p.w&&+x.i.r>+x.i.w?'جملة':'قطاعي'}${x.i.a?'':' · '+(x.i.od!=null?odT(x.i.od):'بيتوفر بالطلب')}</span></td><td><input inputmode="numeric" data-rq="${esc(x.i.i)}" value="${x.q}" aria-label="الكمية" style="text-align:center;padding:6px"></td><td><b>${money(x.t)}</b></td></tr>`).join('')}</table>
    <h2>ميعاد التوصيل</h2><p class="mu" style="margin:0 0 8px">أقرب ميعاد${gv()?' لـ'+esc(gv()):''} هو ${esc(dTxt(ds[0]))}.</p><div class="chips" id="ds">${ds.map(d=>`<button data-d="${d}" class="${d===D.d?'on':''}" aria-pressed="${d===D.d}">${esc(dTxt(d))}</button>`).join('')}</div>
    ${D.d?`<label>الوقت</label><div class="chips">${I.sl.map((s,k)=>`<button data-s="${k}" class="${s===D.s?'on':''}" aria-pressed="${s===D.s}">${esc(s)}</button>`).join('')}</div>`:''}
    <h2>مكان التوصيل</h2><div class="chips"><button data-nl="0" class="${D.nl?'':'on'}">عنواني المسجل${L.a?' ('+esc(L.a)+')':''}</button><button data-nl="1" class="${D.nl?'on':''}">مكان جديد</button></div>
