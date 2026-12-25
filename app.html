@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="274">
+<meta name="build" content="275">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -74,6 +74,7 @@ main{padding:12px;max-width:1100px;margin:auto}
 .chip{padding:5px 11px;border-radius:20px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700;cursor:pointer}
 .chip.on{background:var(--n);color:#fff}
 button.chip{color:var(--n)}button.chip.on{color:#fff}
+.ifg{border:1px solid var(--line);border-radius:12px;background:#fff;padding:7px 10px;margin-top:6px}.ifg summary{cursor:pointer}.ifg .ifn{color:#8a6a1f;font-weight:700}.ifg .chip.z{opacity:.5}.ifg .chips{max-height:190px;overflow:auto}#iflt button.chip{min-height:36px}#iflt .chip small{opacity:.65;font-weight:600}
 .pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;background:#EEF;color:var(--n)}
 .muted{color:var(--g);font-size:13px}
 table{width:100%;border-collapse:collapse}
@@ -207,7 +208,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=274;
+const BUILD=275;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -1521,19 +1522,43 @@ function stockHTML(i,rm){ const q=sellQ(i), r=rm?(rm[i.id]||0):resOf(i.id), a=q-
 function autoName(d,L){ const cs=(d.cars||[]).filter(c=>c.make||c.model); const yr=c=>(c.from||c.to)?`${c.from||''}${c.to&&c.to!==c.from?'-'+c.to:''}`:'';
   const car=d.allCars?'لكل العربيات':cs.map((c,k)=>{ const a=carArName(c.make,c.model,L); return [k&&cs[k-1].make===c.make?'':a.mk,a.md,yr(c)].filter(Boolean).map(rtlFix).join(' '); }).join(' / ');
   const base=[rtlFix(d.cat),car,rtlFix(String(d.spec||'').trim())].filter(Boolean).join(' ').trim(), br=String(d.brand||'').trim(); return br?(base?base+' - '+br:br):base; }
-let iq='', icat='', ibrand='', ilow=false, iwh='';
+let iq='', ilow=false, iwh='', iF={cat:[],brand:[],mk:[],md:[]}, iFo={};   // v275: the items page filter is buttons, several at once
+const iFcars=i=>(i.cars||[]).filter(c=>c&&c.make);
+function iFok(i,skip){ const F=iF, cs=iFcars(i);
+  if(skip!=='cat'&&F.cat.length&&!F.cat.includes(catTK(i.cat))) return false;
+  if(skip!=='brand'&&F.brand.length&&!F.brand.includes(i.brand)) return false;
+  if(skip==='mk'||!F.mk.length) return true;
+  if(i.allCars) return F.mk.includes('*');
+  return cs.some(c=>{ const k=catMK(c.make); if(!F.mk.includes(k)) return false; if(skip==='md') return true;
+    const own=F.md.filter(x=>x.startsWith(k+'|')); return !own.length||own.includes(k+'|'+arNorm(catFam(c.make,c.model))); }); }   // picked models narrow only their own make
+function iFgroups(all){ const G={cat:new Map(),brand:new Map(),mk:new Map(),md:new Map()}, add=(g,k,l,id)=>{ let x=G[g].get(k); if(!x) G[g].set(k,x={l:new Map(),s:new Set()}); if(l) x.l.set(l,(x.l.get(l)||0)+1); if(id) x.s.add(id); };
+  for(const i of all){ const c=iFok(i,'cat'), b=iFok(i,'brand'), m=iFok(i,'mk'), d=iF.mk.length?iFok(i,'md'):false;
+    if(i.cat) add('cat',catTK(i.cat),i.cat,c&&i.id); if(i.brand) add('brand',i.brand,i.brand,b&&i.id);
+    if(i.allCars) add('mk','*','🚗 لكل العربيات',m&&i.id);
+    else for(const x of iFcars(i)){ const k=catMK(x.make); add('mk',k,mkAr(catML(x.make)?.mk||x.make),m&&i.id); if(x.model&&iF.mk.includes(k)) add('md',k+'|'+arNorm(catFam(x.make,x.model)),catFam(x.make,x.model),d&&i.id); } }
+  const out={}; for(const g in G) out[g]=[...G[g].entries()].map(([k,x])=>({k,l:[...x.l.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||k,n:x.s.size})).sort((a,b)=>(a.k==='*')-(b.k==='*')||a.l.localeCompare(b.l,'ar'));
+  return out; }
 function vItems(){
   const all=[...S.items.values()].filter(i=>i.active!==false);
-  const cats=[...new Set(all.map(i=>i.cat).filter(Boolean))].sort(), brands=[...new Set(all.map(i=>i.brand).filter(Boolean))].sort();
   $('#main').innerHTML=`<div class="row"><input id="iq2" class="grow" placeholder="بحث بالاسم أو الكود أو OEM أو موديل العربية" value="${esc(iq)}"><button class="l s" id="iscan">📷 باركود</button></div>
-   <div class="row" style="margin-top:6px"><select id="icat" style="width:auto"><option value="">كل الأنواع</option>${cats.map(c=>`<option ${c===icat?'selected':''}>${esc(c)}</option>`).join('')}</select>
-   <select id="ibr" style="width:auto"><option value="">كل الماركات</option>${brands.map(c=>`<option ${c===ibrand?'selected':''}>${esc(c)}</option>`).join('')}</select>
-   ${whOn()?`<select id="iwh" style="width:auto"><option value="">🏬 كل المخازن</option>${whOpts(IW())}</select>`:''}
-   <label style="margin:0"><input type="checkbox" id="ilow" ${ilow?'checked':''} style="width:auto"> محتاج طلب (تحت حد الطلب)</label><span class="grow"></span>
-   ${isA()&&may('items')?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button><button class="l s" id="iren">🔤 حدّث الأسماء</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
-   <p class="muted" id="icount"></p><div id="il"></div>`;
+   <div id="iflt"></div>
+   <div class="row" style="margin-top:6px"><p class="muted grow" id="icount" style="margin:0"></p>
+   ${isA()&&may('items')?'<button class="t" id="inew">+ صنف جديد</button><button class="l s" id="iimp">📥 استيراد</button><button class="l s" id="iren">🔤 حدّث الأسماء</button>':''}${isFA()?'<button class="l s" id="iep">🚗 نسبة سعر الموقع</button>':''}<button class="l s" id="iprint">🖨️ طباعة</button></div>
+   <div id="il" style="margin-top:6px"></div>`;
+  const small=innerWidth<700, GN={cat:'النوع',brand:'ماركة الفلتر',mk:'صانع العربية',md:'موديل العربية'};
+  const flt=()=>{ const G=iFgroups(all), pre=k=>{ if(iF.mk.filter(x=>x!=='*').length<2) return ''; const m=G.mk.find(x=>x.k===k.split('|')[0]); return m?m.l+' ':''; }, any=Object.values(iF).some(x=>x.length)||ilow||IW();
+    const box=(g,L)=>{ if(!L.length) return ''; const on=L.filter(x=>iF[g].includes(x.k)), op=iFo[g]??(g==='md'||!small||g==='cat');
+      return `<details class="ifg" data-ig="${g}" ${op?'open':''}><summary><b>${GN[g]}</b> ${on.length?`<span class="ifn">${on.map(x=>esc((g==='md'?pre(x.k):'')+x.l)).join('، ')}</span>`:'<span class="muted">الكل</span>'}</summary><div class="chips"><button type="button" class="chip ${on.length?'':'on'}" data-ifa="${g}">الكل</button>${L.map(x=>`<button type="button" class="chip ${iF[g].includes(x.k)?'on':x.n?'':'z'}" aria-pressed="${iF[g].includes(x.k)}" data-if="${g}" data-k="${esc(x.k)}">${esc((g==='md'?pre(x.k):'')+x.l)} <small>${x.n}</small></button>`).join('')}</div></details>`; };
+    $('#iflt').innerHTML=`${box('cat',G.cat)}${box('mk',G.mk)}${iF.mk.length?box('md',G.md):''}${box('brand',G.brand)}
+     <div class="chips">${whOn()?`<button type="button" class="chip ${IW()?'':'on'}" data-iw="">🏬 كل المخازن</button>${whAll().filter(w=>whOk(w.id)).map(w=>`<button type="button" class="chip ${IW()===w.id?'on':''}" data-iw="${esc(w.id)}">${esc(whName(w.id))}</button>`).join('')}`:''}<button type="button" class="chip ${ilow?'on':''}" id="ilow">⚠️ محتاج طلب</button>${any?'<button type="button" class="chip" id="ifx" style="color:var(--r)">✕ امسح الفلتر</button>':''}</div>`;
+    const re=()=>{ flt(); draw(); };
+    document.querySelectorAll('#iflt details').forEach(d=>d.ontoggle=()=>{ iFo[d.dataset.ig]=d.open; });
+    document.querySelectorAll('[data-if]').forEach(b=>b.onclick=()=>{ const g=b.dataset.if, k=b.dataset.k; iF[g]=iF[g].includes(k)?iF[g].filter(x=>x!==k):[...iF[g],k]; if(g==='mk') iF.md=iF.md.filter(x=>iF.mk.includes(x.split('|')[0])); re(); });
+    document.querySelectorAll('[data-ifa]').forEach(b=>b.onclick=()=>{ const g=b.dataset.ifa; iF[g]=[]; if(g==='mk') iF.md=[]; re(); });
+    document.querySelectorAll('[data-iw]').forEach(b=>b.onclick=()=>{ iwh=b.dataset.iw; re(); });
+    $('#ilow').onclick=()=>{ ilow=!ilow; re(); }; if($('#ifx')) $('#ifx').onclick=()=>{ iF={cat:[],brand:[],mk:[],md:[]}; ilow=false; iwh=''; re(); }; };
   const list=()=>{ const q=iq.trim().toLowerCase(), tk=q?q.split(/\s+/):[];
-    const w=IW(); return all.filter(i=>(!icat||i.cat===icat)&&(!ibrand||i.brand===ibrand)&&(!ilow||lowOf(i))&&(!w||whQ(i,w)!==0||!!whSh(i,w))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
+    const w=IW(); return all.filter(i=>iFok(i)&&(!ilow||lowOf(i))&&(!w||whQ(i,w)!==0||!!whSh(i,w))&&(!tk.length||tk.every(k=>(i._t||(i._t=itemText(i))).includes(k)))).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)); };
   const draw=()=>{ const l=list(); const rm=resMap(), cov=can('admin','sales','warehouse')?poCover():{}; $('#icount').textContent=`${l.length} صنف${IW()?' في مخزن «'+whName(IW())+'»':''}`;
     $('#il').innerHTML=l.length?`<div class="card" style="padding:0;overflow:auto"><table><tr><th>الصنف</th><th>الكود / OEM</th><th>${whCols()?'الإجمالي':'الرصيد'}</th>${whCols()?whColsHead():''}<th>جملة</th><th>${rpLbl(1)}</th><th>عميل نهائي</th>${isA()?'<th>التكلفة</th>':''}${whCols()?'':'<th>المكان</th>'}${isA()&&may('items')?'<th></th>':''}</tr>
      ${l.slice(0,300).map(i=>`<tr data-it="${i.id}" style="cursor:pointer"><td>${i.thumb?`<img src="${i.thumb}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-left:6px">`:''}${esc(i.name)}${webIco(i)}<br><span class="muted">${esc(i.cat||'')} · ${esc(i.brand||'')}${i.web===false?' · مخفي من الموقع':''}</span>${supTxt(i)?`<br><span style="font-size:12px">${supTxt(i)}</span>`:''}</td>
@@ -1544,11 +1569,11 @@ function vItems(){
       if(u.length){ if(!b.dataset.hid){ b.dataset.hid=1; b.textContent='إخفاء بدل المسح؟'; return toast('مينفعش تمسحه: '+u.join('، ')+'. دوس تاني لو عايز تخفيه.',7000); } try{ await updateDoc(doc(db,'items',id),{active:false}); toast('اتخفى'); }catch(x){ err(x); } return; }
       if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='متأكد؟ دوس تاني'; return; }
       try{ const w=writeBatch(db); w.delete(doc(db,'items',id)); w.delete(doc(db,'itemCosts',id)); w.delete(doc(db,'itemPhotos',id)); await w.commit(); log('مسح صنف',S.items.get(id)?.name||id); toast('اتمسح الصنف'); }catch(x){ err(x); } }); };
-  $('#iq2').oninput=e=>{iq=e.target.value;draw()}; $('#icat').onchange=e=>{icat=e.target.value;draw()}; $('#ibr').onchange=e=>{ibrand=e.target.value;draw()}; $('#ilow').onchange=e=>{ilow=e.target.checked;draw()}; if($('#iwh')) $('#iwh').onchange=e=>{iwh=e.target.value;draw()};
+  $('#iq2').oninput=e=>{iq=e.target.value;draw()};
   $('#iscan').onclick=()=>scanBarcode(code=>{ const hit=all.find(i=>i.barcode===code); if(hit) itemForm(hit.id); else { iq=code; $('#iq2').value=code; draw(); toast('مفيش صنف بالباركود ده'+(isA()&&may('items')?'، ممكن تضيفه':'')); } });
   if($('#inew')) $('#inew').onclick=()=>itemForm(null); if($('#iimp')) $('#iimp').onclick=itemImport; if($('#iren')) $('#iren').onclick=itemRename;
-  $('#iprint').onclick=()=>printStock(list(),IW());
-  draw();
+  $('#iprint').onclick=()=>printStock(list(),IW()); if($('#iep')) $('#iep').onclick=epForm;
+  flt(); draw();
 }
 /* barcode scan via camera (BarcodeDetector) */
 async function scanBarcode(cb){
@@ -4589,6 +4614,44 @@ function epBind(){ if(!$('#ep_s')) return; const rd=()=>({a:+$('#ep_a').value,b:
   const x=()=>{ const c=rd(); $('#ep_x').innerHTML='أمثلة: '+[65,103,126,250,561].map(p=>`${p} ← <b>${epRule(p,c)}</b>`).join(' · '); }; x(); ['ep_a','ep_b','ep_c','ep_r'].forEach(k=>$('#'+k).oninput=x);
   $('#ep_s').onclick=async()=>{ const c=rd(), w=$('#ep_w').checked; if(['a','b','c'].some(k=>!(c[k]>=0&&c[k]<=500))) return toast('النسبة لازم تكون من 0 لـ 500');
     try{ await setDoc(doc(db,'settings','price'),{ep:c,siteE:w,by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),ep:c,siteE:w}; log('إعداد '+EPL,'',`${c.a}% / ${c.b}% / ${c.c}% · تقريب ${c.r}${w?' · سعر الموقع':''}`); toast('اتحفظ'); }catch(e){ err(e); } }; }
+/* v275 (Hossam Dec 25 12:36 PM): change the margin of the website price in one window, see the effect, then send only the prices to the site */
+function epForm(){ if(!isFA()) return; let c=epCfg(), busy=false; const L=[...S.items.values()].filter(i=>i.active!==false&&+i.priceR>0), c0=epCfg(), pOf=(i,k)=>+i.priceE>0?+i.priceE:epRule(i.priceR,k);
+  const cost=i=>+S.costs.get(i.id)?.cost||0, sum=k=>{ let a=0,b=0,m=0,q=0; for(const i of L){ const v=pOf(i,k), t=cost(i); a+=v; b+=+i.priceR; if(t>0){ m+=v-t; q+=t; } } return {up:b?Math.round((a/b-1)*100):0,mg:q?Math.round(m/q*100):null,a}; };
+  const F=[['a','على أول 100 جنيه من السعر'],['b','على الجزء من 100 لـ 200'],['c','على الجزء اللي فوق 200']];
+  openM(`<div class="row"><b class="grow" style="font-size:18px">🚗 نسبة ${EPL}</b><button class="l s" onclick="closeM()">✕</button></div>
+   <p class="muted">ده سعر البيع على ${esc(CO.site)}. النسبة بتتزود على «${rpLbl()}».${siteE()?'':' <b>الموقع دلوقتي بياخد سعر القطاعي.</b> شغّل سعر العميل النهائي للموقع من الإعدادات الأول.'}</p>
+   <div class="card"><b>زوّد أو قلّل النسب كلها مرة واحدة</b><div class="chips">${[-10,-5,5,10].map(n=>`<button type="button" class="chip" data-epn="${n}"><bdi dir="ltr">${n>0?'+':''}${n}%</bdi></button>`).join('')}<button type="button" class="chip" id="epx">رجّع اللي متسجل</button></div>
+   <div class="row" style="flex-wrap:wrap">${F.map(([k,l])=>`<div class="grow"><label>${l}</label><input type="number" min="0" max="500" step="0.5" id="epf_${k}"></div>`).join('')}<div><label>التقريب لأقرب</label><select id="epf_r">${[1,5,10].map(x=>`<option>${x}</option>`).join('')}</select></div></div></div>
+   <div class="card" id="epv"></div>
+   <div class="row"><button class="o" id="epgo" ${siteE()?'':'disabled'}>🌐 احفظ ونزّل على الموقع</button><button class="l" id="epsv">💾 احفظ في التطبيق بس</button></div><p class="muted" style="font-size:12px">الأصناف اللي سعرها مكتوب بإيدك مش بتتأثر بالنسبة.</p>`);
+  const ok=()=>['a','b','c'].every(k=>$('#epf_'+k).value!==''&&c[k]>=0&&c[k]<=500), rd=()=>{ for(const [k] of F) c[k]=+$('#epf_'+k).value; c.r=+$('#epf_r').value||1; }, put=()=>{ for(const [k] of F) $('#epf_'+k).value=c[k]; $('#epf_r').value=c.r; },
+    show=()=>{ const o=sum(c0), n=sum(c), t=n.a&&o.a?Math.round((n.a/o.a-1)*1000)/10:0;
+      $('#epv').innerHTML=!ok()?'<span style="color:var(--r)">النسبة لازم تكون من 0 لـ 500.</span>':`<table><tr><th>السعر عندنا</th><th>على الموقع دلوقتي</th><th>بعد التعديل</th></tr>${[65,126,250,561].map(p=>`<tr><td class="num">${p}</td><td class="num">${epRule(p,c0)}</td><td class="num"><b>${epRule(p,c)}</b></td></tr>`).join('')}</table><p style="margin:8px 0 0">متوسط الزيادة على سعرنا: <b>${n.up}%</b>${n.mg!=null?` · متوسط الربح على التكلفة: <b>${n.mg}%</b>`:''}${t?`<br>أسعار الموقع هتتغير في المتوسط <b><bdi dir="ltr">${t>0?'+':''}${t}%</bdi></b> عن دلوقتي.`:''}</p>`;
+      const g=$('#epgo'); g.dataset.sure=''; g.textContent='🌐 احفظ ونزّل على الموقع'; };
+  put(); show(); for(const k of ['a','b','c','r']) $('#epf_'+k).oninput=()=>{ rd(); show(); };
+  document.querySelectorAll('[data-epn]').forEach(b=>b.onclick=()=>{ rd(); for(const [k] of F) c[k]=Math.min(500,Math.max(0,c[k]+ +b.dataset.epn)); put(); show(); }); $('#epx').onclick=()=>{ c={...c0}; put(); show(); };
+  const save=async()=>{ rd(); if(!ok()){ toast('النسبة لازم تكون من 0 لـ 500'); return false; } try{ await setDoc(doc(db,'settings','price'),{ep:c,by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),ep:{...c}}; log('إعداد '+EPL,'',`${c.a}% / ${c.b}% / ${c.c}% · تقريب ${c.r}`); return true; }catch(e){ err(e); return false; } };
+  $('#epsv').onclick=async()=>{ if(busy) return; busy=true; if(await save()){ closeM(); toast('اتحفظ في التطبيق. أسعار الموقع نفسها لسه زي ما هي.',6000); if(route==='items') vItems(); } busy=false; };
+  $('#epgo').onclick=async e=>{ if(busy) return; rd(); if(!ok()) return toast('النسبة لازم تكون من 0 لـ 500'); const t=e.target; if(t.dataset.sure!=='1'){ t.dataset.sure='1'; t.textContent='متأكد؟ ده هيغيّر أسعار الموقع. دوس تاني'; return; } busy=true; if(await save()) await epSite(); busy=false; }; }
+/* prices only: linked items, and the old site products that have no item in the app (site-base.json keeps the price they had before the margin) */
+async function epSite(){ const say=(h,x)=>openM(`<div class="center" style="padding:26px"><div style="font-size:34px">⏳</div><b>${h}</b><p id="es_n" class="muted"></p><p class="muted">ماتقفلش الصفحة لحد ما يخلص.</p>${x||''}</div>`), end=(h,b)=>openM(`<div class="row"><b class="grow">${h}</b><button class="l s" onclick="closeM()">✕</button></div>${b}`);
+  window._mRefresh=null; say('بقرا منتجات '+esc(CO.site)); let base={}; try{ await siteLoad(); }catch(e){ return end('⚠️ الأسعار مانزلتش على الموقع',`<div class="warn">النسبة اتحفظت في التطبيق، بس الموقع ماردش: ${esc(e.message)}</div>`); }
+  let nb=''; try{ const r=await fetch('site-base.json?v='+BUILD); if(!r.ok) throw 0; base=await r.json(); }catch(e){ nb='<div class="warn">ماقدرتش أقرا أسعار المنتجات اللي مش مربوطة بالتطبيق، فسعرها ماتغيرش. جرّب تاني.</div>'; }
+  const D=siteD, map={...siteMapM()}, used=new Set(), rows=[]; let hv=0;
+  for(const [id,m] of Object.entries(map)){ const it=S.items.get(id), p=m&&m.p&&D.byP.get(m.p); if(!p) continue; used.add(p.id); if(!it||it.active===false||it.web===false) continue; const w=itPr(it); if(!(w>0)||Math.abs(p.price-w)<0.005) continue; if(p.hv){ hv++; continue; } rows.push({p,w,id}); }
+  for(const [pid,b] of Object.entries(base)){ const p=D.byP.get(pid); if(!p||used.has(pid)||p.hv) continue; const w=epRule(b); if(Math.abs(p.price-w)>0.004) rows.push({p,w}); }
+  if(!rows.length) return end('✅ أسعار الموقع مظبوطة','<p>مفيش سعر محتاج يتغير.</p>'+nb);
+  let i=0, done=0, stop=false, hard=''; const fail=[]; say('بحدّث أسعار '+esc(CO.site),'<button class="l s" id="es_x">وقّف</button>'); $('#es_x').onclick=e=>{ stop=true; e.target.disabled=true; };
+  const one=async r=>{ const path='/products/update/'+encodeURIComponent(r.p.id); let x=await siteCall('yc',{m:'POST',p:path,j:{price:r.w}});
+    if(!x.ok&&x.code===422&&r.p.cmp>0&&r.p.cmp<=r.w) x=await siteCall('yc',{m:'POST',p:path,j:{price:r.w,compare_at_price:null}});
+    if(!x.ok) throw new Error(siteMsg(x)); r.p.price=r.w; if(r.id) map[r.id]={...map[r.id],pr:r.w}; done++; };
+  const wk=async()=>{ while(i<rows.length&&!stop){ const r=rows[i++]; try{ await one(r); }catch(e){ fail.push(r.p.name+': '+e.message); if(e.stop||['nolink','cap','auth'].includes(e.code)){ stop=true; hard=e.message; } } if($('#es_n')) $('#es_n').textContent=(done+fail.length)+' من '+rows.length; } };
+  $('#es_n').textContent='0 من '+rows.length; await Promise.all([wk(),wk(),wk()]);
+  if(done) try{ await setDoc(doc(db,'settings','siteMap'),{m:map,upd:Date.now()}); S.cfg.siteMap={m:map,upd:Date.now()}; }catch(e){ console.warn('siteMap',e); }
+  log('تحديث أسعار الموقع','',done+' منتج'+(fail.length?' · '+fail.length+' مشكلة':''));
+  const left=rows.length-done;
+  end(left?'⚠️ جزء من الأسعار ماتحدّثش':'✅ أسعار الموقع اتحدّثت',`<p>اتحدّث سعر <b>${done}</b> منتج${left?` من ${rows.length}`:''}.${hv?` و${hv} منتج ليهم كذا اختيار، عدّلهم من الموقع.`:''}</p>${hard?`<div class="warn">وقف: ${esc(hard)}</div>`:''}${nb}${fail.length?`<div class="warn" style="max-height:180px;overflow:auto">${fail.slice(0,40).map(esc).join('<br>')}</div>`:''}${left?'<button class="o" id="es_re">🔄 كمّل الباقي</button>':''}`); if($('#es_re')) $('#es_re').onclick=()=>epSite();
+  if(route==='items') vItems(); }
 const rpShow=F=>+F.priceW>0?rpOf(F.priceW):(+F.priceR||0);
 const costAf=(c0,dp)=>r2((+c0||0)*(1-Math.min(100,Math.max(0,+dp||0))/100));
 /* the manager's device brings every item's price in line with the rule once (and again after the % changes); old prices are kept in settings/priceBak */
