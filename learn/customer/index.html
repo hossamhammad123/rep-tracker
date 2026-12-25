@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شرح الطلب</title>
+<meta name="robots" content="noindex">
+<style>
+@font-face{font-family:Cairo;font-weight:400 600;src:url(fonts/cairo-arabic-600-normal.woff2);unicode-range:U+0600-06FF,U+200C-200F}
+@font-face{font-family:Cairo;font-weight:700 900;src:url(fonts/cairo-arabic-800-normal.woff2);unicode-range:U+0600-06FF,U+200C-200F}
+@font-face{font-family:Cairo;font-weight:400 600;src:url(fonts/cairo-latin-600-normal.woff2);unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@font-face{font-family:Cairo;font-weight:700 900;src:url(fonts/cairo-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+:root{color-scheme:dark;--navy:#001D3E;--deep:#00152E;--line:#1D3F68;--gold:#E3B04B;--gold2:#BC8614;--ink:#fff;--soft:#C9D5E4;--ring:#F2701D;--ok:#2FA57A}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{background:var(--navy);color:var(--ink);font:600 16px/1.6 Cairo,Tahoma,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:6px 14px;background:#ffffff17}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.gold{background:var(--gold);color:var(--navy);font-weight:800}
+[hidden]{display:none!important}
+#app{height:100%;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#player{display:flex;flex-direction:column;height:100%;padding:8px 12px 10px;gap:8px;position:relative;overflow-y:auto}
+#top{display:flex;align-items:center;gap:10px}
+#top img{height:34px}#where{flex:1;font-weight:800;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mute,#menu{min-height:40px;padding:4px 12px;font-size:14px;flex:none}
+#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;font-size:14px;padding:4px 14px;border-radius:22px}
+#chips .on{background:var(--gold);color:var(--navy);font-weight:800}
+#chips .done:not(.on)::after{content:" ✓";color:var(--gold)}
+#bar{height:5px;border-radius:3px;background:#ffffff22;flex:none;display:flex;gap:3px;background:none}
+#bar i{flex:1;background:#ffffff26;border-radius:3px;overflow:hidden}#bar b{display:block;height:100%;width:0;background:var(--gold)}
+#stage{flex:1 1 0;min-height:150px;display:flex;justify-content:center;position:relative}
+#ph{height:100%;width:min(100%,460px);border:3px solid var(--gold2);border-radius:18px;overflow:hidden;position:relative;background:#F5F3EE;padding:0}
+#pan{position:absolute;inset:0 0 auto 0;transition:transform .5s ease}
+#pan img{width:100%;display:block}
+#ring{position:absolute;border:4px solid var(--ring);border-radius:12px;box-shadow:0 0 0 3000px #001D3E80;transition:all .45s ease}
+#splash{position:absolute;inset:0;background:var(--deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px}
+#splash img{width:min(210px,56%)}#splash h1{font-size:clamp(28px,8vw,36px);line-height:1.3;font-weight:800}
+#splash ol{list-style:none;padding:0;width:100%;max-width:330px;display:grid;gap:7px}
+#splash.end{gap:10px;padding:10px 14px}#splash.end img{display:none}#splash.end h1{font-size:22px}#splash.end li{padding:3px 14px;font-size:15px}
+#splash li{background:#ffffff14;border-radius:10px;padding:7px 14px;text-align:start;font-weight:800}
+#txt{flex:none;height:clamp(120px,23%,180px);overflow-y:auto;text-align:center;padding:0 4px}
+#cap{font-size:19px;font-weight:800;line-height:1.5}#exp{color:var(--soft);font-size:16px;margin-top:4px}
+#ctl{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;flex:none}
+#askbar{display:flex;gap:8px;flex:none}
+#askbar button.f{flex:1;text-align:start;background:#fff;color:#4B5A6E;border-radius:14px;padding-inline:16px}
+#quiz{position:absolute;inset:0;background:var(--navy);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px;z-index:3;overflow:auto}
+#quiz h2{font-size:22px;line-height:1.5;font-weight:800}#quiz p{color:var(--soft)}
+#quiz .o{text-align:start;padding:11px 16px;font-size:17px;border:2px solid var(--line)}
+#quiz .o.good{background:var(--ok);border-color:var(--ok);font-weight:800}#quiz .o.bad{background:#A93226;border-color:#A93226}
+#quiz .row{display:flex;gap:8px}#quiz .row button{flex:1}
+#toc{position:absolute;inset:0;background:var(--navy);z-index:3;display:flex;flex-direction:column;padding:10px 14px}
+#toc header{display:flex;align-items:center;padding-bottom:8px}#toc header b{flex:1;font-size:22px;font-weight:800}
+#tocl{overflow-y:auto;flex:1;padding-bottom:20px}#tocl h3{color:var(--gold);font-size:17px;margin:12px 0 6px}
+#tocl details{border-bottom:1px solid var(--line)}#tocl summary{padding:10px 4px;font-weight:800;cursor:pointer;min-height:44px}
+#tocl details button{display:block;width:100%;text-align:start;background:#ffffff12;margin:0 0 6px;font-size:15px;line-height:1.5}
+#chat{position:fixed;inset:auto 0 0 0;height:min(82%,720px);background:#fff;color:#14263D;border-radius:22px 22px 0 0;display:flex;flex-direction:column;z-index:5;box-shadow:0 -10px 50px #0009}
+#chat header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #E1E6EC}
+#chat header b{flex:1;font-size:18px;font-weight:800;color:var(--navy)}#chat header button{background:#EEF1F5}
+#msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-start;background:var(--navy);color:#fff}
+.a{align-self:flex-end;background:#EEF1F5}
+.a button{display:block;width:100%;margin-top:8px;text-align:start;background:var(--gold);color:var(--navy);font-weight:800;white-space:normal;line-height:1.45;padding:9px 14px}
+.a small{display:block;margin-top:6px;color:#5A6778;font-size:13px}
+#sug{display:flex;gap:6px;overflow-x:auto;padding:6px 14px;scrollbar-width:none;flex:none}
+#sug button{flex:none;background:#fff;border:1.5px solid #C6CFDA;color:var(--navy);font-size:14px;border-radius:22px}
+#f{display:flex;gap:8px;padding:8px 14px 14px}
+#q{flex:1;border:1.5px solid #B9C4D1;border-radius:14px;padding:8px 14px;background:#fff;color:#14263D;min-height:46px}
+#scrim{position:fixed;inset:0;background:#000A;z-index:4}
+#cx{display:block}
+@media(max-height:640px) and (max-width:559px){#chips{display:none}#txt{height:112px}#player{gap:6px;padding:6px 10px 8px}#cap{font-size:17px}#exp{font-size:15px;line-height:1.5}#top img{height:28px}}
+@media(max-height:520px) and (min-width:560px) and (max-width:899px){ /* phone on its side: screen beside the text */
+#player{display:grid;grid-template:auto auto auto minmax(0,1fr) auto auto/minmax(0,.9fr) minmax(0,1fr);gap:6px 12px}
+#top,#chips,#bar,#txt,#ctl,#askbar{grid-column:2}#stage{grid-column:1;grid-row:1/7;min-height:0}#txt{height:auto}#chips button{min-height:36px}}
+@media(min-width:900px){
+ #app{grid-template-columns:minmax(0,1fr) minmax(360px,440px);max-width:1180px;margin:auto}
+ #chat{position:static;height:auto;margin:14px 0 14px 14px;border-radius:20px;display:flex!important;box-shadow:none}
+ #askbar,#scrim,#cx{display:none!important}
+}
+@media(max-height:640px){#txt{height:128px}#cap{font-size:17px}#exp{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#f{display:none}#sug{flex-wrap:wrap;overflow:auto;max-height:46%;padding-bottom:14px}#sug button{white-space:normal;flex:0 1 auto;text-align:start}
+</style>
+</head>
+<body>
+<div id="app">
+ <main id="player">
+  <div id="top"><img src="logo.png" alt="EGY FILTER"><div id="where"></div><button id="menu" class="gold">الفهرس</button><button id="mute" aria-label="الصوت">صوت</button></div>
+  <nav id="chips" aria-label="الأقسام"></nav>
+  <div id="bar"></div>
+  <div id="stage"><div id="ph"><div id="pan"><img id="im" alt=""><div id="ring"></div></div><div id="splash"></div></div></div>
+  <div id="txt" aria-live="polite"><div id="cap"></div><div id="exp"></div></div>
+  <div id="ctl"><button id="prev">السابق</button><button id="play" class="gold">ابدأ</button><button id="next">التالي</button></div>
+  <div id="askbar"><button class="f" id="openc">أسئلة بتتكرر</button><button id="again">عيد النقطة</button></div>
+  <section id="quiz" hidden></section>
+  <section id="toc" hidden aria-label="الفهرس"><header><b>الفهرس</b><button id="tocx">إغلاق</button></header><div id="tocl"></div></section>
+ </main>
+ <div id="scrim" hidden></div>
+ <section id="chat" hidden aria-label="أسئلة بتتكرر">
+  <header><b>أسئلة بتتكرر</b><button id="cx">رجوع للفيديو</button></header>
+  <div id="msgs"></div><div id="sug"></div>
+  <form id="f"><input id="q" autocomplete="off" maxlength="300" placeholder="اكتب سؤالك"><button class="gold">اسأل</button></form>
+ </section>
+</div>
+<script src="boxes.js"></script><script src="data.js"></script><script src="ask.js"></script><script src="player.js"></script>
+</body>
+</html>
