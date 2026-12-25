@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="309">
+<meta name="build" content="310">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,7 +209,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=309;
+const BUILD=310;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -10625,7 +10625,7 @@ async function pfRegTick(){ if(!PF.ok.supAcc||(S._ld&15)!==15) return; for(const
 async function pfRegJoin(a,sid){ const s=S.sups.get(sid), b=writeBatch(db), from=a.sid; b.update(doc(db,'supAcc',a.id),{sid,name:s.name,jo:1}); if(!pfOn(s)) b.update(doc(db,'suppliers',sid),{prt:Date.now()});
   for(const x of pfItems(from)){ b.update(doc(db,'supItems',x.id),{sid}); if((await getDoc(doc(db,'supItemPh',x.id))).exists()) b.update(doc(db,'supItemPh',x.id),{sid}); }
   const p=await getDoc(doc(db,'supPro',from)); if(p.exists()&&!(await getDoc(doc(db,'supPro',sid))).exists()) b.set(doc(db,'supPro',sid),p.data()); await b.commit(); log('ربط مورد كوّد نفسه بمورد عندنا',s.name,a.ph||''); }
-const pfLinkCard=()=>`<div class="card" style="border:2px solid #EFB52F"><b style="font-size:16px">🔗 لينك الموردين</b><p class="muted" style="margin:4px 0 8px">ابعته لأي مورد. هيكوّد نفسه ببياناته وإيميله، ويظهر هنا «كوّد نفسه». منتجاته مش بتتعرض غير بعد موافقتك.</p><input id="pl_u" dir="ltr" readonly value="${PFL}" aria-label="لينك الموردين"><div class="row" style="margin-top:8px"><button class="t s" id="pl_cp">📋 انسخ اللينك</button><button class="l s" id="pl_wa">💬 ابعته واتساب</button><button class="l s" id="pl_op">👁️ افتحه</button>${isA()&&pfAny()?'<button class="l s" id="pl_nt">📣 ابعت إشعار للموردين</button>':''}</div></div>`;
+const pfLinkCard=()=>`<div class="card" style="border:2px solid #EFB52F"><b style="font-size:16px">🔗 لينك الموردين</b><p class="muted" style="margin:4px 0 8px">ابعته لأي مورد. هيكوّد نفسه ببياناته وإيميله، ويظهر هنا «كوّد نفسه». منتجاته مش بتتعرض غير بعد ${isA()?'موافقتك':'موافقة المدير'}.</p><input id="pl_u" dir="ltr" readonly value="${PFL}" aria-label="لينك الموردين"><div class="row" style="margin-top:8px"><button class="t s" id="pl_cp">📋 انسخ اللينك</button><button class="l s" id="pl_wa">💬 ابعته واتساب</button><button class="l s" id="pl_op">👁️ افتحه</button>${isA()&&pfAny()?'<button class="l s" id="pl_nt">📣 ابعت إشعار للموردين</button>':''}</div></div>`;
 const pfRegCard=()=>pfRegs().map(a=>{ const d=pfDup(a); return d?`<div class="card" style="background:#FFF9EC"><b>🤝 ${esc(a.name)} كوّد نفسه</b><div class="muted">${esc([a.pn,a.ph,a.ar,a.sl].filter(Boolean).join(' · '))}</div><div style="margin:6px 0">⚠️ عندنا مورد بنفس التليفون أو الاسم: <b>${esc(d.name)}</b>. هو نفسه؟</div><div class="row"><button class="t s" data-rgj="${esc(a.id)}|${esc(d.id)}">أيوه، اربطه بيه</button><button class="l s" data-rgn="${esc(a.id)}">لأ، مورد جديد</button></div></div>`:''; }).join('');
 const pfLinkBind=()=>{ const tx=`أهلاً بيك 👋\nده لينك الموردين عند EGY FILTER. ادخل منه وكوّد نفسك كمورد، وضيف منتجاتك وصورها وأسعارها:\n${PFL}`; $('#pl_wa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(tx),'_blank'); $('#pl_cp').onclick=()=>navigator.clipboard.writeText(PFL).then(()=>toast('اتنسخ')).catch(()=>toast(PFL,8000)); $('#pl_op').onclick=()=>window.open(PFL,'_blank'); $('#pl_u').onclick=e=>e.target.select(); if($('#pl_nt')) $('#pl_nt').onclick=()=>pfMsg('');
   const go1=async(e,f,m)=>{ PF.tab='sup'; e.target.disabled=true; try{ await f(); toast(m); setTimeout(pfRe,300); }catch(x){ e.target.disabled=false; err(x); } };
