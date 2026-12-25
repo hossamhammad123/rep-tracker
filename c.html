@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><title>كلّم EGY FILTER</title>
+<!-- v318: Nesma, the assistant, answers first (see bot() below). #b=KEY means the page is opened from a customer's order link (trade prices); without it, from the website (end-customer price). -->
 <!-- the website chat (v238): opened inside egyfilter.com by web-chat.js. Conversations: wch/{token} + msgs, read by the staff in the app's chat page -->
 <style>
 :root{--n:#14233c;--g:#e9b23c;--ln:#dfe4ec}
@@ -41,39 +42,57 @@ button:disabled{opacity:.55}
  <div class="bar"><textarea id="t" rows="1" maxlength="1000" placeholder="اكتب رسالتك" aria-label="رسالتك"></textarea><button class="go" id="s">ابعت</button></div></div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { initializeFirestore, doc, getDoc, collection, onSnapshot, writeBatch, query, orderBy, limit, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, doc, getDoc, setDoc, collection, onSnapshot, writeBatch, query, orderBy, limit, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const db=initializeFirestore(app,{});
 const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KN=['تاجر أو محل قطع غيار','مركز صيانة','صاحب عربية','شركة أو أسطول','حاجة تانية'];
 const H=new URLSearchParams(location.hash.slice(1)), LS={get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} }};
 const up=o=>{ if(parent!==window) parent.postMessage({egyChat:1,...o},'*'); };   // only a count and the random key of this conversation, no names or phones
-let me=null, T='', M=[], open=false, seen=+LS.get('wcSeen')||0, page={g:(H.get('g')||'').slice(0,200),t:(H.get('t')||'').slice(0,120)}, sentPg='', busy=false;
-try{ me=JSON.parse(LS.get('wcMe')||'null'); }catch(e){}
-const okT=t=>/^[A-Za-z0-9]{24}$/.test(t||''); T=okT(H.get('k'))?H.get('k'):okT(LS.get('wcT'))?LS.get('wcT'):'';
+const BK=/^[A-Za-z0-9]{22}$/.test(H.get('b')||'')?H.get('b'):'', SX=BK?'b':'', BKIND='لينك الطلب (جملة)';
+let me=null, T='', M=[], open=false, seen=+LS.get('wcSeen'+SX)||0, page={g:(H.get('g')||'').slice(0,200),t:(H.get('t')||'').slice(0,120)}, sentPg='', busy=false;
+try{ me=JSON.parse(LS.get('wcMe'+SX)||'null'); }catch(e){}
+const okT=t=>/^[A-Za-z0-9]{24}$/.test(t||''); T=okT(H.get('k'))?H.get('k'):okT(LS.get('wcT'+SX))?LS.get('wcT'+SX):'';
 const newT=()=>{ const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', u=new Uint8Array(24); crypto.getRandomValues(u); return [...u].map(x=>A[x%A.length]).join(''); };
 const phone=v=>{ let d=String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,''); if(d.startsWith('0020')) d=d.slice(2); if(d.startsWith('20')&&d.length===12) d=d.slice(1); return d; };
 const tm=ts=>new Date(ts).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:Date.now()-ts>72e6?'long':undefined,hour:'numeric',minute:'2-digit'});
 const late=()=>{ const h=+new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Africa/Cairo'}).format(new Date()); return h<9||h>=18; };
-let kind=me?.k||'';
+let kind=BK?BKIND:me?.k||'';
+if(BK){ $('#kl').classList.add('hide'); $('#k').classList.add('hide'); if(!me&&H.get('n')) $('#n').value=H.get('n').slice(0,60); }
 $('#k').innerHTML=KN.map(k=>`<button type="button" aria-pressed="${k===kind}" class="${k===kind?'on':''}">${k}</button>`).join('');
 $('#k').onclick=e=>{ if(e.target.tagName!=='BUTTON') return; kind=e.target.textContent; for(const b of $('#k').children){ b.classList.toggle('on',b===e.target); b.setAttribute('aria-pressed',b===e.target); } };
 if(me){ $('#n').value=me.n||''; $('#p').value=me.p||''; }
-$('#form').onsubmit=e=>{ e.preventDefault(); const n=$('#n').value.trim(), p=phone($('#p').value); const er=n.length<2?'اكتب اسمك':!kind?'اختار إنت مين':!/^01[0125]\d{8}$/.test(p)?'رقم الموبايل مش مظبوط. اكتبه 11 رقم زي 01012345678':''; $('#er').textContent=er; if(er) return; me={n,p,k:kind}; LS.set('wcMe',JSON.stringify(me)); view(); setTimeout(()=>$('#t').focus(),50); };
+$('#form').onsubmit=e=>{ e.preventDefault(); const n=$('#n').value.trim(), p=phone($('#p').value); const er=n.length<2?'اكتب اسمك':!kind?'اختار إنت مين':!/^01[0125]\d{8}$/.test(p)?'رقم الموبايل مش مظبوط. اكتبه 11 رقم زي 01012345678':''; $('#er').textContent=er; if(er) return; me={n,p,k:kind}; LS.set('wcMe'+SX,JSON.stringify(me)); view(); setTimeout(()=>$('#t').focus(),50); };
+/* v318: Nesma answers first. The relay (Apps Script) writes the answer text; this page saves it in the chat. She stays quiet once a person has answered,
+   after she handed the chat over, and when she is switched off (olc/_bot, set by the manager). Rules also refuse her message after a staff reply. */
+let BOT=null, botBusy=false, botNext=null;
+async function botCfg(){ if(BOT) return BOT; try{ const s=await getDoc(doc(db,'olc','_bot')); BOT=s.exists()?JSON.parse(s.data().j):{on:false}; }catch(e){ BOT={on:false}; } return BOT; }
+async function bot(tx,ts){
+  if(botBusy){ botNext=[tx,ts]; return; }
+  const c=await botCfg(); if(!c.on||!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.u||'')||!T) return;
+  const quiet=()=>M.some(m=>m.f==='m')||M.some(m=>m.f==='b'&&m.h); if(quiet()) return;
+  botBusy=true; draw();
+  try{ const h=M.filter(m=>m.ts<ts&&m.tx).slice(-8).map(m=>({r:m.f==='c'?'c':m.f==='b'?'b':'m',t:m.tx})), ac=new AbortController(), tm=setTimeout(()=>ac.abort(),35000);
+    const r=await fetch(c.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal,body:JSON.stringify({op:'wbot',ch:BK?'b2b':'site',...(BK?{k:BK}:{}),t:T,q:tx,h,kd:me?.k||''})}); clearTimeout(tm);
+    const j=await r.json(); if(j&&j.ok&&j.text&&!quiet()) await setDoc(doc(collection(db,'wch',T,'msgs')),{f:'b',tx:String(j.text).slice(0,1200),ts:Date.now(),n:'نسمة (مساعد آلي)',...(j.ho?{h:1}:{})});
+  }catch(e){ console.warn('bot',e); }
+  botBusy=false; draw(); if(botNext){ const n=botNext; botNext=null; bot(n[0],n[1]); } }
 function view(){ const c=!!(me||T); $('#form').classList.toggle('hide',c); $('#chat').classList.toggle('hide',!c); if(c) draw(); }
 function draw(){ const L=M, b=$('#ms'); let h=`<div class="i">أهلاً ${esc(me?.n||'')} 👋<br>اكتب سؤالك أو اسم العربية وسنة الموديل، وهنرد عليك هنا.</div>`;
   if(page.t&&page.g&&sentPg!==page.g) h+=`<div class="i pr">رسالتك الجاية هتوصلنا ومعاها الصنف اللي فاتحه: <b>${esc(page.t)}</b></div>`;
   for(const m of L) h+=`<div class="m ${m.f==='c'?'c':'s'}">${m.pt?`<small>${esc(m.pt)}</small>`:''}${esc(m.tx)}<small>${m.f==='c'?'':esc(m.n||'خدمة العملاء')+' · '}${tm(m.ts)}</small></div>`;
-  if(L.length&&L[L.length-1].f==='c') h+=`<div class="i">${late()?'وصلتنا رسالتك. مواعيدنا من 9 الصبح لـ 6 المغرب، وهنرد عليك أول ما نفتح.':'وصلتنا رسالتك، وهنرد عليك في أقرب وقت.'}</div>`;
+  const lb=L.filter(m=>m.f==='b').pop(); if(lb&&lb.h&&!L.some(m=>m.f==='m')) h+=`<div class="i">حوّلنا محادثتك لزميل، وهيرد عليك هنا.</div>`;
+  if(botBusy) h+=`<div class="i">نسمة بتكتب...</div>`;
+  if(L.length&&L[L.length-1].f==='c'&&!botBusy) h+=`<div class="i">${late()?'وصلتنا رسالتك. مواعيدنا من 9 الصبح لـ 6 المغرب، وهنرد عليك أول ما نفتح.':'وصلتنا رسالتك، وهنرد عليك في أقرب وقت.'}</div>`;
   b.innerHTML=h; b.scrollTop=b.scrollHeight; const un=L.filter(m=>m.f!=='c'&&m.ts>seen).length;
-  if(open&&un){ seen=Math.max(...L.map(m=>m.ts)); LS.set('wcSeen',seen); up({n:0}); } else up({n:open?0:un}); }
+  if(open&&un){ seen=Math.max(...L.map(m=>m.ts)); LS.set('wcSeen'+SX,seen); up({n:0}); } else up({n:open?0:un}); }
 let sub=null; function listen(){ if(sub||!T) return; sub=onSnapshot(query(collection(db,'wch',T,'msgs'),orderBy('ts','desc'),limit(80)),s=>{ const a=[]; s.forEach(d=>a.push({id:d.id,...d.data()})); a.sort((x,y)=>x.ts-y.ts); M=a; const l=a.filter(m=>m.pg).pop(); if(l) sentPg=l.pg; draw(); },()=>{ sub=null; }); }
 async function send(){ const tx=$('#t').value.trim().slice(0,1000); if(!tx||busy) return; if(!me&&!T) return view(); busy=true; $('#s').disabled=true; $('#ce').classList.add('hide');
   const first=!T, t=T||newT(), ts=Date.now(), b=writeBatch(db), r=doc(collection(db,'wch',t,'msgs')), m={f:'c',tx,ts}; if(page.t&&page.g&&sentPg!==page.g){ m.pt=page.t; m.pg=page.g; }
   if(first) b.set(doc(db,'wch',t),{n:me.n,ph:me.p,k:me.k,ts,lt:ts,lx:tx.slice(0,120),lf:'c',c:1}); else b.update(doc(db,'wch',t),{lt:ts,lx:tx.slice(0,120),lf:'c',c:increment(1)}); b.set(r,m);
   const tmo=new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),15000));
   const again=async e=>{ if(first||!me||(await getDoc(doc(db,'wch',t))).exists()) throw e; const n=writeBatch(db); n.set(doc(db,'wch',t),{n:me.n,ph:me.p,k:me.k,ts,lt:ts,lx:tx.slice(0,120),lf:'c',c:1}); n.set(r,m); await n.commit(); };
-  try{ await Promise.race([b.commit().catch(again),tmo]); $('#t').value=''; if(first){ T=t; LS.set('wcT',t); listen(); } up({t}); if(m.pg) sentPg=m.pg; }
+  try{ await Promise.race([b.commit().catch(again),tmo]); $('#t').value=''; if(first){ T=t; LS.set('wcT'+SX,t); listen(); } up({t}); if(m.pg) sentPg=m.pg; bot(tx,ts); }
   catch(e){ console.warn(e); const c=$('#ce'); c.innerHTML='الرسالة ما اتبعتتش. جرّب تاني، أو <a href="https://wa.me/201141127461" target="_blank" rel="noopener">كلّمنا واتساب</a>.'; c.classList.remove('hide'); }
   busy=false; $('#s').disabled=false; $('#t').focus(); }
 $('#s').onclick=send; $('#t').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android|iPhone/.test(navigator.userAgent)){ e.preventDefault(); send(); } };
