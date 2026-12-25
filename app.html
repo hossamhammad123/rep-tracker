@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="313">
+<meta name="build" content="314">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d2145">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -234,7 +234,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=313;
+const BUILD=314;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3310,11 +3310,11 @@ function vLinkC(){ const all=[...S.custs.values()].filter(c=>(c.src==='link'||c.
   $('#lc_q').oninput=e=>{ lcQ=e.target.value; draw(); }; document.querySelectorAll('[data-lcf]').forEach(b=>b.onclick=()=>{ lcF=b.dataset.lcf; vLinkC(); }); draw(); }
 /* the window behind «لينك عام لعميل جديد» in the customers page */
 function ogForm(note){ if(!olMay()) return; window._mRefresh=null; const g=OG.g, on=ogOpen(), u=g?olLink(g.id):'', W=ogWait(), L=[...S.custAll.values()].filter(c=>c.src==='link'||c.gln).sort((a,b)=>glTs(b)-glTs(a)).slice(0,8);
-  const tx=g?`سجّل بياناتك واطلب بنفسك من كتالوج ${CO.name}: تشوف الأصناف والأسعار، وتحدد الكميات وميعاد التوصيل.\nاللينك شغال لحد ${olWhen(g.exp)}.\n${u}`:'';
+  const tx=g?`اتفرج على كتالوج ${CO.name} بالأصناف والأسعار. ولما تحب تطلب، سجّل بياناتك مرة واحدة وحدد الكميات وميعاد التوصيل.\nاللينك شغال لحد ${olWhen(g.exp)}.\n${u}`:'';
   openM(`<div class="row" id="og_box"><b class="grow" style="font-size:18px">🔗 لينك عام لعميل جديد</b><button class="l s" onclick="closeM()">✕</button></div>
    ${note?`<div class="card" id="og_note" style="background:#F1FAF7">${esc(note)}</div>`:''}
    ${W.map(r=>{ const s=ogSame(r), lc=ogLoc(r); return `<div class="card" style="border:2px solid #E0C35A;background:#FFFBEA"><b>${esc(ogT(r.n,80))}</b> <span class="muted">${fmtD(r.ts)}</span><div style="line-height:1.9">${[ogKd(r),r.gv,r.ar,r.ad].map(x=>esc(ogT(x,200))).filter(Boolean).join(' · ')}<br>${ogSay(r)==='1'?`<b>قال إنه عميل حالي</b>${s?'':'، ورقمه مش متسجل عندنا'}<br>`:ogSay(r)==='0'?'<b>قال إنه عميل جديد</b><br>':''}📞 <span dir="ltr">${esc(ogT(r.ph,11))}</span>${lc?` · <a href="${esc(lc)}" target="_blank" rel="noopener">📍 المكان</a>`:''}${s?`<br>⚠️ الرقم ده متسجل عندنا للعميل «${esc(s.name)}»، ولو وافقت هيتربط بيه.`:''}</div><div class="row" style="margin-top:8px"><button class="t" data-ogy="${esc(r.id)}">موافق، سجّله وافتح له</button><button class="l" data-ogn="${esc(r.id)}">ارفض</button></div></div>`; }).join('')}
-   <p class="muted">ابعت اللينك ده لأي حد أو انشره. العميل بيسجل بياناته ويدخل الكتالوج ويطلب، وبيتكوّد عندنا لوحده ويبقى له لينك خاص بيه. بعد ما اللينك يتقفل، بيبعت بياناته ويستنى موافقتك.</p>
+   <p class="muted">ابعت اللينك ده لأي حد أو انشره. العميل بيتفرج على الكتالوج الأول من غير تسجيل، ولما يحب يطلب بيسجل بياناته ويتكوّد عندنا لوحده ويبقى له لينك خاص بيه. بعد ما اللينك يتقفل، بيبعت بياناته ويستنى موافقتك.</p>
    ${on?`<p id="og_till">✅ شغال لحد <b>${esc(olWhen(g.exp))}</b>، وبعدها بيتقفل لوحده.</p><input id="og_u" dir="ltr" readonly value="${esc(u)}"><div class="row" style="margin-top:8px"><a id="og_wa" href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener"><button class="t">💬 ابعته واتساب</button></a><button class="l" id="og_c">📋 انسخ اللينك</button><button class="l" id="og_on">⏱️ خليه ${OLG_DAYS} أيام من دلوقتي</button><button class="l" id="og_off" style="color:var(--r)">اقفله</button></div>`
      :`${g?`<p id="og_till">🔒 اللينك مقفول. اللي يفتحه دلوقتي بيبعت بياناته ويستنى موافقتك.</p>`:''}<div class="row"><button class="o" id="og_on">${g?`🔓 افتحه ${OLG_DAYS} أيام`:`اعمل اللينك (${OLG_DAYS} أيام)`}</button>${g?'<button class="l" id="og_c">📋 انسخ اللينك</button>':''}</div>`}<p class="muted" id="og_m"></p>
    ${L.length?`<details><summary><b>آخر اللي سجلوا من اللينك</b></summary>${L.map(c=>`<div class="row" style="margin-top:6px"><span class="grow">${esc(c.name)} <span class="muted">${esc(c.area||'')} · ${fmtD(glTs(c))}</span></span><button class="l s" data-ogc="${esc(c.id)}">افتح</button></div>`).join('')}</details>`:''}`);
