@@ -33,7 +33,7 @@ function sound(){ const b=BEATS[k]; au.pause(); if(b.v){ if(!au.src.endsWith('/'
 function btn(){ $('play').textContent=on?'إيقاف':started?(k===BEATS.length-1?'من الأول':'كمّل'):k?'كمّل':'ابدأ'; }
 function setOn(v){ on=v; if(v) started=true; last=performance.now(); if(!v) au.pause(); else if(BEATS[k].v&&!muted&&au.src&&!au.ended) au.play().catch(()=>{}); btn(); }
 function go(i,play){ k=Math.max(0,Math.min(BEATS.length-1,i)); el0=0; low=false; $('quiz').hidden=true; S.k=k; save(); if(play!=null) on=!!play; if(on) started=true; last=performance.now(); draw(); sound(); btn(); }
-function fwd(){ const b=BEATS[k], n=BEATS[k+1]; if(!n) return setOn(false); if(b.s>=0&&n.s!==b.s) return quiz(b.s); go(k+1,on); }
+function fwd(){ const b=BEATS[k], n=BEATS[k+1]; if(!n) return setOn(false); if(b.s>=0&&n.s!==b.s){ if(QUIZ[b.s]) return quiz(b.s); if(!S.done.includes(b.s)) S.done.push(b.s); } go(k+1,on); }
 function quiz(s){ setOn(false); const Q=QUIZ[s], box=$('quiz'); if(!S.done.includes(s)) S.done.push(s); save(); draw(); $('cur').firstChild.style.width='100%';
  const p=el('p','',`سؤال سريع على «${SECTIONS[s]}»`), h=el('h2','',Q.q), res=el('p'), row=el('div','row'), nx=el('button','gold',s===SECTIONS.length-1?'النهاية':s===C.recap?'الخلاصة':'القسم اللي بعده'), rv=el('button','','راجع النقطة');
  nx.onclick=()=>go(BEATS.findIndex(b=>b.s===s)+inSec(BEATS.find(b=>b.s===s)).length,true); rv.onclick=()=>go(BEATS.findIndex(b=>b.id===Q.b),true);
@@ -51,12 +51,12 @@ const wide=()=>matchMedia('(min-width:900px)').matches;
 const chat=v=>{ if(v&&on) setOn(false); $('chat').hidden=!v; $('scrim').hidden=!v; if(v) $('q').focus(); };
 $('openc').onclick=()=>chat(true); $('cx').onclick=$('scrim').onclick=()=>chat(false);
 const say=(c,t)=>{ const m=el('div','m '+c,t); $('msgs').append(m); m.scrollIntoView({block:'nearest'}); return m; };
-say('a','اسألني عن أي حاجة في شغلك على التطبيق، وهجاوبك وأفتحلك النقطة في الفيديو.');
+say('a',C.hello||'اسألني عن أي حاجة في شغلك على التطبيق، وهجاوبك وأفتحلك النقطة في الفيديو.');
 C.ask.forEach(t=>{ const b=el('button','',t); b.onclick=()=>ask(t); $('sug').append(b); });
 let busy=false;
 async function ask(q){ q=q.trim(); if(!q||busy) return; busy=true; if(on) setOn(false); say('u',q); const m=say('a','بيفكر...'); let r; try{ r=await askGuide(q,BEATS[k].id); }finally{ busy=false; }
  m.textContent=r.answer; r.points.forEach(id=>{ const i=BEATS.findIndex(b=>b.id===id), b=el('button','','شوفها في الفيديو: '+BEATS[i].t); b.onclick=()=>{ if(!wide()) chat(false); go(i,true); }; m.append(b); });
- if(r.src==='guide'||r.cap) m.append(el('small','',r.cap?'خلصت أسئلة المساعد الذكي النهارده، والرد ده من الدليل المكتوب':'من الدليل المكتوب')); m.scrollIntoView({block:'nearest'}); }
+ if(!C.hello&&r.src==='guide'||r.cap) m.append(el('small','',r.cap?'خلصت أسئلة المساعد الذكي النهارده، والرد ده من الدليل المكتوب':'من الدليل المكتوب')); m.scrollIntoView({block:'nearest'}); }
 $('f').onsubmit=e=>{ e.preventDefault(); const v=$('q').value; $('q').value=''; ask(v); };
 draw(); btn();
 }
