@@ -41,7 +41,7 @@ button:disabled{opacity:.55}
  <div class="bar"><textarea id="t" rows="1" maxlength="1000" placeholder="اكتب رسالتك" aria-label="رسالتك"></textarea><button class="go" id="s">ابعت</button></div></div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { initializeFirestore, doc, collection, onSnapshot, writeBatch, query, orderBy, limit, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, doc, getDoc, collection, onSnapshot, writeBatch, query, orderBy, limit, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const db=initializeFirestore(app,{});
 const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -72,7 +72,8 @@ async function send(){ const tx=$('#t').value.trim().slice(0,1000); if(!tx||busy
   const first=!T, t=T||newT(), ts=Date.now(), b=writeBatch(db), r=doc(collection(db,'wch',t,'msgs')), m={f:'c',tx,ts}; if(page.t&&page.g&&sentPg!==page.g){ m.pt=page.t; m.pg=page.g; }
   if(first) b.set(doc(db,'wch',t),{n:me.n,ph:me.p,k:me.k,ts,lt:ts,lx:tx.slice(0,120),lf:'c',c:1}); else b.update(doc(db,'wch',t),{lt:ts,lx:tx.slice(0,120),lf:'c',c:increment(1)}); b.set(r,m);
   const tmo=new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),15000));
-  try{ await Promise.race([b.commit(),tmo]); $('#t').value=''; if(first){ T=t; LS.set('wcT',t); listen(); } up({t}); if(m.pg) sentPg=m.pg; }
+  const again=async e=>{ if(first||!me||(await getDoc(doc(db,'wch',t))).exists()) throw e; const n=writeBatch(db); n.set(doc(db,'wch',t),{n:me.n,ph:me.p,k:me.k,ts,lt:ts,lx:tx.slice(0,120),lf:'c',c:1}); n.set(r,m); await n.commit(); };
+  try{ await Promise.race([b.commit().catch(again),tmo]); $('#t').value=''; if(first){ T=t; LS.set('wcT',t); listen(); } up({t}); if(m.pg) sentPg=m.pg; }
   catch(e){ console.warn(e); const c=$('#ce'); c.innerHTML='الرسالة ما اتبعتتش. جرّب تاني، أو <a href="https://wa.me/201141127461" target="_blank" rel="noopener">كلّمنا واتساب</a>.'; c.classList.remove('hide'); }
   busy=false; $('#s').disabled=false; $('#t').focus(); }
 $('#s').onclick=send; $('#t').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android|iPhone/.test(navigator.userAgent)){ e.preventDefault(); send(); } };

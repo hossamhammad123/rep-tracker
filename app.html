@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="266">
+<meta name="build" content="267">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14213D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -207,7 +207,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=266;
+const BUILD=267;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -3054,10 +3054,10 @@ function trkApForm(id){ const o=S.orders.get(id); if(!o) return; const days=trkD
 /* ===== v238 (Hossam Dec 24 3:17 PM): the chat button of the website, beside WhatsApp. The visitor writes a name, what they are and a mobile number (c.html), the conversation lands here on top of the chat page: wch/{key} + msgs.
    lf = who wrote last: 'c' the customer (waiting for an answer), 'm' us, 'x' closed without an answer. The wch document is readable with its key by the visitor, so no staff email goes in it. ===== */
 const WC={sub:null,m:new Map(),first:true,open:'',msgs:[],un:null};
-const wcMay=()=>isA()||can('sales'), wcWait=()=>[...WC.m.values()].filter(x=>x.lf==='c'&&!x.bl).length;
+const wcMay=()=>isA()||can('sales'), wcWait=()=>[...WC.m.values()].filter(x=>x.lf==='c'&&!x.bl&&!wcArc(x)).length;
 function wcSync(){ if(WC.sub||!ME||!P||!wcMay()) return; WC.sub=onSnapshot(query(collection(db,'wch'),where('lt','>=',Date.now()-30*864e5),orderBy('lt','desc'),limit(60)),s=>{ const nw=[];
     s.docChanges().forEach(c=>{ if(c.type==='removed'){ WC.m.delete(c.doc.id); return; } const d={id:c.doc.id,...c.doc.data()}, o=WC.m.get(d.id); WC.m.set(d.id,d); if(d.lf==='c'&&!d.bl&&(!o||o.lt!==d.lt)&&Date.now()-d.lt<600000) nw.push(d); });
-    nw.forEach(d=>wcNew(d,WC.first)); WC.first=false; try{ chatBadge(); chatRefreshUI(); }catch(e){} if(WC.open) wcBtns(); },e=>{ console.warn('wch',e); setTimeout(()=>{ WC.sub=null; },300000); }); }
+    nw.forEach(d=>wcNew(d,WC.first)); WC.first=false; try{ chatBadge(); chatRefreshUI(); }catch(e){} if(WC.open&&!WC.m.has(WC.open)){ const vis=!!$('#wc_m'); wcClose(); if(vis){ closeM(); toast('المحادثة دي اتمسحت'); } } if(WC.open) wcBtns(); },e=>{ console.warn('wch',e); setTimeout(()=>{ WC.sub=null; },300000); }); }
 /* a new message: a sound and a card on the open devices; the first device that sees it sends the notification to the others */
 async function wcNew(d,first){ if(!first&&!(WC.open===d.id&&$('#wc_m')&&!document.hidden)){ chatBeep(); wcPop(d); if(document.hidden&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('🌐 '+d.n+' من شات الموقع',{body:d.lx,tag:d.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{ window.focus(); wcChat(d.id); n.close(); }; }catch(e){} } }
   try{ const won=await runTransaction(db,async tx=>{ const r=doc(db,'wch',d.id), x=await tx.get(r); if(!x.exists()||(+x.data().np||0)>=d.lt||x.data().lf!=='c') return false; tx.update(r,{np:d.lt}); return true; }); if(!won) return;
@@ -3065,8 +3065,8 @@ async function wcNew(d,first){ if(!first&&!(WC.open===d.id&&$('#wc_m')&&!documen
 function wcPop(d){ let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); } const old=box.querySelector(`[data-pop="${CSS.escape(d.id)}"]`); if(old) old.remove(); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=d.id;
   el.innerHTML=`<div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(d.n)}</b><button class="popx" title="قفل">✕</button></div><div class="muted" style="font-size:12px">شات الموقع · ${esc(d.k)}</div><div class="popmsg">${esc(d.lx)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
   el.onclick=e=>{ el.remove(); if(!e.target.classList.contains('popx')) wcChat(d.id); }; box.prepend(el); while(box.children.length>4) box.lastChild.remove(); setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); },12000); }
-function wcListHTML(){ if(!wcMay()) return ''; const q=($('#chQ')?.value||'').trim().toLowerCase(), L=[...WC.m.values()].filter(x=>!q||(x.n+' '+x.ph+' '+x.k).toLowerCase().includes(q)).sort((a,b)=>(b.lf==='c')-(a.lf==='c')||b.lt-a.lt); if(!L.length) return '';
-  const row=x=>`<div class="chi" data-wch="${esc(x.id)}"><div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(x.k)}</span></b><span class="muted" style="font-size:11px">${shortT(x.lt)}</span></div><div class="row" style="flex-wrap:nowrap"><span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.bl?'⛔ متوقفة':(x.lf==='m'&&x.an?esc(x.an)+': ':'')+esc(x.lx)}</span>${x.lf==='c'&&!x.bl?'<span class="pill" style="background:#FDECEA;color:#B42318;font-size:11px">محتاج رد</span>':''}</div></div></div>`;
+function wcListHTML(ar){ if(!wcMay()) return ar?{n:0,h:''}:''; const q=($('#chQ')?.value||'').trim().toLowerCase(), L=[...WC.m.values()].filter(x=>q?(x.n+' '+x.ph+' '+x.k+' '+x.lx).toLowerCase().includes(q):wcArc(x)===!!ar).sort((a,b)=>(b.lf==='c')-(a.lf==='c')||b.lt-a.lt); if(!L.length&&!ar) return '';
+  const row=x=>`<div class="chi" data-wch="${esc(x.id)}"><div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)} <span class="muted" style="font-weight:400;font-size:12px">${esc(x.k)}</span></b><span class="muted" style="font-size:11px">${shortT(x.lt)}</span></div><div class="row" style="flex-wrap:nowrap"><span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.bl?'⛔ متوقفة':(x.lf==='m'&&x.an?esc(x.an)+': ':'')+esc(x.lx)}</span>${q&&wcArc(x)?arcPill:''}${x.lf==='c'&&!x.bl?'<span class="pill" style="background:#FDECEA;color:#B42318;font-size:11px">محتاج رد</span>':''}</div></div></div>`; if(ar) return {n:L.length,h:L.map(row).join('')};
   const top=L.filter((x,i)=>(x.lf==='c'&&!x.bl)||i<3||q), rest=L.filter(x=>!top.includes(x));
   return `<div id="wcList"><div class="muted" style="padding:6px 10px 2px;font-size:12px">🌐 شات الموقع</div>${top.map(row).join('')}${rest.length?`<details><summary class="muted" style="padding:4px 10px;cursor:pointer;font-size:13px">محادثات أقدم من الموقع (${rest.length})</summary>${rest.map(row).join('')}</details>`:''}<div style="border-bottom:1px solid var(--line);margin:4px 0 6px"></div></div>`; }
 const wcCust=x=>{ const p=normPhone(x.ph); return [...S.custs.values()].find(c=>normPhone(c.phone)===p)||[...((S.custAll&&S.custAll.values())||[])].find(c=>normPhone(c.phone)===p); };
@@ -3079,9 +3079,10 @@ function wcChat(id){ if(!wcMay()) return; const x=WC.m.get(id); if(!x) return to
   const send=async()=>{ const i=$('#wc_in'), tx=i.value.trim().slice(0,1000); if(!tx) return; i.value=''; const c=WC.m.get(id)||x, ts=Math.max(Date.now(),(+c.lt||0)+1), n=String(S.users.get(ME)?.name||'خدمة العملاء').split(' ')[0], b=writeBatch(db); b.set(doc(collection(db,'wch',id,'msgs')),{f:'m',tx,ts,n}); b.update(doc(db,'wch',id),{lt:ts,lx:tx.slice(0,120),lf:'m',an:n}); try{ await b.commit(); log('رد على شات الموقع',x.n,tx.slice(0,80)); }catch(e){ i.value=tx; err(e); } };
   $('#wc_s').onclick=send; $('#wc_in').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!/Mobi|Android|iPhone/.test(navigator.userAgent)){ e.preventDefault(); send(); } }; if(!pvMob()) setTimeout(()=>$('#wc_in')?.focus(),60);
   WC.un=onSnapshot(query(collection(db,'wch',id,'msgs'),orderBy('ts','desc'),limit(150)),s=>{ if(WC.open!==id) return; if(!$('#wc_m')) return wcClose(); WC.msgs=[]; s.forEach(d=>WC.msgs.push({id:d.id,...d.data()})); WC.msgs.sort((a,b)=>a.ts-b.ts); wcMsgs(); },e=>{ const b=$('#wc_m'); if(b) b.innerHTML=`<p class="muted">مش قادر أفتح الرسايل: ${esc(e.message)}</p>`; }); }
-function wcMsgs(){ const b=$('#wc_m'); if(!b) return; b.innerHTML=WC.msgs.map(m=>`<div style="align-self:${m.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${m.f==='c'?'#F1F3F5':'#FFF1E2'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;overflow-wrap:anywhere"><div style="font-size:11px;color:#667">${m.f==='c'?'العميل':esc(m.n||'')} · ${fmtD(m.ts)}</div>${m.pt?`<div style="font-size:12px">📦 من صفحة: ${/^\/products\/[^\s"'<>]+$/.test(m.pg||'')?`<a href="https://${CO.site}${esc(m.pg)}" target="_blank" rel="noopener">${esc(m.pt)}</a>`:esc(m.pt)}</div>`:''}${esc(m.tx)}</div>`).join('')||'<p class="muted">مفيش رسايل.</p>'; b.scrollTop=b.scrollHeight; }
+function wcMsgs(){ const b=$('#wc_m'); if(!b) return; b.innerHTML=WC.msgs.map(m=>`<div style="align-self:${m.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${m.f==='c'?'#F1F3F5':'#FFF1E2'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;overflow-wrap:anywhere"><div style="font-size:11px;color:#667">${m.f==='c'?'العميل':esc(m.n||'')} · ${fmtD(m.ts)}</div>${m.pt?`<div style="font-size:12px">📦 من صفحة: ${/^\/products\/[^\s"'<>]+$/.test(m.pg||'')?`<a href="https://${CO.site}${esc(m.pg)}" target="_blank" rel="noopener">${esc(m.pt)}</a>`:esc(m.pt)}</div>`:''}${esc(m.tx)}${delMs(m.id)}</div>`).join('')||'<p class="muted">مفيش رسايل.</p>'; b.scrollTop=b.scrollHeight; b.querySelectorAll('[data-delm]').forEach(y=>{ const m=WC.msgs.find(z=>z.id===y.dataset.delm); if(m) sure2(y,m.id,()=>wcDelMsg(WC.open,m)); }); }
 function wcBtns(){ const b=$('#wc_b'), x=WC.m.get(WC.open); if(!b||!x) return; const c=wcCust(x), own=c&&S.custs.has(c.id);
-  b.innerHTML=`<a class="wcb" href="tel:${esc(x.ph)}">📞 اتصال</a><a class="wcb" href="${ivWa(x.ph)}" target="_blank" rel="noopener">واتساب</a>${c?(own?'<button class="l s" id="wc_c">📂 ملف العميل</button>':`<span class="pill">عميل ${esc(uname(c.rep||''))||'مندوب تاني'}</span>`):'<button class="l s" id="wc_n">➕ سجّله كعميل</button>'}${x.lf==='c'&&!x.bl?'<button class="l s" id="wc_d">✓ تم من غير رد</button>':''}${isA()?`<button class="l s" id="wc_bl">${x.bl?'رجّع المحادثة':'⛔ وقف المحادثة'}</button>`:''}`;
+  b.innerHTML=`<a class="wcb" href="tel:${esc(x.ph)}">📞 اتصال</a><a class="wcb" href="${ivWa(x.ph)}" target="_blank" rel="noopener">واتساب</a>${c?(own?'<button class="l s" id="wc_c">📂 ملف العميل</button>':`<span class="pill">عميل ${esc(uname(c.rep||''))||'مندوب تاني'}</span>`):'<button class="l s" id="wc_n">➕ سجّله كعميل</button>'}${x.lf==='c'&&!x.bl?'<button class="l s" id="wc_d">✓ تم من غير رد</button>':''}${isA()?`<button class="l s" id="wc_bl">${x.bl?'رجّع المحادثة':'⛔ وقف المحادثة'}</button>`:''}${arcBtn(wcArc(x))}${isFA()?delBtn:''}`;
+  $('#arc_b').onclick=()=>{ const y=WC.m.get(x.id)||x, on=!wcArc(y); if(on){ wcClose(); closeM(); } arcSet('w:'+y.id,y.lt,on); if(!on) wcBtns(); }; if($('#del_b')) sure2($('#del_b'),'w'+x.id,()=>wcDel(x),'امسحها نهائي؟');
   const up=v=>updateDoc(doc(db,'wch',x.id),v).catch(err);
   if($('#wc_c')) $('#wc_c').onclick=()=>{ wcClose(); custView(c.id); }; if($('#wc_n')) $('#wc_n').onclick=()=>{ const n=x.n, ph=x.ph; wcClose(); custForm(null,null,n); if($('#c_phone')) $('#c_phone').value=ph; };
   if($('#wc_d')) $('#wc_d').onclick=()=>up({lf:'x'}); if($('#wc_bl')) $('#wc_bl').onclick=()=>{ up({bl:!x.bl}); log(x.bl?'رجّع محادثة موقع':'وقف محادثة موقع',x.n,''); }; const r=$('#wc_r'); if(r) r.style.display=x.bl?'none':''; }
@@ -3277,16 +3278,16 @@ function tcApply(t){ const o=tcOrder(t); if(!o||!o.trk||o.trk.t!==t) return; con
     if(o.customerId&&(!c||c.loc!==ll)) updateDoc(doc(db,'customers',o.customerId),{loc:ll,locPrev:c?.loc||'',locSrc:{k:'link',inv:o.no,ts:+lc.ts||Date.now()}}).then(()=>log('العميل عدّل لوكيشنه من اللينك',o.customerName||'',ll)).catch(()=>{}); } }
 function tcChat(t){ const o=tcOrder(t); if(!o) return toast('المحادثة دي مش متاحة دلوقتي'); TC.open=t; window._mRefresh=null;
   const T=o.trk&&o.trk.t===t?o.trk:o.qtrk||{}, canW=o.driver===ME||isA()||can('sales','warehouse')||(o.type==='estimate'&&(o.rep===ME||o.createdBy===ME)), open=Date.now()<(+T.chatTill||0);
-  openM(`<div class="row"><b class="grow">💬 ${esc(o.customerName||'العميل')} · ${o.type==='estimate'?'عرض سعر Q':'فاتورة #'}${o.no}</b><button class="l s" id="tc_x">✕</button></div><div class="muted" style="font-size:12px">العميل بيكتب من اللينك اللي وصله على الواتساب. ${o.driver?'المندوب '+esc(uname(o.driver))+' و':''}الإدارة شايفين المحادثة.</div>
+  openM(`<div class="row"><b class="grow">💬 ${esc(o.customerName||'العميل')} · ${o.type==='estimate'?'عرض سعر Q':'فاتورة #'}${o.no}</b><button class="l s" id="tc_x">✕</button></div><div class="muted" style="font-size:12px">العميل بيكتب من اللينك اللي وصله على الواتساب. ${o.driver?'المندوب '+esc(uname(o.driver))+' و':''}الإدارة شايفين المحادثة.</div>${tcLast(t)?`<div class="row" style="gap:6px;margin-top:6px">${arcBtn(tcArc(t))}${isFA()?delBtn:''}</div>`:''}
    <div id="tc_box" style="max-height:52vh;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px"></div>
    ${canW&&open?`<div class="row"><input id="tc_in" class="grow" maxlength="500" placeholder="اكتب رد للعميل"><button class="t" id="tc_s">إرسال</button></div><div id="tc_nt" class="muted" style="font-size:12px;margin-top:6px"></div>`:open?'':'<p class="muted">المحادثة اتقفلت.</p>'}`);
-  tcMsgs(); $('#tc_x').onclick=()=>{ TC.open=''; closeM(); }; if(canW&&open) custSubs(t).then(L=>tcNtLine(t,{subs:L.length,open:1}));
+  tcMsgs(); $('#tc_x').onclick=()=>{ TC.open=''; closeM(); }; if($('#arc_b')) $('#arc_b').onclick=()=>{ const on=!tcArc(t); TC.open=''; closeM(); arcSet('t:'+t,tcLast(t),on); }; if($('#del_b')) sure2($('#del_b'),'t'+t,()=>tcDel(t),'امسحها نهائي؟'); if(canW&&open) custSubs(t).then(L=>tcNtLine(t,{subs:L.length,open:1}));
   if($('#tc_s')){ const send=async()=>{ const tx=$('#tc_in').value.trim(); if(!tx) return; $('#tc_in').value=''; const d=o.driver===ME; try{ const M={f:d?'d':'m',tx:tx.slice(0,500),ts:Date.now(),n:d?(S.users.get(ME)?.name||uname(ME)):'خدمة العملاء'}, r=doc(collection(db,'track',t,'msgs')), b=writeBatch(db); b.set(r,M); b.set(doc(db,'tin',r.id),{...M,t}); await b.commit();
       custPush(t,o,M).then(x=>tcNtLine(t,x)); }catch(e){ err(e); } };
     $('#tc_s').onclick=send; $('#tc_in').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); } }; setTimeout(()=>$('#tc_in')?.focus(),60); } }
 function tcMsgs(){ const t=TC.open, o=tcOrder(t), bx=$('#tc_box'); if(!t||!o||!bx) return; const L=TC.m[t]||[];
   const who=x=>x.f==='c'?(x.n||o.customerName||'العميل'):x.f==='d'?'🛵 '+(x.n||'المندوب'):'🏢 '+(x.n||'خدمة العملاء');
-  bx.innerHTML=L.length?L.map(x=>`<div style="align-self:${x.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${x.k?'#FFF8E6':x.f==='c'?'#F1F3F5':x.f==='d'?'#DCF8C6':'#E3EEFF'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;word-break:break-word"><div style="font-size:11px;color:#667">${esc(who(x))} · ${fmtD(x.ts)}</div>${x.k==='loc'?`📍 بعت مكانه بالظبط: <a href="https://www.google.com/maps?q=${+x.la},${+x.ln}" target="_blank" rel="noopener">افتح على الخريطة</a>`:x.k==='appt'?`📅 حدد ميعاد التوصيل: <b>${esc(apptTxt(x))}</b>`:esc(x.tx||'')}</div>`).join(''):'<p class="muted">لسه مفيش رسايل.</p>';
+  bx.innerHTML=L.length?L.map(x=>`<div style="align-self:${x.f==='c'?'flex-start':'flex-end'};max-width:85%;background:${x.k?'#FFF8E6':x.f==='c'?'#F1F3F5':x.f==='d'?'#DCF8C6':'#E3EEFF'};border-radius:10px;padding:6px 9px;white-space:pre-wrap;word-break:break-word"><div style="font-size:11px;color:#667">${esc(who(x))} · ${fmtD(x.ts)}</div>${x.k==='loc'?`📍 بعت مكانه بالظبط: <a href="https://www.google.com/maps?q=${+x.la},${+x.ln}" target="_blank" rel="noopener">افتح على الخريطة</a>`:x.k==='appt'?`📅 حدد ميعاد التوصيل: <b>${esc(apptTxt(x))}</b>`:esc(x.tx||'')}${delMs(x.id)}</div>`).join(''):'<p class="muted">لسه مفيش رسايل.</p>'; bx.querySelectorAll('[data-delm]').forEach(y=>{ const m=L.find(z=>z.id===y.dataset.delm); if(m) sure2(y,m.id,()=>tcDelMsg(t,m)); });
   bx.scrollTop=bx.scrollHeight; TC.seen[t]=Math.max(+TC.seen[t]||0,...L.map(x=>+x.ts||0),0); try{ localStorage.setItem('tcSeen',JSON.stringify(TC.seen)); }catch(e){} tcRefresh(); }
 /* v176: the customer's phone notifications (saved by the customer page in tpush/{token}/s/{id}) */
 const tVp=()=>((S.cfg&&S.cfg.push)||{}).pub||'';
@@ -3318,8 +3319,8 @@ async function custPush(t,o,M){
 function tcNtLine(t,x){ const el=$('#tc_nt'); if(!el||TC.open!==t||!x) return;
   el.textContent=x.ok>0?'🔔 ردك وصل للعميل إشعار على موبايله.':x.subs>0&&x.open?'🔔 العميل مفعّل الإشعارات: ردك هيوصله تنبيه على موبايله.':x.subs>0?'⚠️ العميل مفعّل الإشعارات بس التنبيه ماوصلش دلوقتي. لو مستعجل كلمه على الواتساب.':'🔕 العميل لسه مافعّلش الإشعارات من اللينك، فممكن مايشوفش ردك على طول. لو مستعجل كلمه على الواتساب.'; }
 function tcRefresh(){ try{ if($('#chList')&&route==='chat'){ $('#chList').innerHTML=chatListHTML(); bindChatList(); } }catch(e){} try{ trkBar(trkMine()); }catch(e){} const h=$('#tcHome'); if(h) h.outerHTML=tcHomeStrip()||'<div id="tcHome"></div>'; }
-function tcListHTML(){ const tk=o=>tkOf(o).t, L=[...S.orders.values()].filter(o=>tkOf(o)&&(TC.m[tk(o)]||[]).length).sort((a,b)=>((TC.m[tk(b)]||[]).slice(-1)[0]?.ts||0)-((TC.m[tk(a)]||[]).slice(-1)[0]?.ts||0)); if(!L.length) return '';
-  return `<div class="muted" style="padding:6px 10px 2px;font-size:12px">🛵 محادثات العملاء من لينك العميل</div>`+L.map(o=>{ const t=tkOf(o).t, m=(TC.m[t]||[]).slice(-1)[0], un=tcUnread(t); return `<div class="chi" data-tcc="${esc(t)}" style="cursor:pointer"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">💬 ${esc(o.customerName||'عميل')} · ${o.type==='estimate'?'Q':'#'}${o.no}</b>${un?`<span style="background:#25D366;color:#fff;border-radius:10px;padding:0 7px;font-size:12px">${un}</span>`:''}</div><div class="muted" style="font-size:12px">${m?esc(m.k==='loc'?'📍 بعت مكانه':m.k==='appt'?'📅 حدد ميعاد: '+apptTxt(m):String(m.tx||'').slice(0,50)):''} · ${o.type==='estimate'?'📝 عرض سعر':trkLive(o)?'📍 المتابعة شغالة':esc(ST[o.status]||'')}${o.driver?' · '+esc(uname(o.driver)):''}</div></div>`; }).join(''); }
+function tcListHTML(ar){ const q=($('#chQ')?.value||'').trim().toLowerCase(), tk=o=>tkOf(o).t, L=[...S.orders.values()].filter(o=>tkOf(o)&&(TC.m[tk(o)]||[]).length&&(q?((o.customerName||'')+' '+o.no+' '+String((TC.m[tk(o)]||[]).slice(-1)[0]?.tx||'')).toLowerCase().includes(q):tcArc(tk(o))===!!ar)).sort((a,b)=>((TC.m[tk(b)]||[]).slice(-1)[0]?.ts||0)-((TC.m[tk(a)]||[]).slice(-1)[0]?.ts||0)); if(!L.length&&!ar) return '';
+  const h=L.map(o=>{ const t=tkOf(o).t, m=(TC.m[t]||[]).slice(-1)[0], un=tcUnread(t); return `<div class="chi" data-tcc="${esc(t)}" style="cursor:pointer"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">💬 ${esc(o.customerName||'عميل')} · ${o.type==='estimate'?'Q':'#'}${o.no}</b>${q&&tcArc(t)?arcPill:''}${un?`<span style="background:#25D366;color:#fff;border-radius:10px;padding:0 7px;font-size:12px">${un}</span>`:''}</div><div class="muted" style="font-size:12px">${m?esc(m.k==='loc'?'📍 بعت مكانه':m.k==='appt'?'📅 حدد ميعاد: '+apptTxt(m):String(m.tx||'').slice(0,50)):''} · ${o.type==='estimate'?'📝 عرض سعر':trkLive(o)?'📍 المتابعة شغالة':esc(ST[o.status]||'')}${o.driver?' · '+esc(uname(o.driver)):''}</div></div>`; }).join(''); return ar?{n:L.length,h}:`<div class="muted" style="padding:6px 10px 2px;font-size:12px">🛵 محادثات العملاء من لينك العميل</div>`+h; }
 function tcHomeStrip(){ if(!(isA()||can('sales','warehouse'))) return ''; const L=Object.keys(TC.m).map(t=>({t,n:tcUnread(t),o:tcOrder(t)})).filter(x=>x.n&&x.o); if(!L.length) return '';
   return `<div class="card" id="tcHome" style="border:2px solid #25D366;background:#F0FFF5;cursor:pointer" data-tcc="${esc(L[0].t)}"><b>💬 ${L.reduce((a,x)=>a+x.n,0)} رسالة جديدة من عملاء على لينك العميل</b><div class="muted" style="font-size:12px">${L.slice(0,4).map(x=>esc(x.o.customerName||'')+(x.o.type==='estimate'?' Q':' #')+x.o.no).join('، ')} · دوس تفتح</div></div>`; }
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-tcc],[data-trkcp],[data-trkx],[data-trkap]'); if(!a) return; e.preventDefault(); e.stopPropagation();
@@ -8176,7 +8177,7 @@ function startChatData(){
   const q = isA()? query(collection(db,'chats'),orderBy('ts','desc'),limit(800)) : query(collection(db,'chats'),where('members','array-contains',ME));
   let first=true;
   unsubs.push(onSnapshot(q,s=>{
-    let edCh=0; s.docChanges().forEach(c=>{ const dd=c.doc.data?c.doc.data():null; if((dd&&dd.type==='edoc')||S.edq.has(c.doc.id)){ if(c.type==='removed') S.edq.delete(c.doc.id); else S.edq.set(c.doc.id,{id:c.doc.id,...dd}); edCh=1; return; } if(c.type==='removed'){S.chats.delete(c.doc.id);return;}
+    let edCh=0; s.docChanges().forEach(c=>{ const dd=c.doc.data?c.doc.data():null; if((dd&&dd.type==='edoc')||S.edq.has(c.doc.id)){ if(c.type==='removed') S.edq.delete(c.doc.id); else S.edq.set(c.doc.id,{id:c.doc.id,...dd}); edCh=1; return; } if(c.type==='removed'){S.chats.delete(c.doc.id); if(chatOpen===c.doc.id){ chatOpen=null; stopMsgs(); if(route==='chat'||chatPanel) setTimeout(vChat,0); } return;}
       const d={id:c.doc.id,...c.doc.data()}; const old=S.chats.get(d.id); S.chats.set(d.id,d);
       if(d.last&&d.last.by!==ME&&(d.members||[]).includes(ME)&&d.last.ts>(S.dlv[d.id]||0)){ S.dlv[d.id]=d.last.ts; setDoc(doc(db,'chatReads',ME),{d:{[d.id]:d.last.ts}},{merge:true}).catch(()=>{}); }
       if(!first && d.last && d.last.by!==ME && (d.members||[]).includes(ME) && d.last.ts>chatT0 && (!old||old.last?.ts!==d.last.ts)) chatNotify(d);
@@ -8197,7 +8198,7 @@ function startChatData(){
       navigator.geolocation.getCurrentPosition(ok,e=>{ if(e&&e.code===1) return fail(e); navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:true,timeout:20000,maximumAge:60000}); },{enableHighAccuracy:false,timeout:12000,maximumAge:30000}); };
     setInterval(glPing,30000); document.addEventListener('visibilitychange',glPing); window.addEventListener('focus',glPing); setTimeout(glPing,1500); window.__glPing=glPing; }
   unsubs.push(onSnapshot(collection(db,'chatReads'),s=>{ s.forEach(x=>S.rd[x.id]=x.data()); if((route==='chat'||chatPanel)&&chatOpen&&$('#chMsgs')) drawMsgs(); },()=>{}));
-  unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
+  unsubs.push(onSnapshot(doc(db,'chatReads',ME),d=>{ S.arc=(d.exists()&&d.data().ar)||{}; const r=(d.exists()&&d.data().r)||{}; for(const k in r) S.reads[k]=Math.max(S.reads[k]||0,r[k]||0); chatBadge(); chatRefreshUI(); },()=>{}));
 }
 function chatBadge(){
   const n=unreadCount(); document.querySelectorAll('a[href="#chat"] .bdg').forEach(b=>{ b.textContent=n||''; b.style.display=n?'':'none'; });
@@ -8262,17 +8263,47 @@ function chatRefreshUI(){
   if(chatOpen){ const c=S.chats.get(chatOpen); if(c&&$('#chHead')) $('#chHead').innerHTML=chatHeadHTML(c), bindChatHead(c); }
 }
 
+/* ===== v267 (Hossam Dec 25 11:38 AM): everybody can archive a conversation for himself; it comes back by search or with a new message. Only the general manager (isFA) deletes a message or a conversation, for everybody and for good.
+   chatReads/{me}.ar = {key: time of the last message when it was archived}; key = chat id, 'w:'+website chat, 't:'+customer link chat. A later message is newer than that time, so the conversation shows again by itself. ===== */
+S.arc={};
+const chTs=c=>c.last?.ts||c.ts||0, arcOn=(k,ts)=>+S.arc[k]>0&&+S.arc[k]>=ts, chArc=c=>arcOn(c.id,chTs(c)), wcArc=x=>arcOn('w:'+x.id,x.lt), tcLast=t=>+((TC.m[t]||[]).slice(-1)[0]?.ts)||0, tcArc=t=>arcOn('t:'+t,tcLast(t));
+const arcPill='<span class="pill" style="font-size:11px;white-space:nowrap">📦 مؤرشفة</span>';
+const arcBtn=on=>`<button class="l s" id="arc_b" title="${on?'رجّعها من الأرشيف':'أرشفة'}">${on?'📤 رجّعها':'📦 أرشفة'}</button>`;
+async function arcSet(k,ts,on){ const v=on?Math.max(1,ts):0; S.arc[k]=v; toast(on?'اتأرشفت عندك. هترجع لوحدها لو جت فيها رسالة، وتلاقيها بالبحث.':'رجعت لقايمة المحادثات',4500); chatBadge(); chatRefreshUI(); try{ await setDoc(doc(db,'chatReads',ME),{ar:{[k]:v}},{merge:true}); }catch(e){ err(e); } }
+/* the second press deletes, within 5 seconds. The list may be drawn again in between (somebody read a message), so the first press is remembered by its key */
+const SURE={k:'',till:0};
+function sure2(b,k,fn,t='متأكد؟ دوس تاني'){ const h=b.innerHTML, on=()=>SURE.k===k&&Date.now()<SURE.till, show=()=>{ b.textContent=t; b.classList.add('delon'); setTimeout(()=>{ if(!on()&&!b.disabled){ b.innerHTML=h; b.classList.remove('delon'); } },Math.max(0,SURE.till-Date.now())+50); };
+  if(on()) show(); b.onclick=async e=>{ e.preventDefault(); e.stopPropagation(); if(!on()){ SURE.k=k; SURE.till=Date.now()+5000; show(); return; } SURE.k=''; b.disabled=true; try{ await fn(); }catch(x){ err(x); b.disabled=false; b.innerHTML=h; b.classList.remove('delon'); } }; }
+const delBtn=`<button class="l s" id="del_b" title="مسح المحادثة عند الكل">🗑️ مسح</button>`, delMs=id=>isFA()?`<button class="delm" data-delm="${esc(id)}" title="مسح الرسالة عند الكل" aria-label="مسح الرسالة">🗑️</button>`:'';
+async function delRefs(L){ for(let i=0;i<L.length;i+=400){ const b=writeBatch(db); L.slice(i,i+400).forEach(r=>b.delete(r)); await b.commit(); } }
+const chFiles=(id,m)=>m.fid?Array.from({length:Math.min(400,+m.n||1)},(_,i)=>doc(collection(db,'chats',id,'files'),m.fid+'_'+i)):[];
+async function delAll(col,extra){ let n=0; for(;;){ const s=await getDocs(query(col,limit(200))), L=[]; s.forEach(d=>{ L.push(d.ref||doc(col,d.id)); if(extra) L.push(...extra(d.id,d.data())); n++; }); if(!L.length) return n; await delRefs(L); } }
+async function chDelMsg(id,m){ if(!isFA()) return; const c=S.chats.get(id), L=chatMsgs.filter(x=>x.id!==m.id), p=L[L.length-1]; await delRefs([...chFiles(id,m),doc(collection(db,'chats',id,'msgs'),m.id)]);
+  if(c&&c.last&&(!p||c.last.ts>p.ts)&&m.ts>=c.last.ts-5000) await updateDoc(doc(db,'chats',id),{last:p?{t:p.k==='txt'?String(p.t||'').slice(0,80):p.k==='file'?('📎 '+p.name).slice(0,80):p.t||'',k:p.k,by:p.by,ts:p.ts}:null});
+  log('مسح رسالة',chatTitle(c),uname(m.by)+' · '+fmtD(m.ts)); toast('الرسالة اتمسحت عند الكل'); }
+async function chDel(c){ if(!isFA()) return; toast('🗑️ بيتمسح...',60000); stopMsgs(); const nm=c.type==='dm'?(c.members||[]).map(uname).join(' ↔ '):chatTitle(c), n=await delAll(collection(db,'chats',c.id,'msgs'),(i,m)=>chFiles(c.id,m)); await deleteDoc(doc(db,'chats',c.id));
+  S.chats.delete(c.id); if(chatOpen===c.id) chatOpen=null; log('مسح محادثة',nm,n+' رسالة'); toast('المحادثة اتمسحت عند الكل'); chatBadge(); if(route==='chat'||chatPanel) vChat(); }
+async function wcDelMsg(id,m){ if(!isFA()) return; const x=WC.m.get(id), L=WC.msgs.filter(y=>y.id!==m.id), p=L[L.length-1], b=writeBatch(db); b.delete(doc(collection(db,'wch',id,'msgs'),m.id)); if(x&&(!p||p.ts<m.ts)) b.update(doc(db,'wch',id),{lx:p?String(p.tx||'').slice(0,120):'',lf:!p||x.lf==='x'?'x':p.f==='c'?'c':'m'}); await b.commit(); log('مسح رسالة من شات الموقع',x?x.n:'',fmtD(m.ts)); toast('الرسالة اتمسحت، ومن عند العميل كمان'); }
+async function wcDel(x){ if(!isFA()) return; toast('🗑️ بيتمسح...',60000); if(WC.un){ WC.un(); WC.un=null; } const n=await delAll(collection(db,'wch',x.id,'msgs')); await deleteDoc(doc(db,'wch',x.id)); WC.m.delete(x.id); wcClose(); closeM(); log('مسح محادثة من شات الموقع',x.n,n+' رسالة'); toast('المحادثة اتمسحت'); chatBadge(); chatRefreshUI(); }
+async function tcDelMsg(t,m){ if(!isFA()) return; await delRefs([doc(collection(db,'track',t,'msgs'),m.id),doc(db,'tin',m.id)]); log('مسح رسالة من محادثة عميل',tcOrder(t)?.customerName||'',fmtD(m.ts)); toast('الرسالة اتمسحت، ومن عند العميل كمان'); }
+async function tcDel(t){ if(!isFA()) return; toast('🗑️ بيتمسح...',60000); const n=await delAll(collection(db,'track',t,'msgs'),i=>[doc(db,'tin',i)]); const o=tcOrder(t); TC.open=''; closeM(); log('مسح محادثة عميل',o?o.customerName+' #'+o.no:'',n+' رسالة'); toast('المحادثة اتمسحت. لينك العميل لسه شغال.'); }
+document.head.insertAdjacentHTML('beforeend','<style>.delm{border:0;background:none;padding:2px 6px;margin-right:6px;font-size:12px;opacity:.55;cursor:pointer;color:inherit}.delm:hover,.delm:focus-visible{opacity:1}.delon,.delm.delon{background:#B42318!important;color:#fff!important;opacity:1;border-radius:8px;font-weight:700}#arcList summary{padding:8px 10px;cursor:pointer;font-size:13px;color:var(--g)}</style>');
+function arcListHTML(L){ const n=L.length, w=wcListHTML(1), t=tcListHTML(1), k=n+w.n+t.n; return k?`<details id="arcList" ${window._arcO?'open':''} ontoggle="window._arcO=this.open"><summary>📦 الأرشيف (${k})</summary>${w.h}${t.h}${L.map(chRow).join('')}</details>`:''; }
+
 function chatListHTML(){
   let list=[...S.chats.values()];
   if(!(isA()&&chatMode==='all')) list=list.filter(c=>(c.members||[]).includes(ME));
   const q=($('#chQ')?.value||'').trim().toLowerCase();
-  if(q) list=list.filter(c=>(chatTitle(c)+' '+(c.members||[]).map(uname).join(' ')).toLowerCase().includes(q));
+  if(q) list=list.filter(c=>(chatTitle(c)+' '+(c.members||[]).map(uname).join(' ')+' '+(c.last?.t||'')).toLowerCase().includes(q)); const ar=q?[]:list.filter(chArc); if(ar.length) list=list.filter(c=>!chArc(c));
   list.sort((a,b)=>(b.last?.ts||b.ts||0)-(a.last?.ts||a.ts||0));
-  if(!list.length) return wcListHTML()+tcListHTML()+'<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>';
-  return callBanner()+wcListHTML()+tcListHTML()+list.map(c=>{const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
+  const aH=q?'':arcListHTML(ar);
+  if(!list.length) return wcListHTML()+tcListHTML()+(q?'<p class="muted" style="padding:10px">مفيش محادثات زملاء بالبحث ده.</p>':ar.length?'':'<p class="muted" style="padding:10px">مفيش محادثات لسه. ابدأ واحدة من "+ محادثة".</p>')+aH;
+  return callBanner()+wcListHTML()+tcListHTML()+list.map(chRow).join('')+aH;
+}
+function chRow(c){ const u=chatUnread(c), lc=isA()?callOfChat(c.id):null; return `<div class="chi${c.id===chatOpen?' on':''}" data-ch="${esc(c.id)}">
     <div class="chav">${esc(chatIcon(c))}</div>
     <div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(chatTitle(c))}</b><span class="muted" style="font-size:11px">${shortT(c.last?.ts||c.ts)}</span></div>
-    <div class="row" style="flex-wrap:nowrap">${lc?`<span class="grow" style="color:#E5483B;font-weight:700">${lc.video?'📹':'📞'} في مكالمة دلوقتي</span>`:`<span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lastPreview(c))}</span>`}${u?'<span class="chbad">●</span>':''}</div></div></div>`}).join('');
+    <div class="row" style="flex-wrap:nowrap">${lc?`<span class="grow" style="color:#E5483B;font-weight:700">${lc.video?'📹':'📞'} في مكالمة دلوقتي</span>`:`<span class="muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lastPreview(c))}</span>`}${chArc(c)&&$('#chQ')?.value.trim()?arcPill:''}${u?'<span class="chbad">●</span>':''}</div></div></div>`;
 }
 function bindChatList(){ document.querySelectorAll('[data-ch]').forEach(e=>e.onclick=()=>openChat(e.dataset.ch)); }
 function chatHeadHTML(c){
@@ -8282,13 +8313,15 @@ function chatHeadHTML(c){
    ${mem.includes(ME)?`<button class="l s" data-call="0" title="مكالمة صوتية">📞</button><button class="l s" data-call="1" title="مكالمة فيديو">📹</button>`:''}
    ${c.type==='order'&&c.oid?`<button class="l s" id="chOrd">فتح الفاتورة</button>`:''}
    ${c.type==='group'&&(c.by===ME||isA())?`<button class="l s" id="chEdit">⚙️</button>`:''}
-   ${!mem.includes(ME)?`<span class="pill" style="background:#FFF3E0">👁️ مراقبة</span>`:''}`;
+   ${!mem.includes(ME)?`<span class="pill" style="background:#FFF3E0">👁️ مراقبة</span>`:''}${c.last||chArc(c)?`<button class="l s" id="ch_ar" title="${chArc(c)?'رجّعها من الأرشيف':'أرشفة'}">${chArc(c)?'📤':'📦'}</button>`:''}${isFA()?'<button class="l s" id="ch_del" title="مسح المحادثة عند الكل">🗑️</button>':''}`;
 }
 function bindChatHead(c){
   if($('#chBack')) $('#chBack').onclick=()=>{ chatOpen=null; stopMsgs(); vChat(); };
   if($('#chOrd')) $('#chOrd').onclick=()=>openOrder(c.oid);
   document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>startCall(c.id,b.dataset.call==='1'));
   if($('#chEdit')) $('#chEdit').onclick=()=>groupForm(c);
+  if($('#ch_ar')) $('#ch_ar').onclick=()=>{ const x=S.chats.get(c.id)||c, on=!chArc(x); if(on){ markRead(x.id); chatOpen=null; stopMsgs(); } arcSet(x.id,chTs(x),on); if(on) vChat(); };
+  if($('#ch_del')) sure2($('#ch_del'),'c'+c.id,()=>chDel(S.chats.get(c.id)||c),'امسحها عند الكل؟');
 }
 
 function vChat(){
@@ -8302,7 +8335,7 @@ function vChat(){
      <input id="chQ" placeholder="🔎 دوّر باسم زميل أو جروب أو فاتورة" style="margin:8px 0">
      ${notif==='default'?`<div class="warn" style="font-size:13px">🔔 <button class="t s" id="chNot">فعّل التنبيهات</button> عشان يجيلك إشعار لما توصلك رسالة والتطبيق في الخلفية.</div>`:''}
      <div id="chList"></div>
-     <p class="muted" style="font-size:12px">🔒 المحادثات دي للشغل: الإدارة تقدر تشوفها، والرسايل مش بتتمسح.</p>
+     <p class="muted" style="font-size:12px">🔒 المحادثات دي للشغل: الإدارة تقدر تشوفها، والمدير العام بس يقدر يمسح منها.</p>
    </div>
    <div class="chmain card">${chatOpen?`
      <div class="row chhead" id="chHead"></div>
@@ -8359,7 +8392,7 @@ function drawMsgs(){
       ${m.k==='rec'?`<a href="#" class="chfile" data-rec="${esc(m.id)}"><span class="fi">${m.vid?'🎥':'🎙️'}</span><span class="fn"><b>${m.vid?'تسجيل مكالمة فيديو':'تسجيل مكالمة'}</b><small>${m.dur?Math.floor(m.dur/60)+' د '+(m.dur%60)+' ث · ':''}${fileSize(m.size)} · دوس للسماع ▶️</small></span></a>`:''}
       ${m.k==='voice'?`<audio controls preload="none" src="${esc(m.voice)}"></audio>${m.dur?`<span class="muted" style="font-size:11px"> ${m.dur} ث</span>`:''}`:''}
       ${m.t?`<div class="cht">${esc(m.t).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}</div>`:''}
-      <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}${chatTick(m,c)}</div></div>`;
+      <div class="chtime">${new Date(m.ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}${chatTick(m,c)}${delMs(m.id)}</div></div>`;
   }
   box.innerHTML=h||'<p class="muted center" style="padding:30px">ابدأ الكلام 👋</p>';
   box.querySelectorAll('[data-zoom]').forEach(i=>i.onclick=()=>openM(`<div class="row"><span class="grow"></span><button class="l s" onclick="closeM()">✕</button></div><img src="${i.src}" style="width:100%;border-radius:10px">`));
@@ -8367,6 +8400,7 @@ function drawMsgs(){
     try{ toast('⏳ بيتحمل التسجيل...',60000); const parts=[]; for(let i=0;i<(m.n||1);i++){ const sn=await getDoc(doc(collection(db,'chats',chatOpen,'files'),m.fid+'_'+i)); if(!sn.exists()) throw new Error('التسجيل ناقص'); const b=atob(sn.data().d), u=new Uint8Array(b.length); for(let j=0;j<b.length;j++) u[j]=b.charCodeAt(j); parts.push(u); }
       const url=URL.createObjectURL(new Blob(parts,{type:m.mime||'audio/webm'})); const au=document.createElement(m.vid?'video':'audio'); au.controls=true; au.autoplay=true; au.playsInline=true; au.src=url; au.style.cssText=m.vid?'max-width:280px;width:100%;display:block;margin-top:6px;border-radius:8px;background:#000':'max-width:260px;display:block;margin-top:6px'; a.replaceWith(au); toast('',1); $('#toast').style.display='none';
     }catch(x){ err(x); a.dataset.busy=''; } });
+  box.querySelectorAll('[data-delm]').forEach(b=>{ const m=chatMsgs.find(x=>x.id===b.dataset.delm); if(m) sure2(b,m.id,()=>chDelMsg(chatOpen,m)); });
   box.querySelectorAll('[data-file]').forEach(a=>a.onclick=e=>{ e.preventDefault(); const m=chatMsgs.find(x=>x.id===a.dataset.file); if(m) getFile(m,chatOpen); });
   if(atEnd||!box._init){ box.scrollTop=box.scrollHeight; box._init=1; }
 }
