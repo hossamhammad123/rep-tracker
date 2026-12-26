@@ -6,10 +6,11 @@ const path = require('path'), fs = require('fs');
 const HOME = process.env.EGY_HOME || 'https://hossamhammad123.github.io/rep-tracker/app.html';
 const WA = process.env.EGY_WA || 'https://web.whatsapp.com/';
 const APP_ORG = new URL(HOME).origin, WA_ORG = new URL(WA).origin;
+const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const DIV = 6, STRIP = 44, FOLD = 48, WA_CSS = 760;   // WhatsApp Web needs about 760 px, so a narrower panel is shown smaller instead of cut
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.setAppUserModelId('com.egyfilter.desktop');
+if (app.isPackaged) app.setAppUserModelId('com.egyfilter.desktop');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'WinrtGeolocationImplementation');
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|egy-filter-desktop|EGY FILTER|EGYFILTER)\/\S+/g, '');
@@ -75,7 +76,7 @@ const show = () => { if (!win) return; if (win.isMinimized()) win.restore(); win
 
 function openers(wc, part) {
   wc.setWindowOpenHandler(({ url }) => {
-    if (part === 'app' ? inside(url) : false) return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 800, autoHideMenuBar: true, title: 'EGY FILTER', icon: path.join(__dirname, 'icon.png'), webPreferences: prefs('persist:app') } };
+    if (part === 'app' ? inside(url) : false) return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 800, autoHideMenuBar: true, title: 'EGY FILTER', icon: ICON, webPreferences: prefs('persist:app') } };
     if (part === 'web') { const w = toWa(url); if (w) openWa(w); else if (/^https?:/.test(url)) newTab(url); }
     else outside(url);
     return { action: 'deny' };
@@ -118,7 +119,7 @@ function start() {
   const isApp = o => o === APP_ORG || /\.firebaseapp\.com$/.test(o) || o === 'https://accounts.google.com';
   sess('persist:app', isApp); sess('persist:wa', o => o === WA_ORG); sess('persist:web', () => false);
   const area = screen.getPrimaryDisplay().workArea, b = st.b && st.b.width > 700 ? st.b : { width: Math.min(1500, area.width), height: Math.min(900, area.height) };
-  win = new BaseWindow({ ...b, minWidth: 980, minHeight: 560, title: 'EGY FILTER', icon: path.join(__dirname, 'icon.png'), backgroundColor: '#14213D', autoHideMenuBar: true, show: false });
+  win = new BaseWindow({ ...b, minWidth: 980, minHeight: 560, title: 'EGY FILTER', icon: ICON, backgroundColor: '#14213D', autoHideMenuBar: true, show: false });
   ui = new WebContentsView({ webPreferences: prefs('ui', 'preload-ui.js') }); ui.setBackgroundColor('#00000000');
   main = new WebContentsView({ webPreferences: prefs('persist:app', 'preload-app.js') });
   const w = { id: 'wa', v: new WebContentsView({ webPreferences: prefs('persist:wa') }), n: 'واتساب' }; tabs = [w];
