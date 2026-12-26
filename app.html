@@ -2,10 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="354">
+<meta name="build" content="355">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
-document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
+var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
+var o=document.createElement('div');o.innerHTML=b;document.documentElement.appendChild(o);
+document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML=b;o.remove()});}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d2145">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -237,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=354;
+const BUILD=355;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -247,7 +249,10 @@ async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; u
 const APP_ICON=(document.querySelector('link[rel="apple-touch-icon"]')||{}).href||'icon.svg';
 const GCID='67180231094-t8sne6qhi799b6ap5vrgh1fhalhukjgf.apps.googleusercontent.com';
 let gErr='', gWait=false;
-const gBack=(()=>{ const h=location.hash||''; if(!/(^#|&)(id_token|error)=/.test(h)) return null; const q=new URLSearchParams(h.slice(1)); try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } return q; })();
+const gTake=()=>{ const h=location.hash||''; if(!/(^#|&)(id_token|error)=/.test(h)) return null; const q=new URLSearchParams(h.slice(1)); try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } return q; };
+let gBack=gTake();
+/* v355 (Hossam Dec 26 1:16 PM): the Android app hands Google's answer to the page while it is open, so only the part after # changes and the page does not reload */
+window.addEventListener('hashchange',()=>{ const b=gTake(); if(!b||U||gWait) return; gBack=b; gErr=''; gFinish(); if(!U) renderLogin(); });
 function gRedirect(){ const n=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''); try{ localStorage.setItem('gNonce',n); }catch(e){}
   const gu='https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(GCID)+'&redirect_uri='+encodeURIComponent(location.origin+location.pathname)+'&response_type=id_token&scope='+encodeURIComponent('openid email profile')+'&nonce='+n+'&prompt=select_account'; if(window.EGYAPP&&EGYAPP.openAuth){ EGYAPP.openAuth(gu+'&state=egyapp'); return; } location.href=gu; }
 async function gFinish(){
