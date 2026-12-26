@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="368">
+<meta name="build" content="369">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -239,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=368;
+const BUILD=369;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -11545,6 +11545,12 @@ async function pushSub(ask){
   if(notifPerm()==='default'){ if(!ask) return 'default'; try{ const r=await Notification.requestPermission(); if(r==='granted'||r==='denied') pushPermX=r; }catch(e){} }
   if(notifPerm()!=='granted') return notifPerm();
   if(window.EGY_DESKTOP){ PUSH_ON=true; return 'on'; }
+  if(window.EGYANDROID&&window.EGYAPP&&EGYAPP.getFcm){ /* Android app: Firebase token instead of browser push */
+    let tk=''; for(let i=0;i<8&&!tk;i++){ try{ tk=EGYAPP.getFcm()||''; }catch(e){} if(!tk) await new Promise(r=>setTimeout(r,1500)); }
+    if(!tk) return 'nokey';
+    const id='f'+tk.slice(0,12).replace(/[^A-Za-z0-9]/g,''), old=((S.push.get(ME)||{}).subs||{})[id]; PUSH_ON=true; window._pushId=id;
+    if(!old||old.f!==tk||Date.now()-(old.ts||0)>3*864e5) await setDoc(doc(db,'push',ME),{subs:{[id]:{f:tk,d:'تطبيق أندرويد',ts:Date.now()}},upd:Date.now()},{merge:true});
+    return 'on'; }
   if(!pushOK()) return 'no';
   const c=pushCfg(); if(!c.pub) return 'nokey';
   if(pushBusy) return 'busy'; pushBusy=true;
@@ -11568,21 +11574,22 @@ async function pushTo(emails,n){
     let to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self)); if(n.k==='chat'&&to.length){ const pa=await Promise.all(to.map(prAct)); to=to.filter((e,i)=>Date.now()-pa[i]>=100000); }
     if(!n.noStore&&!['chat','call','test'].includes(n.k)) for(const e of to) addDoc(collection(db,'notifs'),{to:e,t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,400),u:n.u||'',i:n.i||'',s:n.s||'',k:n.k||'',by:ME,ts:Date.now(),r:0}).catch(()=>{});
     const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?1:0,ts:Date.now()}));
-    const list=[], meta=[];
+    const list=[], meta=[], fcm=[], fmeta=[], pls=JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?'1':'0',ts:String(Date.now())});
     for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
-      for(const [id,s] of Object.entries(subs)){ if(!s||!s.e||Date.now()-(s.ts||0)>60*864e5||(n.xd&&id===n.xd)) continue;
+      for(const [id,s] of Object.entries(subs)){ if(s&&s.f&&Date.now()-(s.ts||0)<=60*864e5&&!(n.xd&&id===n.xd)){ fcm.push({f:s.f,d:pls,ttl:n.ttl||86400}); fmeta.push([e,id]); continue; } if(!s||!s.e||Date.now()-(s.ts||0)>60*864e5||(n.xd&&id===n.xd)) continue;
         try{ list.push({e:s.e,a:await vapidAuth(s.e),b:pB64(await pushEncrypt(s,pl)),ttl:n.ttl||86400,u:'high'}); meta.push([e,id]); }catch(x){ console.warn('push enc',x); } } }
-    if(!list.length) return {sent:0,st:[]};
-    const r=await fetch(c.relay,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({list})});
+    if(!list.length&&!fcm.length) return {sent:0,st:[]};
+    const r=await fetch(c.relay,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(fcm.length?{list,fcm}:{list})});
     const j=await r.json().catch(()=>({}));
     (j.st||[]).forEach((st,i)=>{ if((st===404||st===410)&&meta[i]&&(meta[i][0]===ME||isA())) updateDoc(doc(db,'push',meta[i][0]),{['subs.'+meta[i][1]]:deleteField()}).catch(()=>{}); });
-    return {sent:list.length,st:j.st||[],err:j.err};
+    (j.fst||[]).forEach((st,i)=>{ if((st===404||st===410)&&fmeta[i]&&(fmeta[i][0]===ME||isA())) updateDoc(doc(db,'push',fmeta[i][0]),{['subs.'+fmeta[i][1]]:deleteField()}).catch(()=>{}); });
+    return {sent:list.length+fcm.length,st:j.st||[],err:j.err};
   }catch(e){ console.warn('push',e); return {err:String(e.message||e)}; }
 }
 const pushAdmins=()=>[...S.users.values()].filter(u=>u.active!==false&&u.role==='admin').map(u=>u.id);
 /* c = the customer it is about: a call-centre agent hears only about his own customers (true = everybody) */
 const pushOffice=c=>[...S.users.values()].filter(u=>u.active!==false&&(u.role==='admin'||(u.role==='sales'&&(u.sub!=='cc'||c===true||ccSee(c,u.id)||!!(c&&(c.cvis||[]).includes(u.id)))))).map(u=>u.id);
-function pushState(){ if(window.EGY_DESKTOP&&('Notification' in window)){ if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return 'on'; } if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
+function pushState(){ if(window.EGYANDROID&&window.EGYAPP&&EGYAPP.getFcm) return PUSH_ON?'on':'wait'; if(window.EGY_DESKTOP&&('Notification' in window)){ if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return 'on'; } if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
 function drawPushBar(){
   const el=$('#pushBar'); if(!el) return;
   const st=pushState(), snooze=+(localStorage.getItem('pushSnooze')||0)>Date.now(); let h='';
@@ -11679,7 +11686,7 @@ function pushInit(){
       if(d.push&&d.push.k!=='chat'&&d.push.k!=='call'){ const tx=d.push.t+(d.push.b?' · '+d.push.b:''); toast(tx,7000); chatBeep();
         const t=$('#toast'); t.style.cursor='pointer'; t.onclick=()=>{ if(t.textContent===tx){ t.style.display='none'; pushOpen(d.push); } }; } });
   }
-  const tick=async()=>{ try{ if(isA()&&!pushCfg().pub) await pushKeys(); }catch(e){} try{ if(!PUSH_ON&&pushOK()&&notifPerm()==='granted'&&pushCfg().pub) await pushSub(false); }catch(e){} drawPushBar(); };
+  const tick=async()=>{ try{ if(isA()&&!pushCfg().pub) await pushKeys(); }catch(e){} try{ if(!PUSH_ON&&(pushOK()||window.EGYANDROID)&&notifPerm()==='granted'&&pushCfg().pub) await pushSub(false); }catch(e){} drawPushBar(); };
   setTimeout(tick,5000); setInterval(()=>{ if(!PUSH_ON) tick(); },60000);
   const back=()=>{ if(document.hidden) return; [0,400,1200,2600].forEach(ms=>setTimeout(pushPendCheck,ms)); updCheck(); if(!PUSH_ON) pushPermRefresh().then(tick); };
   document.addEventListener('visibilitychange',back); window.addEventListener('focus',back); window.addEventListener('pageshow',back);
