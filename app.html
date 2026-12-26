@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="365">
+<meta name="build" content="366">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -239,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=365;
+const BUILD=366;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -13059,12 +13059,28 @@ const twGap=n=>{ const C=teRaw(), v=k=>Math.max(0,+C[k]||0)*60; return Math.max(
 const twWait=()=>{ const w=teMine()?.wc; if(!w?.ts) return 0; const g=twGap(w.n); return Math.max(0,Math.min(g,Math.ceil(g-(Date.now()-w.ts)/1000))); };
 const twHeld=()=>{ const n=twWait(); if(n) toast(`مش هينفع تبعت دلوقتي. استنى ${teSec(n)} عشان واتساب مايعملش بلوك للرقم.`,4500); return n>0; };
 const twWc=w=>{ const T=teMine(); T.wc=w; updateDoc(doc(db,'tele',ME+'_'+T.date),{wc:w}).catch(err); };
-const twHit=id=>{ const T=teMine(); twWc({n:twCn(T)+1,ts:Date.now(),c:id||'',p:{n:twCn(T),ts:T.wc?.ts||0}}); };
+const twHit=id=>{ const T=teMine(); twWc({n:twCn(T)+1,ts:Date.now(),c:id||'',dv:DEV,p:{n:twCn(T),ts:T.wc?.ts||0,ok:1}}); };
 const twSame=(T,id)=>!!id&&T?.wc?.c===id;   // his chat is the last one that was opened and nothing is written yet: it may be opened again
 const twUnhit=id=>{ const T=teMine(); if(twSame(T,id)&&T.wc.p) twWc(T.wc.p); };
 const twWcL=n=>`⏳ مش هينفع تبعت دلوقتي ${teSec(n)}`;
 /* the count on the buttons, every second, without drawing the page again (somebody may be writing notes) */
 function twWcT(){ const L=document.querySelectorAll('[data-wcl]'); if(!L.length) return; const n=twWait(); L.forEach(b=>{ if(n){ b.disabled=true; b.textContent=twWcL(n); } else if(b.disabled){ b.disabled=false; b.textContent=b.dataset.wcl; } }); if($('#twWn')) $('#twWn').style.display=n?'':'none'; }
+
+/* ----- v366 (Hossam Dec 26, 2:11 PM: a «tick tick tick» when the wait between two messages is over, until she presses it) -----
+   Rings on the device that opened the last chat (wc.dv), when there is somebody left to write to. Pressing the bar, or the notification, writes wc.ok; opening the next chat ends it too. Quiet during a call and in the break.
+   The sound is given to the audio clock when the wait starts, so it is on time also when the page is behind another window, where timers run slowly. */
+let twAl=null;   // {k: wc.ts, on: ringing, at, src, nt}
+const twAlBuf=x=>{ const r=x.sampleRate, b=x.createBuffer(1,r,r), d=b.getChannelData(0); for(let i=0;i<4;i++){ const o=Math.floor(r*i/4), f=i%2?1500:2100; for(let j=0;j<r*.05;j++) d[o+j]=Math.sin(2*Math.PI*f*j/r)*Math.exp(-j/(r*.01)); } return b; };
+function twAlSnd(left){ try{ const x=chatAudioCtx=chatAudioCtx||new (window.AudioContext||window.webkitAudioContext)(); if(x.state!=='running'){ x.resume().catch(()=>{}); return; } const s=x.createBufferSource(), g=x.createGain(); g.gain.value=.8; s.buffer=twAlBuf(x); s.loop=true; s.connect(g); g.connect(x.destination); twAl.at=x.currentTime+left; s.start(twAl.at); twAl.src=s; }catch(e){} }
+const twAlCut=()=>{ try{ twAl?.src?.stop(); }catch(e){} if(twAl) twAl.src=null; };
+function twAlStop(){ if(!twAl) return; twAlCut(); const n=twAl.nt; twAl=null; try{ n?.close(); }catch(e){} $('#twAlB')?.remove(); }
+function twAck(){ const w=teMine()?.wc; twAlStop(); if(w&&!w.ok) twWc({...w,ok:1}); }
+async function twAlShow(k){ let b=$('#twAlB'); if(!b){ b=document.createElement('button'); b.id='twAlB'; b.type='button'; b.className='noprint'; b.setAttribute('role','alert'); b.style.cssText='position:fixed;bottom:84px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));box-sizing:border-box;z-index:72;background:var(--gold,#F0B429);color:#14213D;border:3px solid #14213D;border-radius:16px;padding:16px;box-shadow:0 8px 28px rgba(0,0,0,.35);cursor:pointer;line-height:1.6'; b.innerHTML='<b style="font-size:19px;display:block">⏰ تقدر تبعت دلوقتي</b><span style="font-size:15px">دوس هنا عشان الصوت يقف</span>'; document.body.appendChild(b); b.onclick=()=>{ twAck(); if(route!=='tele') go('tele'); }; }
+  if(notifPerm()!=='granted') return; const t='⏰ تقدر تبعت دلوقتي', o={body:'دوس هنا عشان الصوت يقف، وابعت الرسالة اللي بعدها',tag:'twal',requireInteraction:true,silent:true,icon:APP_ICON};
+  try{ const n=new Notification(t,o); n.onclick=()=>{ window.focus(); n.close(); twAck(); if(route!=='tele') go('tele'); }; if(twAl?.k===k) twAl.nt=n; else n.close(); }catch(e){ try{ const r=await navigator.serviceWorker.getRegistration(); await r?.showNotification(t,o); if(r) for(const n of await r.getNotifications({tag:'twal'})) if(twAl?.k===k) twAl.nt=n; else n.close(); }catch(x){} } }
+function twAlarm(){ const T=teMine(), w=T?.wc; if(!(w?.ts&&!w.ok&&w.dv===DEV&&twGap(w.n)>0&&['msg','ready','wrap'].includes(T.st)&&(T.wq||[]).length&&twLeft(T).some(x=>x.c!==w.c))) return twAlStop();
+  if(twAl&&twAl.k!==w.ts) twAlStop(); if(!twAl) twAl={k:w.ts,on:0,at:0,src:null,nt:null}; const left=Math.max(0,twGap(w.n)-(Date.now()-w.ts)/1000);
+  if(twAl.src&&!left&&chatAudioCtx.currentTime<twAl.at-.5) twAlCut(); if(!twAl.src) twAlSnd(left); if(left||twAl.on) return; twAl.on=1; twAlShow(w.ts); }
 
 /* --- the agent sends --- */
 const twMs=(T,id)=>(T?.wm||[]).find(x=>x.id===id)||null, twGot=new Set();
@@ -13200,7 +13216,7 @@ function teLiveOff(){ if(teAllUn){ teAllUn(); teAllUn=null; S.teleAll=null; } }
 /* small bar on the other pages while a call is open */
 function teBar(){ let b=$('#teBar'); const T=teMine(), on=T?.cur&&route!=='tele'; if(!on){ if(b) b.remove(); return; } if(!b){ b=document.createElement('div'); b.id='teBar'; b.className='noprint'; b.style.cssText='position:fixed;bottom:74px;inset-inline-start:12px;z-index:40;background:#14213D;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 3px 12px #0005;cursor:pointer'; b.onclick=()=>go('tele'); document.body.appendChild(b); }
   b.textContent=`${TST[T.st][0]} ${teCust(T.cur)?.name||''} · ${teSec((Date.now()-T.stTs)/1000)} · ارجع للمكالمة`; }
-let teTk=0; function teTick(){ if(!P||!ME) return; twWcT(); if(teDay&&teDay!==today()) teInit(); if(route!=='tele') teLiveOff(); document.querySelectorAll('[data-tec]').forEach(x=>x.textContent=teSec((Date.now()-x.dataset.tec)/1000)); teBar(); teBackChk(); teMobUi(); const T=teMine(); teWl(!!$('#teMob')||(route==='tele'&&teSbyOn(T))); if(!T||T.st==='off') return;
+let teTk=0; function teTick(){ if(!P||!ME) return; twWcT(); twAlarm(); if(teDay&&teDay!==today()) teInit(); if(route!=='tele') teLiveOff(); document.querySelectorAll('[data-tec]').forEach(x=>x.textContent=teSec((Date.now()-x.dataset.tec)/1000)); teBar(); teBackChk(); teMobUi(); const T=teMine(); teWl(!!$('#teMob')||(route==='tele'&&teSbyOn(T))); if(!T||T.st==='off') return;
   { const m=teMobOf(T); if(m?.b&&T.st==='talk'&&!T.cur.lv&&!T.cur.e&&T.cur.dv===DEV&&m.b>T.cur.a) teSet('wrap',{cur:{...T.cur,e:m.b}}); }
   if(++teTk%15===0&&route==='tele'&&teTab==='work'&&$('#teK')) $('#teK').innerHTML=teKpis(T);
   if(Date.now()-(T.hb||0)>120e3&&Date.now()-(T.hb||0)<=300e3){ T.hb=Date.now(); updateDoc(doc(db,'tele',ME+'_'+T.date),{hb:T.hb}).catch(()=>{}); }
