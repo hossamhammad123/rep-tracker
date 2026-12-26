@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="337">
+<meta name="build" content="339">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=337;
+const BUILD=339;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -10117,7 +10117,7 @@ function learnCard(){ if(!learnRole(P?.role)||!vis('learn')) return ''; const L=
   return `<div class="card" id="learnCard"><div class="row"><div class="grow"><b>🎓 اتعلم التطبيق</b><p class="muted" style="margin:4px 0 0">${d?`خلصت ${d} من ${L.n} قسم. كمّل من مكان ما وقفت.`:'فيديو بالصوت يشرحلك شغلك كله، وتقدر تسأل المساعد وتراجع أي نقطة.'}</p></div><button class="o s" onclick="go('learn')">${d?'كمّل':'ابدأ'}</button></div></div>`; }
 function learnFit(){ const f=$('#lrnF'); if(!f) return; const bb=$('#bbar'), b=bb&&getComputedStyle(bb).display!=='none'?bb.offsetHeight:0; try{ trnDraw(); }catch(e){} f.style.height=Math.max(420,innerHeight-(f.getBoundingClientRect().top+scrollY)-b-8)+'px'; }
 function vLearn(){ if($('#lrnF')&&!$('#lrnF').dataset.g) return learnFit();   // a data change redraws the page: keep the video where it is
-  $('#main').innerHTML=`<div id="lrnW"><div id="lrnTop"><div id="trnB"></div><button id="lrnBk">→ رجوع للتطبيق</button>${P?.role==='admin'?`<select id="lrnG" aria-label="الفيديو"><option value="boss">فيديو المدير</option><option value="rep">فيديو المندوب</option><option value="sales">فيديو المبيعات والكول سنتر</option><option value="warehouse">فيديو المخزن</option><option value="delivery">فيديو التوصيل</option></select>`:''}</div><iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe></div>`; $('#lrnBk').onclick=()=>go(vis('home')?'home':'me'); const sel=$('#lrnG'); if(sel){ sel.value=learnPick; sel.onchange=()=>{ learnPick=sel.value; $('#lrnF').src=learnOf().dir+'index.html?v='+BUILD; }; } learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
+  $('#main').innerHTML=`<div id="lrnW"><div id="lrnTop"><div id="trnB"></div><button id="lrnBk">→ رجوع للتطبيق</button>${P?.role==='admin'?`<select id="lrnG" aria-label="الفيديو"><option value="boss">فيديو المدير</option><option value="rep">فيديو المندوب</option><option value="sales">فيديو المبيعات والكول سنتر</option><option value="warehouse">فيديو المخزن</option><option value="delivery">فيديو التوصيل</option></select>`:''}</div><iframe id="lrnF" src="${learnOf().dir}index.html?v=${BUILD}${CCO()?'&cc=1':''}" title="اتعلم التطبيق" allow="autoplay" style="display:block;width:100%;border:0;border-radius:14px;background:#0B1B33"></iframe></div>`; $('#lrnBk').onclick=()=>go(vis('home')?'home':'me'); const sel=$('#lrnG'); if(sel){ sel.value=learnPick; sel.onchange=()=>{ learnPick=sel.value; $('#lrnF').src=learnOf().dir+'index.html?v='+BUILD; }; } learnFit(); if(window.ResizeObserver){ const o=new ResizeObserver(learnFit); ['#inBar','#pushBar','#subBar'].forEach(k=>$(k)&&o.observe($(k))); } }
 addEventListener('resize',learnFit);
 window.trainAsk=async o=>(await siteCall('train',{g:learnG(),q:String(o.q||''),cur:o.cur||'',hist:o.hist||[]})).text;
 /* ===== v239 (Hossam 3:00 PM Dec 24): mandatory training for new employees. users.train={on,min,at,from}: every work day the app opens on the training (video + game) from his start time, or from `at`, until he has done `min` minutes of it; it ends for good when the video and the basics exam are finished. Minutes count only while the page is in front and he is doing something. Progress is kept in his own pres document (tr) ===== */
