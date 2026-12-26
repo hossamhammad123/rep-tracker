@@ -1,6 +1,26 @@
 /* EGY FILTER website chat button (v238). Added to egyfilter.com with one line in the footer code box. The chat page itself is c.html, loaded only when the customer opens it (or has a conversation from the last 14 days). */
 (function () {
   if (window.__egyChat || window.top !== window) return; window.__egyChat = 1;
+  /* v371: short links on our own address. /?o = the customers' order page, written into this page so the address stays ours. /?t=KEY an invoice, /?v=KEY a video, /?p#... a price list, /?s the suppliers' page */
+  if (/^\/?$/.test(location.pathname)) {
+    var B = 'https://hossamhammad123.github.io/rep-tracker/', Q = new URLSearchParams(location.search), k = '', c = function (v) { return String(v || '').replace(/[^A-Za-z0-9_-]/g, ''); };
+    if (Q.has('t') && c(Q.get('t')).length > 15) return location.replace(B + 't.html?k=' + c(Q.get('t')) + (Q.get('pdf') === '1' ? '&pdf=1' : ''));
+    if (Q.has('v') && c(Q.get('v')).length > 7) return location.replace(B + 'v.html?v=' + c(Q.get('v')));
+    if (Q.has('p') && location.hash.length > 5) return location.replace(B + 'pl.html' + location.hash);
+    if (Q.has('s') && !Q.get('s')) return location.replace(B + 's.html');
+    if (Q.has('o')) {
+      k = c(Q.get('o'));
+      var cover = document.createElement('div'); cover.setAttribute('role', 'status'); cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14305c;display:flex;align-items:center;justify-content:center;font:700 18px Cairo,Tahoma,Arial,sans-serif;direction:rtl'; cover.textContent = 'بنفتح الكتالوج...';
+      document.documentElement.appendChild(cover);
+      var old = function () { location.replace(B + 'o.html?k=' + (k || '4VHY7p4hVvMNHEarBaRYAt')); };
+      fetch(B + 'o.html').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (h) {
+        if (!/<main id="m"/.test(h) || !/<head>/.test(h)) throw 0;
+        var put = function () { document.open(); document.write(h.replace('<head>', '<head><base href="' + B + '">')); document.close(); setTimeout(function () { if (!document.getElementById('m')) old(); }, 1500); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put();
+      }).catch(old);
+      return;
+    }
+  }
   var src = (document.currentScript && document.currentScript.src) || 'https://hossamhammad123.github.io/rep-tracker/web-chat.js', base = src.replace(/web-chat\.js.*$/, ''), origin = new URL(base).origin;
   var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var box, fr, btn, on = false;

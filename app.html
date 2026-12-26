@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="373">
+<meta name="build" content="374">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -239,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=373;
+const BUILD=374;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -3193,9 +3193,9 @@ function duHomeStrip(){ if(!isA()) return ''; const L=duAll().filter(r=>r.left&&
 
 
 /* ===== v147: customer link per invoice (track/{token}, public by unguessable token): pick delivery day and time when ready, live driver location when out (3 h / arrival / checkout / delivered), chat with driver and office, customer fixes his location, invoice PDF ===== */
-const TRK_H=3, TRK_R=150, TRK_URL='https://hossamhammad123.github.io/rep-tracker/t.html', TRK_SLOTS=['10 الصبح لـ 12 الضهر','12 الضهر لـ 3 العصر','3 العصر لـ 6 المغرب','6 لـ 9 بالليل'];
+const TRK_H=3, TRK_R=150, TRK_URL='https://egyfilter.com/' /* the short links open through web-chat.js on the site: ?t invoice, ?o order page, ?p price list, ?v video, ?s suppliers */, TRK_SLOTS=['10 الصبح لـ 12 الضهر','12 الضهر لـ 3 العصر','3 العصر لـ 6 المغرب','6 لـ 9 بالليل'];
 const trkTok=()=>{ const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a=new Uint8Array(22); crypto.getRandomValues(a); return [...a].map(b=>A[b%A.length]).join(''); };
-const trkLink=(t,pdf)=>`${TRK_URL}?k=${t}${pdf?'&pdf=1':''}`;
+const trkLink=(t,pdf)=>`${TRK_URL}?t=${t}${pdf?'&pdf=1':''}`;
 const trkLive=o=>!!(o&&o.trk&&o.trk.st==='live'&&o.status==='out'&&Date.now()<(+o.trk.exp||0));
 function trkDist(a,b){ const R=6371000, r=x=>x*Math.PI/180, dLa=r(b.la-a.la), dLn=r(b.ln-a.ln), h=Math.sin(dLa/2)**2+Math.cos(r(a.la))*Math.cos(r(b.la))*Math.sin(dLn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
 function trkDays(){ const out=[]; let d=today(); if(cairoMin(Date.now())>=17*60) d=addDays(d,1); for(let i=0;out.length<10&&i<40;i++,d=addDays(d,1)) if(!offWhy(d)) out.push(d); return out; }
@@ -3318,8 +3318,8 @@ setInterval(wcSync,4000);
 /* ===== v240 (Hossam Dec 24 3:53 PM): a link from the customer's page where he builds his own order (o.html): retail under rpCfg().q pieces of an item, wholesale from there, public offers, a delivery day by our lag and days off, PDF.
    oln/{key} = his link (customers.oln keeps the key). olc/{secret}_i, _c0.., _t0.. = the published catalog as JSON text (no cost, no quantity, no incentive), written again only when it changes. olc/_m = what is published now, staff only.
    olr/{key}_{minute} = an order request, st 'n' = new. The first open office device prices it again from our items (the customer's own prices are never used) and makes the quote orders/ol_{id}, src:'cust'. ===== */
-const OL={sub:null,busy:false,last:0,meta:null,t0:Date.now(),run:new Set()}, OL_URL='https://hossamhammad123.github.io/rep-tracker/o.html', CUST_SRC='cust';
-const olLink=t=>OL_URL+'?k='+t, olMay=()=>can('admin','sales'), olReady=()=>((S._ld||0)&15)===15&&S.items.size>0;
+const OL={sub:null,busy:false,last:0,meta:null,t0:Date.now(),run:new Set()}, OL_URL='https://egyfilter.com/', OL_GEN='4VHY7p4hVvMNHEarBaRYAt', CUST_SRC='cust';
+const olLink=t=>OL_URL+'?o'+(t===OL_GEN?'':'='+t), olMay=()=>can('admin','sales'), olReady=()=>((S._ld||0)&15)===15&&S.items.size>0;
 const olHash=t=>{ let h=2166136261; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+t.length.toString(36); };
 /* offers a customer may see: open to every seller, with a price or a percentage, on now or later */
 const olOffers=()=>promoAll().filter(p=>p.on!==false&&!(p.who||[]).length&&(!p.to||p.to>=today())&&promoLeft(p)>0&&((p.scope==='item'&&+p.price>0)||+p.offPct>0));
@@ -9936,7 +9936,7 @@ function plistHTML(l){
 /* v187 (Hossam 11:16 PM): the PDF is cut into A4 pages here, so the contact footer sits at the bottom of every page (page x of y under it when there are several) */
 /* ===== v241 (Hossam Dec 24 4:05 PM): every price list is valid for a time (3 days unless changed). The PDF says who made it, when, for how long and until when; a PDF cannot count, so the line opens pl.html, which counts down.
    The app keeps the last 60 lists with a counter: counters/plists {n,l:[{id,t,by,ts,ex,n,c}]}. ===== */
-const PV_OPT=[[1,'يوم واحد'],[2,'يومين'],[3,'3 أيام'],[5,'5 أيام'],[7,'أسبوع'],[14,'أسبوعين'],[30,'شهر']], PV_URL='https://hossamhammad123.github.io/rep-tracker/pl.html';
+const PV_OPT=[[1,'يوم واحد'],[2,'يومين'],[3,'3 أيام'],[5,'5 أيام'],[7,'أسبوع'],[14,'أسبوعين'],[30,'شهر']], PV_URL='https://egyfilter.com/?p';
 const pvDays=()=>{ let d=0; try{ d=+localStorage.getItem('plDays')||0; }catch(e){} return PV_OPT.some(x=>x[0]===d)?d:3; }, pvTxt=d=>(PV_OPT.find(x=>x[0]===d)||[0,d+' يوم'])[1];
 const pvAt=(t,y)=>{ const d=new Date(t), o={timeZone:'Africa/Cairo'}; return d.toLocaleDateString('ar-EG-u-nu-latn',{...o,weekday:'long',day:'numeric',month:'long',...(y?{year:'numeric'}:{})})+' الساعة '+d.toLocaleTimeString('ar-EG-u-nu-latn',{...o,hour:'numeric',minute:'2-digit'}); };
 let PV=null; const pvNew=()=>{ const ts=Date.now(), d=pvDays(); return PV={ts,d,ex:ts+d*864e5,by:ME||''}; };
@@ -10904,7 +10904,7 @@ function vStmt(){
    A supplier is not staff: supAcc/{email} {sid,name,on}. supItems = what he offers (pending | back | ok), approved here into items with psid = the supplier.
    supOn/{sid} {off:{item:1},stop} = hidden items: read by every device and by o.html, so hiding stops the sale at once. supPo = our purchase orders as he sees them (no customer, no price).
    supPub/{sid} = his account, prices, contract and numbers, written by a manager's device. supInv = his sale invoice to us, supClm = his claims, supDocs = the scanned contract. */
-const PFL='https://hossamhammad123.github.io/rep-tracker/s.html', PF={m:'',un:[],un2:null,acc:new Map(),it:new Map(),on:{},po:new Map(),inv:new Map(),clm:new Map(),ok:{},pub:{},lh:'',run:new Set(),t0:Date.now(),tab:'',busy:0}, PFR={easy:'✅ سهل',irreg:'⚠️ غير منتظم',stop:'⛔ متوقف'};
+const PFL='https://egyfilter.com/?s', PF={m:'',un:[],un2:null,acc:new Map(),it:new Map(),on:{},po:new Map(),inv:new Map(),clm:new Map(),ok:{},pub:{},lh:'',run:new Set(),t0:Date.now(),tab:'',busy:0}, PFR={easy:'✅ سهل',irreg:'⚠️ غير منتظم',stop:'⛔ متوقف'};
 const pfOn=s=>!!(s&&s.prt), pfAny=()=>[...S.sups.values()].some(pfOn), pfHid=(sid,id)=>{ const o=PF.on[sid]; return !!(o&&(o.stop||(o.off&&o.off[id]))); }, pfMail=e=>String(e||'').trim().toLowerCase(), pfHash=o=>olHash(JSON.stringify(o));
 /* a hidden item is out of every list that sells (they all skip active:false); only in memory, the saved item is not touched */
 function pfHide(i){ if(!i||!i.psid) return i; const h=pfHid(i.psid,i.id); if(h&&i.active!==false){ i.active=false; i._ph=1; } else if(!h&&i._ph){ i.active=true; delete i._ph; } return i; }
@@ -13048,7 +13048,7 @@ async function teReForm(){ const T0=teMine(); if(!T0) return; if(!teTblDone(T0))
    WhatsApp lets a page write the text only, so a video had to be dragged into every chat by hand, and messages went out without it.
    Now it is kept once under the hash of its bytes: olc/v_{key} {n,name,size,mime,po = its picture} is written last, after the parts olc/v_{key}_{i} {d}.
    Anybody who has the link can read it (the same rule as the catalog), the same video sent on another day is not uploaded again, and v.html plays it. */
-const VID_URL=OL_URL.replace('o.html','v.html'), VID_MAX=16*1024*1024, twIsVid=f=>/^video\//.test(f?.mime||f?.type||'')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f?.name||'');
+const VID_URL='https://egyfilter.com/', VID_MAX=16*1024*1024, twIsVid=f=>/^video\//.test(f?.mime||f?.type||'')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f?.name||'');
 const twVidTx=f=>f&&twIsVid(f)?'\n\n🎬 دوس على اللينك واتفرج على الفيديو:\n'+VID_URL+(f.v?'?v='+f.v:''):'', twVPo=new WeakMap();
 /* a picture from the video; null = this browser cannot open it, so many customers will not either */
 const twPoster=file=>new Promise(ok=>{ const u=URL.createObjectURL(file), e=document.createElement('video'); let fin=0; const end=x=>{ if(fin) return; fin=1; clearTimeout(t); e.onerror=e.onseeked=null; e.removeAttribute('src'); URL.revokeObjectURL(u); ok(x); }, t=setTimeout(()=>end(''),12000);

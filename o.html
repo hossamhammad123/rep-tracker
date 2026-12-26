@@ -53,7 +53,9 @@ const r2=n=>Math.round((+n||0)*100)/100, num=n=>r2(n).toLocaleString('en-US',{ma
 const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ءؤئ]/g,'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\s+/g,' ').trim();
 const digits=v=>String(v||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x));
 const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} },del:k=>{ try{ localStorage.removeItem(k); }catch(e){} }};
-let K=(new URLSearchParams(location.search).get('k')||'').trim(); const WA='https://wa.me/201141127461';
+/* v371 (Hossam Dec 26, 8:23 PM: customers fear a link with a man's name and «tracker» in it): the same page also opens on our own address, egyfilter.com/?o = the general link, /?o=KEY = a customer's own (web-chat.js writes this file into the page) */
+const OWN=/(^|\.)egyfilter\.com$/.test(location.hostname), GEN='4VHY7p4hVvMNHEarBaRYAt', QS=new URLSearchParams(location.search), goK=()=>{ try{ history.replaceState(null,'',OWN?location.origin+'/?o='+K:'?k='+K); }catch(e){} };
+let K=(QS.get(OWN?'o':'k')||(OWN?GEN:'')).trim(); const WA='https://wa.me/201141127461';
 let SO={}, ALL=null, L=null, I=null, IT=[], BY=new Map(), TH={}, view='cat', lim=40, F={q:'',t:'',b:'',mk:[],md:[],y:'',of:false}, allMk=false, busy=false, sent=null, unsub=null;
 let D={c:{},d:'',s:'',nt:'',ph:'',nl:false,la:null,ln:null,lu:'',ad:'',gv:''};
 const save=()=>LS.set('ol_'+K,JSON.stringify(D));
@@ -80,7 +82,7 @@ const lines=()=>Object.entries(D.c).filter(([k,q])=>q>0&&BY.has(k)).map(([k,q0])
 /* ---- the link works 3 days from the day it was sent; then the customer asks here to open it again, and his phone is told when we do ---- */
 const till=()=>+L.exp||(+L.ts||0)+3*864e5, alive=()=>!!L.on&&till()>Date.now(), /* a date years ahead = no end date (v316) */ tillT=()=>till()>Date.now()+3e10?'':'اللينك شغال لحد '+whenT(till()), whenT=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
 let shut=false, rq=null, rqN=null, rqE='', rqB=false;
-const NT_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), NT_OK=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&!!(window.crypto&&crypto.subtle);
+const NT_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), NT_OK=()=>!OWN&&('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window)&&!!(window.crypto&&crypto.subtle);
 const NT_SA=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 const ub64=s=>{ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }, b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function phoneOn(){ const vp=L.vp||(await getDoc(doc(db,'olc',L.cs+'_i')).then(s=>JSON.parse(s.data().j).vp).catch(()=>'')); if(!vp) return false; const reg=await navigator.serviceWorker.register('sw.js',{scope:'./o.html'});
@@ -107,10 +109,10 @@ const info=async()=>{ const n=await getDoc(doc(db,'olc',GL.cs+'_i')); if(!n.exis
 const mine=(t,r)=>{ const c=LS.get('ol_'+G); if(c){ LS.set('ol_'+t,c); LS.del('ol_'+G); } K=t; LS.set('olg_'+G,JSON.stringify({t,...r})); };
 /* true = go on to the catalog with L ready; false = a screen is already drawn */
 async function general(){ G=K; GL=L; I=await info(); let r=null; try{ r=JSON.parse(LS.get('olg_'+G)||'null'); }catch(e){}
-  if(r&&r.t){ const p=await getDoc(doc(db,'oln',r.t)); if(p.exists()){ K=r.t; L=p.data(); try{ history.replaceState(null,'','?k='+K); }catch(e){} return true; }
+  if(r&&r.t){ const p=await getDoc(doc(db,'oln',r.t)); if(p.exists()){ K=r.t; L=p.data(); goK(); return true; }
     const q=await getDoc(doc(db,'olg',r.t)); if(q.exists()&&q.data().st!=='x'){ K=r.t; if(gAlive()){ enter(r); return true; } R=r; waiting(); return false; } R=r; if(q.exists()) gE='ماقدرناش نفتح اللينك بالبيانات دي. راجعها وابعتها تاني أو كلّمنا واتساب.'; LS.del('olg_'+G); }
   if(gAlive()){ guest=true; rgO=!!gE; return true; } drawReg(); return false; }
-function enter(r){ L={gl:0,on:true,cn:r.n,cs:GL.cs,a:r.ar,g:r.gv,pm:String(r.ph).slice(-4),ts:GL.ts,exp:GL.exp,vp:GL.vp}; const un=onSnapshot(doc(db,'oln',K),s=>{ if(!s.exists()) return; L=s.data(); un&&setTimeout(un,0); try{ history.replaceState(null,'','?k='+K); }catch(e){} if($('#till')) $('#till').textContent=tillT(); },()=>{}); }
+function enter(r){ L={gl:0,on:true,cn:r.n,cs:GL.cs,a:r.ar,g:r.gv,pm:String(r.ph).slice(-4),ts:GL.ts,exp:GL.exp,vp:GL.vp}; const un=onSnapshot(doc(db,'oln',K),s=>{ if(!s.exists()) return; L=s.data(); un&&setTimeout(un,0); goK(); if($('#till')) $('#till').textContent=tillT(); },()=>{}); }
 const reDraw=()=>{ if(guest) return keep(draw); const y=scrollY; drawReg(); scrollTo(0,y); };
 function drawReg(){ $('#bar').classList.add('hide'); $('#m').innerHTML=`<div class="cn">لينك الشراء مقفول دلوقتي<b>EGY FILTER</b><span>ابعت بياناتك واطلب فتحه، وهنرد عليك.</span></div><div class="w10">اشتري ${I.q} قطع من البند واحصل على سعر الجملة</div>${regForm()}`; regOn(); }
 const regTop=()=>guest?`<details class="rg" id="rg" ${rgO?'open':''}><summary><b>📝 سجّل بياناتك</b><span>مرة واحدة بس، وممكن تسيبها لحد ما تحب تطلب.</span></summary><div>${regForm()}</div></details>`:'';
@@ -254,7 +256,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape') vdX(); });
 /* the logo goes back to the first page of the catalog; the basket stays */
 $('#hm').onclick=e=>{ e.preventDefault(); if(ALL&&!shut&&!busy){ view='cat'; gone=null; sureE=false; F={q:'',t:'',b:'',mk:[],md:[],y:'',of:false}; allMk=false; lim=40; draw(); } scrollTo(0,0); };
 /* v299: a page left open takes a new version by itself when he comes back to it and is not in the middle of something; once per version */
-const VER=325; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
+const VER=326; let vAt=0; async function vUp(){ if(document.hidden||Date.now()-vAt<6e4||!(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))) return; vAt=Date.now(); try{ const m=/const VER=(\d+)/.exec(await (await fetch('o.html',{cache:'no-store'})).text()), n=m?+m[1]:0; if(n>VER&&(!busy&&view==='cat'&&!$('#vf')&&!($('#r_go')&&(!guest||rgO||gB)))&&sessionStorage.getItem('vUp')!==String(n)){ sessionStorage.setItem('vUp',n); location.reload(); } }catch(e){} }
 document.addEventListener('visibilitychange',vUp); setInterval(vUp,3e5); setTimeout(vUp,3000);
 start();
 
@@ -263,5 +265,5 @@ function chatBtn(){ if($('#egc-b')||!K) return; const st=document.createElement(
   st.textContent='body{padding-bottom:calc(156px + env(safe-area-inset-bottom))}#egc-b{position:fixed;left:14px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:0;border-radius:23px;background:var(--n);color:#fff;font:700 15px Cairo,Tahoma,Arial,sans-serif;box-shadow:0 4px 14px #0004;cursor:pointer}#egc-b svg{width:22px;height:22px;fill:none;stroke:var(--g);stroke-width:2;stroke-linejoin:round}#egc-b i{display:none;position:absolute;top:-6px;right:-4px;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:#d92d20;color:#fff;font-style:normal;font-size:12px;text-align:center;padding:0 5px}#egc-w{position:fixed;inset:0;z-index:70;background:#fff;display:none}#egc-w.on{display:block}#egc-w iframe{width:100%;height:100%;border:0;display:block}@media(min-width:768px){#egc-w{inset:auto auto 16px 16px;width:370px;height:min(560px,calc(100vh - 32px));border-radius:16px;overflow:hidden;box-shadow:0 10px 40px #0005}}';
   document.head.appendChild(st); const b=document.createElement('button'); b.id='egc-b'; b.type='button'; b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span>كلّمنا هنا</span><i></i>'; document.body.appendChild(b);
   let w=null; b.onclick=()=>{ if(!w){ w=document.createElement('div'); w.id='egc-w'; const f=document.createElement('iframe'); f.title='كلّم EGY FILTER'; f.src='c.html#o=1&b='+encodeURIComponent(K)+'&n='+encodeURIComponent(String(L&&L.cn||'').slice(0,60)); w.appendChild(f); document.body.appendChild(w); } w.classList.add('on'); b.style.display='none'; };
-  addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data||e.data.egyChat!==1) return; if(e.data.x&&w){ w.classList.remove('on'); b.style.display=''; b.focus(); } if('n' in e.data){ const i=b.querySelector('i'); i.textContent=e.data.n||''; i.style.display=e.data.n?'block':'none'; } }); }
+  addEventListener('message',e=>{ if(e.origin!==new URL(document.baseURI).origin||!e.data||e.data.egyChat!==1) return; if(e.data.x&&w){ w.classList.remove('on'); b.style.display=''; b.focus(); } if('n' in e.data){ const i=b.querySelector('i'); i.textContent=e.data.n||''; i.style.display=e.data.n?'block':'none'; } }); }
 </script></body></html>
