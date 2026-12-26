@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="327">
+<meta name="build" content="328">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=327;
+const BUILD=328;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2423,7 +2423,7 @@ function payDays(e,month){
     out.push({d:ds,dow,st,a}); }
   return out; }
 /* v327 (Hossam, fresh start): the pay of this month's days before the start day (hrCfg().from). The company money pages begin at zero, so they leave it out; the payroll sheet still counts the whole month */
-function salPre(e,month){ const f=hrCfg().from||''; if(!f||f.slice(0,7)<month) return 0; return r2(payDays(e,month).filter(x=>x.d<f&&['att','off','hol','lv','nr','wv'].includes(x.st)).length*dayRateOf(e)); }
+function salPre(e,month){ const f=hrCfg().from||''; if(!f||f.slice(0,7)<month) return 0; const n=payDays(e,month).filter(x=>x.d<f&&['att','off','hol','lv','nr','wv'].includes(x.st)).length, sal=+payOf(e).salary||0; return sal>0?r2(sal*n/30):r2(n*dayRateOf(e)); }
 function dayCounts(e,month){ const c={att:0,off:0,hol:0,lv:0,fut:0,pend:0,pre:0,post:0,nr:0,abs:0,wv:0}; for(const x of payDays(e,month)) c[x.st]++;
   const n=Object.values(c).reduce((a,b)=>a+b,0), left=c.fut+c.pend; c.full=Math.max(0,c.pre+c.post?Math.min(30-c.abs,n-c.pre-c.post-c.abs):30-c.abs); c.paid=left?Math.min(c.full,c.att+c.off+c.hol+c.lv+c.nr+c.wv):c.full; c.left=left; return c; }
 function incomeOf(e,month){
