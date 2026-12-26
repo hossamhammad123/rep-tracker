@@ -53,7 +53,7 @@ nav a .ic{width:22px;text-align:center;flex:none}
 #page{margin-inline-start:224px}
 #app.nos #side{display:none}#app.nos #page{margin-inline-start:0}
 #scrim,#bbar{display:none}
-main{padding:12px;max-width:1100px;margin:auto}
+main{padding:12px;max-width:none;margin:auto}
 @media(max-width:900px){
  #side,#app.nos #side{display:block;top:0;width:min(300px,84vw);z-index:45;transform:translateX(105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.25);padding-top:calc(8px + env(safe-area-inset-top))}
  #side .nh{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 8px;border-bottom:1px solid var(--line);font-size:16px}
@@ -239,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=361;
+const BUILD=362;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
