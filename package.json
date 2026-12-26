@@ -1,0 +1,16 @@
+{
+  "name": "egy-filter-desktop-build",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": { "test": "electron test/t1.js", "dist": "electron-builder --win nsis --x64 --publish never" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "com.egyfilter.desktop",
+    "productName": "EGY FILTER",
+    "copyright": "EGY FILTER",
+    "directories": { "app": "app", "output": "dist", "buildResources": "build" },
+    "electronLanguages": ["ar", "en-US"],
+    "win": { "target": "nsis", "icon": "app/icon.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "EGY-FILTER-Setup.exe", "shortcutName": "EGY FILTER", "createDesktopShortcut": "always", "runAfterFinish": true, "include": "build/installer.nsh" }
+  }
+}

@@ -1,0 +1,57 @@
+name: Windows program
+on:
+  push:
+    branches: [desktop]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install install-electron
+      - name: Checks on Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath node_modules/electron/dist/electron.exe -ArgumentList 'test/t1.js' -RedirectStandardOutput t1.log -RedirectStandardError t1.err -PassThru -Wait
+          Get-Content t1.log; Get-Content t1.err | Select-Object -Last 15
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Installer
+        run: npm run dist
+      - name: Install, open, take pictures
+        shell: pwsh
+        run: |
+          mkdir shots | Out-Null
+          Start-Process dist/EGY-FILTER-Setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\egy-filter-desktop\EGY FILTER.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Out-String; $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'EGY FILTER.exe' | Select-Object -First 1).FullName }
+          "exe: $exe"
+          "desktop shortcut: " + (Test-Path "$([Environment]::GetFolderPath('Desktop'))\EGY FILTER.lnk")
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save("$pwd\shots\$n.png"); "$n $($b.Width)x$($b.Height)" }
+          Start-Process $exe
+          Start-Sleep 25; shot 'open'
+          "processes: " + (Get-Process 'EGY FILTER' -ErrorAction SilentlyContinue).Count
+          "protocol: " + (Get-ItemProperty 'HKCU:\Software\Classes\egyfilter\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+          Start-Process 'egyfilter://auth#error=server_error&state=egyapp'
+          Start-Sleep 5; shot 'auth-back'
+          "main windows: " + (Get-Process 'EGY FILTER' | Where-Object { $_.MainWindowHandle -ne 0 }).Count
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            shots
+            t1.log
+      - name: Release
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $v = (Get-Content app/package.json | ConvertFrom-Json).version; $t = "desktop-v$v"
+          gh release view $t 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { gh release upload $t dist/EGY-FILTER-Setup.exe --clobber } else { gh release create $t dist/EGY-FILTER-Setup.exe --target desktop --title "EGY FILTER for Windows $v" --notes "The sales app with WhatsApp beside it." --latest=false }
+          (Get-FileHash dist/EGY-FILTER-Setup.exe -Algorithm SHA256).Hash

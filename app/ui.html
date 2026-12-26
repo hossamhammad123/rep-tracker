@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>EGY FILTER</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:transparent;font:600 14px "Segoe UI",Tahoma,sans-serif;color:#14213D;user-select:none}
+#s{position:absolute;top:0;right:0;height:44px;background:#14213D;display:flex;align-items:center;gap:6px;padding:0 8px}
+#s.f{height:100%;flex-direction:column;padding:8px 4px}
+button{font:inherit;border:0;border-radius:9px;height:32px;padding:0 12px;background:transparent;color:#E8ECF4;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+button:hover{background:#24365C}button:focus-visible{outline:2px solid #F0B429;outline-offset:1px}
+.t.on{background:#fff;color:#14213D}.t span{overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.b{background:#25A34B;color:#fff;border-radius:99px;font-size:12px;padding:0 7px;line-height:19px}
+.x{height:22px;width:22px;padding:0;justify-content:center;border-radius:6px;font-size:13px}.t.on .x{color:#14213D}.t.on .x:hover{background:#E3E8F1}
+#ts{display:flex;gap:4px;flex:1;min-width:0;overflow:hidden}
+.i{padding:0 9px}
+#d{position:absolute;top:0;bottom:0;width:6px;background:#C9D2E1;cursor:col-resize}#d:hover,.g #d{background:#F0B429}
+.g{cursor:col-resize}
+#fl{background:#F0B429;color:#14213D;cursor:grab;max-width:230px}#fl span{overflow:hidden;text-overflow:ellipsis}#fl:hover{background:#FFC94D}
+#s.f #ts{flex:none;flex-direction:column}#s.f .v{writing-mode:vertical-rl;height:auto;width:38px;padding:14px 0;justify-content:center}
+@keyframes sp{to{transform:rotate(360deg)}}.l{width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite}@media(prefers-reduced-motion:reduce){.l{animation-duration:3s}}
+</style></head><body><div id="d" title="اسحب عشان تكبّر أو تصغّر"></div><div id="s"></div><script>
+const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), S=document.getElementById('s'), D=document.getElementById('d'), H=document.documentElement; let on=false;
+egy.on(s=>{ S.className=s.hidden?'f':''; S.style.width=s.p+'px'; D.style.right=s.p+'px'; D.style.display=s.hidden?'none':''; const w=s.tabs[0], f=s.files[s.files.length-1];
+  S.innerHTML=s.hidden?`<button class="v" data-a="fold" title="اظهر واتساب">${w.b?`<i class="b" style="font-style:normal">${w.b}</i>`:''}واتساب</button>`:
+   `<div id="ts" role="tablist">${s.tabs.map(t=>`<button class="t ${t.id===s.cur?'on':''}" role="tab" aria-selected="${t.id===s.cur}" data-a="tab" data-i="${t.id}">${t.l?'<i class="l"></i>':''}<span>${E(t.n)}</span>${t.b?`<i class="b" style="font-style:normal">${t.b}</i>`:''}${t.id==='wa'?'':`<b class="x" role="button" aria-label="اقفل" data-a="close" data-i="${t.id}" style="display:flex;align-items:center">✕</b>`}</button>`).join('')}<button class="i" data-a="new" title="تاب جديد" aria-label="تاب جديد" style="font-size:19px">+</button></div>${f?`<button id="fl" draggable="true" data-a="file" title="اسحبه على الشات، أو دوس عشان تفتح مكانه"><span>${E(f.n)}</span></button><button class="x" data-a="nofile" aria-label="شيل الملف">✕</button>`:''}<button class="i" data-a="reload" title="حدّث">تحديث</button><button class="i" data-a="fold" title="اخفي واتساب">إخفاء</button>`;
+  const F=document.getElementById('fl'); if(F){ F.ondragstart=e=>{ e.preventDefault(); egy.send({k:'out',f:f.f}); }; F.dataset.f=f.f; } });
+S.onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; egy.send({k:b.dataset.a,id:b.dataset.i,f:b.dataset.f}); };
+/* the pointer is captured, so the moves keep coming while it is over the two pages */
+D.onpointerdown=e=>{ e.preventDefault(); on=true; D.setPointerCapture(e.pointerId); H.classList.add('g'); egy.send({k:'drag',on:1}); };
+D.onpointermove=e=>{ if(on) egy.send({k:'move',x:e.clientX}); }; const up=()=>{ if(!on) return; on=false; H.classList.remove('g'); egy.send({k:'drag'}); }; D.onpointerup=D.onpointercancel=D.onlostpointercapture=up;
+D.ondblclick=()=>egy.send({k:'mid'});
+</script></body></html>
