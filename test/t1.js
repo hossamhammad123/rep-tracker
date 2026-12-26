@@ -33,7 +33,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)); const until=async(f,ms=6000)=>{
  await mw().executeJavaScript('a.click()',true); ok(await until(()=>g().main.getBounds().width===p.m.width),'a chat shows the panel again');
  // drag with real mouse events
  const U=ui(), d=p.w.x-3; await wait(400);  U.sendInputEvent({type:'mouseDown',x:d,y:300,button:'left',clickCount:1}); await wait(150); U.sendInputEvent({type:'mouseMove',x:d-150,y:300,button:'left',modifiers:['leftButtonDown']}); await wait(200); U.sendInputEvent({type:'mouseUp',x:d-150,y:300,button:'left',clickCount:1}); await wait(300);
- let q=px(); ok(Math.abs((p.w.x-q.w.x)-150)<8,'drag makes it wider '+p.w.x+' -> '+q.w.x); ok(JSON.parse(fs.readFileSync(path.join(ud,'layout.json'))).r>.4,'size saved');
+ let q=px(); ok(Math.abs(q.w.x-Math.max(520,p.w.x-150))<8,'drag makes it wider '+p.w.x+' -> '+q.w.x); ok(JSON.parse(fs.readFileSync(path.join(ud,'layout.json'))).r>.4,'size saved');
  await h('document.querySelector("[data-a=new]").click()'); ok(await until(()=>g().tabs.length===2&&g().cur!=='wa'),'new tab'); const nt=()=>g().tabs[1].v.webContents; ok(await until(()=>nt().executeJavaScript('document.querySelectorAll("[data-u]").length===3')),'new tab page');
  await nt().executeJavaScript('document.querySelector("[data-u*=whatsapp]").click()').catch(()=>{}); ok(await until(()=>g().tabs.length===1||g().tabs.length===2),'whatsapp button');
 
