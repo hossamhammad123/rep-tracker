@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="339">
+<meta name="build" content="340">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=339;
+const BUILD=340;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -399,11 +399,11 @@ function startData(){
   unsubs.push(onSnapshot(collection(db,'items'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.items.delete(c.doc.id):S.items.set(c.doc.id,pfHide(airItem({id:c.doc.id,...c.doc.data()}))));S._ld=(S._ld||0)|1;refresh('items')},err));
   custSync();
   unsubs.push(onSnapshot(collection(db,'users'),s=>{S.users.clear();(S.pbxU=S.pbxU||new Map()).clear();s.forEach(d=>{ const u={id:d.id,...d.data()}; if(u.role==='pbx') S.pbxU.set(d.id,u); else S.users.set(d.id,u); });refresh('users')},err));
-  if(CCO()){ const A=[new Set(),new Set()], got=[0,0]; ['members','cv'].forEach((f,i)=>unsubs.push(onSnapshot(query(collection(db,'orders'),where(f,'array-contains',ME)),s=>{ s.docChanges().forEach(c=>{ const id=c.doc.id; if(c.type==='removed'){ A[i].delete(id); if(!A[1-i].has(id)) S.orders.delete(id); } else { A[i].add(id); S.orders.set(id,{id,...c.doc.data()}); } }); got[i]=1; if(got[0]&&got[1]) S._ld=(S._ld||0)|4; refresh('orders'); },err))); }
+  if(CCO()){ const A=[new Set(),new Set()], got=[0,0]; ['members','cv'].forEach((f,i)=>unsubs.push(onSnapshot(query(collection(db,'orders'),where(f,'array-contains',ME)),s=>{ s.docChanges().forEach(c=>{ const id=c.doc.id; if(c.type==='removed'){ A[i].delete(id); if(!A[1-i].has(id)) S.orders.delete(id); } else { A[i].add(id); ordPut(id,c.doc.data()); } }); got[i]=1; if(got[0]&&got[1]) S._ld=(S._ld||0)|4; refresh('orders'); },err))); }
   else {
   const oq = can('admin','sales','warehouse') ? query(collection(db,'orders'),orderBy('createdAt','desc'),limit(1500))
                                               : query(collection(db,'orders'),where('members','array-contains',ME));
-  unsubs.push(onSnapshot(oq,s=>{s.docChanges().forEach(c=>c.type==='removed'?S.orders.delete(c.doc.id):S.orders.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));S._ld=(S._ld||0)|4;refresh('orders')},err)); }
+  unsubs.push(onSnapshot(oq,s=>{s.docChanges().forEach(c=>c.type==='removed'?S.orders.delete(c.doc.id):ordPut(c.doc.id,c.doc.data()));S._ld=(S._ld||0)|4;refresh('orders')},err)); }
   const mapL=(col,key)=>s=>{s.docChanges().forEach(c=>c.type==='removed'?S[key].delete(c.doc.id):S[key].set(c.doc.id,{id:c.doc.id,...c.doc.data()}));refresh(key)};
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'suppliers'),mapL('suppliers','sups'),err));
   if(isA()) unsubs.push(onSnapshot(collection(db,'purchases'),mapL('purchases','purch'),err));
@@ -449,6 +449,13 @@ function ccOrd(){ const U=new Set(ccUsers()), m=new Map(); if(U.size) for(const 
 const ccFor=(c,O)=>ccUsers().filter(e=>ccSee(c,e)||!!(O&&O.get(c.id)&&O.get(c.id).has(e))).sort();
 /* 10:49 AM: reports, collections, orders, quotes and customer chats of a call-centre agent are the agent's own: his sales, or his customer's order that has no seller yet. The customer's file and statement keep all his orders, or the balance would be wrong. */
 const ccMy=o=>sellerOf(o)===ME||o.createdBy===ME||!S.users.has(sellerOf(o)), myOrds=()=>CCO()?[...S.orders.values()].filter(ccMy):S.orders.values();
+/* v338 (Hossam Dec 26 11:33 AM): every order from the website or from the customer's link comes to the managers, nowhere else. While it is a quote without an employee as its seller it stays off every other device,
+   nobody else is notified, and it carries no members or cv. It goes on as usual once a manager picks its seller (only he sees the quote) or turns it into an invoice (warehouse, delivery and the customer's rep). */
+const extQ=o=>!!o&&(o.src===WEB||o.src===CUST_SRC)&&o.type==='estimate', mgrO=o=>extQ(o)&&(!o.rep||o.rep===WEB||o.rep===CUST_SRC);
+const ordPut=(id,d)=>{ const o={id,...d}; if(!isA()&&extQ(o)&&o.rep!==ME) S.orders.delete(id); else S.orders.set(id,o); };
+function exStrip(){ const l=isA()?[...S.orders.values()].filter(o=>mgrO(o)&&o.status==='estimate'&&!o.declined).sort((a,b)=>(+b.createdAt||0)-(+a.createdAt||0)):[]; if(l.length) setTimeout(bindOrderCards,0);
+  return l.length?`<div class="card" id="exHome" style="border:2px solid #E0C35A;background:#FFFBEA"><div class="row"><b class="grow">🛒 طلبات من الموقع واللينك مستنياك (${l.length})</b>${l.length>5?`<button class="l s" onclick="go('${ordPg('estimate')}')">كل العروض</button>`:''}</div><div class="muted">بتظهر للمديرين بس لحد ما تأكدها أو تحدد بائع.</div>${orderCards(l.slice(0,5))}</div>`:''; }
+const mgrBox=o=>isA()&&mgrO(o)&&o.status==='estimate'?'<div class="muted" id="mgrBox" style="margin:4px 0">🔒 الطلب ده ظاهر للمديرين بس. لو عايز موظف يتابعه، اختاره من «حدد البائع» فوق. ولما تحوله لفاتورة هيظهر للمخزن والتوصيل.</div>':'';
 const mayU=(u,k)=>{ const d=roleDef(u); return !(d&&d.acts&&d.acts[k]===false); };
 /* ===== v192: employee photo (users.ph, set by the manager in the employee's file) ===== */
 const phOk=s=>typeof s==='string'&&s.length<400000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
@@ -583,7 +590,7 @@ async function cuTaken(p){ const k=CU.v?cuPh(p):null; if(!k) return false; try{ 
 async function cuIxTick(){ if(CU.ix||!P||!can('admin','sales')||CCO()||(CU.ixT||0)>Date.now()||!CU.srv||Date.now()-CU.srv<8000||(S._ld&7)!==7||!S._cfgL||!S._plL||!S.users.size||!S.custAll.size) return;
   const A=isA(), cfg=S.cfg.custIx||{}; if(!A&&!cfg.rdy) return; const keep=!A||S.orders.size>=1500, V=cuVis(), CO=ccOrd(), W=[], WO=[];   // sales only add; past 1,500 orders the older ones are not on the device, so nobody is removed
   for(const [id,c] of S.custAll){ const old=Array.isArray(c.vis)?c.vis:[], w=new Set(V.get(id)||[]); if(keep) old.forEach(u=>w.add(u)); const dif=w.size!==old.length||old.some(u=>!w.has(u)), o2=Array.isArray(c.cvis)?c.cvis:[], w2=new Set(ccFor(c,CO)); if(keep) o2.forEach(u=>w2.add(u)); const dif2=w2.size!==o2.length||o2.some(u=>!w2.has(u)); if(dif||dif2) W.push([id,{...(dif?{vis:[...w].sort()}:{}),...(dif2?{cvis:[...w2].sort()}:{})}]); }
-  for(const o of S.orders.values()){ const c=S.custAll.get(o.customerId); if(!c) continue; const old=Array.isArray(o.cv)?o.cv:[], w=new Set(ccFor(c,CO)); if(keep) old.forEach(u=>w.add(u)); if(w.size!==old.length||old.some(u=>!w.has(u))) WO.push([o.id,[...w].sort()]); }
+  for(const o of S.orders.values()){ const c=S.custAll.get(o.customerId); if(!c) continue; const old=Array.isArray(o.cv)?o.cv:[], held=extQ(o), w=new Set(held?[]:ccFor(c,CO)); if(keep&&!held) old.forEach(u=>w.add(u)); if(w.size!==old.length||old.some(u=>!w.has(u))) WO.push([o.id,[...w].sort()]); }
   const H={}, D=[]; if(A){ const by=new Map(); for(const c of S.custAll.values()) for(const p of [c.phone,c.phone2]){ const k=p?cuPh(p):null; if(k&&/^\d\d$/.test(k[0])){ let x=by.get(k[0]); if(!x) by.set(k[0],x=new Set()); x.add(k[1]); } }
     for(let i=0;i<100;i++){ const k=String(i).padStart(2,'0'), h=[...(by.get(k)||[])].sort(), g=h.length?cuMk(h.join()).toString(36):''; if(((cfg.h||{})[k]||'')!==g){ H[k]=g; D.push([k,h]); } } }
   if(!W.length&&!WO.length&&!D.length&&(cfg.rdy||!A)) return; CU.ix=1;
@@ -746,7 +753,7 @@ function vHome(){
   ${isA()&&[...S.leaves.values()].some(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot')?`<div class="warn" style="cursor:pointer" onclick="go('team')">🏖️ فيه ${[...S.leaves.values()].filter(l=>l.status==='pending'&&l.type!=='early'&&l.type!=='ot').length} طلب إجازة مستني موافقتك</div>`:''}
   ${[...S.tasks.values()].some(taskOver)?`<div class="warn" style="cursor:pointer" onclick="go('tasks')">⏰ فيه ${[...S.tasks.values()].filter(taskOver).length} مهمة متأخرة</div>`:''}
   ${S.items.size===0&&isA()?`<div class="warn">مفيش أصناف لسه. روح 📦 الأصناف ودوس "+ صنف جديد".</div>`:''}
-  ${duHomeStrip()}${tcHomeStrip()||'<div id="tcHome"></div>'}${oqStrip()}${ogStrip()}${vipStrip()}
+  ${duHomeStrip()}${tcHomeStrip()||'<div id="tcHome"></div>'}${oqStrip()}${ogStrip()}${exStrip()}${vipStrip()}
   <div class="card"><button type="button" id="lastT" class="lastT" aria-expanded="${lastOpen()?'true':'false'}" aria-controls="last"><b>آخر الطلبيات</b><span class="lastA" aria-hidden="true">▾</span></button><div id="last"${lastOpen()?'':' hidden'}></div></div>`;
   document.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{ordFilter=c.dataset.f;go('orders')});
   lastDraw(); $('#lastT').onclick=lastToggle;
@@ -1329,7 +1336,7 @@ function openOrder(id){
     <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${isA()&&o.status!=='cancelled'?` · <a href="#" id="o_rep" style="white-space:nowrap">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
     <div style="margin:6px 0"><b class="cnm" style="font-size:22px">${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
     ${o.type==='invoice'?stepsHTML(o):''}
-    ${olBox(o)}${LB}
+    ${mgrBox(o)}${olBox(o)}${LB}
     ${o.creditHold?`<div class="warn">العميل هيعدّي حد الائتمان بالفاتورة دي. محتاجة موافقة المدير.${isA()?' <button class="t s" id="approve">موافقة</button>':''}</div>`:''}
     ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
@@ -1509,7 +1516,7 @@ async function convertEst(o){
     if(c&&+c.creditLimit>0){ const und=[...S.orders.values()].filter(x=>x.customerId===c.id&&liveInv(x)&&!isDelivered(x)).reduce((a,x)=>a+(+x.total||0),0); if(custBalance(c.id)+und+(+o.total||0)>+c.creditLimit) hold=true; }
     const no=await nextNo('inv'); const now=Date.now();
     const qt=o.qtrk&&o.qtrk.t?o.qtrk:null, ct=qt?Math.max(now+10*864e5,+qt.chatTill||0):0;
-    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now,approvedBy:ME,approvedAt:now,declined:false,creditHold:hold&&!isA(),...(qt&&!(o.trk&&o.trk.t)?{trk:{t:qt.t,ts:now,st:'wait',ost:'new',chatTill:ct,rem:r2(+o.total||0)}}:{})});
+    await updateDoc(doc(db,'orders',o.id),{type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}},convertedAt:now,approvedBy:ME,approvedAt:now,declined:false,creditHold:hold&&!isA(),...(extQ(o)&&c?{members:[...new Set([...(o.members||[]),c.rep&&S.users.get(c.rep)&&S.users.get(c.rep).active!==false?c.rep:''].filter(Boolean))],...(c.cvis&&c.cvis.length?{cv:[...c.cvis]}:{})}:{}),...(qt&&!(o.trk&&o.trk.t)?{trk:{t:qt.t,ts:now,st:'wait',ost:'new',chatTill:ct,rem:r2(+o.total||0)}}:{})});
     if(qt&&!(o.trk&&o.trk.t)){ const o2={...o,type:'invoice',estNo:o.no,no,status:'new',stages:{new:{ts:now,by:ME}}}; setDoc(doc(db,'track',qt.t),{...trkBase(o2,qt.t),k:'inv',t0:+qt.ts||now,chatTill:ct},{merge:true}).catch(()=>{}); } setTimeout(ctTick,2500); if(c&&c.arch) custUnarch(c,'اتعمدله عرض سعر',1);
     promoCount([],o.lines); if(o.vip) vipPush({...o,type:'invoice',no}); log('اعتماد عرض سعر من العميل وتحويله لفاتورة','inv '+no,'عرض Q'+o.no); toast('اتعتمد وخد فاتورة رقم '+no); closeM(); openOrder(o.id); }catch(e){err(e)}
 }
@@ -3240,12 +3247,12 @@ async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
     const okD=/^\d{4}-\d\d-\d\d$/.test(r.d||'')&&r.d>=today(), appt=okD?{d:r.d,s:TRK_SLOTS.includes(r.s)?r.s:'',ts,src:'c'}:null, first=olFirst(gov||c.gov||olGov(c),ts), nt=T(r.nt,400);
     const ol={id:r.id,ts,tot:r2(r.tot),...(ph?{ph}:{}),...(ll?{loc:ll}:{}),...(ad?{ad}:{}),...(gov?{gov}:{}),...(nt?{nt}:{}),...(gone.length?{gone:gone.length}:{}),...(appt&&appt.d<first?{early:first}:{})};
     const oref=doc(db,'orders','ol_'+r.id), eref=doc(db,'counters','est');
-    const no=await runTransaction(db,async tx=>{ const o=await tx.get(oref), e=await tx.get(eref), q=await tx.get(rr); if(o.exists()||!q.exists()||q.data().st!=='n') return 0; const no=(e.exists()?+e.data().n||0:0)+1;
+    const no=await runTransaction(db,async tx=>{ const q=await tx.get(rr); if(!q.exists()||q.data().st!=='n') return 0; const o=await tx.get(oref), e=await tx.get(eref); if(o.exists()) return 0; const no=(e.exists()?+e.data().n||0:0)+1;
       tx.set(eref,{n:no}); tx.set(oref,{type:'estimate',customerId:c.id,customerName:c.name,phone:c.phone||ph,area:c.area||'',lines,discount:0,discType:'amt',discVal:0,discPct:0,total,pay:'cash',note:['طلب من العميل مباشرة',nt?'ملاحظة العميل: '+nt:'',ad?'عنوان التوصيل: '+[gov,ad].filter(Boolean).join('، '):'',ph?'رقم التواصل: '+ph:''].filter(Boolean).join(' · '),rep:'',
-        no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[...new Set([CUST_SRC,c.rep].filter(Boolean))],src:CUST_SRC,ol,...(c.cvis&&c.cvis.length?{cv:c.cvis}:{}),...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
+        no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[CUST_SRC],src:CUST_SRC,ol,...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
     if(!no) return; const up={}; if(ph&&!normPhone(c.phone)) up.phone=ph; else if(ph&&!c.phone2&&normPhone(c.phone)!==normPhone(ph)) up.phone2=ph; if(ll&&!c.loc) up.loc=ll; if(Object.keys(up).length) updateDoc(doc(db,'customers',c.id),up).catch(()=>{}); if(c.arch) custUnarch(c,'عمل طلب بنفسه من اللينك',1);
-    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`, to=[...new Set([...pushOffice(c),...(c.rep&&S.users.get(c.rep)?.active!==false?[c.rep]:[])])];
-    pushTo(to,{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} }
+    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`;
+    pushTo(pushAdmins(),{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); if(isA()){ toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} } }
   catch(e){ console.warn('cust order',e); setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },60000); } }
 const olGov=c=>{ if(c.gov) return plGov(c.gov); const a=Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).find(x=>x&&plNorm(x.area)===plNorm(c.area||'')); return a&&a.gov?plGov(a.gov):''; };
 const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now(),exp:Date.now()+OL_DAYS*864e5,vp:tVp()}; };
@@ -3357,7 +3364,7 @@ function ogForm(note){ if(!olMay()) return; window._mRefresh=null; const g=OG.g,
 const olGl=o=>{ const c=o&&o.src===CUST_SRC?S.custs.get(o.customerId):null; return !!c&&(c.src==='link'||!!c.gln&&(+o.createdAt||0)>=glTs(c)); }, glWho=o=>({cur:'عميل حالي',chk:'عميل قال إنه حالي',new:'عميل جديد'})[glKind(S.custs.get(o.customerId))];
 const olPill=o=>olGl(o)?`<div style="margin:2px 0"><span class="pill" style="background:#0F766E;color:#fff;font-weight:700">🔗 ${glWho(o)} من اللينك العام</span></div>`:o&&o.src===CUST_SRC?'<div style="margin:2px 0"><span class="pill" style="background:#FFF1D1;color:#6b4a00;font-weight:700">🛒 من العميل مباشرة</span></div>':'';
 /* inside the quote or the invoice: what the customer added, and saving it in his file */
-function olBox(o){ if(!o||o.src!==CUST_SRC) return ''; const x=o.ol||{}, c=S.custs.get(o.customerId), L=[]; if(o.type==='estimate') L.push('حدد البائع من «حدد البائع» فوق، والخصم ومواعيد الأجل من «تعديل».');
+function olBox(o){ if(!o||o.src!==CUST_SRC) return ''; const x=o.ol||{}, c=S.custs.get(o.customerId), L=[]; if(o.type==='estimate') L.push('الخصم ومواعيد الأجل من «تعديل».');
   if(x.early) L.push(`⚠️ الميعاد اللي اختاره قبل أقل مدة توصيل عندنا للمنطقة دي (${esc(x.early)}).`); if(x.tot&&Math.abs(x.tot-(+o.total||0))>0.01&&!o.updatedAt) L.push(`الإجمالي اللي شافه العميل ${money(x.tot)}، والأسعار دلوقتي مختلفة.`); if(x.gone) L.push(`⚠️ ${x.gone} صنف من طلبه مبقاش موجود عندنا.`);
   if(x.ph) L.push(`📞 رقم تواصل جديد: <span dir="ltr">${esc(x.ph)}</span>${c&&normPhone(c.phone)!==normPhone(x.ph)&&normPhone(c.phone2)!==normPhone(x.ph)?` <button class="l s" data-olp="${esc(o.id)}">احفظه رقم تاني للعميل</button>`:' ✓ محفوظ عند العميل'}`);
   if(x.loc||x.ad) L.push(`📍 مكان توصيل جديد: ${esc([x.gov,x.ad].filter(Boolean).join('، '))}${x.loc?` <a href="${esc(x.loc)}" target="_blank" rel="noopener">افتح الخريطة</a>`:''}${x.loc&&c?(c.loc===x.loc?' ✓ هو لوكيشن العميل':` <button class="l s" data-oll="${esc(o.id)}">خليه لوكيشن العميل</button>`):''}`);
@@ -8118,17 +8125,17 @@ async function ycImport(o,force){ const id=String((o&&o.id)||''); if(!id) return
   const c=ph&&ph.length>=10?[...S.custAll.values()].find(x=>normPhone(x.phone)===ph||(x.phone2&&normPhone(x.phone2)===ph))||null:null;
   if(CCO()&&!c&&(ph.length<10||await cuTaken(info.phone))) return null;   // an agent's device can't tell whose number it is: a manager's device brings this order in
   const oref=doc(db,'orders','yc_'+id), sref=doc(db,'counters','ycseen'), eref=doc(db,'counters','est'), cref=c?null:doc(collection(db,'customers'));
-  const out=await runTransaction(db,async tx=>{ const s=await tx.get(sref), ids={...((s.exists()&&s.data().ids)||{})}; const os=await tx.get(oref), es=await tx.get(eref);
+  const out=await runTransaction(db,async tx=>{ const s=await tx.get(sref), ids={...((s.exists()&&s.data().ids)||{})}; if(ids[id]&&!force) return null; const os=await tx.get(oref), es=await tx.get(eref);
     if(os.exists()||(ids[id]&&!force)){ if(!ids[id]){ ids[id]=now; tx.set(sref,{n:Object.keys(ids).length,ids}); } return null; }   // another device was faster, or it was imported before
     const no=(es.exists()?+es.data().n||0:0)+1, cname=c?c.name:(info.name||('عميل الموقع '+(info.phone||d.ref)));
     if(!c) tx.set(cref,cuU({name:cname,phone:info.phone||'',area:info.city||info.region||'',tier:siteE()?'e':'r',addr:d.place,loc:'',ctype:'غير متعامل',reason:'',kind:'',spec:'',src:'web',createdAt:now,createdBy:WEB}));
     tx.set(eref,{n:no}); ids[id]=now; tx.set(sref,{n:Object.keys(ids).length,ids});
     tx.set(oref,{type:'estimate',customerId:c?c.id:cref.id,customerName:cname,phone:(c&&c.phone)||info.phone||'',area:(c&&c.area)||info.city||info.region||'',lines:d.lines,discount:d.discount,discType:'amt',discVal:d.discount,discPct:d.gross?Math.round(d.discount/d.gross*1000)/10:0,total:d.total,pay:'cash',note:d.note,rep:WEB,
-      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',...(c&&c.cvis&&c.cvis.length?{cv:c.cvis}:{}),vip:{d:1,by:WEB,ts:now,auto:'web'},yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
+      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',vip:{d:1,by:WEB,ts:now,auto:'web'},yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
     return {no,cname,newC:!c}; });
   if(out){ log('طلب من الموقع دخل عرض سعر','est '+out.no,(d.ref?'#'+d.ref+' · ':'')+out.cname+' · '+money(d.total));
-    pushTo(pushOffice(c),{t:'🛒🚨 طلب VIP جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
-    if(!CCO()||c){ toast(`🛒🚨 طلب VIP جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} } }
+    pushTo(pushAdmins(),{t:'🛒🚨 طلب VIP جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
+    if(isA()){ toast(`🛒🚨 طلب VIP جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} } }
   return out; }
 let ycBusy=false, ycLast=null;
 const ycCanPoll=()=>!!P&&can('admin','sales')&&!!siteCfg().on&&!!siteCfg().ordFrom&&!siteCfg().ordOff&&!!siteRelay()&&((S._ld||0)&15)===15;
@@ -12481,7 +12488,7 @@ async function tePlClear(e,ds){ const id=e+'_'+ds, ref=doc(db,'tele',id); try{ c
     if(!q.length&&!(T.wq||[]).length&&T.st==='plan'){ await deleteDoc(ref); tePlD?.delete(id); } else { await updateDoc(ref,{q}); tePlPut(id,{...T,q}); } return n; }catch(x){ err(x); return 0; } }
 function tePkDraw(){ const box=$('#teR'); if(!box||!tePkOn()||!tePlD) return; const W=tePkW(); delete box.dataset.l; const e=tePkAg(), d=tePkDay(), T=tePkT(), Q=T?.q||[], cs=new Set((T?.calls||[]).map(x=>x.c)), left=Q.filter(x=>!cs.has(x.c)&&T.cur?.c!==x.c).length, F=teP, nm=uname(e), cc=tePkCc(), M=cc?tePkMine():new Map(), dn=tePkDn(d), reps=[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), op=(v,l,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(l)}</option>`;
   if(!cc) F.src='co'; else if(!F.src) F.src=M.size?'mine':'co'; const mine=cc&&F.src==='mine';
-  box.innerHTML=W?twEdHtml(e,d,tePlAgOpt(e))+twNowHtml(T,dn,F.now):`<div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${cc?`${esc(nm)} بيشوف عملاءه بس: اللي تضيفهم هنا، وعملاء اللينك، واللي سجّلهم بنفسه. باقي عملاء الشركة مش ظاهرين له.`:`${esc(nm)} بيشوف كل عملاء الشركة، لأنه مش كول سنتر.`}</p>
+  box.innerHTML=W?twEdHtml(e,d,tePlAgOpt(e))+twNowHtml(T,dn,F.now):`<button class="o" id="tkWm" style="width:100%;padding:13px;margin-bottom:10px">💬 اكتب رسالة واتساب وابعتها للعملاء</button><div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${cc?`${esc(nm)} بيشوف عملاءه بس: اللي تضيفهم هنا، وعملاء اللينك، واللي سجّلهم بنفسه. باقي عملاء الشركة مش ظاهرين له.`:`${esc(nm)} بيشوف كل عملاء الشركة، لأنه مش كول سنتر.`}</p>
     <div class="row"><div class="grow"><label>الموظف</label><select id="tkA">${tePlAgOpt(e)}</select></div><div class="grow"><label>يوم المكالمات</label><input type="date" id="tkD" min="${today()}" value="${d}"></div></div>${isOffDay(d)?'<div class="warn" style="margin-top:8px">اليوم ده إجازة.</div>':''}</div>
    <details class="card" id="tkNow" ${F.now?'open':''}><summary style="cursor:pointer"><b>📋 مكالمات ${esc(dn)}: ${Q.length} عميل</b>${Q.length&&T.st!=='plan'?` <span class="muted">اتكلم ${tePlDone(T)}</span>`:''}</summary>
     <p class="muted" style="margin:6px 0 0">${teFill()?`السيستم بيكمّل القايمة لحد ${tePer(e)} عميل. تقدر توقف ده من ⚙️ القواعد.`:'بينزل له اللي تبعتهم هنا، ومعاهم الفولو أب المتفق عليه في اليوم ده.'}</p>
@@ -12500,7 +12507,7 @@ function tePkDraw(){ const box=$('#teR'); if(!box||!tePkOn()||!tePlD) return; co
     $('#tkL').querySelectorAll('[data-tkp]').forEach(i=>i.onchange=()=>{ i.checked?F.sel.add(i.dataset.tkp):F.sel.delete(i.dataset.tkp); cnt(); }); $('#tkL').querySelectorAll('[data-tkv]').forEach(b=>b.onclick=ev=>{ ev.preventDefault(); custView(b.dataset.tkv); }); if($('#tkMr')) $('#tkMr').onclick=()=>{ F.n+=100; list(); }; cnt(); };
   $('#tkA').onchange=x=>{ F.a=x.target.value; F.src=''; F.sel.clear(); F.n=100; tePkDraw(); }; $('#tkD').onchange=x=>{ F.d=x.target.value; tePkDay(); tePlD.m===F.d.slice(0,7)?tePkDraw():tePkOpen(); };
   box.querySelectorAll('[data-tks]').forEach(b=>b.onclick=()=>{ if(F.src===b.dataset.tks) return; F.src=b.dataset.tks; F.sel.clear(); F.n=100; tePkDraw(); });
-  if(W) twEdBind(e); if($('#tkNow')) $('#tkNow').ontoggle=x=>{ F.now=x.target.open; }; $('#tkMore').ontoggle=x=>{ F.more=x.target.open; };
+  if(W) twEdBind(e); if($('#tkWm')) $('#tkWm').onclick=()=>{ tePW.a=e; tePW.d=d; teTab='wmsg'; vTele(1); }; if($('#tkNow')) $('#tkNow').ontoggle=x=>{ F.now=x.target.open; }; $('#tkMore').ontoggle=x=>{ F.more=x.target.open; };
   $('#tkQ').oninput=x=>{ F.q=x.target.value; F.n=100; clearTimeout(tePkDraw.t); tePkDraw.t=setTimeout(()=>{ if($('#tkL')) list(); },150); };
   for(const k of ['gv','ar','ty','kd','mk','rp','lt']) $('#tk'+k).onchange=x=>{ F[k]=x.target.value; F.n=100; if(k==='gv'){ F.ar=''; $('#tkar').innerHTML='<option value="">كل المناطق</option>'+areaList(F.gv).map(g=>op(g,g,'')).join(''); } list(); };
   const mark=X=>{ X.forEach(x=>{ if(!mine||!x.pd) F.sel.add(x.c.id); }); list(); }; $('#tkAll').onclick=()=>mark(L.slice(0,F.n)); $('#tkEv').onclick=()=>mark(L); $('#tkNo').onclick=()=>{ F.sel.clear(); list(); };
