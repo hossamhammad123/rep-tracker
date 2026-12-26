@@ -84,12 +84,14 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-height:640px){#txt{height:128px}#cap{font-size:17px}#exp{font-size:15px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #f{display:none}#sug{flex-wrap:wrap;overflow:auto;max-height:46%;padding-bottom:14px}#sug button{white-space:normal;flex:0 1 auto;text-align:start}
+#film{position:fixed;inset:0;z-index:9;background:var(--deep);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 12px 12px}#film video{flex:1 1 0;min-height:0;width:100%;max-width:460px;border-radius:16px;background:#000}#film button{flex:none;width:100%;max-width:460px;font-size:17px}
 </style>
 </head>
 <body>
+<section id="film" aria-label="فيديو الشرح"><video src="order.mp4" poster="order.webp" controls playsinline preload="metadata"></video><button class="gold" id="filmx">الشرح بالتفصيل خطوة بخطوة</button></section>
 <div id="app">
  <main id="player">
-  <div id="top"><img src="logo.png" alt="EGY FILTER"><div id="where"></div><button id="menu" class="gold">الفهرس</button><button id="mute" aria-label="الصوت">صوت</button></div>
+  <div id="top"><img src="logo.png" alt="EGY FILTER"><div id="where"></div><button id="filmb" style="flex:none;min-height:40px;padding:4px 12px;font-size:14px">الفيديو</button><button id="menu" class="gold">الفهرس</button><button id="mute" aria-label="الصوت">صوت</button></div>
   <nav id="chips" aria-label="الأقسام"></nav>
   <div id="bar"></div>
   <div id="stage"><div id="ph"><div id="pan"><img id="im" alt=""><div id="ring"></div></div><div id="splash"></div></div></div>
@@ -107,5 +109,6 @@ button:disabled{opacity:.4;cursor:default}
  </section>
 </div>
 <script src="boxes.js"></script><script src="data.js"></script><script src="ask.js"></script><script src="player.js"></script>
+<script>{const f=document.getElementById('film'),v=f.querySelector('video'),pl=document.getElementById('play');document.getElementById('filmx').onclick=()=>{v.pause();f.hidden=true;};document.getElementById('filmb').onclick=()=>{if(pl.textContent.includes('إيقاف'))pl.click();f.hidden=false;};}</script>
 </body>
 </html>
