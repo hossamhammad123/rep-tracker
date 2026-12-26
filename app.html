@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="340">
+<meta name="build" content="341">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=340;
+const BUILD=341;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -12721,24 +12721,25 @@ function teWaFile(mks,tier,stock){ mks=[...mks].sort(); const k=[today(),Math.fl
   const p=(async()=>{ if(!items.length) return null; await mkLogosLoad(); const keep=PLF; let b; PLF={...PLF,title,price:tier==='w'&&rpCfg().auto?'b':tier,showCars:true,showOem:false,showQty:false,showImg:false,plLine:true,grp:true,grpMk:mks,cat:[],brand:[],make:[],model:[]}; try{ b=plistPages(items); }finally{ PLF=keep; }
     const name=title.replace(/\s+/g,'-')+'-'+today()+'.pdf', pdf=await plistRender(b,.85); const fl=new File([pdf.output('blob')],name,{type:'application/pdf'}); fl._v=b.v; return fl; })();
   p.catch(()=>TEPDF.delete(k)); if(TEPDF.size>5) TEPDF.delete(TEPDF.keys().next().value); TEPDF.set(k,p); return p; }
-function teWaWarm(cid){ const c=S.custs.get(cid); if(!c||teMine()?.cur?.c!==cid) return; const m=teCustMakes(c).spec, t=teTier(c); if(teWaItems(m,t,false).length<=300) teWaFile(m,t,false).catch(()=>{}); }
+function teWaWarm(cid){ const c=S.custs.get(cid); if(!c||teMine()?.cur?.c!==cid) return; const m=teCustMakes(c).spec, t=teTier(c); if(m.length&&teWaItems(m,t,false).length<=300) teWaFile(m,t,false).catch(()=>{}); }
+/* Dec 26 (Hossam 11:47 AM): it opens with nothing chosen; the agent marks the cars himself, and «كل الأصناف» is a choice like any other. His specialty comes first with a star, never marked */
 function teWaForm(cid){ const c=S.custs.get(cid), ph=tePhone(c); if(!c||!ph) return toast('رقم العميل مش صالح للواتساب');
-  const all=teMk(), sug=teCustMakes(c), tier=teTier(c), sel=new Set(sug.spec); let stock=false, file=null, tok=0, shown=[...new Set([...sug.spec,...sug.bought])];
+  const all=teMk(), sug=teCustMakes(c), tier=teTier(c), sel=new Set(), order=[...new Set([...sug.spec,...sug.bought,...all.slice().sort((a,b)=>(teMkAr(a)||a).localeCompare(teMkAr(b)||b,'ar'))])]; let stock=false, full=false, file=null, tok=0;
   openM(`<div class="row"><b class="grow">📲 قايمة أسعار لـ ${esc(c.name)}</b><button class="l s" onclick="closeM()">✕</button></div>
-   <p class="muted" style="margin:2px 0">أسعار ${tier==='e'?'العميل النهائي':tier==='r'?'القطاعي':'الجملة'} زي ما هي في ملفه. ${sug.spec.length?'اخترتلك القوايم المناسبة لتخصصه.':'مفيش تخصص متسجل له، فالقايمة فيها كل الأصناف.'}</p>
-   <div id="tw_ch"></div><div class="row" style="margin-top:4px"><select id="tw_add" style="width:auto"></select><label style="margin:0"><input type="checkbox" id="tw_st" style="width:auto"> المتوفر في المخزن بس</label></div>
+   <p class="muted" style="margin:2px 0">أسعار ${tier==='e'?'العميل النهائي':tier==='r'?'القطاعي':'الجملة'} زي ما هي في ملفه. علّم على العربيات اللي عايز تبعتله أسعارها.${sug.spec.length?' اللي عليها ⭐ هي تخصصه.':''}</p>
+   <div id="tw_ch" style="max-height:30vh;overflow:auto"></div><div class="row" style="margin-top:4px"><label style="margin:0"><input type="checkbox" id="tw_st" style="width:auto"> المتوفر في المخزن بس</label></div>
    <label>الرسالة</label><textarea id="tw_t" rows="3">أهلاً ${esc(c.name)} 👋\nمعاك ${esc(P.name)} من ${CO.name}.\nدي قايمة الأسعار اللي اتكلمنا عنها. بص عليها وقولّي ناقصك إيه.</textarea>
    <div class="row" style="margin-top:8px"><span class="grow" id="tw_s"></span><button class="t" id="tw_go" style="padding:12px 18px" disabled>📲 افتح واتساب العميل</button></div>
    <div id="tw_pv" style="max-height:38vh;overflow:auto;margin-top:8px"></div>`); window._mRefresh=null;
-  const upd=()=>{ const mks=[...sel], items=teWaItems(mks,tier,stock), my=++tok; file=null; $('#tw_go').disabled=true;
-    $('#tw_ch').innerHTML=`<button type="button" class="chip ${mks.length?'':'on'}" data-twm="" style="margin:3px">📚 كل الأصناف</button>`+shown.map(m=>`<button type="button" class="chip ${sel.has(m)?'on':''}" data-twm="${esc(m)}" style="margin:3px">${sug.spec.includes(m)?'⭐ ':''}${esc(teMkAr(m)||m)}</button>`).join('');
-    $('#tw_add').innerHTML='<option value="">➕ ماركة عربية تانية</option>'+all.filter(m=>!shown.includes(m)).map(m=>`<option value="${esc(m)}">${esc(teMkAr(m)?teMkAr(m)+' · '+m:m)}</option>`).join('');
-    document.querySelectorAll('[data-twm]').forEach(b=>b.onclick=()=>{ const m=b.dataset.twm; if(!m) sel.clear(); else sel.has(m)?sel.delete(m):sel.add(m); upd(); });
+  const upd=()=>{ const mks=[...sel], none=!mks.length&&!full, items=none?[]:teWaItems(mks,tier,stock), my=++tok; file=null; $('#tw_go').disabled=true;
+    $('#tw_ch').innerHTML=order.map(m=>[m,teWaItems([m],tier,stock).length]).filter(([m,n])=>n||sel.has(m)).map(([m,n])=>`<button type="button" class="chip ${sel.has(m)?'on':''}" data-twm="${esc(m)}" style="margin:3px">${sel.has(m)?'✓ ':''}${sug.spec.includes(m)?'⭐ ':''}${esc(teMkAr(m)||m)} (${n})</button>`).join('')+`<button type="button" class="chip ${full?'on':''}" data-twm="" style="margin:3px">${full?'✓ ':''}📚 كل الأصناف</button>`;
+    document.querySelectorAll('[data-twm]').forEach(b=>b.onclick=()=>{ const m=b.dataset.twm, y=$('#tw_ch').scrollTop; if(!m){ full=!full; sel.clear(); } else { full=false; sel.has(m)?sel.delete(m):sel.add(m); } upd(); $('#tw_ch').scrollTop=y; });
+    if(none){ $('#tw_pv').innerHTML=''; $('#tw_s').textContent='اختار العربيات الأول.'; return; }
     $('#tw_pv').innerHTML=items.length?`<table><tr><th>الصنف</th><th>الكود</th><th>السعر</th><th>متاح</th></tr>${items.slice(0,60).map(i=>`<tr><td>${esc(i.name)}</td><td><bdi dir="ltr">${esc(i.code||'')}</bdi></td><td class="num"><b>${money(teWaP(i,tier))}</b></td><td>${avOf(i)>0?'✅':'—'}</td></tr>`).join('')}</table>${items.length>60?`<p class="muted">المعاينة أول 60 صنف، والـ PDF فيه كل ${items.length}.</p>`:''}`:'';
     if(!items.length){ $('#tw_s').textContent='مفيش أصناف ليها سعر في الاختيار ده.'; return; }
     $('#tw_s').textContent=`⏳ بجهز الـ PDF (${items.length} صنف)...`;
     teWaFile(mks,tier,stock).then(f=>{ if(my!==tok||!$('#tw_go')||!f) return; file=f; file._t=teWaTitle(mks); file._n=items.length; $('#tw_s').textContent=`✅ الـ PDF جاهز: ${items.length} صنف`; $('#tw_go').disabled=false; }).catch(e=>{ if(my===tok&&$('#tw_s')) $('#tw_s').textContent='مقدرتش أجهز الملف: '+(e.message||e); }); };
-  $('#tw_add').onchange=e=>{ const m=e.target.value; if(m){ shown.push(m); sel.add(m); upd(); } }; $('#tw_st').onchange=e=>{ stock=e.target.checked; upd(); }; upd();
+  $('#tw_st').onchange=e=>{ stock=e.target.checked; upd(); }; upd();
   $('#tw_go').onclick=()=>{ if(file) pvSave(file._v,file._t,file._n,c.name); if(!file) return; const text=$('#tw_t').value.trim(), enc=encodeURIComponent(text), f=file;
     if(gMobile()&&navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],text}).catch(()=>{});
     else { const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
