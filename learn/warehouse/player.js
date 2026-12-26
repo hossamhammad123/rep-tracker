@@ -55,7 +55,7 @@ say('a',C.hello||'اسألني عن أي حاجة في شغلك على التط�
 C.ask.forEach(t=>{ const b=el('button','',t); b.onclick=()=>ask(t); $('sug').append(b); });
 let busy=false;
 async function ask(q){ q=q.trim(); if(!q||busy) return; busy=true; if(on) setOn(false); say('u',q); const m=say('a','بيفكر...'); let r; try{ r=await askGuide(q,BEATS[k].id); }finally{ busy=false; }
- m.textContent=r.answer; r.points.forEach(id=>{ const i=BEATS.findIndex(b=>b.id===id), b=el('button','','شوفها في الفيديو: '+BEATS[i].t); b.onclick=()=>{ if(!wide()) chat(false); go(i,true); }; m.append(b); });
+ m.textContent=r.answer; const lk=/https:\/\/github\.com\/hossamhammad123\/rep-tracker\/releases\/download\/[\w.\/-]+\.exe/.exec(r.answer); if(lk){ const a=el('a','','لينك التثبيت'); a.href=lk[0]; a.target='_blank'; a.rel='noopener'; a.style.cssText='color:inherit;font-weight:800;text-decoration:underline'; m.textContent=''; m.append(r.answer.slice(0,lk.index),a,r.answer.slice(lk.index+lk[0].length)); } r.points.forEach(id=>{ const i=BEATS.findIndex(b=>b.id===id), b=el('button','','شوفها في الفيديو: '+BEATS[i].t); b.onclick=()=>{ if(!wide()) chat(false); go(i,true); }; m.append(b); });
  if(!C.hello&&r.src==='guide'||r.cap) m.append(el('small','',r.cap?'خلصت أسئلة المساعد الذكي النهارده، والرد ده من الدليل المكتوب':'من الدليل المكتوب')); m.scrollIntoView({block:'nearest'}); }
 $('f').onsubmit=e=>{ e.preventDefault(); const v=$('q').value; $('q').value=''; ask(v); };
 draw(); btn();
