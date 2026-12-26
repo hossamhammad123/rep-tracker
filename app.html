@@ -1039,7 +1039,7 @@ function vNew(){
    ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
   </div>
   ${promoStrip()}
-  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هواء لانسر"><div class="res" id="ires"></div>
+  <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="vqBtn">🎤 اطلب بالصوت</button><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هواء لانسر"><div class="res" id="ires"></div>
    <div id="lines" style="margin-top:8px"></div></div>
   <div class="card"><div class="row"><div class="grow"><label>طريقة الدفع</label><select id="dpay"><option value="cash">كاش</option><option value="credit">آجل</option>${c&&c.supId&&(custSup(c)||draft.pay==='sup')?'<option value="sup">🔁 مقاصة توريد (تتخصم من حساب المورد)</option>':''}</select></div>
    <div class="grow"><label>خصم إجمالي على الفاتورة</label><div class="row" style="flex-wrap:nowrap"><input id="ddisc" type="number" min="0" value="${+draft.discVal||0}"><select id="ddt" style="width:90px"><option value="amt">جنيه</option><option value="pct">%</option></select></div><div id="ddinfo" class="muted"></div></div></div>
@@ -1066,12 +1066,96 @@ function vNew(){
     document.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{addLine(d.dataset.i);$('#iq').value='';$('#ires').innerHTML='';$('#iq').focus();}); };
   $('#dsave').onclick=saveDraft;
   $('#catBtn').onclick=()=>catalog();
+  $('#vqBtn').onclick=vqOpen;
   if($('#newItBtn')) $('#newItBtn').onclick=()=>itemQuick({},nid=>{ addLine(nid); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); });
   $('#scanBtn').onclick=()=>scanBarcode(code=>{ const i=[...S.items.values()].find(x=>x.barcode&&String(x.barcode)===String(code)); if(i){addLine(i.id);toast('اتضاف: '+i.name);} else toast('مفيش صنف بالباركود ده: '+code,3500); });
   document.querySelectorAll('[data-ui]').forEach(c=>c.onclick=()=>{addLine(c.dataset.ui);toast('اتضاف');});
   bindPromoStrip();
   drawLines();
   if(pendAdd){ const x=pendAdd; pendAdd=null; addLine(x); }
+}
+/* v350 (Hossam Dec 26): 🎤 اطلب بالصوت in the new quote screen. A voice note goes to the relay (op vq, Gemini), which returns the customer words and item lines; the app matches them to OUR customers (only the ones this person may see: S.custs) and items, the employee reviews and presses add. Nothing is saved by itself. */
+const vqNz=s=>String(s||'').toLowerCase().replace(/[\u064b-\u065f\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/هواء/g,'هوا').replace(/[^\u0600-\u06ffa-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const vqTk=s=>vqNz(s).split(' ').filter(w=>w&&w!=='ال'&&w!=='لل'&&w!=='ل'&&w!=='و');
+function vqItems(l){
+  const must=vqTk(l.item), mdl=vqTk(l.model), mk=vqTk(l.make), br=vqTk(l.brand);
+  if(!must.length&&!mdl.length) return [];
+  const all=[]; for(const i of S.items.values()){ if(i.active===false) continue; i._vt=i._vt||vqNz(itemText(i)); all.push(i); }
+  const has=(i,t)=>t.every(w=>i._vt.includes(w));
+  let r=all.filter(i=>has(i,must)&&has(i,mdl)&&has(i,mk));
+  if(!r.length&&mk.length) r=all.filter(i=>has(i,must)&&has(i,mdl));
+  if(br.length){ const b=r.filter(i=>has(i,br)); if(b.length) r=b; }
+  r.sort((a,b)=>vqNz(a.name).length-vqNz(b.name).length);
+  return r.slice(0,8);
+}
+function vqCusts(q){ const t=vqTk(q); if(!t.length) return []; const r=[]; for(const c of S.custs.values()){ if(c.arch) continue; const n=vqNz(c.name); if(t.every(w=>n.includes(w))){ r.push(c); if(r.length>=6) break; } } return r; }
+let VQ=null;
+function vqOpen(){
+  if(!draft) draft=newDraft();
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder) return toast('التسجيل مش مدعوم على المتصفح ده',4000);
+  VQ={st:'idle'}; vqDraw();
+}
+function vqDraw(){
+  const v=VQ; if(!v) return;
+  let h=`<div class="row"><b class="grow">🎤 اطلب بالصوت</b><button class="l s" id="vqX">✖</button></div>`;
+  if(v.st==='idle') h+=`<p class="muted">دوس «ابدأ» وقول مثلًا: <b>«عرض سعر لمحل النور، 10 فلتر زيت لانوس و5 فلتر هوا فيرنا»</b> وبعدين دوس «خلصت». هتراجع الطلب قبل ما يتضاف، ومفيش حاجة بتتحفظ لوحدها.</p><div class="row"><button class="o" id="vqGo">⏺️ ابدأ التسجيل</button></div>`;
+  else if(v.st==='rec') h+=`<p><span class="recdot"></span> <b id="vqT" class="num">0:00</b> بيسمعك...</p><div class="row"><button class="o" id="vqStop">✅ خلصت</button><button class="l" id="vqCx">إلغاء</button></div>`;
+  else if(v.st==='wait') h+=`<p>⏳ بيفهم الكلام...</p>`;
+  else if(v.st==='err') h+=`<p style="color:#b00020">${esc(v.msg)}</p><div class="row"><button class="o" id="vqAgain">جرّب تاني</button></div>`;
+  else if(v.st==='rev'){
+    const r=v.r, cur=S.custs.get(draft.customerId);
+    h+=`<p class="muted">سمعت: «${esc(r.heard||'')}»</p>`;
+    if(cur) h+=`<div class="muted">العميل: <b>${esc(cur.name)}</b> (متحدد قبل كده)</div>`;
+    else if(r.customer){ const cs=v.cs; h+=`<label>العميل (قلت: ${esc(r.customer)})</label>${cs.length?`<select id="vqC"><option value="">— اختار العميل —</option>${cs.map(c=>`<option value="${c.id}" ${cs.length===1?'selected':''}>${esc(c.name)} · ${esc(c.area||'')} ${esc(c.phone||'')}</option>`).join('')}</select>`:`<div class="muted">مالقيتش عميل بالاسم ده عندك. تقدر تختاره بعد ما تضيف الأصناف.</div>`}`; }
+    h+=`<label>الأصناف</label>`+v.L.map((x,k)=>{ const c=x.c; return `<div class="card" style="padding:8px;margin:6px 0"><div class="muted">قلت: ${esc([x.l.item,x.l.make,x.l.model,x.l.brand].filter(Boolean).join(' '))}</div>`
+      +(c.length?`<div class="row" style="flex-wrap:nowrap"><select class="grow" data-vs="${k}"><option value="">— ماتضيفوش —</option>${c.map(i=>`<option value="${i.id}" ${c.length===1?'selected':''}>${esc(i.name)} · جملة ${money(i.priceW)}</option>`).join('')}</select><input type="number" min="1" style="width:72px" data-vq="${k}" value="${x.l.qty}"></div>${c.length>1?`<div class="muted">لقيت ${c.length} اختيارات، اختار الصح.</div>`:''}`
+        :`<div class="muted">⚠️ مالقيتش صنف مطابق. ضيفه بالبحث بعد كده.</div>`)+`</div>`; }).join('')
+      +(r.note?`<div class="muted">ملاحظة: ${esc(r.note)}</div>`:'')
+      +`<div class="row" style="margin-top:8px"><button class="o" id="vqAdd">➕ أضف للعرض</button><button class="l" id="vqAgain">سجّل تاني</button></div>`;
+  }
+  openM(h);
+  const $$=id=>document.getElementById(id);
+  if($$('vqX')) $$('vqX').onclick=()=>{ vqStopRec(1); VQ=null; closeM(); };
+  if($$('vqGo')) $$('vqGo').onclick=vqRec;
+  if($$('vqAgain')) $$('vqAgain').onclick=()=>{ VQ={st:'idle'}; vqDraw(); };
+  if($$('vqStop')) $$('vqStop').onclick=()=>vqStopRec(0);
+  if($$('vqCx')) $$('vqCx').onclick=()=>{ vqStopRec(1); VQ={st:'idle'}; vqDraw(); };
+  if(v.st==='rev'){ document.querySelectorAll('[data-vs]').forEach(s=>s.onchange=()=>{ v.L[s.dataset.vs].pick=s.value; }); document.querySelectorAll('[data-vq]').forEach(s=>s.onchange=()=>{ v.L[s.dataset.vq].l.qty=Math.max(1,Math.floor(+s.value||1)); });
+    if($$('vqC')) $$('vqC').onchange=e=>{ v.cust=e.target.value; }; if($$('vqAdd')) $$('vqAdd').onclick=vqApply; }
+}
+async function vqRec(){
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ return toast(/NotFound/.test(e.name)?'مفيش مايك متوصل بالجهاز':'لازم تسمح للمتصفح يستخدم المايك',5000); }
+  const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+  let rec; try{ rec=new MediaRecorder(stream,mt?{mimeType:mt,audioBitsPerSecond:32000}:undefined); }catch(e){ rec=new MediaRecorder(stream); }
+  const parts=[], t0=Date.now(); let cancel=false; const my=VQ;
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) parts.push(e.data); };
+  rec.onstop=async()=>{ stream.getTracks().forEach(t=>t.stop()); clearInterval(rec._iv); if(my.rec===rec) my.rec=null;
+    if(cancel||VQ!==my) return; if(Date.now()-t0<1500){ my.st='err'; my.msg='التسجيل قصير. قول الطلب كامل.'; return vqDraw(); }
+    const blob=new Blob(parts,{type:(rec.mimeType||mt||'audio/webm').split(';')[0]});
+    const data=await new Promise(r=>{const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob);});
+    if(String(data).length>1300000){ my.st='err'; my.msg='التسجيل طويل. خليه أقل من دقيقة ونص.'; return vqDraw(); }
+    my.st='wait'; vqDraw();
+    try{ const r=await siteCall('vq',{a:String(data).split(',')[1]||'',mime:blob.type||'audio/webm'}); if(VQ!==my) return; vqReview(my,r); }
+    catch(e){ if(VQ!==my) return; my.st='err'; my.msg=e.code==='op'?'الخاصية دي محتاجة تحديث الوسيط (للمدير).':e.code==='nokey'?'مفتاح Gemini مش متسجل (للمدير).':e.code==='aicap'||e.code==='aibusy'?'الذكاء الاصطناعي مشغول أو خلّص حد النهارده. جرّب كمان شوية.':e.code==='trcap'?'خلصت تسجيلاتك النهارده. اكتب الطلب بإيدك.':(e.message||'حصلت مشكلة'); vqDraw(); } };
+  rec.start(1000); my.rec=rec; my.st='rec'; vqDraw();
+  rec._cancel=()=>{ cancel=true; }; rec._iv=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000); const el=document.getElementById('vqT'); if(el) el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; if(s>=90) vqStopRec(0); },250);
+}
+function vqStopRec(cancel){ const r=VQ&&VQ.rec; if(!r) return; if(cancel&&r._cancel) r._cancel(); if(r.state!=='inactive') r.stop(); }
+function vqReview(v,r){
+  v.r=r; v.cs=draft.customerId?[]:vqCusts(r.customer); v.cust=v.cs.length===1?v.cs[0].id:'';
+  v.L=(r.lines||[]).map(l=>{ const c=vqItems(l); return {l:{...l},c,pick:c.length===1?c[0].id:''}; });
+  v.st='rev'; vqDraw();
+}
+function vqApply(){
+  const v=VQ; if(!v||v.st!=='rev') return;
+  if(!draft.customerId&&v.cust&&S.custs.get(v.cust)){ draft.customerId=v.cust; repriceAll(); }
+  let n=0;
+  for(const x of v.L){ const i=x.pick&&S.items.get(x.pick); if(!i) continue; const pk=bkD(i), q=bkUp(Math.max(1,x.l.qty),pk), ex=draft.lines.find(l=>l.itemId===i.id);
+    if(ex){ ex.qty=bkUp((+ex.qty||0)+q,pk); lineReprice(ex); } else draft.lines.push({itemId:i.id,name:i.name,code:i.code||'',qty:q,...sellLine(i,q)}); n++; }
+  if(v.r.note&&!(draft.note||'').includes(v.r.note)) draft.note=((draft.note||'')+(draft.note?'\n':'')+v.r.note).slice(0,500);
+  VQ=null; closeM(); toast(n?`✅ اتضاف ${n} صنف. راجع العرض واحفظه.`:'مااتضافش أي صنف',4000);
+  try{ log('طلب بالصوت',draft.customerId||'-',n+' صنف'); }catch(e){}
 }
 /* v295 (Hossam Dec 25 4:02 PM): an item sold by the packet: items.pk = pieces in it. Stock, cost and prices stay per piece; the quantity goes by whole packets and the price is wholesale at once, for every customer. By the piece (as on the website) only for the end customer and website orders */
 const bkOf=i=>{ const n=Math.floor(+(i&&i.pk)||0); return n>1?n:0; }, bkD=i=>S.custs.get(draft?.customerId)?.tier==='e'||draft?.rep==='web'?0:bkOf(i), bkUp=(n,p)=>p&&n>0?Math.ceil(n/p)*p:n;
