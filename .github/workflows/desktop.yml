@@ -33,6 +33,9 @@ jobs:
           "desktop shortcut: " + (Test-Path "$([Environment]::GetFolderPath('Desktop'))\EGY FILTER.lnk")
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           function shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save("$pwd\shots\$n.png"); "$n $($b.Width)x$($b.Height)" }
+          [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().Save("$pwd\shots\exe-icon.png")
+          [System.Drawing.Icon]::ExtractAssociatedIcon("$pwd\dist\EGY-FILTER-Setup.exe").ToBitmap().Save("$pwd\shots\setup-icon.png")
+          (Get-Item $exe).VersionInfo | Format-List ProductName, FileDescription, ProductVersion | Out-String
           Start-Process $exe
           Start-Sleep 25; shot 'open'
           "processes: " + (Get-Process 'EGY FILTER' -ErrorAction SilentlyContinue).Count
