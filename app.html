@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="325">
+<meta name="build" content="326">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=325;
+const BUILD=326;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -2417,7 +2417,7 @@ const payOf=e=>({...(S.users.get(e)||{}),...(S.pay.get(e)||{})});
 const dayRateOf=e=>{ const u=payOf(e), s=+u.salary||0; return s>0?r2(s/30):(+u.dayRate||0); };
 /* one state per calendar day, taken from the attendance log. pre = before the hiring date, nr = before the account existed (no log), pend = today, not checked in yet */
 function payDays(e,month){
-  const WV=dedWv(e,month), H=hrCfg(), u=S.users.get(e)||{}, t=today(), [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=u.createdAt?dayKey(u.createdAt):'', hd=hiredOf(e), ld=leftDay(e), out=[];
+  const WV=dedWv(e,month), H=hrCfg(), u=S.users.get(e)||{}, t=today(), [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=hrFrom(u), hd=hiredOf(e), ld=leftDay(e), out=[];
   for(let d=1;d<=n;d++){ const ds=`${month}-${String(d).padStart(2,'0')}`, a=S.att.get(e+'_'+ds), dow=new Date(ds+'T12:00:00').getDay();
     const st=hd&&ds<hd?'pre':ld&&ds>ld?'post':ds>t?'fut':a?.ci?'att':(H.off||[]).includes(dow)?'off':(H.hol||[]).includes(ds)?'hol':[...S.leaves.values()].some(l=>l.by===e&&lvCovers(l,ds))?'lv':from&&ds<from?'nr':ds===t&&cairoMin(Date.now())<toMin(shiftOf(e,ds).e)?'pend':(WV.has(ds+'|abs')?'wv':'abs');
     out.push({d:ds,dow,st,a}); }
@@ -6308,7 +6308,7 @@ function vHR(){
   document.querySelectorAll('[data-pd]').forEach(r=>r.onclick=()=>payDet(r.dataset.pd,m));
   if(hrTab==='perf') hrPerfFill(m); if(hrTab==='trn') trnTab();
 }
-const PDS={wv:['↩️ غياب اتلغى خصمه','مدفوع · المدير قبل العذر'],att:['✅ حضر',''],off:['🌙 إجازة أسبوعية','مدفوع'],hol:['🎉 إجازة رسمية','مدفوع'],lv:['🏖️ إجازة موافق عليها',''],abs:['❌ غياب',''],fut:['⏳ لسه ماجاش',''],pend:['⏳ لسه ماسجلش حضور',''],pre:['قبل تاريخ التعيين','مش محسوب'],post:['بعد آخر يوم عمل','مش محسوب'],nr:['قبل تسجيله على التطبيق','مدفوع، مفيش سجل']};
+const PDS={wv:['↩️ غياب اتلغى خصمه','مدفوع · المدير قبل العذر'],att:['✅ حضر',''],off:['🌙 إجازة أسبوعية','مدفوع'],hol:['🎉 إجازة رسمية','مدفوع'],lv:['🏖️ إجازة موافق عليها',''],abs:['❌ غياب',''],fut:['⏳ لسه ماجاش',''],pend:['⏳ لسه ماسجلش حضور',''],pre:['قبل تاريخ التعيين','مش محسوب'],post:['بعد آخر يوم عمل','مش محسوب'],nr:['قبل بداية الحساب','مدفوع، مفيش سجل']};
 function payDet(e,m){ const I=incomeOf(e,m), L=lateStats(e,m), an=+hrCfg().absNo||0, H=x=>x?t12(hmm(cairoMin(x.ts))):'—', C=I.DC;
   const rows=payDays(e,m).filter(x=>x.st!=='fut').map(x=>{ const R=L.rows.filter(r=>r.d===x.d&&r.k!=='abs'), dd=r2(R.reduce((a,r)=>a+(+r.ded||0),0)+(x.st==='abs'?Math.max(0,an-1):0)), pay=['att','off','hol','lv','nr','wv'].includes(x.st)?I.dr:0;
     const why=R.map(r=>{ const w=r.k==='late'?`تأخير ${fmtMin(r.min)}`:r.k==='early'?`انصرف بدري ${fmtMin(r.min)}`:r.k==='lvdec'?esc(r.lab):(r.wv?'غياب بإذن':''); return w&&r.wv?w+' (↩️ الخصم اتلغى)':w; }).filter(Boolean).join(' · ')||PDS[x.st][1];
@@ -7086,6 +7086,8 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
 const HR0={start:'09:00',end:'18:00',grace:10,off:[0],hol:[],tiers:[{min:10,ded:0.25},{min:30,ded:0.5},{min:120,ded:1}],absNo:2,absPerm:0,absPermOver:1,earlyOn:true,earlyMin:15,earlyFrom:'2026-12-22',otOn:true,otMin:30,otMax:2,otRate:1.35,otNight:1.7,otNightAt:'19:00',otOff:2,probM:3,lvWait:6,lvY1:15,lvY2:21,lvY3:30,lvY3y:10,eosComm:90,dxWarn:30};
 const hrCfg=()=>({...HR0,...(S.cfg.hr||{})});
+/* v326 (Hossam, fresh start): attendance counts from this day for everybody (settings/hr.from). Days before it are never an absence, like the days before the account was made */
+const hrFrom=u=>{ const a=u&&u.createdAt?dayKey(u.createdAt):'', b=hrCfg().from||''; return b>a?b:a; };
 const toMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0);};
 const cairoMin=ts=>{const [h,m]=new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour12:false}).split(':').map(Number);return (h%24)*60+m;};
 const fmtMin=m=>{m=Math.round(m);return m>=60?`${Math.floor(m/60)} س ${m%60} د`:`${m} د`;};
@@ -7235,7 +7237,7 @@ const spDays=u=>Object.entries(u.days||{}).filter(([,x])=>x&&(x.s||x.e)).map(([k
 const PEN_MAX=5;
 function lateStats(e,month){
   const H=hrCfg(), u=S.users.get(e)||{}, t=today();
-  const [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=u.createdAt?dayKey(u.createdAt):'';
+  const [y,m]=month.split('-').map(Number), n=new Date(y,m,0).getDate(), from=hrFrom(u);
   const hd=hiredOf(e), ld=leftDay(e);
   const r={late:0,lateMin:0,absNo:0,absPerm:0,absAnn:0,lvDed:0,permOver:0,early:0,earlyMin:0,ded:0,rows:[]};
   const tiers=[...(H.tiers||[])].sort((a,b)=>b.min-a.min), WV=dedWv(e,month);
@@ -7271,6 +7273,8 @@ function hrForm(){
     <div class="row"><div class="grow"><label>إجازة السنة الأولى (يوم)</label><input type="number" id="h_l1" min="0" step="1" value="${H.lvY1}"></div><div class="grow"><label>من السنة التانية (يوم)</label><input type="number" id="h_l2" min="0" step="1" value="${H.lvY2}"></div><div class="grow"><label>بعد ${H.lvY3y} سنين خدمة (يوم)</label><input type="number" id="h_l3" min="0" step="1" value="${H.lvY3}"></div></div>
     <p class="muted">الأرقام دي من عقد العمل. رصيد السنة الأولى بيتحسب بنسبة المدة اللي اشتغلها الموظف بعد ما يكمّل مدة الاستحقاق.</p></div>
    <label>أيام الإجازة الأسبوعية</label><div class="chips">${DW.map((d,k)=>`<label class="chip" style="margin:0"><input type="checkbox" data-off="${k}" ${H.off.includes(k)?'checked':''} style="width:auto"> ${d}</label>`).join('')}</div>
+   <label>بداية حساب الحضور والغياب</label><input type="date" id="h_from" value="${esc(H.from||'')}">
+   <p class="muted">الأيام اللي قبل التاريخ ده مابتتحسبش غياب على حد. سيبه فاضي لو عاوز الحساب من يوم ما اتعمل حساب الموظف.</p>
    <label>الإجازات الرسمية (أعياد ومناسبات)</label><div id="h_holL"></div>
    <div class="row" style="align-items:flex-end"><div class="grow"><label>من يوم</label><input type="date" id="h_hf"></div><div class="grow"><label>لحد يوم (لو أكتر من يوم)</label><input type="date" id="h_ht"></div><div class="grow"><label>المناسبة</label><input id="h_hn" placeholder="مثلا عيد الفطر"></div><button class="l s" id="h_hadd">+ أضف</button></div>
    <div class="row" style="margin-top:4px"><button class="l s" id="h_hfix">+ الإجازات الثابتة للسنة دي والجاية</button></div>
@@ -7286,7 +7290,7 @@ function hrForm(){
     document.querySelectorAll('[data-td]').forEach(e=>e.onchange=()=>tiers[+e.dataset.td].ded=+e.value||0);
     document.querySelectorAll('[data-tx]').forEach(e=>e.onclick=()=>{tiers.splice(+e.dataset.tx,1);drawT();}); };
   drawT(); $('#h_tadd').onclick=()=>{tiers.push({min:60,ded:0.5});drawT();}; holEd(H);
-  $('#h_save').onclick=async()=>{ const s1=$('#h_s').value||'09:00', e1=$('#h_e').value||'18:00', yd=addDays(today(),-1), d={h96:1,hh:s1===H.start&&e1===H.end?(H.hh||[]):[...(H.hh||[]).filter(x=>x.till<yd),{till:yd,start:hrHours(yd).start,end:hrHours(yd).end}],start:s1,end:e1,grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
+  $('#h_save').onclick=async()=>{ const s1=$('#h_s').value||'09:00', e1=$('#h_e').value||'18:00', yd=addDays(today(),-1), d={h96:1,from:$('#h_from').value||'',hh:s1===H.start&&e1===H.end?(H.hh||[]):[...(H.hh||[]).filter(x=>x.till<yd),{till:yd,start:hrHours(yd).start,end:hrHours(yd).end}],start:s1,end:e1,grace:+$('#h_g').value||0,otOn:$('#h_ot').checked,otMin:Math.max(1,+$('#h_om').value||30),otMax:+$('#h_ox').value||0,otRate:+$('#h_or').value||0,otNight:+$('#h_on').value||0,otNightAt:$('#h_ot2').value||'19:00',otOff:+$('#h_oo').value||0,earlyOn:$('#h_early').checked,earlyMin:Math.max(1,+$('#h_em').value||15),earlyFrom:$('#h_early').checked?(H.earlyOn&&H.earlyFrom||today()):'',off:[...document.querySelectorAll('[data-off]')].filter(e=>e.checked).map(e=>+e.dataset.off),
       hol:[...new Set(holSt.l)].sort(),holN:Object.fromEntries(Object.entries(holSt.n).filter(([d,n])=>n&&holSt.l.includes(d))),tiers:tiers.filter(x=>x.min>0),absNo:+$('#h_an').value||0,absPerm:+$('#h_ap').value||0,absPermOver:+$('#h_ao').value||0,probM:Math.min(3,Math.max(0,Math.round(+$('#h_pm').value||0))),lvWait:Math.max(0,Math.round(+$('#h_lw').value||0)),lvY1:+$('#h_l1').value||0,lvY2:+$('#h_l2').value||0,lvY3:+$('#h_l3').value||0,lvY3y:+H.lvY3y||10,eosComm:Math.max(0,Math.round(+$('#h_ec').value||0)),dxWarn:Math.min(120,Math.max(1,Math.round(+$('#h_dxw').value||30))),upd:Date.now(),by:ME};
     try{ await setDoc(doc(db,'settings','hr'),d); log('تعديل قواعد الخصم',''); closeM(); toast('اتحفظت القواعد'); }catch(e){err(e)} };
 }
