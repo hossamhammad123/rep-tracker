@@ -239,7 +239,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=358;
+const BUILD=359;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -994,7 +994,7 @@ function ordList(E){
   const areas=[...new Set(base.map(o=>o.area||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const nb=can('admin','sales','rep')&&vis('new');
   const qo=$('#oq'), keepQ=qo&&ordList._e===E?qo.value:'', had=!!qo&&document.activeElement===qo, pos=had?qo.selectionStart:0; ordList._e=E;
-  $('#main').innerHTML=`<div class="row">${nb?`<button class="o" id="onew">${E?'➕ عرض سعر جديد':'➕ طلبية جديدة'}</button>`:''}<input id="oq" class="grow" style="width:auto;min-width:180px" placeholder="${E?'بحث برقم العرض أو اسم العميل أو التليفون':'بحث برقم الفاتورة أو اسم العميل أو التليفون'}"><button class="l s" id="obp">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
+  $('#main').innerHTML=`<div class="row">${nb?`<button class="o" id="onew">${E?'➕ عرض سعر جديد':'➕ طلبية جديدة'}</button>${E?'<button class="o" id="onewv">🎤 عرض سعر بالصوت</button>':''}`:''}<input id="oq" class="grow" style="width:auto;min-width:180px" placeholder="${E?'بحث برقم العرض أو اسم العميل أو التليفون':'بحث برقم الفاتورة أو اسم العميل أو التليفون'}"><button class="l s" id="obp">🖨️ طباعة مجموعة</button>${can('admin','sales')&&siteCfg().on?'<button class="l s" onclick="siteOrders()">🛒 طلبات الموقع</button>':''}</div>
   <div class="chips">${fl.map(([k,l])=>`<span class="chip ${F===k?'on':''}" data-k="${k}">${l}</span>`).join('')}</div>
   <div class="row" style="margin-bottom:6px"><div class="grow"><label>رص حسب</label><select id="ogrp">${E?'':'<option value="status">الحالة</option>'}<option value="rep">البائع</option><option value="area">المنطقة</option><option value="">من غير تجميع</option></select></div>
    <div class="grow"><label>البائع</label><select id="orep"><option value="">الكل</option>${reps.map(([e,n])=>`<option value="${esc(e)}" ${Rp===e?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
@@ -1018,6 +1018,7 @@ function ordList(E){
     const keys=[...g.keys()].sort((a,b)=>a==='~vip'?-1:b==='~vip'?1:G==='status'?SO.indexOf(a)-SO.indexOf(b):g.get(b)[0].createdAt-g.get(a)[0].createdAt);
     $('#ol').innerHTML=keys.map(k=>{const L=g.get(k), tot=L.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0); return `<div class="row" style="margin:12px 0 4px;border-bottom:2px solid var(--o);padding-bottom:3px"><b class="grow">${esc(lab(k))}</b><span class="pill">${L.length}</span><span class="muted num">${money(tot)}</span></div>${orderCards(L)}`;}).join('')||none;
     bindOrderCards(); };
+  if($('#onewv')) $('#onewv').onclick=()=>{ if(!draft||draft.id||(draft.lines||[]).length) draft=newDraft(); draft.type='estimate'; window._vqAuto=1; go('new'); };
   if($('#onew')) $('#onew').onclick=()=>{ if(E&&draft&&!draft.id&&!(draft.lines||[]).length) draft.type='estimate'; go('new'); };
   $('#obp').onclick=()=>bulkPrint(E?{k:'est',rep:qtRep}:{k:ordFilterK(),rep:ordRep});
   $('#ogrp').value=G; $('#ogrp').onchange=e=>{ G=e.target.value; if(E) qtGrp=G; else ordGrp=G; draw(); };
@@ -1078,6 +1079,7 @@ function vNew(){
   bindPromoStrip();
   drawLines();
   if(pendAdd){ const x=pendAdd; pendAdd=null; addLine(x); }
+  if(window._vqAuto){ window._vqAuto=0; setTimeout(vqOpen,60); }
 }
 /* v350 (Hossam Dec 26): 🎤 اطلب بالصوت in the new quote screen. A voice note goes to the relay (op vq, Gemini), which returns the customer words and item lines; the app matches them to OUR customers (only the ones this person may see: S.custs) and items, the employee reviews and presses add. Nothing is saved by itself. */
 const vqNz=s=>String(s||'').toLowerCase().replace(/[\u064b-\u065f\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/هواء/g,'هوا').replace(/[^\u0600-\u06ffa-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
