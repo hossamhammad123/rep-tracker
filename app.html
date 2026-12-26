@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="335">
+<meta name="build" content="336">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){try{window.stop()}catch(e){}document.body.innerHTML='<div style="font:18px sans-serif;text-align:center;padding:40px;direction:rtl"><p>تم تسجيل الدخول</p><a href="'+u.replace(/"/g,'')+'" style="display:inline-block;background:#14213D;color:#D4AF37;padding:14px 28px;border-radius:12px;text-decoration:none">ارجع للتطبيق</a></div>'});}})();</script>
@@ -237,7 +237,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=335;
+const BUILD=336;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
@@ -360,7 +360,7 @@ function renderNoAccess(exists,err){
    Every write to customers goes through these wrappers, which stamp it with the server's time (_u); a deletion leaves a mark in settings/custDel.
    Two safety nets: the number of customers is compared with the server once per opening (a few reads), and everything is read again every 7 days. */
 const isCu=r=>{ const p=String((r&&r.path)||''); return p==='customers'||(p.startsWith('customers/')&&p.split('/').length===2); }, cuU=d=>({...d,_u:serverTimestamp()});
-const updateDoc=(r,d,...x)=>updateDoc0(r,isCu(r)?cuU(d):d,...x), setDoc=(r,d,...x)=>setDoc0(r,isCu(r)?cuU(d):d,...x), addDoc=(c,d)=>addDoc0(c,isCu(c)?cuU(OWNC()?{...d,vis:[ME]}:d):d);
+const updateDoc=(r,d,...x)=>updateDoc0(r,isCu(r)?cuU(d):d,...x), setDoc=(r,d,...x)=>setDoc0(r,isCu(r)?cuU(d):d,...x), addDoc=(c,d)=>addDoc0(c,isCu(c)?cuU(CCO()?{...d,tcc:ME,cvis:[ME]}:OWNC()?{...d,vis:[ME]}:d):d);
 const deleteDoc=async r=>{ await deleteDoc0(r); if(isCu(r)) cuTomb([r.id]); };
 function writeBatch(d0){ const b=writeBatch0(d0), del=[]; return {set(r,d,...x){ b.set(r,isCu(r)?cuU(d):d,...x); return this; },update(r,d,...x){ b.update(r,isCu(r)?cuU(d):d,...x); return this; },delete(r){ b.delete(r); if(isCu(r)) del.push(r.id); return this; },async commit(){ await b.commit(); if(del.length) cuTomb(del); }}; }
 async function cuTomb(ids){ try{ const o={}, now=Date.now(); for(const [k,t] of Object.entries(S.cfg.custDel?.ids||{})) if(now-t>30*864e5) o[k]=deleteField(); for(const i of ids) o[i]=now; await setDoc0(doc(db,'settings','custDel'),{ids:o},{merge:true}); }catch(e){ console.warn('custDel',e); } }
@@ -374,7 +374,7 @@ function cuDelApply(){ const L=[]; for(const [k,t] of Object.entries(S.cfg.custD
   if(L.length){ cuTx('readwrite',c=>{ L.forEach(k=>c.delete(k)); }).catch(()=>{}); cuShow(); } }
 /* v254 (Hossam Dec 24 6:28 PM): the database itself gives a rep or a driver only his customers. customers.vis = who may read the customer, kept by cuIxTick on the managers' and sales devices.
    Until the first marking is finished (settings/custIx.rdy) his device reads the old way; from then on CU.v = 1, and the copy of all the customers is erased from his device. */
-const cuQ=(...w)=>{ const c=collection(db,'customers'), W=[...(CU.v?[where('vis','array-contains',ME)]:[]),...w]; return W.length?query(c,...W):c; };
+const cuQ=(...w)=>{ const c=collection(db,'customers'), W=[...(CU.v?[where(CCO()?'cvis':'vis','array-contains',ME)]:[]),...w]; return W.length?query(c,...W):c; };
 async function custSync(){ const me=ME; let m=null, R=[]; CU.v=0;
   if(OWNC()){ for(let i=0;i<60&&!S._cfgL;i++) await new Promise(r=>setTimeout(r,200)); if(ME!==me||!P) return; CU.v=CU.den===ME||S.cfg.custIx?.rdy?1:0; if(CU.v) try{ if(CU.db) CU.db.close(); indexedDB.deleteDatabase('egyCust_'+ME); }catch(e){} }
   try{ CU.db=await cuOpen(); const x=await cuTx('readonly',(c,o)=>{ const a=o.get('m'), b=c.getAll(); return ()=>[a.result,b.result]; }); m=x[0]; R=x[1]||[]; }catch(e){ console.warn('custSync',e); CU.db=null; }
@@ -399,9 +399,11 @@ function startData(){
   unsubs.push(onSnapshot(collection(db,'items'),s=>{s.docChanges().forEach(c=>c.type==='removed'?S.items.delete(c.doc.id):S.items.set(c.doc.id,pfHide(airItem({id:c.doc.id,...c.doc.data()}))));S._ld=(S._ld||0)|1;refresh('items')},err));
   custSync();
   unsubs.push(onSnapshot(collection(db,'users'),s=>{S.users.clear();(S.pbxU=S.pbxU||new Map()).clear();s.forEach(d=>{ const u={id:d.id,...d.data()}; if(u.role==='pbx') S.pbxU.set(d.id,u); else S.users.set(d.id,u); });refresh('users')},err));
+  if(CCO()){ const A=[new Set(),new Set()], got=[0,0]; ['members','cv'].forEach((f,i)=>unsubs.push(onSnapshot(query(collection(db,'orders'),where(f,'array-contains',ME)),s=>{ s.docChanges().forEach(c=>{ const id=c.doc.id; if(c.type==='removed'){ A[i].delete(id); if(!A[1-i].has(id)) S.orders.delete(id); } else { A[i].add(id); S.orders.set(id,{id,...c.doc.data()}); } }); got[i]=1; if(got[0]&&got[1]) S._ld=(S._ld||0)|4; refresh('orders'); },err))); }
+  else {
   const oq = can('admin','sales','warehouse') ? query(collection(db,'orders'),orderBy('createdAt','desc'),limit(1500))
                                               : query(collection(db,'orders'),where('members','array-contains',ME));
-  unsubs.push(onSnapshot(oq,s=>{s.docChanges().forEach(c=>c.type==='removed'?S.orders.delete(c.doc.id):S.orders.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));S._ld=(S._ld||0)|4;refresh('orders')},err));
+  unsubs.push(onSnapshot(oq,s=>{s.docChanges().forEach(c=>c.type==='removed'?S.orders.delete(c.doc.id):S.orders.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));S._ld=(S._ld||0)|4;refresh('orders')},err)); }
   const mapL=(col,key)=>s=>{s.docChanges().forEach(c=>c.type==='removed'?S[key].delete(c.doc.id):S[key].set(c.doc.id,{id:c.doc.id,...c.doc.data()}));refresh(key)};
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'suppliers'),mapL('suppliers','sups'),err));
   if(isA()) unsubs.push(onSnapshot(collection(db,'purchases'),mapL('purchases','purch'),err));
@@ -414,7 +416,7 @@ function startData(){
   unsubs.push(onSnapshot(isA()?query(collection(db,'rcash'),orderBy('ts','desc'),limit(3000)):query(collection(db,'rcash'),where('u','==',ME)),mapL('rcash','rcash'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'tasks'),orderBy('ts','desc'),limit(500)):query(collection(db,'tasks'),where('to','array-contains',ME)),mapL('tasks','tasks'),err));
   unsubs.push(onSnapshot(isA()?query(collection(db,'deducts'),orderBy('ts','desc'),limit(2000)):query(collection(db,'deducts'),where('u','==',ME)),mapL('deducts','deducts'),err));
-  { const pd0=addDays(today(),-62); unsubs.push(onSnapshot(can('admin','sales')?query(collection(db,'plans'),where('date','>=',pd0)):query(collection(db,'plans'),where('rep','==',ME)),(f=>s=>{ S._plL=1; f(s); })(mapL('plans','plans')),()=>{})); }
+  { const pd0=addDays(today(),-62); unsubs.push(onSnapshot(can('admin','sales')&&!CCO()?query(collection(db,'plans'),where('date','>=',pd0)):query(collection(db,'plans'),where('rep','==',ME)),(f=>s=>{ S._plL=1; f(s); })(mapL('plans','plans')),()=>{})); }
   unsubs.push(onSnapshot(isA()?query(collection(db,'loans'),orderBy('ts','desc'),limit(1000)):query(collection(db,'loans'),where('u','==',ME)),mapL('loans','loans'),err));
   unsubs.push(onSnapshot(isA()?collection(db,'pay'):doc(db,'pay',ME),s=>{ (s.docChanges?s.docChanges():[{type:s.exists()?'modified':'removed',doc:s}]).forEach(c=>c.type==='removed'?S.pay.delete(c.doc.id):S.pay.set(c.doc.id,c.doc.data())); refresh('pay'); },()=>{}));
   if(can('admin','sales','warehouse')) unsubs.push(onSnapshot(collection(db,'pos'),mapL('pos','pos'),()=>{}));
@@ -437,7 +439,17 @@ function refresh(){ try{ if(OWNC()) custScope(); }catch(e){ console.warn('custSc
    their area is his (المناطق), he registered them and no seller is set yet, they are on his invoices/quotes/visit plans, or he visited them.
    A driver sees only the customers of the orders he is on. Their invoices and quotes were already only the ones they are on (orders.members),
    so the customers page, pickers, map, reports and the assistant all follow. S.custAll keeps everyone (duplicate checks, new-customer bonus). */
-const OWNC=()=>!!P&&(P.role==='rep'||P.role==='delivery');
+/* v336 (Hossam Dec 26 10:44 AM): the call centre works like a rep: only the customers a manager gave to the agent (customers.tcc = agent, '' = taken away), the customers of the link, and those the agent registered.
+   customers.cvis = the agents who may read the customer; orders.cv = the same for his orders. Both are kept by cuIxTick. They are apart from vis on purpose, so an older open device does not strip them. */
+const CCO=()=>!!P&&P.role==='sales'&&P.sub==='cc';
+const OWNC=()=>!!P&&(P.role==='rep'||P.role==='delivery'||CCO());
+const ccUsers=()=>[...S.users.values()].filter(u=>u.active!==false&&!u.movedTo&&u.role==='sales'&&u.sub==='cc').map(u=>u.id), ccLink=c=>!!c&&(c.src==='link'||!!c.gln), ccSee=(c,e)=>!!c&&(c.tcc===e||ccLink(c)||(c.createdBy===e&&c.tcc===undefined));
+const ccIn=(o,e)=>!!o&&(o.createdBy===e||(o.members||[]).includes(e));
+function ccOrd(){ const U=new Set(ccUsers()), m=new Map(); if(U.size) for(const o of S.orders.values()) if(o&&o.customerId) for(const e of new Set([o.createdBy,...(o.members||[])])) if(U.has(e)){ let x=m.get(o.customerId); if(!x) m.set(o.customerId,x=new Set()); x.add(e); } return m; }
+const ccFor=(c,O)=>ccUsers().filter(e=>ccSee(c,e)||!!(O&&O.get(c.id)&&O.get(c.id).has(e))).sort();
+/* 10:49 AM: reports, collections, orders, quotes and customer chats of a call-centre agent are the agent's own: his sales, or his customer's order that has no seller yet. The customer's file and statement keep all his orders, or the balance would be wrong. */
+const ccMy=o=>sellerOf(o)===ME||o.createdBy===ME||!S.users.has(sellerOf(o)), myOrds=()=>CCO()?[...S.orders.values()].filter(ccMy):S.orders.values();
+const mayU=(u,k)=>{ const d=roleDef(u); return !(d&&d.acts&&d.acts[k]===false); };
 /* ===== v192: employee photo (users.ph, set by the manager in the employee's file) ===== */
 const phOk=s=>typeof s==='string'&&s.length<400000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const avCol=s=>{ let h=0; for(const c of String(s||'?')) h=(h*31+c.charCodeAt(0))%360; return `hsl(${h},45%,42%)`; };
@@ -544,6 +556,7 @@ function uDiff(u0,p0,nb){ const ch=[], num=s=>+(($(s)||{}).value||0)||0;
   return ch.join(' · '); }
 function custScope(){
   if(!OWNC()){ S.custs=S.custAll; return; }
+  if(CCO()){ const O=new Set(), m=new Map(); for(const o of S.orders.values()) if(o&&o.customerId&&ccIn(o,ME)) O.add(o.customerId); for(const [id,c] of S.custAll) if(c&&(O.has(id)||ccSee(c,ME))) m.set(id,c); S.custs=m; return; }
   const rep=P.role==='rep', ids=new Set(), m=new Map(), myA=new Set(); let myN='';
   for(const o of S.orders.values()) if(o&&o.customerId) ids.add(o.customerId);
   if(rep){ for(const p of S.plans.values()) if(p&&p.rep===ME&&Array.isArray(p.list)) for(const x of p.list) if(x&&x.cid) ids.add(x.cid);
@@ -567,14 +580,16 @@ function cuVis(){ const V=new Map(), U=new Set(), RP=new Set(), nm=new Map(), ar
 /* the numbers already registered, for «الرقم ده متسجل» on a rep's phone: custIx/{last 2 digits} {h:[short marks]}. A mark fits thousands of numbers, so no number can be read from it */
 const cuMk=s=>{ let h=2166136261; for(const c of String(s)){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }, cuPh=p=>{ const n=normPhone(p); return n.length>=8?[n.slice(-2),((cuMk(n)^(cuMk(n)>>>16))&0xffff).toString(16).padStart(4,'0')]:null; };
 async function cuTaken(p){ const k=CU.v?cuPh(p):null; if(!k) return false; try{ const s=await getDoc(doc(db,'custIx',k[0])); return s.exists()&&(s.data().h||[]).includes(k[1]); }catch(e){ console.warn('custIx',e); return false; } }
-async function cuIxTick(){ if(CU.ix||!P||!can('admin','sales')||(CU.ixT||0)>Date.now()||!CU.srv||Date.now()-CU.srv<8000||(S._ld&7)!==7||!S._cfgL||!S._plL||!S.users.size||!S.custAll.size) return;
-  const A=isA(), cfg=S.cfg.custIx||{}; if(!A&&!cfg.rdy) return; const keep=!A||S.orders.size>=1500, V=cuVis(), W=[];   // sales only add; past 1,500 orders the older ones are not on the device, so nobody is removed
-  for(const [id,c] of S.custAll){ const old=Array.isArray(c.vis)?c.vis:[], w=new Set(V.get(id)||[]); if(keep) old.forEach(u=>w.add(u)); if(w.size!==old.length||old.some(u=>!w.has(u))) W.push([id,[...w].sort()]); }
+async function cuIxTick(){ if(CU.ix||!P||!can('admin','sales')||CCO()||(CU.ixT||0)>Date.now()||!CU.srv||Date.now()-CU.srv<8000||(S._ld&7)!==7||!S._cfgL||!S._plL||!S.users.size||!S.custAll.size) return;
+  const A=isA(), cfg=S.cfg.custIx||{}; if(!A&&!cfg.rdy) return; const keep=!A||S.orders.size>=1500, V=cuVis(), CO=ccOrd(), W=[], WO=[];   // sales only add; past 1,500 orders the older ones are not on the device, so nobody is removed
+  for(const [id,c] of S.custAll){ const old=Array.isArray(c.vis)?c.vis:[], w=new Set(V.get(id)||[]); if(keep) old.forEach(u=>w.add(u)); const dif=w.size!==old.length||old.some(u=>!w.has(u)), o2=Array.isArray(c.cvis)?c.cvis:[], w2=new Set(ccFor(c,CO)); if(keep) o2.forEach(u=>w2.add(u)); const dif2=w2.size!==o2.length||o2.some(u=>!w2.has(u)); if(dif||dif2) W.push([id,{...(dif?{vis:[...w].sort()}:{}),...(dif2?{cvis:[...w2].sort()}:{})}]); }
+  for(const o of S.orders.values()){ const c=S.custAll.get(o.customerId); if(!c) continue; const old=Array.isArray(o.cv)?o.cv:[], w=new Set(ccFor(c,CO)); if(keep) old.forEach(u=>w.add(u)); if(w.size!==old.length||old.some(u=>!w.has(u))) WO.push([o.id,[...w].sort()]); }
   const H={}, D=[]; if(A){ const by=new Map(); for(const c of S.custAll.values()) for(const p of [c.phone,c.phone2]){ const k=p?cuPh(p):null; if(k&&/^\d\d$/.test(k[0])){ let x=by.get(k[0]); if(!x) by.set(k[0],x=new Set()); x.add(k[1]); } }
     for(let i=0;i<100;i++){ const k=String(i).padStart(2,'0'), h=[...(by.get(k)||[])].sort(), g=h.length?cuMk(h.join()).toString(36):''; if(((cfg.h||{})[k]||'')!==g){ H[k]=g; D.push([k,h]); } } }
-  if(!W.length&&!D.length&&(cfg.rdy||!A)) return; CU.ix=1;
+  if(!W.length&&!WO.length&&!D.length&&(cfg.rdy||!A)) return; CU.ix=1;
   try{ if(W.length>50){ const ok=await runTransaction(db,async tx=>{ const r=doc(db,'counters','custIx'), x=await tx.get(r), n=Date.now(); if(x.exists()&&n-(+x.data().ts||0)<300000&&x.data().by!==ME) return false; tx.set(r,{ts:n,by:ME}); return true; }); if(!ok){ CU.ixT=Date.now()+300000; return; } }   // one device does a long marking
-    for(let i=0;i<W.length;i+=400){ const b=writeBatch(db); W.slice(i,i+400).forEach(([id,vis])=>b.update(doc(db,'customers',id),{vis})); await b.commit(); }
+    for(let i=0;i<W.length;i+=400){ const b=writeBatch(db); W.slice(i,i+400).forEach(([id,u])=>b.update(doc(db,'customers',id),u)); await b.commit(); }
+    for(let i=0;i<WO.length;i+=400){ const b=writeBatch(db); WO.slice(i,i+400).forEach(([id,cv])=>b.update(doc(db,'orders',id),{cv})); await b.commit(); }
     if(D.length){ const b=writeBatch(db); D.forEach(([k,h])=>b.set(doc(db,'custIx',k),{h})); await b.commit(); }
     if(A&&(D.length||!cfg.rdy)){ const u={...(D.length?{h:H}:{}),...(cfg.rdy?{}:{rdy:Date.now()})}; await setDoc(doc(db,'settings','custIx'),u,{merge:true}); S.cfg.custIx={...cfg,...u,h:{...(cfg.h||{}),...H}}; }
     if(W.length>50) console.log('customers marked',W.length); }
@@ -699,7 +714,7 @@ function render(){
 /* ---------------- HOME ---------------- */
 /* v179 (Hossam 8:05 PM): "آخر الطلبيات" on the home page shows only when opened; the arrow folds it again. Closed by default, remembered on this device */
 const lastOpen=()=>{ try{ return localStorage.getItem('egyLastOpen')==='1'; }catch(e){ return false; } };
-function lastDraw(){ const b=$('#last'); if(!b) return; if(!lastOpen()){ b.innerHTML=''; return; } b.innerHTML=orderCards([...S.orders.values()].filter(o=>!vipOpen(o)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8)); }
+function lastDraw(){ const b=$('#last'); if(!b) return; if(!lastOpen()){ b.innerHTML=''; return; } b.innerHTML=orderCards([...myOrds()].filter(o=>!vipOpen(o)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8)); }
 /* v181: folding card: a header button with an arrow; the body shows only when open. k = remembered per device (egyFold_k); o.open = open the first time */
 const foldOn=(k,def)=>{ try{ const v=localStorage.getItem('egyFold_'+k); return v===null?!!def:v==='1'; }catch(e){ return !!def; } };
 const foldCard=(k,head,body,o={})=>{ const on=foldOn(k,o.open); return `<div class="card fold${on?' on':''}"${o.id?` id="${o.id}"`:''}${o.style?` style="${o.style}"`:''}><button type="button" class="foldT" data-fold="${esc(k)}" aria-expanded="${on?'true':'false'}"><span class="grow" style="min-width:0">${head}</span><span class="foldA" aria-hidden="true">▾</span></button><div class="foldB"${on?'':' hidden'}>${body}</div></div>`; };
@@ -707,7 +722,7 @@ document.addEventListener('click',e=>{ const b=e.target&&e.target.closest?e.targ
 function lastToggle(){ const on=!lastOpen(); try{ localStorage.setItem('egyLastOpen',on?'1':'0'); }catch(e){} const b=$('#last'), t=$('#lastT'); if(!b||!t) return; b.hidden=!on; t.setAttribute('aria-expanded',on?'true':'false'); lastDraw(); if(on) bindOrderCards(); }
 function vHome(){
   const t=today(); let n=0,sales=0,coll=0,profit=0,missingCost=0; const cnt={};
-  for(const o of S.orders.values()){
+  for(const o of myOrds()){
     if(o.type!=='invoice')continue;
     if(o.status!=='cancelled' && dayKey(o.createdAt)===t){ n++; sales+=+o.total||0;
       if(isA()) for(const l of o.lines||[]){ const c=S.costs.get(l.itemId)?.cost; if(c==null||!c) missingCost++; else profit+=lineNet(l)-c*l.qty; } }
@@ -723,7 +738,7 @@ function vHome(){
     <div class="kpi"><span>تحصيل النهارده</span><b class="num">${money(coll)}</b></div>
     ${isA()?`<div class="kpi"><span>ربح تقريبي النهارده</span><b class="num">${money(profit)}</b>${missingCost?`<span>${missingCost} بند من غير تكلفة</span>`:''}</div>`:''}
     ${can('admin','sales')?`<div class="kpi"><span>مديونيات العملاء</span><b class="num">${money(debt)}</b></div>`:''}
-    <div class="kpi"><span>أصناف محتاجة طلب</span><b class="num">${low}</b></div>
+    ${CCO()?'':`<div class="kpi"><span>أصناف محتاجة طلب</span><b class="num">${low}</b></div>`}
   </div>
   ${attNowCard()}<div class="card"><b>الطلبيات المفتوحة حسب المرحلة</b>
     <div class="chips">${Object.keys(ST).filter(k=>cnt[k]).map(k=>`<span class="chip" data-f="${k}">${ST[k]}: ${cnt[k]}</span>`).join('')||'<span class="muted">مفيش طلبيات مفتوحة</span>'}</div></div>
@@ -792,13 +807,13 @@ function lfBindBox(o){ document.querySelectorAll('#lfBig [data-vip]').forEach(b=
     $('#lfEdBox').innerHTML=`<div class="row" style="margin-top:6px"><input type="datetime-local" id="lfDt" class="grow" value="${d}"><button class="t s" id="lfSv">💾 حفظ الميعاد</button></div>`;
     $('#lfSv').onclick=async()=>{ const t=new Date($('#lfDt').value).getTime(); if(!t) return toast('اختار التاريخ والساعة'); try{ await updateDoc(doc(db,'orders',o.id),{dueAt:t,dueBy:ME}); log('تغيير ميعاد تسليم فاتورة','inv '+o.no,fmtD(t)); toast('اتحفظ ميعاد التسليم'); }catch(x){err(x)} }; };
   const r=document.getElementById('lfRs'); if(r) r.onclick=async()=>{ try{ await updateDoc(doc(db,'orders',o.id),{dueAt:deleteField(),dueBy:deleteField()}); toast('رجع للحساب التلقائي'); }catch(x){err(x)} }; }
-const vipWho=o=>[...new Set([...[...S.users.values()].filter(u=>u.active!==false&&['admin','sales','warehouse','delivery'].includes(u.role)).map(u=>u.id),o.rep,o.driver,...(o.members||[])].filter(x=>x&&x!=='web'&&x!=='cust'))];
+const vipWho=o=>[...new Set([...[...S.users.values()].filter(u=>u.active!==false&&['admin','sales','warehouse','delivery'].includes(u.role)&&(u.role!=='sales'||u.sub!=='cc'||ccIn(o,u.id)||(o.cv||[]).includes(u.id))).map(u=>u.id),o.rep,o.driver,...(o.members||[])].filter(x=>x&&x!=='web'&&x!=='cust'))];
 function vipPush(o){ if(!o||!o.vip||o.type!=='invoice') return; try{ pushTo(vipWho(o),{t:'🚨 فاتورة VIP #'+o.no+' · لازم توصل '+(+o.vip.d?'بكرة بالكتير':'النهارده'),b:(o.customerName||'')+(o.area?' · '+o.area:'')+' · '+money(o.total)+' · ليها الأولوية قبل أي فاتورة',g:'vip'+o.id,u:'orders',k:'order',i:o.id}); }catch(e){} }
 async function setVip(o,d){ try{ if(d==='x'){ await updateDoc(doc(db,'orders',o.id),{vip:deleteField()}); log('إلغاء علامة VIP',(o.type==='estimate'?'est ':'inv ')+o.no,o.customerName||''); toast('اتشالت علامة VIP'); return; }
     const vip={d:+d?1:0,by:ME,ts:Date.now()}; await updateDoc(doc(db,'orders',o.id),{vip,dueAt:deleteField(),dueBy:deleteField()});
     log('فاتورة VIP',(o.type==='estimate'?'est ':'inv ')+o.no,(o.customerName||'')+' · توصل '+(vip.d?'بكرة':'النهارده')); toast('🚨 بقت VIP: هتفضل فوق عند الكل وليها الأولوية في المخزن والتوريد',5000); vipPush({...o,vip}); }catch(e){err(e)} }
 /* VIP invoices that are still open, soonest deadline first */
-const vipList=()=>[...S.orders.values()].filter(vipOpen).sort((a,b)=>(lfInfo(a)?.end||0)-(lfInfo(b)?.end||0));
+const vipList=()=>[...myOrds()].filter(vipOpen).sort((a,b)=>(lfInfo(a)?.end||0)-(lfInfo(b)?.end||0));
 function vipStrip(){ const l=vipList(); if(l.length) setTimeout(bindOrderCards,0); return l.length?`<div class="card" style="border:2px solid #b00020;background:#FFF5F5"><b style="color:#b00020">🚨 فواتير VIP لازم توصل (${l.length})</b><div class="muted">ليها الأولوية في التجهيز والتوريد والتوصيل قبل أي فاتورة تانية.</div>${orderCards(l)}</div>`:''; }
 /* VIP choice inside the order form */
 function vipFormHTML(){ if(!can('admin','sales')) return ''; const v=draft.vip;
@@ -893,7 +908,7 @@ const supTag=c=>c&&c.supId?' <span class="pill" style="background:#14213D;color:
 let bpF={k:'open',cid:'',from:'',to:'',rep:''}, bpOff=new Set();
 const BP_PRE=['new','confirmed','notready','supply','arrived','ready','sorted'];
 const BPK=[['open','الفواتير المفتوحة (لسه ماتحصلتش)'],['nd','لسه ماوصلتش للعميل'],['pre','لسه قبل «خرجت للتوصيل» (بتتجهز / جاهزة / اتفرزت)'],['out','خرجت للتوصيل'],['sold','المباعة (اتسلمت للعميل)'],['due','اللي عليها متبقي'],['all','كل الفواتير (غير الملغية)'],['est','عروض الأسعار']];
-function bulkList(){ const F=bpF; return [...S.orders.values()].filter(o=>{ if(F.cid&&o.customerId!==F.cid) return false; if(F.rep&&(o.rep||o.createdBy)!==F.rep&&o.driver!==F.rep) return false; const d=dayKey(o.createdAt||0); if(F.from&&d<F.from) return false; if(F.to&&d>F.to) return false;
+function bulkList(){ const F=bpF; return [...(F.cid?S.orders.values():myOrds())].filter(o=>{ if(F.cid&&o.customerId!==F.cid) return false; if(F.rep&&(o.rep||o.createdBy)!==F.rep&&o.driver!==F.rep) return false; const d=dayKey(o.createdAt||0); if(F.from&&d<F.from) return false; if(F.to&&d>F.to) return false;
     if(F.k==='est') return o.type==='estimate'; if(o.type!=='invoice'||o.status==='cancelled') return false; if(F.k==='nd') return !isDelivered(o);
     if(F.k==='pre') return BP_PRE.includes(o.status); if(F.k==='out') return o.status==='out';
     return F.k==='open'?o.status!=='collected':F.k==='sold'?isDelivered(o):F.k==='due'?(isDelivered(o)&&dueOf(o)>0.009):true; }).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)); }
@@ -916,7 +931,7 @@ function bulkPrint(pre){ window._mRefresh=null; if(pre){ bpF={k:'open',cid:'',fr
   if($('#bp_all')) $('#bp_all').onclick=()=>{ bpOff=new Set(); bulkPrint(); }; if($('#bp_none')) $('#bp_none').onclick=()=>{ bpOff=new Set(all.map(o=>o.id)); bulkPrint(); };
   $('#bp_pdf').onclick=()=>bulkPDF(l); $('#bp_prn').onclick=()=>bulkPrn(l); }
 window.bulkPrint=bulkPrint;
-function bpReps(){ const m=new Map(); for(const o of S.orders.values()){ if(o.type!=='invoice'&&o.type!=='estimate') continue; for(const e of [o.rep||o.createdBy,o.driver]) if(e&&e!=='web'&&!m.has(e)) m.set(e,uname(e)); } if(bpF.rep&&!m.has(bpF.rep)) m.set(bpF.rep,uname(bpF.rep)); return [...m.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ar')); }
+function bpReps(){ const m=new Map(); for(const o of myOrds()){ if(o.type!=='invoice'&&o.type!=='estimate') continue; for(const e of [o.rep||o.createdBy,o.driver]) if(e&&e!=='web'&&!m.has(e)) m.set(e,uname(e)); } if(bpF.rep&&!m.has(bpF.rep)) m.set(bpF.rep,uname(bpF.rep)); return [...m.entries()].sort((a,b)=>a[1].localeCompare(b[1],'ar')); }
 const bulkName=l=>{ const c=bpF.cid&&S.custs.get(bpF.cid), cl=x=>String(x).replace(/[\\/:*?"<>|\s]+/g,'-').slice(0,30); return `${bpF.k==='est'?'عروض-أسعار':bpF.k==='out'?'فواتير-خرجت-للتوصيل':bpF.k==='pre'?'فواتير-قبل-التوصيل':'فواتير'}-${l.length}${c?'-'+cl(c.name):''}${bpF.rep?'-'+cl(uname(bpF.rep)):''}-${today()}.pdf`; };
 /* each invoice is drawn on its own (so a long list still works on a phone) and added to the same file */
 async function bulkPDF(l){ if(!l.length) return; if(typeof html2pdf==='undefined') return toast('مكتبة الـ PDF لسه بتحمّل، جرّب تاني بعد ثواني أو استخدم "طباعة على طول"',5000);
@@ -947,7 +962,7 @@ function bindOrderCards(){document.querySelectorAll('[data-o]').forEach(c=>c.onc
    counts on both in the menu: invoices not delivered yet, and open quotes ===== */
 let qtFilter='open', qtGrp='', qtRep='', qtArea='';
 /* invoices not delivered yet (not cancelled), and open quotes (not declined) */
-function ordCounts(){ let inv=0,est=0; for(const o of S.orders.values()){ if(o.type==='invoice'){ if(o.status!=='cancelled'&&!isDelivered(o)) inv++; } else if(o.type==='estimate'&&!o.declined&&o.status!=='cancelled') est++; } return {inv,est}; }
+function ordCounts(){ let inv=0,est=0; for(const o of myOrds()){ if(o.type==='invoice'){ if(o.status!=='cancelled'&&!isDelivered(o)) inv++; } else if(o.type==='estimate'&&!o.declined&&o.status!=='cancelled') est++; } return {inv,est}; }
 function ordBadge(){ const c=ordCounts();
   const sn=vis('supply')?supShortN():0; for(const [k,n,w] of [['orders',c.inv,'فاتورة لسه ماوصلتش للعميل'],['quotes',c.est,'عرض سعر مفتوح'],['supply',sn,'صنف مطلوب للفواتير ولسه ماتورّدش'],['inc',vis('inc')?incN():0,'بند اتطلب ولسه ماوصلش']]) document.querySelectorAll(`a[href="#${k}"] .bdg`).forEach(b=>{ const x=n?(n>999?'999+':String(n)):''; if(b.textContent!==x) b.textContent=x; b.style.display=n?'':'none'; b.title=n?n+' '+w:''; }); }
 /* the page an order lives on */
@@ -956,13 +971,13 @@ function vOrders(){ ordList(false); }
 function vQuotes(){ ordList(true); }
 function ordList(E){
   const C=ordCounts();
-  const nCu=E?[...S.orders.values()].filter(o=>o.src==='cust'&&o.type==='estimate'&&!o.declined&&o.status!=='cancelled').length:0;
-  const nGl=E?[...S.orders.values()].filter(o=>olGl(o)&&o.type==='estimate'&&!o.declined&&o.status!=='cancelled').length:0;
+  const nCu=E?[...myOrds()].filter(o=>o.src==='cust'&&o.type==='estimate'&&!o.declined&&o.status!=='cancelled').length:0;
+  const nGl=E?[...myOrds()].filter(o=>olGl(o)&&o.type==='estimate'&&!o.declined&&o.status!=='cancelled').length:0;
   const fl=E?[['open',`المفتوحة (${C.est})`],['gl',`🔗 من اللينك العام (${nGl})`],['cust',`🛒 من العميل مباشرة (${nCu})`],['dec','العميل رفضها'],['conv','اتحولت لفواتير'],['all','الكل']]
     :[['open','المفتوحة'],['nd',`🚚 لسه ماوصلتش (${C.inv})`],['vip','🚨 VIP'],['late','⛔ متأخرة عن ميعادها'],...Object.entries(ST),['all','الكل']];
   if(E){ if(!fl.some(([k])=>k===qtFilter)) qtFilter='open'; } else if(!fl.some(([k])=>k===ordFilter)) ordFilter='open';
   const F=E?qtFilter:ordFilter; let G=E?qtGrp:ordGrp, Rp=E?qtRep:ordRep, Ar=E?qtArea:ordArea;
-  const base=[...S.orders.values()].filter(o=>E?(o.type==='estimate'||(o.type==='invoice'&&o.estNo!=null)):o.type==='invoice');
+  const base=[...myOrds()].filter(o=>E?(o.type==='estimate'||(o.type==='invoice'&&o.estNo!=null)):o.type==='invoice');
   const reps=[...new Set(base.map(o=>o.rep||o.createdBy).filter(Boolean))].map(e=>[e,uname(e)]).sort((a,b)=>a[1].localeCompare(b[1],'ar'));
   const areas=[...new Set(base.map(o=>o.area||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const nb=can('admin','sales','rep')&&vis('new');
@@ -1232,9 +1247,9 @@ async function saveDraft(){
     }else{
       const no=await nextNo(draft.type==='estimate'?'est':'inv');
       const now=Date.now();
-      Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))]});
+      Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))],...(c.cvis&&c.cvis.length?{cv:[...c.cvis]}:{})});
       const ref=await addDoc(collection(db,'orders'),data); if(c.arch) custUnarch(c,'اتعمله طلب جديد',1); if(draft.type==='invoice') promoCount([],data.lines); if(data.vip) vipPush({...data,id:ref.id}); setTimeout(ctTick,2500);
-      if(!can('admin','sales')) pushTo(pushOffice(),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order',i:ref.id});
+      if(!can('admin','sales')) pushTo(pushOffice(S.custAll.get(data.customerId)),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order',i:ref.id});
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
       toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); const pg170=ordPg(draft.type); draft=null; go(pg170); openOrder(ref.id);
     }
@@ -2195,9 +2210,9 @@ function custImport(){
 }
 
 function vCusts(){
-  $('#main').innerHTML=`${OWNC()?`<div class="card" id="cOwn" style="background:#F1FAF7;padding:8px 12px;margin-bottom:8px">🔒 ${P.role==='rep'?'بيظهرلك عملاؤك إنت بس: اللي إنت البياع بتاعهم، أو في مناطقك، أو سجلتهم بنفسك، أو ليهم فواتير أو زيارات معاك.':'بيظهرلك عملاء الطلبيات اللي معاك بس.'}</div>`:''}<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option><option value="sup">🏭 موردين</option></select><select id="carc" class="s"><option value="">✅ النشطين</option><option value="a" ${carc==='a'?'selected':''}>🗄️ المؤرشفين (${[...S.custs.values()].filter(c=>c.arch).length})</option><option value="all" ${carc==='all'?'selected':''}>النشطين والمؤرشفين</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select><select id="crp" class="s"><option value="">كل المناديب</option><option value="-" ${crp==='-'?'selected':''}>بدون مندوب</option>${[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort().map(g=>`<option ${g===crp?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ccm" class="s"><option value="">🚗 كل العربيات</option>${cmMkOpts(cmkF)}</select>${cmkF?`<select id="ccmd" class="s">${cmMdSel(cmkF,cmdF)}</select>`:''}<button class="l s" id="ccmw">👥 عملاء عربية معينة</button>${isA()?'<button class="l s" id="cimp">📥 استيراد</button><button class="l s" id="cphi">🖼️ استيراد الصور</button><button class="l s" id="cth">🔳 مصغّرات</button>':''}${olMay()?'<button class="l s" data-og="1" id="cgen">🔗 لينك عام لعميل جديد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
+  $('#main').innerHTML=`${OWNC()?`<div class="card" id="cOwn" style="background:#F1FAF7;padding:8px 12px;margin-bottom:8px">🔒 ${CCO()?'بيظهرلك عملاؤك إنت بس: اللي المدير حددهم ليك، وعملاء اللينك، واللي سجلتهم بنفسك.':P.role==='rep'?'بيظهرلك عملاؤك إنت بس: اللي إنت البياع بتاعهم، أو في مناطقك، أو سجلتهم بنفسك، أو ليهم فواتير أو زيارات معاك.':'بيظهرلك عملاء الطلبيات اللي معاك بس.'}</div>`:''}<div class="row"><input id="cq2" class="grow" placeholder="بحث بالاسم أو التليفون أو المنطقة" value="${esc(cq)}"><select id="cty" class="s"><option value="">كل الأنواع</option><option>متعامل</option><option>غير متعامل</option><option value="-">غير محدد</option><option value="sup">🏭 موردين</option></select><select id="carc" class="s"><option value="">✅ النشطين</option><option value="a" ${carc==='a'?'selected':''}>🗄️ المؤرشفين (${[...S.custs.values()].filter(c=>c.arch).length})</option><option value="all" ${carc==='all'?'selected':''}>النشطين والمؤرشفين</option></select><select id="cgv" class="s"><option value="">كل المحافظات</option>${govList().map(g=>`<option ${g===cgv?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="car" class="s"><option value="">كل المناطق</option>${areaList(cgv).map(g=>`<option ${g===car?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ckd" class="s"><option value="">كل الأنشطة</option>${optL(CKINDS,ckd)}<option value="-" ${ckd==='-'?'selected':''}>نشاط غير محدد</option></select><select id="csp" class="s"><option value="">كل التخصصات</option>${optL(CSPECS,csp)}<option value="-" ${csp==='-'?'selected':''}>تخصص غير محدد</option></select><select id="crp" class="s"><option value="">كل المناديب</option><option value="-" ${crp==='-'?'selected':''}>بدون مندوب</option>${[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort().map(g=>`<option ${g===crp?'selected':''}>${esc(g)}</option>`).join('')}</select><select id="ccm" class="s"><option value="">🚗 كل العربيات</option>${cmMkOpts(cmkF)}</select>${cmkF?`<select id="ccmd" class="s">${cmMdSel(cmkF,cmdF)}</select>`:''}<button class="l s" id="ccmw">👥 عملاء عربية معينة</button>${isA()?'<button class="l s" id="cimp">📥 استيراد</button><button class="l s" id="cphi">🖼️ استيراد الصور</button><button class="l s" id="cth">🔳 مصغّرات</button>':''}${olMay()?'<button class="l s" data-og="1" id="cgen">🔗 لينك عام لعميل جديد</button>':''}<button class="t s" id="cnew">+ عميل</button></div><div id="cl"></div>`;
   const draw=()=>{ const CMR=cmkF?cmTxtRx():null, l0=searchCusts(cq,1e9,1).filter(c=>(carc==='all'||(carc==='a'?!!c.arch:!c.arch))&&(!cmkF||cmHit(c,[{mk:cmkF,n:cmdF}],CMR)>0)&&(!cty||(cty==='sup'?!!c.supId:cty==='-'?!c.ctype||c.ctype==='غير محدد':c.ctype===cty))&&(!cgv||(c.gov||'').trim()===cgv)&&(!car||(c.area||'').trim()===car)&&(!ckd||(ckd==='-'?!c.kind:c.kind===ckd))&&(!csp||(csp==='-'?!c.spec:c.spec===csp))&&(!crp||(crp==='-'?!repOfC(c):repOfC(c)===crp))); const l=l0.slice().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,400);
-    $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px">`+l.map(c=>{const b=custBalance(c.id), rp=repOfC(c);return `<div class="card" data-cu="${c.id}" style="cursor:pointer;padding:0;overflow:hidden;margin:0">${c.th2?`<img src="${c.th2}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block">`:`<div style="width:100%;aspect-ratio:4/3;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:34px;color:#9aa5b1">${c.hasPh?'📷':'👤'}</div>`}<div style="padding:8px 10px;line-height:1.7"><b style="font-size:15px">${esc(c.name)}</b>${supTag(c)}${c.arch?'<div style="font-size:12px;font-weight:700;color:#555">🗄️ مؤرشف</div>':''}<div class="muted" style="font-size:12px">${esc(c.phone||'')}</div><div class="muted" style="font-size:12px"><b style="color:#E67E22">${esc(c.area||'')}</b> · ${tierNm(c.tier)}</div>${cmodsOf(c).length?`<div style="font-size:12px">🚗 ${esc(cmTxt(c))}</div>`:''}<div style="font-size:12px">🧑‍💼 ${rp?esc(rp):'<span class="muted">بدون مندوب</span>'}</div><div style="font-size:12px">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ غير محدد'}</div><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div></div>`}).join('')+'</div>';
+    $('#cl').innerHTML=`<p class="muted">${l0.length} عميل${l0.length>400?' (بيظهر أول 400، استخدم البحث)':''}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px">`+l.map(c=>{const b=custBalance(c.id), rp=repOfC(c);return `<div class="card" data-cu="${c.id}" style="cursor:pointer;padding:0;overflow:hidden;margin:0">${c.th2?`<img src="${c.th2}" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block">`:`<div style="width:100%;aspect-ratio:4/3;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:34px;color:#9aa5b1">${c.hasPh?'📷':'👤'}</div>`}<div style="padding:8px 10px;line-height:1.7"><b style="font-size:15px">${esc(c.name)}</b>${supTag(c)}${c.arch?'<div style="font-size:12px;font-weight:700;color:#555">🗄️ مؤرشف</div>':''}<div class="muted" style="font-size:12px">${esc(c.phone||'')}</div><div class="muted" style="font-size:12px"><b style="color:#E67E22">${esc(c.area||'')}</b> · ${tierNm(c.tier)}</div>${cmodsOf(c).length?`<div style="font-size:12px">🚗 ${esc(cmTxt(c))}</div>`:''}<div style="font-size:12px">🧑‍💼 ${rp?esc(rp):'<span class="muted">بدون مندوب</span>'}</div>${c.tcc&&!CCO()?`<div style="font-size:12px">🎧 ${esc(uname(c.tcc))}</div>`:''}<div style="font-size:12px">${c.ctype==='متعامل'?'✅ متعامل':c.ctype==='غير متعامل'?'⛔ غير متعامل':'❔ غير محدد'}</div><b class="num" style="color:${b>0.009?'var(--r)':'var(--t)'}">${money(b)}</b></div></div>`}).join('')+'</div>';
     document.querySelectorAll('[data-cu]').forEach(r=>r.onclick=()=>custView(r.dataset.cu)); };
   $('#cq2').oninput=e=>{cq=e.target.value;draw()}; $('#cty').value=cty; $('#cty').onchange=e=>{cty=e.target.value;draw()}; $('#carc').onchange=e=>{carc=e.target.value;draw()}; $('#ckd').onchange=e=>{ckd=e.target.value;draw()}; $('#cgv').onchange=e=>{cgv=e.target.value;car='';vCusts()}; $('#car').onchange=e=>{car=e.target.value;draw()}; $('#csp').onchange=e=>{csp=e.target.value;draw()}; $('#crp').onchange=e=>{crp=e.target.value;draw()}; $('#ccm').onchange=e=>{cmkF=e.target.value;cmdF='';vCusts()}; if($('#ccmd')) $('#ccmd').onchange=e=>{cmdF=e.target.value;draw()}; $('#ccmw').onclick=()=>cmCusts(cmkF?[{mk:cmkF,n:cmdF}]:[]); $('#cnew').onclick=()=>custForm(null,id=>custView(id)); if($('#cimp')) $('#cimp').onclick=custImport; if($('#cphi')) $('#cphi').onclick=photoImport; if($('#cth')) $('#cth').onclick=thumbFill; if(isA()&&!window.__thAuto&&[...S.custs.values()].some(c=>c.hasPh&&!c.th2)){ window.__thAuto=1; thumbFill(); } draw();
 }
@@ -2209,6 +2224,7 @@ function custForm(id,after,preName=''){
    <div class="row"><div class="grow"><label>نوع النشاط</label><select id="c_kind"><option value="">غير محدد</option>${optL(CKINDS,c.kind||'')}</select></div><div class="grow"><label>التخصص</label><select id="c_spec"><option value="">غير محدد</option>${optL(CSPECS,c.spec||'')}</select></div></div>${cmFormBox(c)}<label>نوع العميل (بيتحدد لوحده من الفواتير)</label><div class="muted" style="padding:4px 0 6px">${id?esc(ctTxt(c)):'⛔ غير متعامل لحد أول فاتورة'}</div><label>سبب عدم الشراء</label><input id="c_reason" value="${esc(c.reason||'')}"><label>العنوان</label><input id="c_addr" value="${esc(c.addr||'')}"><label>لوكيشن (لينك جوجل ماب)</label><input id="c_loc" value="${esc(c.loc||'')}">
    ${can('admin','sales')?`<div class="row"><div class="grow"><label>حد الائتمان (0 = من غير حد)</label><input id="c_lim" type="number" value="${+c.creditLimit||0}"></div>
    <div class="grow"><label>رصيد افتتاحي (مديونية قديمة)</label><input id="c_open" type="number" value="${+c.opening||0}" ${isA()?'':'disabled'}></div></div>`:''}
+   ${isA()&&ccUsers().length?`<label>🎧 موظف التيلي سيلز (العميل بيظهر له في عملائه)</label><select id="c_tcc"><option value="">مفيش</option>${ccUsers().map(e=>`<option value="${esc(e)}" ${c.tcc===e?'selected':''}>${esc(uname(e))}</option>`).join('')}</select>${ccLink(c)?'<div class="muted">عميل لينك: ظاهر للتيلي سيلز على طول.</div>':''}`:''}
    ${isA()?`<div class="row"><div class="grow"><label>🗓️ يوم تيلي سيلز (اختياري)</label><input type="date" id="c_tpd" min="${today()}"></div><div class="grow"><label>مسئول التواصل</label><select id="c_tpa">${tePlAgOpt(tePlDay.a)}</select></div></div>`:''}
    ${isA()&&S.sups.size?`<label>🏭 العميل ده مورد عندنا كمان (اختياري)</label><select id="c_sup"><option value="">لأ، عميل بس</option>${[...S.sups.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(s=>`<option value="${esc(s.id)}" ${c.supId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}
    <div class="row" style="margin-top:10px"><button class="o" id="csave">💾 حفظ</button></div>`);
@@ -2217,6 +2233,7 @@ function custForm(id,after,preName=''){
     const d={name:g('name').trim(),phone:g('phone').trim(),area:g('area').trim(),tier:g('tier'),addr:g('addr').trim(),loc:g('loc').trim(),ctype:id?(c.ctype||''):'غير متعامل',reason:g('reason').trim(),kind:g('kind'),spec:g('spec'),cmods:CM.map(x=>({mk:x.mk,n:x.n||''}))};
     if($('#c_lim')) d.creditLimit=+g('lim')||0; if(isA()&&$('#c_open')) d.opening=+g('open')||0;
     if($('#c_sup')){ const sv=$('#c_sup').value; if(sv){ const ot=supCust(sv); if(ot&&ot.id!==id) return toast('المورد ده مربوط بالعميل "'+ot.name+'"',5000); d.supId=sv; } else if(id&&c.supId) d.supId=deleteField(); }
+    if($('#c_tcc')&&$('#c_tcc').value!==(c.tcc||'')){ d.tcc=$('#c_tcc').value; d.cvis=ccFor({...c,...d,id},ccOrd()); }
     if(!d.name) return toast('اكتب اسم العميل');
     const dup=[...S.custAll.values()].find(x=>x.id!==id&&d.phone&&normPhone(x.phone)===normPhone(d.phone)); if(dup&&!S.custs.has(dup.id)) return toast('الرقم ده متسجل لعميل تبع زميل تاني. لو العميل ده هيتنقل لك كلّم المدير',6000); if(dup&&!$('#csave').dataset.ok){$('#csave').dataset.ok=1;return toast(`الرقم ده متسجل للعميل "${dup.name}"${dup.arch?' (مؤرشف، تقدر ترجّعه من ملفه بدل ما تعمل عميل جديد)':''}. دوس حفظ تاني لو متأكد`,dup.arch?6000:4000);}
     if(!dup&&d.phone&&normPhone(d.phone)!==normPhone((c||{}).phone)&&await cuTaken(d.phone)) return toast('الرقم ده متسجل لعميل تبع زميل تاني. لو العميل ده هيتنقل لك كلّم المدير',6000);
@@ -2247,7 +2264,7 @@ function custView(id){ if(!S.custs.get(id)&&S.custAll.get(id)) return toast('�
      ${archBanner(c)}<div id="cph" class="card" style="margin-top:6px"><div class="row"><b class="grow">📷 صورة العميل</b><button class="l s" id="cph_add">${c.hasPh?'🔄 غيّر الصورة':'➕ أضف صورة'}</button><input type="file" id="cph_f" accept="image/*" capture="environment" style="display:none"></div><div id="cph_img" class="muted" style="margin-top:6px">${c.hasPh?'⏳ بحمّل الصورة...':'مفيش صورة لسه'}</div></div>
      <div class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${tierNm(c.tier)}${c.addr?' · '+esc(c.addr):''}</div>
      ${c.found?`<div class="card" style="margin-top:6px;background:#FFF7E0">🌟 <b>عميل جديد لقاه ${esc(uname(c.found.by))} في زيارة منطقة ${esc(c.found.area||c.area||'')} يوم ${esc(c.found.d||'')}</b></div>`:''}
-     ${(c.gov||c.kind||c.spec||cmodsOf(c).length||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['🚗 متخصص في عربيات',cmTxt(c)],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
+     ${(c.gov||c.kind||c.spec||cmodsOf(c).length||c.cars||c.ctype||c.reason||c.phone2||c.repName||c.tcc||c.lastVisit||c.notes)?`<div class="card muted" style="margin-top:6px;line-height:1.9">${[['المحافظة',c.gov],['النشاط',c.kind],['التخصص',c.spec],['🚗 متخصص في عربيات',cmTxt(c)],['أنواع العربيات',c.cars],['نوع العميل',ctTxt(c)],['سبب عدم الشراء',c.reason],['رقم تاني',c.phone2],['المندوب',c.repName],['🎧 موظف التيلي سيلز',c.tcc?uname(c.tcc):''],['آخر زيارة فعلية',lastVis(c)],['آخر تواصل تليفون',lastCallOf(c)],['ملاحظات',c.notes]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}</div>`:''}
      <div class="row" style="margin-top:6px"><button class="o s" onclick="closeM();visitRec('${c.id}')">📝 سجّل زيارة / تواصل</button><button class="l s" onclick="bulkPrint({cid:'${c.id}',k:'all'})">🖨️ طباعة فواتيره</button>${isA()?`<button class="l s" onclick="closeM();tePlCust('${c.id}')">🗓️ يوم تيلي سيلز</button>`:''}</div>${schedHtml(c)}${vHist(c)}
      <div class="kpis" style="margin-top:8px"><div class="kpi"><span>الرصيد (عليه)</span><b class="num">${money(custBalance(id))}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${os.filter(liveInv).length}</b></div>
      ${+c.creditLimit?`<div class="kpi"><span>حد الائتمان</span><b class="num">${money(c.creditLimit)}</b></div>`:''}</div>
@@ -2288,7 +2305,7 @@ async function pdfFrom(html,name){ const w=document.createElement('div'); w.styl
   try{ pdfHook(); const pdf=await html2pdf().set({margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(w.firstChild).toPdf().get('pdf'); window._pdfLast={name,pages:pdf.internal.getNumberOfPages()}; pdfShow(pdf,name); }catch(e){err(e)} finally{ w.remove(); } }
 function vColl(){
   const t=today(), wk=dayKey(Date.now()+7*864e5); const dues=[], soon=[], chq=[], cust={};
-  for(const o of S.orders.values()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
+  for(const o of myOrds()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
     for(const x of instDue(o)) if(x.left>0.009){ (x.d<=t?dues:x.d<=wk?soon:[]).push({o,...x}); }
     (o.pays||[]).forEach((p,k)=>{ if(p.chq&&p.chq.st==='pending') chq.push({o,p,k}); if(p.m==='cash'&&!p.rcv){ (cust[p.by]=cust[p.by]||{sum:0,list:[]}).sum+=+p.a||0; cust[p.by].list.push({o,k}); } });
   }
@@ -2499,7 +2516,7 @@ function dedForm(u,month){
 /* ---------------- CALENDAR (كاليندر التحصيل المتوقع) ---------------- */
 let calM=today().slice(0,7), calDay='', calRep='';
 function calEntries(){ const out=[];
-  for(const o of S.orders.values()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
+  for(const o of myOrds()){ if(o.type!=='invoice'||o.status==='cancelled')continue;
     if(P.role==='rep'&&o.rep!==ME&&o.createdBy!==ME)continue; if(calRep&&o.rep!==calRep)continue;
     for(const x of instDue(o)) if(x.left>0.009) out.push({d:x.d,a:x.left,o,k:'inst'});
     for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending'&&p.chq.due) out.push({d:p.chq.due,a:+p.a||0,o,k:'chq',p});
@@ -2513,7 +2530,7 @@ function vCal(){
   const cells=[...Array(lead)].map(()=>'<div></div>').concat([...Array(days)].map((_,i)=>{ const d=`${calM}-${String(i+1).padStart(2,'0')}`, l=byD[d]||[], v=sum(l);
     const bg=d===calDay?'#14213D':l.length?(d<t?'#FDE2E2':d===t?'#FFF1B8':'#E3F4EE'):'#fff', fg=d===calDay?'#fff':'inherit';
     return `<div data-cd="${d}" style="cursor:pointer;min-height:64px;min-width:0;overflow:hidden;border:${d===t?'2px solid #C9A227':'1px solid #e3e3e3'};border-radius:8px;padding:3px 2px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;gap:1px"><div style="font-size:11px;opacity:.7">${i+1}</div>${l.length?`<b style="font-size:clamp(9px,2.6vw,13px);white-space:nowrap">${short(v)}</b><div style="font-size:9px;white-space:nowrap">${l.length} ${l.some(e=>e.k==='chq')?'🧾':''}</div>`:''}</div>`; }));
-  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
+  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role)&&(!CCO()||u.id===ME));
   const list=calDay?(byD[calDay]||[]):mon;
   const row=e=>`<tr data-o="${e.o.id}" style="cursor:pointer"><td style="color:${e.d<t?'var(--r)':'inherit'}">${esc(e.d)}</td><td>#${e.o.no} ${esc(e.o.customerName)}<br><span class="muted">${esc(e.o.phone||'')} · ${esc(e.o.area||'')}</span></td><td>${e.k==='chq'?`🧾 شيك ${esc(e.p.chq.no||'')}`:'قسط آجل'}</td><td class="num"><b>${money(e.a)}</b></td><td>${esc(uname(e.o.rep))}</td></tr>`;
   const mName=first.toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
@@ -3140,14 +3157,14 @@ function trkApForm(id){ const o=S.orders.get(id); if(!o) return; const days=trkD
 /* ===== v238 (Hossam Dec 24 3:17 PM): the chat button of the website, beside WhatsApp. The visitor writes a name, what they are and a mobile number (c.html), the conversation lands here on top of the chat page: wch/{key} + msgs.
    lf = who wrote last: 'c' the customer (waiting for an answer), 'm' us, 'x' closed without an answer. The wch document is readable with its key by the visitor, so no staff email goes in it. ===== */
 const WC={sub:null,m:new Map(),first:true,open:'',msgs:[],un:null};
-const wcMay=()=>isA()||can('sales'), wcWait=()=>[...WC.m.values()].filter(x=>x.lf==='c'&&!x.bl&&!wcArc(x)).length;
+const wcMay=()=>isA()||(can('sales')&&may('wch')), wcWait=()=>[...WC.m.values()].filter(x=>x.lf==='c'&&!x.bl&&!wcArc(x)).length;
 function wcSync(){ if(WC.sub||!ME||!P||!wcMay()) return; WC.sub=onSnapshot(query(collection(db,'wch'),where('lt','>=',Date.now()-30*864e5),orderBy('lt','desc'),limit(60)),s=>{ const nw=[];
     s.docChanges().forEach(c=>{ if(c.type==='removed'){ WC.m.delete(c.doc.id); return; } const d={id:c.doc.id,...c.doc.data()}, o=WC.m.get(d.id); WC.m.set(d.id,d); if(d.lf==='c'&&!d.bl&&(!o||o.lt!==d.lt)&&Date.now()-d.lt<600000) nw.push(d); });
     nw.forEach(d=>wcNew(d,WC.first)); WC.first=false; try{ chatBadge(); chatRefreshUI(); }catch(e){} if(WC.open&&!WC.m.has(WC.open)){ const vis=!!$('#wc_m'); wcClose(); if(vis){ closeM(); toast('المحادثة دي اتمسحت'); } } if(WC.open) wcBtns(); },e=>{ console.warn('wch',e); setTimeout(()=>{ WC.sub=null; },300000); }); }
 /* a new message: a sound and a card on the open devices; the first device that sees it sends the notification to the others */
 async function wcNew(d,first){ if(!first&&!(WC.open===d.id&&$('#wc_m')&&!document.hidden)){ chatBeep(); wcPop(d); if(document.hidden&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('🌐 '+d.n+' من شات الموقع',{body:d.lx,tag:d.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{ window.focus(); wcChat(d.id); n.close(); }; }catch(e){} } }
   try{ const won=await runTransaction(db,async tx=>{ const r=doc(db,'wch',d.id), x=await tx.get(r); if(!x.exists()||(+x.data().np||0)>=d.lt||x.data().lf!=='c') return false; tx.update(r,{np:d.lt}); return true; }); if(!won) return;
-    const L=pushOffice(), pa=await Promise.all(L.map(prAct)), to=L.filter((e,i)=>e===ME?document.hidden:Date.now()-pa[i]>=100000); if(to.length) pushTo(to,{t:'🌐 '+d.n+' من شات الموقع',b:d.lx,g:'wch-'+d.id,k:'web',i:d.id,u:'chat',self:1}); }catch(e){ console.warn('wch push',e); } }
+    const L=pushOffice(true).filter(e=>mayU(S.users.get(e),'wch')), pa=await Promise.all(L.map(prAct)), to=L.filter((e,i)=>e===ME?document.hidden:Date.now()-pa[i]>=100000); if(to.length) pushTo(to,{t:'🌐 '+d.n+' من شات الموقع',b:d.lx,g:'wch-'+d.id,k:'web',i:d.id,u:'chat',self:1}); }catch(e){ console.warn('wch push',e); } }
 function wcPop(d){ let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); } const old=box.querySelector(`[data-pop="${CSS.escape(d.id)}"]`); if(old) old.remove(); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=d.id;
   el.innerHTML=`<div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(d.n)}</b><button class="popx" title="قفل">✕</button></div><div class="muted" style="font-size:12px">شات الموقع · ${esc(d.k)}</div><div class="popmsg">${esc(d.lx)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
   el.onclick=e=>{ el.remove(); if(!e.target.classList.contains('popx')) wcChat(d.id); }; box.prepend(el); while(box.children.length>4) box.lastChild.remove(); setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); },12000); }
@@ -3199,7 +3216,8 @@ function olBuild(N){ const lgs={}, L=[...S.items.values()].filter(i=>i.active!==
     of:olOffers().map(p=>({i:p.id,s:p.scope,k:p.key,n:promoScopeTxt(p),p:p.scope==='item'?+p.price||0:0,o:+p.offPct||0,f:p.from||'',u:p.to||''})),C:pick('c'),T:pick('t')});
   h.i=olHash(info); parts.i=info; return {N,h,parts,n:L.length}; }
 /* publish what changed. first=true makes the catalog when a link is made for the first time */
-async function olPub(first){ if(OL.busy||!olMay()||!olReady()) return false; OL.busy=true; OL.last=Date.now();
+async function olPub(first){ if(CCO()){ if(!OL.meta){ const s=await getDoc(doc(db,'olc','_m')); OL.meta=s.exists()?s.data():null; } return !!OL.meta; }   // the agent's device does not see every reservation, so it never writes the catalog
+  if(OL.busy||!olMay()||!olReady()) return false; OL.busy=true; OL.last=Date.now();
   try{ let M=OL.meta, B=null; if(M){ B=olBuild(M.N); if(Object.keys(B.h).every(k=>M.h[k]===B.h[k])) return true; }
     const s=await getDoc(doc(db,'olc','_m')); M=s.exists()?s.data():null; OL.meta=M; if(!M&&!first) return false; const N=M?M.N:0; B=!B||B.N!==N?olBuild(N):B;
     if(M&&!first&&B.n<M.n*0.6&&Date.now()-OL.t0<9e5) return false;   // the items are still arriving on this device
@@ -3213,6 +3231,7 @@ function olFirst(gov,ts){ const l=lagOf(gov), n=Math.max(0,+l.d||0), C=plCfg(), 
 async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
   try{ const s=await getDoc(doc(db,'oln',String(r.t||''))), k=s.exists()?s.data():null, rr=doc(db,'olr',r.id); let c=k&&S.custAll.get(k.cid);
     if(!k){ const g=await getDoc(doc(db,'olg',String(r.t||''))); if(g.exists()&&g.data().st!=='x'){ setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },15000); return; } }
+    if(k&&CCO()&&!S.custs.has(k.cid)){ setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },120000); return; }   // not a customer of this agent (or not here yet): another device takes it
     if(k&&!c){ const x=await getDoc(doc(db,'customers',String(k.cid||''))); if(x.exists()) c={id:x.id,...x.data()}; }
     if(!c){ await updateDoc(rr,{st:'x'}); return; }
     const T=(v,n)=>String(v==null?'':v).trim().slice(0,n), by=new Map(), gone=[]; for(const x of Array.isArray(r.L)?r.L.slice(0,150):[]){ const q=Math.min(9999,Math.floor(+(x&&x.q)||0)), id=String(x&&x.i||''); if(q<1) continue; if(!S.items.has(id)||S.items.get(id).active===false){ gone.push(id); continue; } by.set(id,(by.get(id)||0)+q); }
@@ -3223,9 +3242,9 @@ async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
     const oref=doc(db,'orders','ol_'+r.id), eref=doc(db,'counters','est');
     const no=await runTransaction(db,async tx=>{ const o=await tx.get(oref), e=await tx.get(eref), q=await tx.get(rr); if(o.exists()||!q.exists()||q.data().st!=='n') return 0; const no=(e.exists()?+e.data().n||0:0)+1;
       tx.set(eref,{n:no}); tx.set(oref,{type:'estimate',customerId:c.id,customerName:c.name,phone:c.phone||ph,area:c.area||'',lines,discount:0,discType:'amt',discVal:0,discPct:0,total,pay:'cash',note:['طلب من العميل مباشرة',nt?'ملاحظة العميل: '+nt:'',ad?'عنوان التوصيل: '+[gov,ad].filter(Boolean).join('، '):'',ph?'رقم التواصل: '+ph:''].filter(Boolean).join(' · '),rep:'',
-        no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[...new Set([CUST_SRC,c.rep].filter(Boolean))],src:CUST_SRC,ol,...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
+        no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[...new Set([CUST_SRC,c.rep].filter(Boolean))],src:CUST_SRC,ol,...(c.cvis&&c.cvis.length?{cv:c.cvis}:{}),...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
     if(!no) return; const up={}; if(ph&&!normPhone(c.phone)) up.phone=ph; else if(ph&&!c.phone2&&normPhone(c.phone)!==normPhone(ph)) up.phone2=ph; if(ll&&!c.loc) up.loc=ll; if(Object.keys(up).length) updateDoc(doc(db,'customers',c.id),up).catch(()=>{}); if(c.arch) custUnarch(c,'عمل طلب بنفسه من اللينك',1);
-    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`, to=[...new Set([...pushOffice(),...(c.rep&&S.users.get(c.rep)?.active!==false?[c.rep]:[])])];
+    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`, to=[...new Set([...pushOffice(c),...(c.rep&&S.users.get(c.rep)?.active!==false?[c.rep]:[])])];
     pushTo(to,{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} }
   catch(e){ console.warn('cust order',e); setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },60000); } }
 const olGov=c=>{ if(c.gov) return plGov(c.gov); const a=Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).find(x=>x&&plNorm(x.area)===plNorm(c.area||'')); return a&&a.gov?plGov(a.gov):''; };
@@ -3237,7 +3256,7 @@ const olWhen=t=>new Date(t).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/C
 const OQ={sub:null,m:new Map(),first:true}, oqMay=()=>can('admin','sales','rep'), olTs=o=>o&&o.t?[o.t,...(o.p||[])]:[], oqOf=t=>[...OQ.m.values()].filter(q=>[].concat(t).includes(q.t)).sort((a,b)=>b.ts-a.ts);
 const oqCust=q=>[...S.custAll.values()].find(c=>olTs(c.oln).includes(q.t)), oqList=()=>{ const by=new Map(); for(const q of OQ.m.values()){ const c=oqCust(q); if(c&&S.custs.has(c.id)) by.set(c.id,{c,q}); } return [...by.values()]; };
 /* who hears about it: managers, sales and the call centre, the customer's rep, and the rep of his area */
-const oqWho=c=>[...new Set([...pushOffice(),c.rep,...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).filter(a=>a&&a.rep&&a.area&&c.area&&plNorm(a.area)===plNorm(c.area)).map(a=>a.rep)])].filter(e=>e&&S.users.get(e)&&S.users.get(e).active!==false);
+const oqWho=c=>[...new Set([...pushOffice(c),c.rep,...Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).filter(a=>a&&a.rep&&a.area&&c.area&&plNorm(a.area)===plNorm(c.area)).map(a=>a.rep)])].filter(e=>e&&S.users.get(e)&&S.users.get(e).active!==false);
 function oqSync(){ if(OQ.sub||!ME||!P||!oqMay()||!S.custAll.size||!S.users.size) return; OQ.sub=onSnapshot(query(collection(db,'olq'),where('st','==','n'),limit(50)),s=>{ const nw=[];
     s.docChanges().forEach(c=>{ if(c.type==='removed') return OQ.m.delete(c.doc.id); const q={id:c.doc.id,...c.doc.data()}; if(!OQ.m.has(q.id)) nw.push(q); OQ.m.set(q.id,q); });
     for(const q of nw) oqNew(q); oqStripUp(); },e=>{ console.warn('olq',e); setTimeout(()=>{ OQ.sub=null; },300000); }); }
@@ -3287,14 +3306,16 @@ function ogSync(){ if(!olReady()||!S.custAll.size) return; const bad=k=>e=>{ con
 function ogRun(){ if(!OG.gl) return; for(const r of OG.m.values()){ if(OG.run.has(r.id)) continue; OG.run.add(r.id); if(ogAuto(r)) ogAccept(r,1).catch(e=>{ console.warn('olg',e); setTimeout(()=>{ OG.run.delete(r.id); ogRun(); },30000); }); else ogTell(r); } ogStripUp(); }
 async function ogTell(r){ if(Date.now()-r.ts<864e5){ toast('🆕 '+ogT(r.n,60)+' سجّل بياناته وطالب فتح اللينك العام',8000); try{ sndPlay(); }catch(e){} }
   try{ const won=await runTransaction(db,async tx=>{ const d=doc(db,'olg',r.id), x=await tx.get(d); if(!x.exists()||x.data().np||x.data().st!=='n') return false; tx.update(d,{np:Date.now()}); return true; });
-    if(won) pushTo(pushOffice(),{t:'🆕 عميل جديد طالب فتح اللينك',b:[ogT(r.n,60),ogT(r.ar,40),ogT(r.gv,40)].filter(Boolean).join(' · ')+' · دوس عشان توافق',g:'olg-'+r.id,u:'custs',k:'olg',i:r.id,self:true,xd:window._pushId}); }catch(e){ console.warn('olg push',e); } }
+    if(won) pushTo(pushOffice(true),{t:'🆕 عميل جديد طالب فتح اللينك',b:[ogT(r.n,60),ogT(r.ar,40),ogT(r.gv,40)].filter(Boolean).join(' · ')+' · دوس عشان توافق',g:'olg-'+r.id,u:'custs',k:'olg',i:r.id,self:true,xd:window._pushId}); }catch(e){ console.warn('olg push',e); } }
 /* make him a customer with his own link. auto = the general link was open when he registered */
-async function ogAccept(r,auto){ if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.'); const ex=ogSame(r), cid=ex?ex.id:'ol_'+r.id, now=Date.now(), nm=ogT(r.n,80), gov=ogT(r.gv,40), me={id:cid,name:nm,phone:ogT(r.ph,11),area:ogT(r.ar,60),gov}, d=olData(me,true), old=ex?olTs(ex.oln).filter(t=>t!==r.id).slice(0,5):[], oln={t:r.id,on:true,ts:d.ts,exp:d.exp,...(old.length?{p:old}:{})}, lc=ogLoc(r);
+async function ogAccept(r,auto){ if(!await olPub(true)) throw new Error('الكتالوج بيتجهز دلوقتي. جرّب تاني بعد دقيقة.'); const ex=ogSame(r);
+  if(CCO()&&!ex&&await cuTaken(ogT(r.ph,11))){ if(!auto) throw new Error('الرقم ده متسجل عندنا لعميل مش من عملائك. المدير هو اللي هيوافق عليه.'); setTimeout(()=>{ OG.run.delete(r.id); ogRun(); },120000); return null; }
+  const cid=ex?ex.id:'ol_'+r.id, now=Date.now(), nm=ogT(r.n,80), gov=ogT(r.gv,40), me={id:cid,name:nm,phone:ogT(r.ph,11),area:ogT(r.ar,60),gov}, d=olData(me,true), old=ex?olTs(ex.oln).filter(t=>t!==r.id).slice(0,5):[], oln={t:r.id,on:true,ts:d.ts,exp:d.exp,...(old.length?{p:old}:{})}, lc=ogLoc(r);
   const won=await runTransaction(db,async tx=>{ const g=doc(db,'olg',r.id), x=await tx.get(g); if(!x.exists()||x.data().st!=='n') return false; tx.update(g,{st:'in'}); tx.set(doc(db,'oln',r.id),d);
-    if(ex) tx.update(doc(db,'customers',cid),cuU({oln,gln:{ts:now,say:ogSay(r),ex:true},...(!ex.loc&&lc?{loc:lc}:{})}));
-    else tx.set(doc(db,'customers',cid),cuU({name:nm,phone:me.phone,area:me.area,gov,tier:'w',addr:ogT(r.ad,200),loc:lc,ctype:'غير متعامل',reason:'',kind:CKINDS.includes(ogKd(r))?ogKd(r):'',gln:{ts:now,say:ogSay(r)},spec:'',cmods:[],src:'link',createdAt:now,createdBy:CUST_SRC,oln})); return true; });
+    if(ex) tx.update(doc(db,'customers',cid),cuU({oln,cvis:ccFor({...ex,gln:{}},null),gln:{ts:now,say:ogSay(r),ex:true},...(!ex.loc&&lc?{loc:lc}:{})}));
+    else tx.set(doc(db,'customers',cid),cuU({name:nm,phone:me.phone,area:me.area,gov,tier:'w',addr:ogT(r.ad,200),loc:lc,ctype:'غير متعامل',reason:'',kind:CKINDS.includes(ogKd(r))?ogKd(r):'',gln:{ts:now,say:ogSay(r)},spec:'',cmods:[],src:'link',cvis:ccUsers().sort(),createdAt:now,createdBy:CUST_SRC,oln})); return true; });
   OG.m.delete(r.id); ogStripUp(); if(!won) return null; log(ex?'عميل عندنا سجّل من اللينك العام':'عميل جديد اتكوّد من اللينك العام',ex?ex.name:nm,auto?'':'بعد الموافقة');
-  if(auto) pushTo(oqWho(ex||me),{t:ex?'🔗 عميل حالي سجّل من اللينك العام':ogSay(r)==='1'?'⚠️ عميل من اللينك قال إنه عميل حالي ورقمه مش متسجل':'🆕 عميل جديد اتكوّد من اللينك العام',b:[ex?ex.name:nm,me.area,gov].filter(Boolean).join(' · '),g:'olg-'+r.id,u:'custs',k:'cust',i:cid,self:true,xd:window._pushId});
+  if(auto) pushTo(oqWho({...(ex||me),src:'link'}),{t:ex?'🔗 عميل حالي سجّل من اللينك العام':ogSay(r)==='1'?'⚠️ عميل من اللينك قال إنه عميل حالي ورقمه مش متسجل':'🆕 عميل جديد اتكوّد من اللينك العام',b:[ex?ex.name:nm,me.area,gov].filter(Boolean).join(' · '),g:'olg-'+r.id,u:'custs',k:'cust',i:cid,self:true,xd:window._pushId});
   let p=null; if(!auto) try{ p=await tpSend(r.id,{t:'EGY FILTER: لينك الشراء اتفتح ✅',b:'أهلاً '+nm+'، تقدر تعمل طلبك دلوقتي. اللينك شغال لحد '+olWhen(d.exp),k:'olink',tk:r.id,g:'olink-'+r.id,ts:now},true); }catch(e){ console.warn('olink push',e); }
   return {cid,ex:!!ex,ok:!!(p&&p.ok>0),till:d.exp}; }
 function ogStrip(){ const L=olMay()?ogWait():[]; return L.length?`<div class="card" id="ogHome" style="border:2px solid #E0C35A;background:#FFFBEA"><div class="row"><b class="grow">🆕 عملاء جداد طالبين فتح اللينك العام (${L.length})</b><button class="t s" data-og="1">راجعهم</button></div><div class="muted">${L.slice(0,4).map(r=>esc(ogT(r.n,60))).join('، ')}</div></div>`:'<div id="ogHome"></div>'; }
@@ -3346,7 +3367,7 @@ document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.
 setInterval(olTick,5000);
 /* --- customer messages: every message is written twice (track/{t}/msgs for the customer's page, tin/{id} for staff). Staff devices keep ONE listener on tin (last 10 days) --- */
 const TC={sub:null,m:{},open:'',first:true,ids:new Set(),seen:(()=>{ try{ return JSON.parse(localStorage.getItem('tcSeen')||'{}'); }catch(e){ return {}; } })(),done:{}};
-const tcOrder=t=>[...S.orders.values()].find(o=>(o.trk&&o.trk.t===t)||(o.qtrk&&o.qtrk.t===t));
+const tcOrder=t=>[...myOrds()].find(o=>(o.trk&&o.trk.t===t)||(o.qtrk&&o.qtrk.t===t));
 const tcUnread=t=>{ const s=+TC.seen[t]||0; return (TC.m[t]||[]).filter(x=>x.f==='c'&&(+x.ts||0)>s).length; };
 function tcSync(){ if(TC.sub||!ME||!S.orders||!S.users.get(ME)) return; if(!(isA()||can('sales','warehouse','delivery'))&&![...S.orders.values()].some(o=>tkOf(o))) return;
   TC.sub=onSnapshot(query(collection(db,'tin'),where('ts','>=',Date.now()-10*864e5)),s=>{ const by={}, nw=[];
@@ -3406,7 +3427,7 @@ async function custPush(t,o,M){
 function tcNtLine(t,x){ const el=$('#tc_nt'); if(!el||TC.open!==t||!x) return;
   el.textContent=x.ok>0?'🔔 ردك وصل للعميل إشعار على موبايله.':x.subs>0&&x.open?'🔔 العميل مفعّل الإشعارات: ردك هيوصله تنبيه على موبايله.':x.subs>0?'⚠️ العميل مفعّل الإشعارات بس التنبيه ماوصلش دلوقتي. لو مستعجل كلمه على الواتساب.':'🔕 العميل لسه مافعّلش الإشعارات من اللينك، فممكن مايشوفش ردك على طول. لو مستعجل كلمه على الواتساب.'; }
 function tcRefresh(){ try{ if($('#chList')&&route==='chat'){ $('#chList').innerHTML=chatListHTML(); bindChatList(); } }catch(e){} try{ trkBar(trkMine()); }catch(e){} const h=$('#tcHome'); if(h) h.outerHTML=tcHomeStrip()||'<div id="tcHome"></div>'; }
-function tcListHTML(ar){ const q=($('#chQ')?.value||'').trim().toLowerCase(), tk=o=>tkOf(o).t, L=[...S.orders.values()].filter(o=>tkOf(o)&&(TC.m[tk(o)]||[]).length&&(q?((o.customerName||'')+' '+o.no+' '+String((TC.m[tk(o)]||[]).slice(-1)[0]?.tx||'')).toLowerCase().includes(q):tcArc(tk(o))===!!ar)).sort((a,b)=>((TC.m[tk(b)]||[]).slice(-1)[0]?.ts||0)-((TC.m[tk(a)]||[]).slice(-1)[0]?.ts||0)); if(!L.length&&!ar) return '';
+function tcListHTML(ar){ const q=($('#chQ')?.value||'').trim().toLowerCase(), tk=o=>tkOf(o).t, L=[...myOrds()].filter(o=>tkOf(o)&&(TC.m[tk(o)]||[]).length&&(q?((o.customerName||'')+' '+o.no+' '+String((TC.m[tk(o)]||[]).slice(-1)[0]?.tx||'')).toLowerCase().includes(q):tcArc(tk(o))===!!ar)).sort((a,b)=>((TC.m[tk(b)]||[]).slice(-1)[0]?.ts||0)-((TC.m[tk(a)]||[]).slice(-1)[0]?.ts||0)); if(!L.length&&!ar) return '';
   const h=L.map(o=>{ const t=tkOf(o).t, m=(TC.m[t]||[]).slice(-1)[0], un=tcUnread(t); return `<div class="chi" data-tcc="${esc(t)}" style="cursor:pointer"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">💬 ${esc(o.customerName||'عميل')} · ${o.type==='estimate'?'Q':'#'}${o.no}</b>${q&&tcArc(t)?arcPill:''}${un?`<span style="background:#25D366;color:#fff;border-radius:10px;padding:0 7px;font-size:12px">${un}</span>`:''}</div><div class="muted" style="font-size:12px">${m?esc(m.k==='loc'?'📍 بعت مكانه':m.k==='appt'?'📅 حدد ميعاد: '+apptTxt(m):String(m.tx||'').slice(0,50)):''} · ${o.type==='estimate'?'📝 عرض سعر':trkLive(o)?'📍 المتابعة شغالة':esc(ST[o.status]||'')}${o.driver?' · '+esc(uname(o.driver)):''}</div></div>`; }).join(''); return ar?{n:L.length,h}:`<div class="muted" style="padding:6px 10px 2px;font-size:12px">🛵 محادثات العملاء من لينك العميل</div>`+h; }
 function tcHomeStrip(){ if(!(isA()||can('sales','warehouse'))) return ''; const L=Object.keys(TC.m).map(t=>({t,n:tcUnread(t),o:tcOrder(t)})).filter(x=>x.n&&x.o); if(!L.length) return '';
   return `<div class="card" id="tcHome" style="border:2px solid #25D366;background:#F0FFF5;cursor:pointer" data-tcc="${esc(L[0].t)}"><b>💬 ${L.reduce((a,x)=>a+x.n,0)} رسالة جديدة من عملاء على لينك العميل</b><div class="muted" style="font-size:12px">${L.slice(0,4).map(x=>esc(x.o.customerName||'')+(x.o.type==='estimate'?' Q':' #')+x.o.no).join('، ')} · دوس تفتح</div></div>`; }
@@ -4563,7 +4584,7 @@ function stxPrint(x){ const w=window.open('','_blank'); if(!w) return toast('ا�
 const PG_ALWAYS=['me','chat','nt','reg'];
 /* v170: pages a role hides; quotes were inside the orders page before v170, so an older role that hid the orders hides the quotes too */
 function rlOffSet(d){ const s=new Set((d&&d.off)||[]); if(s.has('orders')&&!((d&&+d.pv)>=170)) s.add('quotes'); if(s.has('supply')&&s.has('whs')&&!((d&&+d.pv)>=185)) s.add('inc'); return s; }
-const RL_ACTS=[['items','يضيف ويعدّل الأصناف والأسعار',['admin','warehouse'],'لمسئول المخزن: الكمية والمكان'],['ordx','يلغي الفواتير',['admin','sales'],'']];
+const RL_ACTS=[['items','يضيف ويعدّل الأصناف والأسعار',['admin','warehouse'],'لمسئول المخزن: الكمية والمكان'],['ordx','يلغي الفواتير',['admin','sales'],''],['wch','يشوف محادثات زوار الموقع ويرد عليها',['sales'],'']];
 const rlCfg=()=>S.cfg.roles||{};
 const rlBk=k=>String(k||'').replace('.','_');
 const crList=()=>(rlCfg().list||[]).filter(r=>r&&r.id&&r.name&&ROLES[r.base]);
@@ -5719,7 +5740,7 @@ function vReports(){
   const t=today(), y=dayKey(Date.now()-864e5), w=dayKey(Date.now()-6*864e5), m1=t.slice(0,8)+'01';
   const lm=new Date(t.slice(0,8)+'01T12:00:00'); lm.setMonth(lm.getMonth()-1); const lmS=lm.toLocaleDateString('en-CA'), lmE=dayKey(new Date(m1+'T12:00:00').getTime()-864e5);
   const inR=ts=>{const k=dayKey(ts);return k>=rFrom&&k<=rTo;};
-  const invs=[...S.orders.values()].filter(o=>o.type==='invoice'&&o.status!=='cancelled'&&inR(o.createdAt));
+  const invs=[...myOrds()].filter(o=>o.type==='invoice'&&o.status!=='cancelled'&&inR(o.createdAt));
   let sales=0, prof=0, miss=0, ret=0, coll=0; const byRep={}, byCust={}, byItem={}, byCat={};
   const R=k=>byRep[k]=byRep[k]||{n:0,s:0,c:0,ce:0};
   for(const o of invs){ sales+=+o.total||0; const r=R(o.rep||o.createdBy); r.n++; r.s+=+o.total||0;
@@ -5728,7 +5749,7 @@ function vReports(){
     for(const l of o.lines||[]){ const it=S.items.get(l.itemId); const bi=byItem[l.itemId]=byItem[l.itemId]||{name:l.name,q:0,s:0}; bi.q+=l.qty; bi.s+=lineNet(l)*ratio;
       const cat=it?.cat||'أخرى'; byCat[cat]=(byCat[cat]||0)+lineNet(l)*ratio;
       if(isA()){ const c=+S.costs.get(l.itemId)?.cost||0; if(!c) miss++; prof+=lineNet(l)*ratio-c*l.qty; } } }
-  for(const o of S.orders.values()){ if(o.type!=='invoice')continue;
+  for(const o of myOrds()){ if(o.type!=='invoice')continue;
     const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(inR(p.ts)&&p.chq?.st!=='bounced'){ coll+=+p.a||0; const r=R(o.rep||o.createdBy); r.c+=+p.a||0; r.ce=(r.ce||0)+ce[k]; } });
     for(const r of o.returns||[]) if(inR(r.ts)){ ret+=+r.total||0; if(isA()) for(const l of r.lines){ const c=+S.costs.get(l.itemId)?.cost||0; prof-=(l.price-c)*l.qty; } } }
   const top=(obj,f,n=15)=>Object.entries(obj).sort((a,b)=>f(b[1])-f(a[1])).slice(0,n);
@@ -7359,12 +7380,12 @@ function treasuryView(e){
 /* ----- rep collection: customer -> open invoices (oldest first) ----- */
 function collectForm(e,back,pre){ window._mRefresh=null;
   const open=o=>liveInv(o)&&dueOf(o)>0.009&&(isDelivered(o)||o.status==='out');
-  const custs={}; for(const o of S.orders.values()) if(open(o)){ const c=custs[o.customerId]=custs[o.customerId]||{id:o.customerId,name:o.customerName,phone:o.phone,area:o.area,due:0,n:0}; c.due+=dueOf(o); c.n++; }
+  const custs={}; for(const o of myOrds()) if(open(o)){ const c=custs[o.customerId]=custs[o.customerId]||{id:o.customerId,name:o.customerName,phone:o.phone,area:o.area,due:0,n:0}; c.due+=dueOf(o); c.n++; }
   const list=Object.values(custs).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   let cid=pre||null;
   const draw=()=>{
     const q=($('#cl_q')?.value||'').trim().toLowerCase();
-    const inv=cid?[...S.orders.values()].filter(o=>o.customerId===cid&&open(o)).sort((a,b)=>(a.stages?.delivered?.ts||a.createdAt)-(b.stages?.delivered?.ts||b.createdAt)):[];
+    const inv=cid?[...myOrds()].filter(o=>o.customerId===cid&&open(o)).sort((a,b)=>(a.stages?.delivered?.ts||a.createdAt)-(b.stages?.delivered?.ts||b.createdAt)):[];
     const tot=inv.reduce((s,o)=>s+dueOf(o),0);
     openM(`<div class="row"><b class="grow">💵 تسجيل تحصيل${e!==ME?' باسم '+esc(uname(e)):''}</b><button class="l s" id="cl_b">رجوع</button></div>
      ${!cid?`<input id="cl_q" placeholder="🔎 اسم العميل أو التليفون" value="${esc(q)}" style="margin:8px 0">
@@ -8095,18 +8116,19 @@ function ycOrderDraft(o){ const info=ycOrderInfo(o), lines=ycOrderLines(o), r2=x
   return {info,lines,gross,total,discount,ref,place,note,tot}; }
 async function ycImport(o,force){ const id=String((o&&o.id)||''); if(!id) return null; const d=ycOrderDraft(o), info=d.info, ph=normPhone(info.phone), now=Date.now();
   const c=ph&&ph.length>=10?[...S.custAll.values()].find(x=>normPhone(x.phone)===ph||(x.phone2&&normPhone(x.phone2)===ph))||null:null;
+  if(CCO()&&!c&&(ph.length<10||await cuTaken(info.phone))) return null;   // an agent's device can't tell whose number it is: a manager's device brings this order in
   const oref=doc(db,'orders','yc_'+id), sref=doc(db,'counters','ycseen'), eref=doc(db,'counters','est'), cref=c?null:doc(collection(db,'customers'));
   const out=await runTransaction(db,async tx=>{ const s=await tx.get(sref), ids={...((s.exists()&&s.data().ids)||{})}; const os=await tx.get(oref), es=await tx.get(eref);
     if(os.exists()||(ids[id]&&!force)){ if(!ids[id]){ ids[id]=now; tx.set(sref,{n:Object.keys(ids).length,ids}); } return null; }   // another device was faster, or it was imported before
     const no=(es.exists()?+es.data().n||0:0)+1, cname=c?c.name:(info.name||('عميل الموقع '+(info.phone||d.ref)));
-    if(!c) tx.set(cref,{name:cname,phone:info.phone||'',area:info.city||info.region||'',tier:siteE()?'e':'r',addr:d.place,loc:'',ctype:'غير متعامل',reason:'',kind:'',spec:'',src:'web',createdAt:now,createdBy:WEB});
+    if(!c) tx.set(cref,cuU({name:cname,phone:info.phone||'',area:info.city||info.region||'',tier:siteE()?'e':'r',addr:d.place,loc:'',ctype:'غير متعامل',reason:'',kind:'',spec:'',src:'web',createdAt:now,createdBy:WEB}));
     tx.set(eref,{n:no}); ids[id]=now; tx.set(sref,{n:Object.keys(ids).length,ids});
     tx.set(oref,{type:'estimate',customerId:c?c.id:cref.id,customerName:cname,phone:(c&&c.phone)||info.phone||'',area:(c&&c.area)||info.city||info.region||'',lines:d.lines,discount:d.discount,discType:'amt',discVal:d.discount,discPct:d.gross?Math.round(d.discount/d.gross*1000)/10:0,total:d.total,pay:'cash',note:d.note,rep:WEB,
-      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',vip:{d:1,by:WEB,ts:now,auto:'web'},yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
+      no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:WEB,members:[WEB],src:'web',...(c&&c.cvis&&c.cvis.length?{cv:c.cvis}:{}),vip:{d:1,by:WEB,ts:now,auto:'web'},yc:{id,ref:d.ref,at:ycTs(o)||now,total:d.tot,st:String(o.status_new||o.status||'')}});
     return {no,cname,newC:!c}; });
   if(out){ log('طلب من الموقع دخل عرض سعر','est '+out.no,(d.ref?'#'+d.ref+' · ':'')+out.cname+' · '+money(d.total));
-    pushTo(pushOffice(),{t:'🛒🚨 طلب VIP جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
-    toast(`🛒🚨 طلب VIP جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} }
+    pushTo(pushOffice(c),{t:'🛒🚨 طلب VIP جديد من الموقع',b:`${out.cname} · ${money(d.total)} · عرض سعر Q${out.no}`,g:'weborder',u:'orders',k:'order',i:'yc_'+id,self:true,xd:window._pushId});
+    if(!CCO()||c){ toast(`🛒🚨 طلب VIP جديد من الموقع: ${out.cname} · ${money(d.total)} (عرض سعر Q${out.no})`,8000); try{ sndPlay(); }catch(e){} } }
   return out; }
 let ycBusy=false, ycLast=null;
 const ycCanPoll=()=>!!P&&can('admin','sales')&&!!siteCfg().on&&!!siteCfg().ordFrom&&!siteCfg().ordOff&&!!siteRelay()&&((S._ld||0)&15)===15;
@@ -9166,7 +9188,7 @@ window.openDM=openDM;
 async function openOrderChat(o){
   const id='o_'+o.id;
   if(!(S.chats.get(id)?.members||[]).includes(ME)){
-    const office=[...S.users.entries()].filter(([k,u])=>u.active!==false&&['admin','sales','warehouse'].includes(u.role)).map(([k])=>k);
+    const office=[...S.users.entries()].filter(([k,u])=>u.active!==false&&['admin','sales','warehouse'].includes(u.role)&&(u.role!=='sales'||u.sub!=='cc'||ccIn(o,k)||(o.cv||[]).includes(k))).map(([k])=>k);
     const want=[...new Set([...(o.members||[]),o.createdBy,o.rep,o.driver,ME,...office].filter(Boolean))];
     try{
       let snap=null; try{ snap=await getDoc(doc(db,'chats',id)); }catch(e){}
@@ -9482,7 +9504,7 @@ function vDashS(){
   const t=today(); dsh=dsh||{from:t.slice(0,8)+'01',to:t,rep:'',cat:'',brand:'',cust:'',pay:''};
   const F=dsh, inR=ts=>{const k=dayKey(ts);return k>=F.from&&k<=F.to;}, lineF=!!(F.cat||F.brand);
   const lineOk=l=>{ const it=S.items.get(l.itemId)||{}; return (!F.cat||it.cat===F.cat)&&(!F.brand||it.brand===F.brand); };
-  const invs=[...S.orders.values()].filter(o=>liveInv(o)&&inR(o.createdAt)&&(!F.rep||(o.rep||o.createdBy)===F.rep)&&(!F.cust||o.customerId===F.cust)&&(!F.pay||(o.pay||'cash')===F.pay)&&(!lineF||(o.lines||[]).some(lineOk)));
+  const invs=[...myOrds()].filter(o=>liveInv(o)&&inR(o.createdAt)&&(!F.rep||(o.rep||o.createdBy)===F.rep)&&(!F.cust||o.customerId===F.cust)&&(!F.pay||(o.pay||'cash')===F.pay)&&(!lineF||(o.lines||[]).some(lineOk)));
   let sales=0,prof=0,miss=0,cash=0,credit=0,rem=0; const byDay={},byItem={},byRep={},byCat={},byBrand={},byCust={};
   for(const o of invs){ const gross=(o.lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, ratio=(+o.total||0)/gross; let os=0,op=0;
     for(const l of o.lines||[]){ if(lineF&&!lineOk(l)) continue; const it=S.items.get(l.itemId)||{}, v=lineNet(l)*ratio, c=+S.costs.get(l.itemId)?.cost||0, p=v-c*l.qty; if(!c) miss++;
@@ -9493,13 +9515,13 @@ function vDashS(){
     const r=byRep[o.rep||o.createdBy]=byRep[o.rep||o.createdBy]||{s:0,p:0,n:0,c:0}; r.s+=os; r.p+=op; r.n++;
     const bc=byCust[o.customerId]=byCust[o.customerId]||{k:o.customerName,v:0,n:0}; bc.v+=os; bc.n++; }
   let coll=0, ret=0;
-  for(const o of S.orders.values()){ if(!liveInv(o)) continue; if(F.rep&&(o.rep||o.createdBy)!==F.rep) continue; if(F.cust&&o.customerId!==F.cust) continue;
+  for(const o of myOrds()){ if(!liveInv(o)) continue; if(F.rep&&(o.rep||o.createdBy)!==F.rep) continue; if(F.cust&&o.customerId!==F.cust) continue;
     const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&inR(p.ts)){ coll+=+p.a||0; const e=o.rep||o.createdBy, r=byRep[e]=byRep[e]||{s:0,p:0,n:0,c:0}; r.c+=+p.a||0; r.ce=(r.ce||0)+(+ce[k]||0); } });
     for(const r of o.returns||[]) if(inR(r.ts)) ret+=+r.total||0; }
   const days=[]; { let d=F.from; let g=0; while(d<=F.to&&g<400){ days.push(d); d=addDays(d,1); g++; } }
   const monthly=days.length>62, series=monthly?Object.entries(days.reduce((m,d)=>{m[d.slice(0,7)]=(m[d.slice(0,7)]||0)+(byDay[d]||0);return m;},{})):days.map(d=>[d,byDay[d]||0]);
   const smax=Math.max(1,...series.map(x=>x[1]));
-  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role));
+  const reps=[...S.users.values()].filter(u=>['rep','sales','admin'].includes(u.role)&&(!CCO()||u.id===ME));
   const cats=[...new Set([...S.items.values()].map(i=>i.cat).filter(Boolean))].sort(), brands=[...new Set([...S.items.values()].map(i=>i.brand).filter(Boolean))].sort();
   const custs=[...S.custs.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   const sel=(id,cur,opts,all)=>`<select id="${id}"><option value="">${all}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
@@ -10978,7 +11000,7 @@ let aiTab='rev', aiFixed=[], aiBusy=false, aiLog=[];
 function aiFind(){
   const F=[], dis=S.cfg.ai?.dis||{}, add=(key,sec,ic,txt,acts)=>{ if(!dis[key]) F.push({key,sec,ic,txt,acts:acts||[]}); };
   const now=Date.now(), d60=now-60*864e5, LIM={new:2,confirmed:2,notready:3,supply:7,arrived:2,ready:2,sorted:2,out:2}, wk=Math.floor(now/6048e5);
-  for(const o of S.orders.values()){ if(!liveInv(o)) continue; const st=o.status, lim=LIM[st];
+  for(const o of myOrds()){ if(!liveInv(o)) continue; const st=o.status, lim=LIM[st];
     if(lim){ const since=o.stages?.[st]?.ts||o.createdAt, days=(now-since)/864e5; if(days>lim) add(`stuck_${o.id}_${st}`,'rev','⏳',`فاتورة #${o.no} (${o.customerName}) واقفة في مرحلة "${ST[st]}" من ${Math.floor(days)} يوم`,[{t:'افتح الفاتورة',o:o.id}]); }
     if(o.createdAt<d60) continue; const ratio=invRatio(o);
     for(const l of o.lines||[]){ const c=+S.costs.get(l.itemId)?.cost||0, u=lineNet(l)*ratio/(+l.qty||1);
@@ -11015,11 +11037,11 @@ function aiFind(){
     if(why.length) add(`rep_${u.id}_${wk}`,'sug','🧑‍💼',`${u.name} محتاج متابعة: ${why.join('، ')}`,[{t:'الفريق',go:'team'}]); }
   // v36: more checks
   { const tdy=today(), byC={}; for(const o of S.orders.values()) if(liveInv(o)&&o.customerId) (byC[o.customerId]=byC[o.customerId]||[]).push(o);
-    for(const o of S.orders.values()){ if(!liveInv(o)||o.createdAt<now-7*864e5) continue; const prev=(byC[o.customerId]||[]).filter(x=>x.id!==o.id&&x.createdAt<o.createdAt);
+    for(const o of myOrds()){ if(!liveInv(o)||o.createdAt<now-7*864e5) continue; const prev=(byC[o.customerId]||[]).filter(x=>x.id!==o.id&&x.createdAt<o.createdAt);
       if(prev.length>=3){ const avg=prev.reduce((a,x)=>a+(+x.total||0),0)/prev.length; if((+o.total||0)>avg*3&&(+o.total||0)>5000) add('big_'+o.id,'rev','📈',`فاتورة #${o.no} (${o.customerName}) بـ ${money(o.total)}، أكتر من 3 أضعاف متوسطه (${money(avg)})`,[{t:'افتح الفاتورة',o:o.id}]); } }
     for(const [cid,l] of Object.entries(byC)){ const old=l.filter(o=>isDelivered(o)&&!(o.inst||[]).length&&delTs(o)&&now-delTs(o)>30*864e5&&dueOf(o)>0.009); if(!old.length) continue; const tot=old.reduce((a,o)=>a+dueOf(o),0);
       add(`old30_${cid}_${Math.round(tot)}`,'sug','⏰',`${l[0].customerName}: ${old.length} فاتورة مسلّمة من أكتر من 30 يوم لسه عليها ${money(tot)} من غير ميعاد تحصيل`,[{t:'افتح العميل',c:cid}]); }
-    for(const o of S.orders.values()) for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending'&&p.chq.due&&p.chq.due<tdy) add(`chq_${o.id}_${p.chq.no||p.ts}`,'rev','🧾',`شيك ${p.chq.no||''} (${o.customerName}) بـ ${money(p.a)} ميعاده ${p.chq.due} عدّى ولسه متصرفش`,[{t:'افتح الفاتورة',o:o.id}]);
+    for(const o of myOrds()) for(const p of o.pays||[]) if(p.chq&&p.chq.st==='pending'&&p.chq.due&&p.chq.due<tdy) add(`chq_${o.id}_${p.chq.no||p.ts}`,'rev','🧾',`شيك ${p.chq.no||''} (${o.customerName}) بـ ${money(p.a)} ميعاده ${p.chq.due} عدّى ولسه متصرفش`,[{t:'افتح الفاتورة',o:o.id}]);
     const sold={}; for(const o of S.orders.values()) if(liveInv(o)&&o.createdAt>=now-90*864e5) for(const l of o.lines||[]) sold[l.itemId]=1;
     const dead=[...S.items.values()].filter(i=>i.active!==false&&(+i.qty||0)>0&&!sold[i.id]&&(i.createdAt||0)<now-90*864e5);
     if(dead.length) add(`dead_${dead.length}_${wk}`,'sug','🧊',`${dead.length} صنف موجود في المخزن ومتباعش من 90 يوم، منهم: ${dead.slice(0,4).map(i=>i.name).join('، ')}`,[{t:'افتح الأصناف',go:'items'}]);
@@ -11170,7 +11192,7 @@ function aiAsk(q){ const n=arNorm(q); if(!n) return ''; const [f,t,lbl]=aiPeriod
   let usr=sellersList().find(u=>{ const w=arNorm(u.name).split(' ')[0]; return w.length>=3&&n.includes(w); });
   const cust=[...S.custs.values()].filter(c=>{ const x=arNorm(c.name); return x.length>=4&&n.includes(x); }).sort((a,b)=>b.name.length-a.name.length)[0];
   if(OWNC()){ if(usr&&usr.id!==ME&&!cust) return '<span class="muted">🔒 المساعد بيجاوبك عن شغلك وعملائك إنت بس.</span>'; usr=null; }
-  const invs=[...S.orders.values()].filter(liveInv), tbl=(h,rows)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="muted">مفيش نتايج.</p>';
+  const invs=[...myOrds()].filter(liveInv), tbl=(h,rows)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="muted">مفيش نتايج.</p>';
   { const STOP=new Set(['سعر','كام','متاح','موجود','كميه','مخزون','صنف','عندنا','عندي','ايه','الي','اللي','في','من','علي','على','عن','هل','فيه','كمية']);
     if(/سعر|كام|متاح|موجود|كميه|كمية|مخزون|عندنا|رصيد صنف/.test(n)){ const tk=n.split(/\s+/).filter(w=>w.length>=3&&!STOP.has(w));
       if(tk.length){ const rm=resMap(), sc=[...S.items.values()].filter(i=>i.active!==false).map(i=>{ const nm=arNorm([i.name,i.code,i.barcode,(i.oems||[]).join(' ')].join(' ')); return {i,h:tk.filter(w=>nm.includes(w)).length}; }).filter(x=>x.h>=Math.min(2,tk.length)&&x.h/tk.length>=0.6).sort((a,b)=>b.h-a.h).slice(0,10);
@@ -11193,7 +11215,7 @@ function aiAsk(q){ const n=arNorm(q); if(!n) return ''; const [f,t,lbl]=aiPeriod
   if(/رصيد|مديوني|عليه كام|عليهم|حساب/.test(n)){ if(cust) return `رصيد <b>${esc(cust.name)}</b>: <b class="num">${money(custBalance(cust.id))}</b> <button class="l s" data-ac="${esc(cust.id)}">افتح العميل</button>`;
     const rows=[...S.custs.values()].map(c=>[c,custBalance(c.id)]).filter(x=>x[1]>0.009).sort((a,b)=>b[1]-a[1]); return `<b>إجمالي مديونية العملاء: ${money(rows.reduce((a,x)=>a+x[1],0))}</b>`+tbl(['العميل','الرصيد عليه'],rows.slice(0,40).map(([c,b])=>[esc(c.name),money(b)])); }
   if(/عمول/.test(n)){ const us=usr?[usr]:(isA()?sellersList():[S.users.get(ME)].filter(Boolean)); return `<b>العمولات ${thisMonth()}</b>`+tbl(['البياع','المحصّل في ميعاده','العمولة','الحوافز'],us.map(u=>{const I=incomeOf(u.id,thisMonth());return [esc(u.name),money(I.collE),money(I.comm),money(I.promo)];})); }
-  if(/تحصيل|حصل|محصل|اتحصل/.test(n)){ const by={}; let tot=0; for(const o of S.orders.values()) if(o.type==='invoice') for(const p of o.pays||[]) if(p.chq?.st!=='bounced'&&inP(p.ts)&&(!usr||sellerOf(o)===usr.id)&&(!cust||o.customerId===cust.id)){ tot+=+p.a||0; const k=sellerOf(o); by[k]=(by[k]||0)+(+p.a||0); }
+  if(/تحصيل|حصل|محصل|اتحصل/.test(n)){ const by={}; let tot=0; for(const o of myOrds()) if(o.type==='invoice') for(const p of o.pays||[]) if(p.chq?.st!=='bounced'&&inP(p.ts)&&(!usr||sellerOf(o)===usr.id)&&(!cust||o.customerId===cust.id)){ tot+=+p.a||0; const k=sellerOf(o); by[k]=(by[k]||0)+(+p.a||0); }
     return `<b>التحصيل ${lbl}${usr?' · '+esc(usr.name):''}${cust?' · '+esc(cust.name):''}: ${money(tot)}</b>`+(usr||cust?'':tbl(['البياع','المحصّل'],Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([e,v])=>[esc(uname(e)),money(v)]))); }
   if(/اكتر صنف|احسن صنف|اكثر صنف|اعلي صنف|الاصناف اللي|اكتر الاصناف/.test(n)){ const m={}; for(const o of invs) if(inP(o.createdAt)){ const r=invRatio(o); for(const l of o.lines||[]){ const x=m[l.itemId]=m[l.itemId]||{n:l.name,q:0,s:0}; x.q+=+l.qty||0; x.s+=lineNet(l)*r; } }
     return `<b>أكتر الأصناف مبيعًا ${lbl}</b>`+tbl(['الصنف','الكمية','المبيعات'],Object.values(m).sort((a,b)=>b.s-a.s).slice(0,20).map(x=>[esc(x.n),x.q,money(x.s)])); }
@@ -11340,7 +11362,8 @@ async function pushTo(emails,n){
   }catch(e){ console.warn('push',e); return {err:String(e.message||e)}; }
 }
 const pushAdmins=()=>[...S.users.values()].filter(u=>u.active!==false&&u.role==='admin').map(u=>u.id);
-const pushOffice=()=>[...S.users.values()].filter(u=>u.active!==false&&(u.role==='admin'||u.role==='sales')).map(u=>u.id);
+/* c = the customer it is about: a call-centre agent hears only about his own customers (true = everybody) */
+const pushOffice=c=>[...S.users.values()].filter(u=>u.active!==false&&(u.role==='admin'||(u.role==='sales'&&(u.sub!=='cc'||c===true||ccSee(c,u.id)||!!(c&&(c.cvis||[]).includes(u.id)))))).map(u=>u.id);
 function pushState(){ if(window.EGY_DESKTOP&&('Notification' in window)){ if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return 'on'; } if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
 function drawPushBar(){
   const el=$('#pushBar'); if(!el) return;
@@ -11480,7 +11503,7 @@ const ctLeft=c=>c?.ctype==='متعامل'?ctDays()-dayDiff(ctFrom(c),today()):nu
 function ctTxt(c){ const t=c?.ctype&&c.ctype!=='غير محدد'?c.ctype:''; if(t==='متعامل') return `✅ متعامل · ${c.ctSince?'آخر فاتورة '+c.ctSince:'العد من '+CT_START} · باقي ${Math.max(0,ctLeft(c))} يوم ويتحول غير متعامل لو ماتعملوش فاتورة`; return (t?'⛔ '+t:'غير محدد')+' · يتحول متعامل مع أول فاتورة'; }
 let ctBusy=0, ctMig=0;
 async function ctTick(){ if(!P||!ME||ctBusy||!S.custs.size) return; const t=today(); if(t<CT_START) return; ctBusy=1;
-  try{ const office=can('admin','sales'), up=new Map(), D=ctDays();
+  try{ const office=can('admin','sales')&&!CCO(), up=new Map(), D=ctDays();
     if(isA()&&!ctMig&&Object.keys(S.cfg).length){ ctMig=1; const p=S.cfg.plan||{}; if(!p.ad90) plPut(+p.actDays===90?{ad90:1}:{actDays:90,ad90:1}); }
     for(const o of S.orders.values()){ if(!liveInv(o)||!o.customerId||(!office&&o.createdBy!==ME)) continue; const d=dayKey(Math.max(+o.convertedAt||0,+o.createdAt||0)); if(d<CT_START||d>t) continue;
       const c=S.custs.get(o.customerId); if(c&&d>(up.get(c.id)?.ctSince||c.ctSince||'')) up.set(c.id,{ctSince:d,...(c.ctype==='متعامل'?{}:{ctype:'متعامل',ctAt:Date.now(),ctBy:'auto',ctWhy:'inv'})}); }
@@ -12100,7 +12123,7 @@ function visitRec(cid){
     const vlog=[...old,...(c.vlog||[]),{d:t,ch,r:res,n:n.slice(0,TEN_MAX),rs:r2,by:ME,ts:Date.now(),...(geo?{g:geo}:{})}].slice(-VLOG_MAX);
     const u={[ch==='cc'?'lastCall':'lastVisit']:t,vlog,reason:r2.startsWith('اشترى')?'':r2}; if(n) u.vnote=n;
     if(HOLDK[res]){ u.hold={k:res,by:ME,ts:Date.now(),note:n.slice(0,300)}; }
-    try{ await updateDoc(doc(db,'customers',cid),u); log(ch==='cc'?'تواصل تليفون مع عميل':'زيارة عميل',c.name,((VRES.find(x=>x[0]===res)||[])[1]||'')+' · '+r2+(n?' · '+n:'')); toast(HOLDK[res]?'اتسجلت ✓ والعميل راح لقايمة "تحتاج أكشن" والمدير هيتواصل':(ch==='cc'?'اتسجل التواصل ✓':'اتسجلت الزيارة ✓')); if(HOLDK[res]){ pushTo(pushOffice(),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[res]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+cid,u:'actc',k:'hold'}); } closeM(); if(typeof render==='function') render(); }catch(e){err(e)}
+    try{ await updateDoc(doc(db,'customers',cid),u); log(ch==='cc'?'تواصل تليفون مع عميل':'زيارة عميل',c.name,((VRES.find(x=>x[0]===res)||[])[1]||'')+' · '+r2+(n?' · '+n:'')); toast(HOLDK[res]?'اتسجلت ✓ والعميل راح لقايمة "تحتاج أكشن" والمدير هيتواصل':(ch==='cc'?'اتسجل التواصل ✓':'اتسجلت الزيارة ✓')); if(HOLDK[res]){ pushTo(pushOffice(c),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[res]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+cid,u:'actc',k:'hold'}); } closeM(); if(typeof render==='function') render(); }catch(e){err(e)}
    };
   };
   draw.n=''; draw();
@@ -12181,7 +12204,7 @@ let teMo=null, teMoX=0, teWL=null, teWLb=0;
 const teMobOf=T=>T?.cur&&T.mob&&T.mob.s===T.cur.s?T.mob:null, teMobDesk=()=>teCfg().dial==='mob'&&!gMobile();
 const teSbyOn=T=>!!(T&&gMobile()&&teCfg().dial==='mob'&&T.dk&&T.dk!==DEV&&!['off','break'].includes(T.st));
 const teSby=T=>teSbyOn(T)?'<div class="card" style="background:#E6F6F3;border:1px solid var(--t)">📱 <b>الموبايل ده مربوط بالتيلي سيلز على الكمبيوتر.</b><div class="muted">سيبه مفتوح على الصفحة دي. كل رقم هيظهرلك هنا أول ما ييجي دوره، وتدوس اتصل.</div></div>':'';
-const teExtHtml=()=>'<div class="card"><b>☎️ رقم برا الجدول</b><p class="muted">الرقم ده مش متسجل عندنا عميل. المكالمة هتتسجل في تقرير اليوم برقمها. لو طلع عميل، دوس "سجّله عميل جديد" عشان تقدر تعمله طلب أو فولو أب.</p></div>';
+const teExtHtml=()=>'<div class="card"><b>☎️ رقم برا الجدول</b><p class="muted">الرقم ده مش من العملاء اللي ظاهرين ليك. المكالمة هتتسجل في تقرير اليوم برقمها. لو طلع عميل، دوس "سجّله عميل جديد" عشان تقدر تعمله طلب أو فولو أب.</p></div>';
 async function teWl(on){ try{ if(!on){ if(teWL){ const w=teWL; teWL=null; w.release(); } return; } if(teWL||teWLb||!navigator.wakeLock||document.visibilityState!=='visible') return; teWLb=1; teWL=await navigator.wakeLock.request('screen'); teWL.addEventListener('release',()=>{ teWL=null; }); }catch(e){} teWLb=0; }
 /* this phone is opening its dialer for the open call */
 function teOut(){ const T=teMine(); if(!T?.cur||!gMobile()) return; teMo={s:T.cur.s,o:Date.now(),hid:0}; T.mob={s:T.cur.s,o:teMo.o,b:0,dv:DEV}; updateDoc(doc(db,'tele',ME+'_'+T.date),{mob:T.mob}).catch(()=>{}); }
@@ -12267,7 +12290,7 @@ function tePad(){ teStopCd(); const T=teMine(); if(!T) return toast('ابدأ ا
     if(d.length<4){ box.innerHTML='<span class="muted">اكتب الرقم أو الصقه. لو رقم عميل متسجل، اسمه هيظهر هنا.</span>'; return; }
     for(const c of S.custs.values()){ const p=normPhone(c.phone); if(!p) continue; if(p===n) hit=c; else if(part.length>=4&&p.includes(part)&&L.length<4) L.push(c); }
     if(hit) $('#tp_nm').disabled=true;
-    box.innerHTML=hit?`<div class="pill" style="background:#E6F6F3;font-size:15px;padding:8px 12px">✅ ده رقم <b>${esc(hit.name)}</b>. كارته هيفتح والمكالمة تتسجل في ملفه.</div>`:L.length?L.map(c=>`<button type="button" class="chip" data-tpc="${esc(c.id)}" style="margin:2px">${esc(c.name)} · <span dir="ltr">${esc(c.phone)}</span></button>`).join(''):'<span class="muted">رقم مش متسجل عندنا. هيتسجل في تقرير اليوم كرقم برا الجدول.</span>';
+    box.innerHTML=hit?`<div class="pill" style="background:#E6F6F3;font-size:15px;padding:8px 12px">✅ ده رقم <b>${esc(hit.name)}</b>. كارته هيفتح والمكالمة تتسجل في ملفه.</div>`:L.length?L.map(c=>`<button type="button" class="chip" data-tpc="${esc(c.id)}" style="margin:2px">${esc(c.name)} · <span dir="ltr">${esc(c.phone)}</span></button>`).join(''):'<span class="muted">الرقم ده مش من العملاء اللي ظاهرين ليك. هيتسجل في تقرير اليوم كرقم برا الجدول.</span>';
     box.querySelectorAll('[data-tpc]').forEach(b=>b.onclick=()=>{ inp.value=S.custs.get(b.dataset.tpc)?.phone||''; upd(); }); };
   document.querySelectorAll('[data-tpk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.tpk; inp.value=k==='⌫'?inp.value.slice(0,-1):(inp.value+k).slice(0,18); upd(); }); inp.oninput=upd; inp.onkeydown=e=>{ if(e.key==='Enter') $('#tp_go').click(); }; upd(); if(!gMobile()) inp.focus();
   $('#tp_go').onclick=()=>{ const d=dig(), raw=d.replace(/\D/g,''), nm=$('#tp_nm').value.trim(); if(raw.length<3) return toast('اكتب الرقم الأول'); if(raw.length>15) return toast('الرقم أطول من اللازم');
@@ -12292,7 +12315,7 @@ async function teDone(r){ const T=teMine(); if(!T?.cur) return; const c=S.custs.
     if(r==='fu') u.tfu={d:teF.d,h:teF.h||'',n:n.slice(0,120),by:ME}; else if(c.tfu) u.tfu=deleteField(); }
   else if(noa&&c&&n) u.nlog=[...(c.nlog||[]),{ts:now,by:ME,ch:'cc',r,n}].slice(-20);
   const after=teF.after; teF={}; try{ localStorage.removeItem('teNd_'+ME); }catch(e){} const p=teSet(after==='break'?'break':after==='off'?'off':'ready',{cur:null,calls:[...(T.calls||[]),call]}); if(!after) teAuto();
-  await p; if(Object.keys(u).length) try{ await updateDoc(doc(db,'customers',call.c),u); if(HOLDK[r]) pushTo(pushOffice(),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[r]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+call.c,u:'actc',k:'hold'}); }catch(e){ err(e); } }
+  await p; if(Object.keys(u).length) try{ await updateDoc(doc(db,'customers',call.c),u); if(HOLDK[r]) pushTo(pushOffice(c),{t:'⚠️ عميل يحتاج أكشن: '+(c.name||''),b:HOLDK[r]+(n?' · '+n:'')+' · '+uname(ME),g:'hold'+call.c,u:'actc',k:'hold'}); }catch(e){ err(e); } }
 /* day numbers of one agent; deals are the real invoices he created that day for people he called */
 function teStat(T){ const C=T.calls||[], t=teTot(T), ans=C.filter(x=>x.a), cs=new Set(C.map(x=>x.c).filter(Boolean)), qs=new Set((T.q||[]).map(x=>x.c)), done=new Set(C.filter(x=>qs.has(x.c)).map(x=>x.c)).size; let deals=0,sales=0,quotes=0;
   for(const o of S.orders.values()) if(o.createdBy===T.by&&cs.has(o.customerId)&&dayKey(o.createdAt)===T.date){ if(liveInv(o)){ deals++; sales+=+o.total||0; } else if(o.type==='estimate') quotes++; }
@@ -12313,7 +12336,7 @@ function teNoteHtml(T,c){ if(!T?.cur) return ''; if(teF.n===undefined){ try{ con
   return `<div class="card" id="teNotes" style="border:2px solid var(--o)"><div class="row"><b class="grow">📝 ملاحظات المكالمة</b><span class="muted num" id="teNc">${(teF.n||'').length}/${TEN_MAX}</span></div><textarea id="teN" rows="4" maxlength="${TEN_MAX}" placeholder="اكتب وإنت بتكلمه: طلب إيه، اعتراضه، ميعاد مناسب، أي حاجة تفيد اللي يكلمه بعدك...">${esc(teF.n||'')}</textarea><div class="muted">${c&&!c.ext?'بتتحفظ لوحدها وإنت بتكتب، وبتتسجل في ملف العميل تحت وقت المكالمة لما تسجّل النتيجة.':'الرقم ده مش عميل متسجل، فالملاحظة بتتسجل مع المكالمة في تقرير اليوم. لو سجّلته عميل جديد هتتسجل في ملفه.'}</div></div>`; }
 function teNoteKeep(){ const T=teMine(); try{ if(T?.cur&&teF.n) localStorage.setItem('teNd_'+ME,JSON.stringify({s:T.cur.s,n:teF.n})); else localStorage.removeItem('teNd_'+ME); }catch(e){} }
 function teForm(T){ const r=teF.r||'', chip=(k,l)=>`<button type="button" class="chip ${r===k?'on':''}" data-ter="${k}" style="margin:3px;padding:8px 12px">${l}</button>`;
-  return `<div class="card" id="teForm"><b>📝 نتيجة المكالمة</b><div>${(T.cur?.c?TTALK:['oth','nosale','wrong']).map(k=>chip(k,TRES[k])).join('')}</div>${T.cur?.c?'':'<div class="muted">الرقم ده مش متسجل عميل. لو عايز تعمله طلب أو فولو أب، دوس "سجّله عميل جديد" فوق.</div>'}
+  return `<div class="card" id="teForm"><b>📝 نتيجة المكالمة</b><div>${(T.cur?.c?TTALK:['oth','nosale','wrong']).map(k=>chip(k,TRES[k])).join('')}</div>${T.cur?.c?'':'<div class="muted">الرقم ده مش من العملاء اللي ظاهرين ليك. لو عايز تعمله طلب أو فولو أب، دوس "سجّله عميل جديد" فوق.</div>'}
    ${r==='fu'?`<label>ميعاد الفولو أب</label><div class="row"><button class="chip" data-ted="1">بكره</button><button class="chip" data-ted="3">بعد 3 أيام</button><button class="chip" data-ted="7">بعد أسبوع</button><input type="date" id="teD" min="${today()}" value="${esc(teF.d||'')}" style="width:auto"><input type="time" id="teH" value="${esc(teF.h||'')}" style="width:auto"></div>`:''}
    ${r==='nosale'?`<label>سبب عدم الشراء</label><div>${VREASONS.slice(0,-1).map(x=>`<button type="button" class="chip ${teF.rs===x?'on':''}" data-ters="${esc(x)}" style="margin:3px">${esc(x)}</button>`).join('')}</div>`:''}
    <div class="row" style="margin-top:8px"><button class="o grow" id="teSave" style="padding:12px">💾 احفظ وكلّم اللي بعده</button><button class="l s" id="teSaveB">☕ احفظ وخد بريك</button><button class="l s" id="teSaveO">⏹️ احفظ ووقف</button></div></div>`; }
@@ -12368,7 +12391,8 @@ function tePlDraw(){ const box=$('#teR'); if(!box||!tePlD||teTab!=='plan') retur
 /* customers already in a day list from a day on (any agent): cid -> first date */
 function tePlMap(from){ const m=new Map(); for(const T of (tePlD||new Map()).values()) if(T.date>=from) (T.q||[]).forEach(x=>{ if(!m.has(x.c)||T.date<m.get(x.c)) m.set(x.c,T.date); }); return m; }
 async function tePlAdd(e,ds,ids){ const id=e+'_'+ds, ref=doc(db,'tele',id), rows=[...new Set(ids)].map(c=>({c,w:'plan'})); if(!rows.length) return 0;
-  try{ const g=await getDoc(ref); if(g.exists()){ const T=g.data(), have=new Set((T.q||[]).map(x=>x.c)), add=rows.filter(x=>!have.has(x.c)), q=[...(T.q||[]),...add]; if(add.length) await updateDoc(ref,{q}); tePlPut(id,{...T,q}); return add.length; }
+  try{ if(ccUsers().includes(e)){ const nv=rows.map(x=>x.c).filter(i=>{ const c=S.custAll.get(i); return c&&!ccSee(c,e)&&!(c.cvis||[]).includes(e); }); if(nv.length) await ccAssign(e,nv); }   // a customer in his list is his customer
+    const g=await getDoc(ref); if(g.exists()){ const T=g.data(), have=new Set((T.q||[]).map(x=>x.c)), add=rows.filter(x=>!have.has(x.c)), q=[...(T.q||[]),...add]; if(add.length) await updateDoc(ref,{q}); tePlPut(id,{...T,q}); return add.length; }
     const N={by:e,date:ds,per:tePer(e),q:rows,calls:[],cur:null,st:'plan',stTs:Date.now(),hb:0,tot:{},ov:[],pl:{by:ME,ts:Date.now()}}; await setDoc(ref,N); tePlPut(id,N); return rows.length; }catch(x){ err(x); return 0; } }
 async function tePlDel(e,ds,cid){ const id=e+'_'+ds, ref=doc(db,'tele',id); try{ const g=await getDoc(ref); if(!g.exists()) return; const T=g.data(), q=(T.q||[]).filter(x=>x.c!==cid); if(!q.length&&T.st==='plan'){ await deleteDoc(ref); tePlD?.delete(id); } else { await updateDoc(ref,{q}); tePlPut(id,{...T,q}); } }catch(x){ err(x); } }
 /* customers not called yet go to another day / agent. A day that has passed keeps its list and only notes the move. */
@@ -12427,42 +12451,59 @@ async function tePlCust(cid){ const c=S.custs.get(cid); if(!c||!isA()) return; i
   document.querySelectorAll('[data-tcx]').forEach(b=>b.onclick=async()=>{ const [e,d]=b.dataset.tcx.split('|'); b.disabled=true; await tePlDel(e,d,cid); tePlCust(cid); });
   $('#tcS').onclick=async()=>{ const d=$('#tcD').value, e=$('#tcA').value; if(!d||d<t) return toast('اختار يوم من النهارده أو بعده'); if(!e) return toast('اختار مسئول التواصل'); tePlDay.a=e; $('#tcS').disabled=true; const n=await tePlAdd(e,d,[cid]); toast(n?`اتحدد يوم ${d} مع ${uname(e)}`:'هو في قايمة اليوم ده قبل كده',4000); if(n) log('خطة تيلي سيلز',c.name,d+' · '+uname(e)); tePlCust(cid); }; }
 window.tePlCust=tePlCust;
-/* v333: the manager picks who goes to telesales: agent + day, the list the agent already has, then all customers with filters and check marks.
+/* v333: the manager picks who goes to telesales. v336 (Hossam Dec 26 10:44 AM): a call-centre agent has customers of her own, like a rep, and sees only them.
+   One page: agent + day, the day's list, then «customers of the agent» (to send to a day or take away) or «the rest of the company» (to give to the agent).
    settings/tele.fill===true lets the system complete the list up to the daily number; otherwise the agent gets the picked customers and the follow-ups agreed for that day. */
 const teFill=()=>teCfg().fill===true;
-const teP={a:'',d:'',q:'',gv:'',ar:'',ty:'',kd:'',mk:'',rp:'',lt:'',n:100,more:false,now:false,sel:new Set()};
+const teP={a:'',d:'',src:'',q:'',gv:'',ar:'',ty:'',kd:'',mk:'',rp:'',lt:'',n:100,more:false,now:false,sel:new Set()};
 const tePkAg=()=>{ const L=teAgents(); if(!L.some(u=>u.id===teP.a)) teP.a=(L.find(u=>u.sub==='cc')||L.find(u=>u.id!==ME)||L[0])?.id||''; return teP.a; };
 const tePkDay=()=>{ if(!teP.d||teP.d<today()) teP.d=today(); return teP.d; };
-const tePkT=()=>tePlD?.get(tePkAg()+'_'+tePkDay())||null;
+const tePkT=()=>tePlD?.get(tePkAg()+'_'+tePkDay())||null, tePkDn=d=>d===today()?'النهارده':d===addDays(today(),1)?'بكرة':'يوم '+d;
+/* which customers the page shows: 'mine' = the agent's own, 'co' = everybody else's (or all, for an agent who sees the whole company) */
+const tePkCc=()=>ccUsers().includes(tePkAg());
+function tePkMine(){ const e=tePkAg(), O=ccOrd(), m=new Map(); for(const c of S.custs.values()) if(tePlOk(c)){ const w=ccLink(c)?'link':c.tcc===e?'set':ccSee(c,e)?'own':O.get(c.id)?.has(e)?'ord':''; if(w) m.set(c.id,w); } return m; }
 async function tePkOpen(){ tePlM=tePkDay().slice(0,7); try{ await tePlLoad(); }catch(e){ if($('#teR')&&teTab==='pick') $('#teR').innerHTML='<p class="muted">مش قادر أحمّل القوايم: '+esc(e.code||e.message)+'</p>'; return; } tePkDraw(); }
-function tePkList(){ const F=teP, have=new Set((tePkT()?.q||[]).map(x=>x.c)), pm=tePlMap(today()), R=F.mk?cmTxtRx():null, s=arNorm(F.q), sd=s.replace(/\D/g,''), old=+F.lt?addDays(today(),-F.lt):'';
-  return [...S.custs.values()].filter(c=>tePlOk(c)&&!have.has(c.id)&&(!F.gv||(c.gov||'').trim()===F.gv)&&(!F.ar||(c.area||'').trim()===F.ar)&&(!F.ty||c.ctype===F.ty)&&(!F.kd||c.kind===F.kd)&&(!F.rp||repOfC(c)===F.rp)&&(!F.mk||cmHit(c,[{mk:F.mk,n:''}],R)>0)&&(!s||arNorm(c.name).includes(s)||(sd.length>=3&&String(c.phone||'').replace(/\D/g,'').includes(sd))))
+function tePkList(M){ const F=teP, cc=tePkCc(), have=new Set((tePkT()?.q||[]).map(x=>x.c)), pm=tePlMap(today()), R=F.mk?cmTxtRx():null, s=arNorm(F.q), sd=s.replace(/\D/g,''), old=+F.lt?addDays(today(),-F.lt):'';
+  return [...S.custs.values()].filter(c=>tePlOk(c)&&(cc?M.has(c.id)===(F.src==='mine'):!have.has(c.id))&&(!F.gv||(c.gov||'').trim()===F.gv)&&(!F.ar||(c.area||'').trim()===F.ar)&&(!F.ty||c.ctype===F.ty)&&(!F.kd||c.kind===F.kd)&&(!F.rp||repOfC(c)===F.rp)&&(!F.mk||cmHit(c,[{mk:F.mk,n:''}],R)>0)&&(!s||arNorm(c.name).includes(s)||(sd.length>=3&&String(c.phone||'').replace(/\D/g,'').includes(sd))))
     .map(c=>({c,lt:lastTouch(c),pd:pm.get(c.id)||''})).filter(x=>!F.lt||(F.lt==='no'?!x.lt:!x.lt||x.lt<old)).sort((a,b)=>(a.pd?1:0)-(b.pd?1:0)||a.lt.localeCompare(b.lt)); }
+/* give customers to a call-centre agent / take them away. cvis (who may read him) is written at once, so the agent's screen follows without waiting for the marking */
+async function ccAssign(e,ids){ const O=ccOrd(), L=[...new Set(ids)].map(i=>S.custAll.get(i)).filter(c=>c&&c.tcc!==e); for(let i=0;i<L.length;i+=400){ const b=writeBatch(db); L.slice(i,i+400).forEach(c=>b.update(doc(db,'customers',c.id),{tcc:e,cvis:ccFor({...c,tcc:e},O)})); await b.commit(); } return L.length; }
+async function ccDrop(e,ids){ const O=ccOrd(), L=[...new Set(ids)].map(i=>S.custAll.get(i)).filter(c=>c&&ccSee(c,e)&&!ccLink(c)), gone=new Set(); for(let i=0;i<L.length;i+=400){ const b=writeBatch(db); L.slice(i,i+400).forEach(c=>{ const v=ccFor({...c,tcc:''},O); if(!v.includes(e)) gone.add(c.id); b.update(doc(db,'customers',c.id),{tcc:'',cvis:v}); }); await b.commit(); }
+  if(gone.size){ const s=await getDocs(query(collection(db,'tele'),where('date','>=',today()))); for(const g of s.docs){ const T=g.data(); if(T.by!==e) continue; const cs=new Set((T.calls||[]).map(x=>x.c)), q=(T.q||[]).filter(x=>!gone.has(x.c)||cs.has(x.c)||T.cur?.c===x.c); if(q.length===(T.q||[]).length) continue; if(!q.length&&T.st==='plan'){ await deleteDoc(doc(db,'tele',g.id)); tePlD?.delete(g.id); } else { await updateDoc(doc(db,'tele',g.id),{q}); tePlPut(g.id,{...T,q}); } } }
+  return {n:L.length,left:L.length-gone.size}; }
 /* customers not called yet leave the day's list; the open call and the called ones stay */
 async function tePlClear(e,ds){ const id=e+'_'+ds, ref=doc(db,'tele',id); try{ const g=await getDoc(ref); if(!g.exists()) return 0; const T=g.data(), cs=new Set((T.calls||[]).map(x=>x.c)), q=(T.q||[]).filter(x=>cs.has(x.c)||T.cur?.c===x.c), n=(T.q||[]).length-q.length; if(!n) return 0;
     if(!q.length&&T.st==='plan'){ await deleteDoc(ref); tePlD?.delete(id); } else { await updateDoc(ref,{q}); tePlPut(id,{...T,q}); } return n; }catch(x){ err(x); return 0; } }
-function tePkDraw(){ const box=$('#teR'); if(!box||teTab!=='pick'||!tePlD) return; delete box.dataset.l; const e=tePkAg(), d=tePkDay(), T=tePkT(), Q=T?.q||[], cs=new Set((T?.calls||[]).map(x=>x.c)), left=Q.filter(x=>!cs.has(x.c)&&T.cur?.c!==x.c).length, F=teP, nm=uname(e), reps=[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), op=(v,l,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(l)}</option>`;
-  box.innerHTML=`<div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${teFill()?`الموظف بينزله اللي تختارهم، والسيستم بيكمّل لحد ${tePer(e)}. تقدر توقف ده من ⚙️ القواعد.`:'الموظف بينزله اللي تختارهم هنا بس، ومعاهم الفولو أب اللي متفق عليه في اليوم ده.'}</p>
-    <div class="row"><div class="grow"><label>الموظف</label><select id="tkA">${tePlAgOpt(e)}</select></div><div class="grow"><label>اليوم</label><input type="date" id="tkD" min="${today()}" value="${d}"></div></div>${isOffDay(d)?'<div class="warn" style="margin-top:8px">اليوم ده إجازة.</div>':''}</div>
-   <details class="card" id="tkNow" ${F.now?'open':''}><summary style="cursor:pointer"><b>📋 قايمة ${esc(nm)} يوم ${d}: ${Q.length} عميل</b>${Q.length&&T.st!=='plan'?` <span class="muted">اتكلم ${tePlDone(T)}</span>`:''}</summary>
-    ${Q.length?`<div style="max-height:45vh;overflow:auto;margin-top:8px">${Q.map((x,i)=>{ const c=S.custs.get(x.c); return `<div class="row" style="padding:6px 2px;border-top:1px solid var(--line)"><span class="muted num">${i+1}</span><div class="grow"><b>${esc(c?.name||'عميل اتمسح')}</b><div class="muted">${esc([c?.phone,c?.area,TWHY[x.w]].filter(Boolean).join(' · '))}</div></div>${cs.has(x.c)?'<span title="اتكلم">✅</span>':T.cur?.c===x.c?'<span title="بيكلمه دلوقتي">📞</span>':`<button class="l s" data-tkx="${esc(x.c)}" aria-label="شيل ${esc(c?.name||'')}">✕</button>`}</div>`; }).join('')}</div>${left?`<button class="l" id="tkClr" style="margin-top:8px;color:var(--r)">🗑️ شيل كل اللي ماتكلموش (${left})</button>`:''}`:'<p class="muted">لسه مفيش عملاء. اختار من تحت.</p>'}</details>
-   <div class="card"><input id="tkQ" placeholder="🔍 بحث بالاسم أو التليفون" value="${esc(F.q)}">
+function tePkDraw(){ const box=$('#teR'); if(!box||teTab!=='pick'||!tePlD) return; delete box.dataset.l; const e=tePkAg(), d=tePkDay(), T=tePkT(), Q=T?.q||[], cs=new Set((T?.calls||[]).map(x=>x.c)), left=Q.filter(x=>!cs.has(x.c)&&T.cur?.c!==x.c).length, F=teP, nm=uname(e), cc=tePkCc(), M=cc?tePkMine():new Map(), dn=tePkDn(d), reps=[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), op=(v,l,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(l)}</option>`;
+  if(!cc) F.src='co'; else if(!F.src) F.src=M.size?'mine':'co'; const mine=cc&&F.src==='mine';
+  box.innerHTML=`<div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${cc?`${esc(nm)} بيشوف عملاءه بس: اللي تضيفهم هنا، وعملاء اللينك، واللي سجّلهم بنفسه. باقي عملاء الشركة مش ظاهرين له.`:`${esc(nm)} بيشوف كل عملاء الشركة، لأنه مش كول سنتر.`}</p>
+    <div class="row"><div class="grow"><label>الموظف</label><select id="tkA">${tePlAgOpt(e)}</select></div><div class="grow"><label>يوم المكالمات</label><input type="date" id="tkD" min="${today()}" value="${d}"></div></div>${isOffDay(d)?'<div class="warn" style="margin-top:8px">اليوم ده إجازة.</div>':''}</div>
+   <details class="card" id="tkNow" ${F.now?'open':''}><summary style="cursor:pointer"><b>📋 مكالمات ${esc(dn)}: ${Q.length} عميل</b>${Q.length&&T.st!=='plan'?` <span class="muted">اتكلم ${tePlDone(T)}</span>`:''}</summary>
+    <p class="muted" style="margin:6px 0 0">${teFill()?`السيستم بيكمّل القايمة لحد ${tePer(e)} عميل. تقدر توقف ده من ⚙️ القواعد.`:'بينزل له اللي تبعتهم هنا، ومعاهم الفولو أب المتفق عليه في اليوم ده.'}</p>
+    ${Q.length?`<div style="max-height:45vh;overflow:auto;margin-top:8px">${Q.map((x,i)=>{ const c=S.custs.get(x.c); return `<div class="row" style="padding:6px 2px;border-top:1px solid var(--line)"><span class="muted num">${i+1}</span><div class="grow"><b>${esc(c?.name||'عميل اتمسح')}</b><div class="muted">${esc([c?.phone,c?.area,TWHY[x.w]].filter(Boolean).join(' · '))}</div></div>${cs.has(x.c)?'<span title="اتكلم">✅</span>':T.cur?.c===x.c?'<span title="بيكلمه دلوقتي">📞</span>':`<button class="l s" data-tkx="${esc(x.c)}" aria-label="شيل ${esc(c?.name||'')}">✕</button>`}</div>`; }).join('')}</div>${left?`<button class="l" id="tkClr" style="margin-top:8px;color:var(--r)">🗑️ شيل كل اللي ماتكلموش (${left})</button>`:''}`:''}</details>
+   <div class="card">${cc?`<div class="row" id="tkSrc" style="margin-bottom:8px"><button class="${mine?'t':'l'} grow" data-tks="mine">👥 عملاء ${esc(nm)} (${M.size})</button><button class="${mine?'l':'t'} grow" data-tks="co">🏢 باقي عملاء الشركة</button></div>`:''}<input id="tkQ" placeholder="🔍 بحث بالاسم أو التليفون" value="${esc(F.q)}">
     <div class="row" style="margin-top:6px"><select id="tkgv" class="grow"><option value="">كل المحافظات</option>${govList().map(g=>op(g,g,F.gv)).join('')}</select><select id="tkar" class="grow"><option value="">كل المناطق</option>${areaList(F.gv).map(g=>op(g,g,F.ar)).join('')}</select><select id="tkty" class="grow">${[['','متعامل وغير متعامل'],['متعامل','متعامل'],['غير متعامل','غير متعامل']].map(x=>op(x[0],x[1],F.ty)).join('')}</select></div>
     <details id="tkMore" ${F.more?'open':''} style="margin-top:6px"><summary class="muted" style="cursor:pointer">فلاتر أكتر</summary><div class="row" style="margin-top:6px;flex-wrap:wrap"><select id="tkkd" class="grow"><option value="">كل الأنشطة</option>${optL(CKINDS,F.kd)}</select><select id="tkmk" class="grow"><option value="">كل ماركات العربيات</option>${cmMkOpts(F.mk)}</select><select id="tkrp" class="grow"><option value="">كل المندوبين</option>${reps.map(g=>op(g,g,F.rp)).join('')}</select><select id="tklt" class="grow">${[['','أي ميعاد تواصل'],['no','ماتكلمش قبل كده'],['7','من أكتر من أسبوع'],['30','من أكتر من شهر'],['90','من أكتر من 3 شهور']].map(x=>op(x[0],x[1],F.lt)).join('')}</select></div></details>
-    <div id="tkBar" style="position:sticky;top:${$('header')?.offsetHeight||0}px;z-index:4;background:#fff;padding:8px 0;border-bottom:1px solid var(--line);margin-top:6px"><div class="row" style="flex-wrap:wrap"><span class="grow muted" id="tkC"></span><button class="l s" id="tkAll"></button><button class="l s" id="tkNo">شيل العلامات</button></div><button class="o" id="tkGo" style="width:100%;margin-top:6px;padding:12px"></button></div>
+    <div id="tkBar" style="position:sticky;top:${$('header')?.offsetHeight||0}px;z-index:4;background:#fff;padding:8px 0;border-bottom:1px solid var(--line);margin-top:6px"><div class="row" style="flex-wrap:wrap"><span class="grow muted" id="tkC"></span><button class="l s" id="tkAll"></button><button class="l s" id="tkEv"></button><button class="l s" id="tkNo">شيل العلامات</button></div><div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="o" id="tkGo" style="flex:2 1 200px;padding:12px"></button><button class="l" id="tkGo2" style="flex:1 1 150px;padding:12px"></button></div></div>
     <div id="tkL"></div></div>`;
-  let L=[]; const cnt=()=>{ const n=F.sel.size, sh=L.slice(0,F.n).filter(x=>!x.pd).length; $('#tkC').textContent=`${L.length} عميل ينفع يتكلموا`; $('#tkAll').textContent=`علّم على أول ${sh}`; $('#tkAll').disabled=!sh; $('#tkNo').style.display=n?'':'none'; $('#tkGo').disabled=!n; $('#tkGo').textContent=n?`✅ ابعت ${n} عميل لـ ${nm}`:'علّم على العملاء اللي عايزهم'; };
-  const list=()=>{ L=tePkList(); $('#tkL').innerHTML=L.slice(0,F.n).map(({c,pd,lt})=>`<label class="row" style="padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer;font-weight:400;margin:0"><input type="checkbox" data-tkp="${esc(c.id)}" ${F.sel.has(c.id)?'checked':''} style="width:22px;height:22px;flex:none"><div class="grow"><b style="color:var(--n)">${esc(c.name)}</b><div class="muted">${esc([c.phone,c.gov,c.area,c.ctype].filter(Boolean).join(' · '))}</div><div class="muted">${lt?'آخر تواصل '+lt:'ماتكلمش قبل كده'}${cmodsOf(c).length?' · 🚗 '+esc(cmTxt(c)):''}${pd?` · <span style="color:var(--o)">في قايمة يوم ${pd}</span>`:''}</div></div><button type="button" class="l s" data-tkv="${esc(c.id)}">الملف</button></label>`).join('')||'<p class="muted center" style="padding:20px 0">مفيش عملاء بالاختيار ده.</p>';
+  let L=[]; const cnt=()=>{ const n=F.sel.size, sh=L.slice(0,F.n).filter(x=>!mine||!x.pd).length, ev=L.filter(x=>!mine||!x.pd).length, g=$('#tkGo'), g2=$('#tkGo2'); $('#tkC').textContent=`${L.length} عميل`; $('#tkAll').textContent=`علّم على أول ${sh}`; $('#tkAll').disabled=!sh; $('#tkEv').textContent=`علّم على الكل (${ev})`; $('#tkEv').style.display=ev>sh?'':'none'; $('#tkNo').style.display=n?'':'none';
+    delete g2.dataset.s; g.disabled=g2.disabled=!n; g2.style.display=n&&cc?'':'none'; g2.style.color=mine?'var(--r)':'';
+    g.textContent=!n?'علّم على العملاء اللي عايزهم':cc&&!mine?`➕ ضيف ${n} لعملاء ${nm}`:`📞 ابعت ${n} لمكالمات ${dn}`; g2.textContent=mine?`✕ شيل ${n} من عملائه`:`📞 ضيفهم وابعتهم لمكالمات ${dn}`; };
+  const list=()=>{ L=tePkList(M); $('#tkL').innerHTML=L.slice(0,F.n).map(({c,pd,lt})=>{ const w=mine?{link:'🔗 من اللينك',own:'📝 سجّله بنفسه',ord:'🧾 ليه طلب معاه'}[M.get(c.id)]:cc&&c.tcc?'🎧 مع '+uname(c.tcc):''; return `<label class="row" style="padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer;font-weight:400;margin:0"><input type="checkbox" data-tkp="${esc(c.id)}" ${F.sel.has(c.id)?'checked':''} style="width:22px;height:22px;flex:none"><div class="grow"><b style="color:var(--n)">${esc(c.name)}</b><div class="muted">${esc([c.phone,c.gov,c.area,c.ctype].filter(Boolean).join(' · '))}</div><div class="muted">${lt?'آخر تواصل '+lt:'ماتكلمش قبل كده'}${cmodsOf(c).length?' · 🚗 '+esc(cmTxt(c)):''}${w?` · <b>${esc(w)}</b>`:''}${pd?` · <span style="color:var(--o)">في مكالمات ${tePkDn(pd)}</span>`:''}</div></div><button type="button" class="l s" data-tkv="${esc(c.id)}">الملف</button></label>`; }).join('')||`<p class="muted center" style="padding:20px 0">${mine&&!M.size?`لسه مفيش عملاء لـ ${esc(nm)}. اختارهم من «باقي عملاء الشركة».`:'مفيش عملاء بالاختيار ده.'}</p>`;
     if(L.length>F.n) $('#tkL').insertAdjacentHTML('beforeend',`<button class="l" id="tkMr" style="width:100%;margin-top:8px">اعرض 100 كمان (فاضل ${L.length-F.n})</button>`);
     $('#tkL').querySelectorAll('[data-tkp]').forEach(i=>i.onchange=()=>{ i.checked?F.sel.add(i.dataset.tkp):F.sel.delete(i.dataset.tkp); cnt(); }); $('#tkL').querySelectorAll('[data-tkv]').forEach(b=>b.onclick=ev=>{ ev.preventDefault(); custView(b.dataset.tkv); }); if($('#tkMr')) $('#tkMr').onclick=()=>{ F.n+=100; list(); }; cnt(); };
-  $('#tkA').onchange=x=>{ F.a=x.target.value; tePkDraw(); }; $('#tkD').onchange=x=>{ F.d=x.target.value; tePkDay(); tePlD.m===F.d.slice(0,7)?tePkDraw():tePkOpen(); };
+  $('#tkA').onchange=x=>{ F.a=x.target.value; F.src=''; F.sel.clear(); F.n=100; tePkDraw(); }; $('#tkD').onchange=x=>{ F.d=x.target.value; tePkDay(); tePlD.m===F.d.slice(0,7)?tePkDraw():tePkOpen(); };
+  box.querySelectorAll('[data-tks]').forEach(b=>b.onclick=()=>{ if(F.src===b.dataset.tks) return; F.src=b.dataset.tks; F.sel.clear(); F.n=100; tePkDraw(); });
   $('#tkNow').ontoggle=x=>{ F.now=x.target.open; }; $('#tkMore').ontoggle=x=>{ F.more=x.target.open; };
   $('#tkQ').oninput=x=>{ F.q=x.target.value; F.n=100; clearTimeout(tePkDraw.t); tePkDraw.t=setTimeout(()=>{ if($('#tkL')) list(); },150); };
   for(const k of ['gv','ar','ty','kd','mk','rp','lt']) $('#tk'+k).onchange=x=>{ F[k]=x.target.value; F.n=100; if(k==='gv'){ F.ar=''; $('#tkar').innerHTML='<option value="">كل المناطق</option>'+areaList(F.gv).map(g=>op(g,g,'')).join(''); } list(); };
-  $('#tkAll').onclick=()=>{ L.slice(0,F.n).forEach(x=>{ if(!x.pd) F.sel.add(x.c.id); }); list(); }; $('#tkNo').onclick=()=>{ F.sel.clear(); list(); };
-  $('#tkGo').onclick=async()=>{ const ids=[...F.sel].filter(id=>tePlOk(S.custs.get(id))); if(!ids.length||!e) return; $('#tkGo').disabled=true; $('#tkGo').textContent='⏳ ببعتهم...'; const n=await tePlAdd(e,d,ids); if(n){ F.sel.clear(); log('اختيار عملاء تيلي سيلز',nm+' · '+d,n+' عميل'); toast(`اتبعت ${n} عميل لـ ${nm} يوم ${d}`,4000); if(d===today()&&e!==ME) pushTo([e],{t:'🎧 نزلك عملاء جداد',b:n+' عميل في قايمة النهارده',g:'tele'+d,u:'tele',k:'tele',s:'call'}); } tePkDraw(); };
+  const mark=X=>{ X.forEach(x=>{ if(!mine||!x.pd) F.sel.add(x.c.id); }); list(); }; $('#tkAll').onclick=()=>mark(L.slice(0,F.n)); $('#tkEv').onclick=()=>mark(L); $('#tkNo').onclick=()=>{ F.sel.clear(); list(); };
+  const ids=()=>[...F.sel].filter(id=>tePlOk(S.custs.get(id))), busy=t=>{ $('#tkGo').disabled=$('#tkGo2').disabled=true; $('#tkGo').textContent=t; }, soon=()=>setTimeout(()=>{ if(route==='tele'&&teTab==='pick') tePkDraw(); },400);
+  const send=async()=>{ const I=ids(); if(!I.length||!e) return; if(I.length>500) return toast('القايمة اليومية لحد 500 عميل. شيل شوية علامات وابعت الباقي ليوم تاني.',5000); busy('⏳ ببعتهم...'); const n=await tePlAdd(e,d,I); if(n){ F.sel.clear(); log('اختيار عملاء تيلي سيلز',nm+' · '+d,n+' عميل'); toast(`اتبعت ${n} عميل لـ ${nm}، مكالمات ${dn}`,4000); if(d===today()&&e!==ME) pushTo([e],{t:'🎧 نزلك عملاء جداد',b:n+' عميل في قايمة النهارده',g:'tele'+d,u:'tele',k:'tele',s:'call'}); } else toast('كلهم موجودين في اليوم ده خلاص',4000); soon(); };
+  $('#tkGo').onclick=async()=>{ if(!cc||mine) return send(); const I=ids(); if(!I.length) return; busy('⏳ بضيفهم...'); try{ const n=await ccAssign(e,I); F.sel.clear(); log('عملاء كول سنتر',nm,n+' عميل اتضافوا له'); toast(`اتضاف ${n} عميل لعملاء ${nm}`,4000); if(n&&e!==ME) pushTo([e],{t:'👥 المدير ضافلك عملاء',b:n+' عميل جديد في صفحة العملاء عندك',g:'ccadd',u:'custs',k:'cust'}); }catch(x){ err(x); } soon(); };
+  $('#tkGo2').onclick=async x=>{ if(!mine) return send(); const b=x.currentTarget, I=ids(); if(!I.length) return; if(!b.dataset.s){ b.dataset.s=1; b.textContent='متأكد؟ دوس تاني'; return; } busy('⏳ بشيلهم...'); try{ const r=await ccDrop(e,I), lk=I.length-r.n; F.sel.clear(); if(r.n) log('عملاء كول سنتر',nm,r.n+' عميل اتشالوا من عنده'); toast([r.n?`اتشال ${r.n} عميل من عملاء ${nm}`:'',r.left?`${r.left} منهم لسه ظاهرين له لأن ليهم طلبات معاه`:'',lk?`${lk} بيفضلوا ظاهرين له لأنهم عملاء لينك أو ليهم طلبات معاه`:''].filter(Boolean).join('. '),6000); }catch(y){ err(y); } soon(); };
   box.querySelectorAll('[data-tkx]').forEach(b=>b.onclick=async()=>{ b.disabled=true; await tePlDel(e,d,b.dataset.tkx); tePkDraw(); });
-  if($('#tkClr')) $('#tkClr').onclick=async x=>{ const b=x.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent=`متأكد؟ دوس تاني عشان تشيل ${left} عميل من القايمة`; return; } b.disabled=true; const n=await tePlClear(e,d); if(n){ log('تفضية قايمة تيلي سيلز',nm+' · '+d,n+' عميل'); toast(`اتشال ${n} عميل من قايمة ${nm}`,4000); } tePkDraw(); };
+  if($('#tkClr')) $('#tkClr').onclick=async x=>{ const b=x.currentTarget; if(!b.dataset.s){ b.dataset.s=1; b.textContent=`متأكد؟ دوس تاني عشان تشيل ${left} عميل من المكالمات`; return; } b.disabled=true; const n=await tePlClear(e,d); if(n){ log('تفضية قايمة تيلي سيلز',nm+' · '+d,n+' عميل'); toast(`اتشال ${n} عميل من مكالمات ${dn}`,4000); } tePkDraw(); };
   list(); }
 function teSetHtml(){ const C=teCfg(), us=teAgents(), f=(k,l)=>`<div class="grow"><label>${l}</label><input type="number" min="0" id="ts_${k}" value="${+C[k]}"></div>`;
   return `<div class="card"><b>⚙️ قواعد التيلي سيلز</b><div class="row">${f('per','عدد العملاء في اليوم')}${f('brk','البريك في اليوم (دقيقة)')}${f('hold','أقصى هولد (دقيقة)')}</div><div class="row">${f('wrap','وقت تسجيل النتيجة (ثانية)')}${f('gap','ماتكلمش نفس العميل قبل (يوم)')}${f('long','المكالمة الطويلة من (دقيقة)')}</div>
