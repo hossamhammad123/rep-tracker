@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="372">
+<meta name="build" content="373">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -239,9 +239,22 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=372;
+const BUILD=373;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
+/* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
+const APK=()=>!!(window.EGYANDROID&&window.EGYAPP);
+const appFront=()=>{ if(!APK()) return true; try{ return EGYAPP.front?!!EGYAPP.front():Object.getOwnPropertyDescriptor(Document.prototype,'visibilityState').get.call(document)==='visible'; }catch(e){ return true; } };
+const looking=()=>!document.hidden&&appFront();
+/* n={t title,b body,g tag,k kind,i,u,s what to open,m time of the message}; true = the phone itself makes the sound. App 1.3 shows this or the copy Firebase brings, whichever comes first, never both; before 1.3 Firebase's copy shows only while the app is behind, so the page shows it only in front */
+function appNote(n){ if(!APK()) return false; try{ const f=appFront(); if(EGYAPP.show){ const r=EGYAPP.show(JSON.stringify({...n,q:f?'1':'0'})); return r==='2'||(r==='1'&&!f); } if(f||!EGYAPP.getFcm){ EGYAPP.notify(n.t,n.b); return true; } }catch(e){} return false; }
+/* he is reading it now: its notification goes away and Firebase's copy is not shown */
+function appSeen(n){ try{ if(APK()&&EGYAPP.seen) EGYAPP.seen(JSON.stringify(n)); }catch(e){} }
+/* the app records the location with the phone locked only while this is true: a rep or a driver between check-in and check-out (or in his work hours if he is exempt from check-in), and whoever carries an order the customer is following */
+const appWorkNeed=()=>{ if(devOff()) return false; if(trkMine().length) return true; if(!['rep','delivery'].includes(P.role)) return false; if(onShift()) return true; if(!P.noAtt||isOffDay(today())) return false; const h=shiftOf(ME,today()), n=cairoMin(Date.now()); return n>=toMin(h.s)&&n<toMin(h.e); };
+let appT0=0;   // "no" is said only when the attendance and the orders have had time to load, so a page that has just started does not stop the recording
+function appWork(){ if(!APK()||!EGYAPP.work) return; try{ if(!P){ appT0=0; return; } if(!appT0) appT0=Date.now(); const n=appWorkNeed(); if(n||(attKnown()&&Date.now()-appT0>30000)) EGYAPP.work(n); }catch(e){ console.warn('appWork',e); } }
+setInterval(appWork,5000);
 async function updCheck(force){ if(!force&&Date.now()-updLast<5*60000) return; updLast=Date.now();
   try{ const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-1999'}}); let tx='';
     if(r.body&&r.body.getReader){ const rd=r.body.getReader(), x=await rd.read(); try{ rd.cancel(); }catch(e){} tx=new TextDecoder().decode(x.value||new Uint8Array()); } else tx=(await r.text()).slice(0,3000);
@@ -327,7 +340,7 @@ window.closeM=closeM;
 onAuthStateChanged(auth, async u=>{
   unsubs.splice(0).forEach(f=>f());
   U=u; P=null;
-  if(!u){ return renderLogin(); }
+  if(!u){ try{ window.EGYAPP?.work?.(false); }catch(e){} return renderLogin(); }
   ME=(u.email||'').toLowerCase();
   try{
     const snap=await getDoc(doc(db,'users',ME));
@@ -1384,7 +1397,7 @@ function locShow(){ const st=lgSt(), now=Date.now(); if(now<st.u) return locOpen
   $('#lgRetry').onclick=()=>{ LG.fails=2; locCheck(true); };
   if($('#lgSkip')) $('#lgSkip').onclick=()=>{ const n=lgSt().n+1; try{ localStorage.setItem(lgK(),JSON.stringify({n,u:Date.now()+LG_MIN*60000})); }catch(e){} locOpen(); log('كمّل من غير لوكيشن','','مهلة '+n+' من '+LG_MAX); toast(`تمام، معاك ${LG_MIN} دقيقة. شغّل اللوكيشن قبل ما التطبيق يتقفل${n>=LG_MAX?' خالص':' تاني'}`,6000); };
   if(LG.seen===k) return; LG.seen=k; try{ chatBeep(); }catch(e){}
-  if(document.hidden&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('📍 شغّل اللوكيشن',{body:last?'التطبيق مقفول لحد ما تشغّل اللوكيشن':'التطبيق اتقفل لأن اللوكيشن مقفول',tag:'loc_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} }
+  if(!looking()&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('📍 شغّل اللوكيشن',{body:last?'التطبيق مقفول لحد ما تشغّل اللوكيشن':'التطبيق اتقفل لأن اللوكيشن مقفول',tag:'loc_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} }
   if(last){ const pk='lgP_'+ME+'_'+today(); try{ if(localStorage.getItem(pk)) return; localStorage.setItem(pk,'1'); }catch(e){ return; } log('التطبيق اتقفل بسبب اللوكيشن','',''); pushTo(pushAdmins(),{t:'📍 '+uname(ME)+' التطبيق اتقفل عليه',b:'مسجل حضور واللوكيشن مقفول، وخلّص المهلتين. هيفتح أول ما يشغّله',g:'lg_'+ME+today(),u:'team',k:'req'}); } }
 function locGood(){ const was=LG.bad; LG.busy=false; LG.bad=false; LG.fails=0; LG.seen=''; locOpen(); if(LG.off){ LG.off=false; log('اللوكيشن اتفتح','',''); } if(was){ toast('✅ اللوكيشن شغال',2500); try{ window.__glPing&&window.__glPing(true); }catch(e){} } }
 function locBad(code){ LG.busy=false; LG.bad=true; const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -3272,9 +3285,9 @@ function wcSync(){ if(WC.sub||!ME||!P||!wcMay()) return; WC.sub=onSnapshot(query
     s.docChanges().forEach(c=>{ if(c.type==='removed'){ WC.m.delete(c.doc.id); return; } const d={id:c.doc.id,...c.doc.data()}, o=WC.m.get(d.id); WC.m.set(d.id,d); if(d.lf==='c'&&!d.bl&&(!o||o.lt!==d.lt)&&Date.now()-d.lt<600000) nw.push(d); });
     nw.forEach(d=>wcNew(d,WC.first)); WC.first=false; try{ chatBadge(); chatRefreshUI(); }catch(e){} if(WC.open&&!WC.m.has(WC.open)){ const vis=!!$('#wc_m'); wcClose(); if(vis){ closeM(); toast('المحادثة دي اتمسحت'); } } if(WC.open) wcBtns(); },e=>{ console.warn('wch',e); setTimeout(()=>{ WC.sub=null; },300000); }); }
 /* a new message: a sound and a card on the open devices; the first device that sees it sends the notification to the others */
-async function wcNew(d,first){ if(!first&&!(WC.open===d.id&&$('#wc_m')&&!document.hidden)){ chatBeep(); wcPop(d); if(document.hidden&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('🌐 '+d.n+' من شات الموقع',{body:d.lx,tag:d.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{ window.focus(); wcChat(d.id); n.close(); }; }catch(e){} } }
+async function wcNew(d,first){ const nt={t:'🌐 '+d.n+' من شات الموقع',b:d.lx,g:'wch-'+d.id,k:'web',i:d.id,u:'chat',m:String(d.lt||'')}; if(!first&&WC.open===d.id&&$('#wc_m')&&looking()) appSeen(nt); else if(!first){ if(!appNote(nt)) chatBeep(); wcPop(d); if(document.hidden&&!APK()&&!PUSH_ON&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('🌐 '+d.n+' من شات الموقع',{body:d.lx,tag:d.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{ window.focus(); wcChat(d.id); n.close(); }; }catch(e){} } }
   try{ const won=await runTransaction(db,async tx=>{ const r=doc(db,'wch',d.id), x=await tx.get(r); if(!x.exists()||(+x.data().np||0)>=d.lt||x.data().lf!=='c') return false; tx.update(r,{np:d.lt}); return true; }); if(!won) return;
-    const L=pushOffice(true).filter(e=>mayU(S.users.get(e),'wch')), pa=await Promise.all(L.map(prAct)), to=L.filter((e,i)=>e===ME?document.hidden:Date.now()-pa[i]>=100000); if(to.length) pushTo(to,{t:'🌐 '+d.n+' من شات الموقع',b:d.lx,g:'wch-'+d.id,k:'web',i:d.id,u:'chat',self:1}); }catch(e){ console.warn('wch push',e); } }
+    const L=pushOffice(true).filter(e=>mayU(S.users.get(e),'wch')), pa=await Promise.all(L.map(prAct)), to=L.filter((e,i)=>e===ME?!looking():Date.now()-pa[i]>=100000); if(to.length) pushTo(to,{...nt,self:1}); }catch(e){ console.warn('wch push',e); } }
 function wcPop(d){ let box=$('#chPops'); if(!box){ box=document.createElement('div'); box.id='chPops'; document.body.appendChild(box); } const old=box.querySelector(`[data-pop="${CSS.escape(d.id)}"]`); if(old) old.remove(); const el=document.createElement('div'); el.className='chpop'; el.dataset.pop=d.id;
   el.innerHTML=`<div class="chav">🌐</div><div class="grow" style="min-width:0"><div class="row" style="flex-wrap:nowrap"><b class="grow">${esc(d.n)}</b><button class="popx" title="قفل">✕</button></div><div class="muted" style="font-size:12px">شات الموقع · ${esc(d.k)}</div><div class="popmsg">${esc(d.lx)}</div><div class="muted" style="font-size:11px">دوس عشان ترد</div></div>`;
   el.onclick=e=>{ el.remove(); if(!e.target.classList.contains('popx')) wcChat(d.id); }; box.prepend(el); while(box.children.length>4) box.lastChild.remove(); setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); },12000); }
@@ -3958,7 +3971,7 @@ function inLockShow(why){ if(document.getElementById('inLock')) return; const sh
   document.body.appendChild(d);
   d.querySelector('#il_in').onclick=async()=>{ const b=d.querySelector('#il_in'); b.disabled=true; b.textContent='بيحدد مكانك...'; await checkIn(); inTry=Date.now(); inLockHide(); };
   d.querySelector('#il_go').onclick=()=>{ try{ localStorage.setItem(inSkipK(),String(Date.now())); }catch(e){} inLockHide(); inLater(); toast('تمام. التطبيق هيتقفل تاني '+(late<0?'في ميعاد حضورك ('+t12(sh.s)+')':'بعد ربع ساعة')+' لو ماسجلتش حضور',5000); };
-  if(why==='again'){ try{ chatBeep(); }catch(e){} if(document.hidden&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('⏰ سجّل حضورك',{body:'لسه ماسجلتش حضورك النهارده. التطبيق مقفول لحد ما تختار',tag:'in_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} } } }
+  if(why==='again'){ try{ chatBeep(); }catch(e){} if(!looking()&&'Notification' in window&&notifPerm()==='granted'){ try{ const n=new Notification('⏰ سجّل حضورك',{body:'لسه ماسجلتش حضورك النهارده. التطبيق مقفول لحد ما تختار',tag:'in_'+today(),icon:APP_ICON}); n.onclick=()=>{ window.focus(); n.close(); }; }catch(e){} } } }
 let inTry=0;   // just pressed check-in: the saved check-in can take a moment to come back
 function inTick(){ try{ inBar(); endLater(); if(!(attKnown()&&attNeed()==='in')){ inLockHide(); if(isA()&&S.att.get(ME+'_'+today())?.ci) inRelDrop(); return; } if(Date.now()-inTry<20000||document.getElementById('inLock')||$('#locGate')||$('#callUI')) return; const w=inDue(); if(w) inLockShow(w); }catch(e){ console.warn('inTick',e); } }
 setInterval(inTick,5000);
@@ -5756,7 +5769,7 @@ pdfHook(); window.addEventListener('load',pdfHook);
 function pdfPages(pdf){ const L=[]; try{ for(const x of (pdf.__cv||[])){ const c=x.c, ps=x.ps, m=Array.isArray(x.m)?x.m:[+x.m||0,+x.m||0,+x.m||0,+x.m||0], k=c.width/ps.inner.width, pxH=Math.floor(c.width*ps.inner.ratio), n=Math.max(1,Math.ceil(c.height/pxH));
     for(let i=0;i<n;i++){ const pc=document.createElement('canvas'); pc.width=Math.round(ps.width*k); pc.height=Math.round(ps.height*k); const g=pc.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,pc.width,pc.height); const h=Math.min(pxH,c.height-i*pxH); if(h>0) g.drawImage(c,0,i*pxH,c.width,h,Math.round((+m[1]||0)*k),Math.round((+m[0]||0)*k),c.width,h); L.push(pc.toDataURL('image/jpeg',.9)); } } }catch(e){ console.warn('pdf pages',e); } return L; }
 const pvMob=()=>/Android|iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function pvClose(){ const v=$('#pdfV'); if(!v) return; const u=v.dataset.url; v.remove(); document.removeEventListener('keydown',pvKey); if(u) setTimeout(()=>{ try{ URL.revokeObjectURL(u); }catch(e){} },120000); }
+function pvClose(){ $('#pvPrint')?.remove(); $('#pvPrintCss')?.remove(); const v=$('#pdfV'); if(!v) return; const u=v.dataset.url; v.remove(); document.removeEventListener('keydown',pvKey); if(u) setTimeout(()=>{ try{ URL.revokeObjectURL(u); }catch(e){} },120000); }
 function pvKey(e){ if(e.key==='Escape') pvClose(); }
 function pdfShow(pdf,name){
   let url=''; try{ url=URL.createObjectURL(pdf.output('blob')); }catch(e){ return pdf.save(name); }
@@ -8713,10 +8726,11 @@ async function sndFilePlay(f){
 function chatBeep(){ sndPlay(); }
 function chatSnd(k){ if(sndKind()==='off') return; sndPlay(k); }
 function chatNotify(c){
-  const viewing = (route==='chat'||chatPanel) && chatOpen===c.id && !document.hidden;
-  if(viewing){ chatSnd('cin'); markRead(c.id); return; }
-  chatBeep();
-  if(document.hidden && !PUSH_ON && 'Notification' in window && notifPerm()==='granted'){
+  const viewing = (route==='chat'||chatPanel) && chatOpen===c.id && looking(), m=c.last||{};
+  const nt={t:uname(m.by)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.t||(m.k==='img'?'📷 صورة':m.k==='voice'?'🎤 رسالة صوتية':lastPreview(c)),g:c.id,k:'chat',i:c.id,u:'chat',m:String(m.ts||'')};
+  if(viewing){ chatSnd('cin'); markRead(c.id); appSeen(nt); return; }
+  if(!appNote(nt)) chatBeep();
+  if(document.hidden && !APK() && !PUSH_ON && 'Notification' in window && notifPerm()==='granted'){
     try{ const l=c.last||{}; const n=new Notification(uname(l.by)+(c.type!=='dm'?' · '+chatTitle(c):''),{body:l.t||lastPreview(c),tag:c.id,icon:APP_ICON,renotify:true}); n.onclick=()=>{window.focus(); chatOpen=c.id; go('chat'); n.close();}; }catch(e){}
   }
   sidePop(c);
@@ -8854,7 +8868,7 @@ function startMsgs(id){
   stopMsgs(); chatMsgs=[];
   const u=onSnapshot(query(collection(db,'chats',id,'msgs'),orderBy('ts','desc'),limit(300)),s=>{
     const arr=[]; s.forEach(d=>arr.push({id:d.id,...d.data()})); arr.sort((a,b)=>a.ts-b.ts); chatMsgs=arr;
-    if(chatOpen===id){ drawMsgs(); if(!document.hidden&&(route==='chat'||chatPanel)) markRead(id); }
+    if(chatOpen===id){ drawMsgs(); if(looking()&&(route==='chat'||chatPanel)) markRead(id); }
   },e=>{ console.error(e); if($('#chMsgs')) $('#chMsgs').innerHTML=`<p class="muted">مش قادر أفتح الرسايل: ${esc(e.message)}</p>`; });
   u._id=id; chatMsgUnsub=u;
 }
@@ -8917,7 +8931,7 @@ async function sendMsg(m,cid){
     const prev=m.k==='txt'?m.t.slice(0,80):m.k==='file'?('📎 '+m.name).slice(0,80):'';
     if((c.members||[]).includes(ME)) await updateDoc(doc(db,'chats',id),{last:{t:prev,k:m.k,by:ME,ts},ts});
     S.reads[id]=ts; chatSnd('cout');
-    pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':m.k==='file'?'📎 '+m.name:'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat',i:id});
+    pushTo(c.members,{t:uname(ME)+(c.type!=='dm'?' · '+chatTitle(c):''),b:m.k==='txt'?m.t:(m.k==='img'?'📷 صورة':m.k==='file'?'📎 '+m.name:'🎤 رسالة صوتية'),g:id,u:'chat',k:'chat',i:id,m:ts});
   }catch(e){ err(e); }
 }
 async function toggleRec(){
@@ -9441,7 +9455,7 @@ function groupForm(c){
     }catch(e){ err(e); }
   };
 }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&(route==='chat'||chatPanel)&&chatOpen) markRead(chatOpen); });
+document.addEventListener('visibilitychange',()=>{ if(looking()&&(route==='chat'||chatPanel)&&chatOpen){ markRead(chatOpen); appSeen({g:chatOpen}); } });
 { const unlock=()=>{ try{ if(!chatAudioCtx) chatAudioCtx=new (window.AudioContext||window.webkitAudioContext)(); else if(chatAudioCtx.state!=='running') chatAudioCtx.resume(); }catch(e){} };
   document.addEventListener('click',unlock); document.addEventListener('touchend',unlock,{passive:true}); }
 
@@ -9483,7 +9497,7 @@ function ringIn(c){
   $('#cDecl').onclick=()=>declineCall(c);
   setTimeout(()=>{ if(RING&&RING.id===c.id) stopRing(); },Math.max(1000,60000-(Date.now()-c.ts)));
 }
-function stopRing(){ RING=null; ringTone(false); if(!CALL) callBox(null); }
+function stopRing(){ RING=null; ringTone(false); appSeen({g:'call'}); if(!CALL) callBox(null); }
 function callBox(h){
   let el=$('#callUI'); if(!h){ if(el) el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='callUI'; document.body.appendChild(el); }
@@ -11548,8 +11562,8 @@ async function pushSub(ask){
   if(window.EGYANDROID&&window.EGYAPP&&EGYAPP.getFcm){ /* Android app: Firebase token instead of browser push */
     let tk=''; for(let i=0;i<8&&!tk;i++){ try{ tk=EGYAPP.getFcm()||''; }catch(e){} if(!tk) await new Promise(r=>setTimeout(r,1500)); }
     if(!tk) return 'nokey';
-    const id='f'+tk.slice(0,12).replace(/[^A-Za-z0-9]/g,''), old=((S.push.get(ME)||{}).subs||{})[id]; PUSH_ON=true; window._pushId=id;
-    if(!old||old.f!==tk||Date.now()-(old.ts||0)>3*864e5) await setDoc(doc(db,'push',ME),{subs:{[id]:{f:tk,d:'تطبيق أندرويد',ts:Date.now()}},upd:Date.now()},{merge:true});
+    const id='f'+tk.slice(0,12).replace(/[^A-Za-z0-9]/g,''), old=((S.push.get(ME)||{}).subs||{})[id], lb='تطبيق أندرويد'+(EGYAPP.ver?' '+EGYAPP.ver():''); PUSH_ON=true; window._pushId=id;
+    if(!old||old.f!==tk||old.d!==lb||Date.now()-(old.ts||0)>3*864e5) await setDoc(doc(db,'push',ME),{subs:{[id]:{f:tk,d:lb,ts:Date.now()}},upd:Date.now()},{merge:true});
     return 'on'; }
   if(!pushOK()) return 'no';
   const c=pushCfg(); if(!c.pub) return 'nokey';
@@ -11574,7 +11588,7 @@ async function pushTo(emails,n){
     let to=[...new Set((emails||[]).map(e=>String(e||'').toLowerCase()))].filter(e=>e&&(e!==ME||n.self)); let busy=new Set(); if(n.k==='chat'&&to.length){ const pa=await Promise.all(to.map(prAct)); to.forEach((e,i)=>{ if(Date.now()-pa[i]<100000) busy.add(e); }); }
     if(!n.noStore&&!['chat','call','test'].includes(n.k)) for(const e of to) addDoc(collection(db,'notifs'),{to:e,t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,400),u:n.u||'',i:n.i||'',s:n.s||'',k:n.k||'',by:ME,ts:Date.now(),r:0}).catch(()=>{});
     const pl=pTe.encode(JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?1:0,ts:Date.now()}));
-    const list=[], meta=[], fcm=[], fmeta=[], pls=JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?'1':'0',ts:String(Date.now())});
+    const list=[], meta=[], fcm=[], fmeta=[], pls=JSON.stringify({t:String(n.t||'').slice(0,90),b:String(n.b||'').slice(0,220),g:n.g||'',u:n.u||'',k:n.k||'',i:n.i||'',s:n.s||'',f:n.f?'1':'0',m:String(n.m||''),ts:String(Date.now())});
     for(const e of to){ const subs=(S.push.get(e)||{}).subs||{};
       for(const [id,s] of Object.entries(subs)){ if(s&&s.f&&Date.now()-(s.ts||0)<=60*864e5&&!(n.xd&&id===n.xd)){ fcm.push({f:s.f,d:pls,ttl:n.ttl||86400}); fmeta.push([e,id]); continue; } if(busy.has(e)) continue; if(!s||!s.e||Date.now()-(s.ts||0)>60*864e5||(n.xd&&id===n.xd)) continue;
         try{ list.push({e:s.e,a:await vapidAuth(s.e),b:pB64(await pushEncrypt(s,pl)),ttl:n.ttl||86400,u:'high'}); meta.push([e,id]); }catch(x){ console.warn('push enc',x); } } }
@@ -11583,13 +11597,13 @@ async function pushTo(emails,n){
     const j=await r.json().catch(()=>({}));
     (j.st||[]).forEach((st,i)=>{ if((st===404||st===410)&&meta[i]&&(meta[i][0]===ME||isA())) updateDoc(doc(db,'push',meta[i][0]),{['subs.'+meta[i][1]]:deleteField()}).catch(()=>{}); });
     (j.fst||[]).forEach((st,i)=>{ if((st===404||st===410)&&fmeta[i]&&(fmeta[i][0]===ME||isA())) updateDoc(doc(db,'push',fmeta[i][0]),{['subs.'+fmeta[i][1]]:deleteField()}).catch(()=>{}); });
-    return {sent:list.length+fcm.length,st:j.st||[],err:j.err};
+    return {sent:list.length+fcm.length,st:[...(j.st||[]),...(j.fst||[])],err:j.err};
   }catch(e){ console.warn('push',e); return {err:String(e.message||e)}; }
 }
 const pushAdmins=()=>[...S.users.values()].filter(u=>u.active!==false&&u.role==='admin').map(u=>u.id);
 /* c = the customer it is about: a call-centre agent hears only about his own customers (true = everybody) */
 const pushOffice=c=>[...S.users.values()].filter(u=>u.active!==false&&(u.role==='admin'||(u.role==='sales'&&(u.sub!=='cc'||c===true||ccSee(c,u.id)||!!(c&&(c.cvis||[]).includes(u.id)))))).map(u=>u.id);
-function pushState(){ if(window.EGYANDROID&&window.EGYAPP&&EGYAPP.getFcm) return PUSH_ON?'on':'wait'; if(window.EGY_DESKTOP&&('Notification' in window)){ if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return 'on'; } if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
+function pushState(){ if(APK()&&EGYAPP.getFcm) return EGYAPP.allowed&&!EGYAPP.allowed()?'denied':PUSH_ON?'on':'wait'; if(window.EGY_DESKTOP&&('Notification' in window)){ if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return 'on'; } if(!('Notification' in window)||!pushOK()) return (isIOS()&&!isStandalone())?'ios':'no'; if(notifPerm()==='denied') return 'denied'; if(notifPerm()==='default') return 'ask'; return PUSH_ON?'on':'wait'; }
 function drawPushBar(){
   const el=$('#pushBar'); if(!el) return;
   const st=pushState(), snooze=+(localStorage.getItem('pushSnooze')||0)>Date.now(); let h='';
@@ -11614,7 +11628,7 @@ function pushPanel(force){
   if($('#pp_aikey')&&document.activeElement===$('#pp_aikey')) return;
   if(force!==true&&['pp_snd','pp_vol'].includes(document.activeElement?.id)) return;
   const st=pushState(), c=pushCfg(), mine=Object.entries((S.push.get(ME)||{}).subs||{}).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
-  const ST_={on:window.EGY_DESKTOP?'✅ شغالة داخل البرنامج (والتطبيق مفتوح أو مخفي في الخلفية)':'✅ شغالة على الجهاز ده',wait:'⏳ بتتجهز...',ask:'محتاجة تفعيل',denied:'❌ المتصفح رافض الإشعارات (اسمح بيها من علامة القفل جنب اللينك)',ios:'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',no:'المتصفح ده مش بيدعم الإشعارات'};
+  const ST_={on:window.EGY_DESKTOP?'✅ شغالة داخل البرنامج (والتطبيق مفتوح أو مخفي في الخلفية)':'✅ شغالة على الجهاز ده',wait:'⏳ بتتجهز...',ask:'محتاجة تفعيل',denied:APK()?'❌ الموبايل مانع إشعارات التطبيق. اسمح بيها من إعدادات الموبايل > التطبيقات > EGY FILTER > الإشعارات':'❌ المتصفح رافض الإشعارات (اسمح بيها من علامة القفل جنب اللينك)',ios:'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',no:'المتصفح ده مش بيدعم الإشعارات'};
   const cnt=e=>Object.keys((S.push.get(e)||{}).subs||{}).length;
   openM(`<div class="row"><b class="grow">🔔 الإشعارات والتطبيق مقفول</b><button class="l s" onclick="closeM()">✕</button></div>
    <p>الحالة: <b>${ST_[st]||st}</b></p>
@@ -11675,6 +11689,7 @@ function pushOpenOnce(d){ if(!d) return; if(d.n&&d.n===pushLastN) return; pushLa
 async function pushPendCheck(){ try{ if(!('caches' in window)||!P) return; const c=await caches.open('egy-push'), r=await c.match('pending-open'); if(!r) return;
   const d=await r.json(); await c.delete('pending-open'); if(d&&Date.now()-(d.n||0)<180000) pushOpenOnce(d); }catch(e){} }
 function pushInit(){
+  window.__appPush=d=>{ if(!P) return 0; pushOpenOnce(d); return 1; };   // a pressed notification while the page is open in the app
   if(pushPend){ const d=pushPend; pushPend=null; setTimeout(()=>pushOpenOnce(d),300); }
   unsubs.push(onSnapshot(collection(db,'push'),s=>{ s.docChanges().forEach(c=>c.type==='removed'?S.push.delete(c.doc.id):S.push.set(c.doc.id,c.doc.data())); drawPushBar(); if($('#pp_relay')||$('#pp_test')||$('#pp_on')) { if(window._mRefresh===pushPanel&&document.activeElement?.id!=='pp_relay') pushPanel(); } },()=>{}));
   window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); pushDefer=e; drawPushBar(); });
