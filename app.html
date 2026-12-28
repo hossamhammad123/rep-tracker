@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="393">
+<meta name="build" content="394">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -242,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=393;
+const BUILD=394;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -12514,7 +12514,7 @@ const dueBind=cid=>document.querySelectorAll('[data-coll]').forEach(b=>b.onclick
 /* ================= v128: telesales desk =================
    tele/{email}_{date}: {by,date,per,q:[{c,w}],calls:[{c,s,a,e,h,r,n}],cur:{c,s,a,e,h},st,stTs,hb,tot:{state:sec},ov:[{k,s,ts}]}
    The agent's own app writes the state; admins may add numbers to q. The dialer is a tel: link until a phone provider is connected. */
-const TE0={per:50,brk:30,hold:5,gap:7,wrap:90,long:3,dial:'tel',wa:'web',wo:'app',fill:false,w1:1,w5:3,w20:15};
+const TE0={per:50,brk:30,hold:5,gap:7,wrap:90,long:3,dial:'tel',wa:'web',wo:'app',fill:false,w1:2,w5:5,w20:20};
 const teRaw=()=>({...TE0,...(S.cfg.tele||{})}), teStopAll=()=>S.cfg.tele?.stop===true, tePxGone=()=>S.cfg.tele?.dial==='pbx'&&S.users.size>0&&!S.pbxU?.size, teStop=()=>teStopAll()||tePxGone()||!!teMine()?.nopx;   // v342: tePxGone = dial 'pbx' is chosen but the PBX program was never installed (no account of role pbx)
 /* v337: PBX stopped = no request goes to it and no call starts by itself; the agent calls from his phone or writes on WhatsApp and records the result here */
 const teCfg=()=>{ const C=teRaw(); if(teStop()) C.dial=gMobile()?'tel':'man'; return C; };
@@ -13269,7 +13269,7 @@ const twSave=f=>{ const a=document.createElement('a'), u=URL.createObjectURL(f);
 const twBub=(m,c,e,url)=>`<div style="background:#E7F8DF;border-radius:12px;padding:8px 10px;max-width:420px">${m.f?(url?`<img src="${url}" alt="" style="max-width:100%;max-height:220px;border-radius:8px;display:block;margin-bottom:6px">`:`<div style="background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;overflow-wrap:anywhere">${fileIcon(m.f.name)} <b>${esc(m.f.name)}</b> <span class="muted">${fileSize(m.f.size)}</span></div>`):''}<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(twText(m,c,e))}</div></div>`;
 
 /* ----- v360 (Hossam Dec 26, 1:37 and 1:38 PM) -----
-   So that WhatsApp does not block the number: a minute between one message and the next, 3 minutes after every 5, a quarter of an hour after every 20 (settings/tele w1, w5, w20 in minutes).
+   So that WhatsApp does not block the number: 2 minutes between one message and the next, 5 minutes after every 5, 20 minutes after every 20 (settings/tele w1, w5, w20 in minutes; 1, 3 and 15 until Dec 28).
    tele.wc = {n: messages opened today, ts: when the last one was opened, c: his id until the result is written, p: what it was before, for a message that did not go out}. It is on the day's row, so a reload or another device does not end the wait. Opening the same chat again, an empty chat and a price list are not counted. */
 const twCn=T=>T?.wc?.n??(T?.ws||[]).filter(x=>x.r==='ok'&&(x.m||x.lk)).length;
 const twGap=n=>{ const C=teRaw(), v=k=>Math.max(0,+C[k]||0)*60; return Math.max(v('w1'),n&&n%5===0?v('w5'):0,n&&n%20===0?v('w20'):0); };
