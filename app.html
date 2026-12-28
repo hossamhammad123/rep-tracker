@@ -242,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=389;
+const BUILD=390;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -6020,11 +6020,12 @@ function dcFU(){ const t=today(), R={raise:[],ins:[],dep:[],exp:[],inv:[],resig:
     if(p.sv&&p.sv.req&&!p.sv.done) R.svc.push({e,r:p.sv,due:dcAddD(p.sv.req,15)}); }
   R.n=R.raise.length+R.ins.length+R.dep.length+R.exp.length+R.inv.length+R.svc.length; return R; }
 const dcHomeCard=()=>{ if(!isA()) return ''; let R; try{ R=dcFU(); }catch(e){ return ''; } if(!R.n) return ''; const b=[R.raise.length&&`${R.raise.length} علاوة سنوية`,R.dep.length&&`${R.dep.length} توريد متأخر`,R.exp.length&&`${R.exp.length} رد مصاريف متأخر`,R.svc.length&&`${R.svc.length} شهادة خدمة`,R.inv.length&&`${R.inv.length} تحقيق مفتوح`,R.ins.length&&`${R.ins.length} من غير تأمينات`].filter(Boolean).join(' · ');
-  return `<div class="card" style="border:2px solid #C9A227"><b>📋 متابعات العقود</b><p class="muted" style="margin:4px 0">${b}</p><button class="o s" onclick="DC.tab='f';DC.d=null;go('docs')">افتح المتابعات</button></div>`; };
+  return `<div class="card" style="border:2px solid #C9A227"><b>📋 متابعات العقود</b><p class="muted" style="margin:4px 0">${b}</p><button class="o s" onclick="dcOpenF()">افتح المتابعات</button></div>`; };
 /* the employee's side: an objection to the commission statement within 15 days of payment */
 function dcObjCard(){ const p=dcPay(ME), t=Date.now(), L=Object.entries(p.commPaid||{}).filter(([m,x])=>x&&x.ts&&t-x.ts<=15*864e5).sort(); if(!L.length) return '';
   return `<div class="card"><b>🧾 اعتراض على كشف العمولة</b>${L.map(([m,x])=>`<div class="row" style="margin-top:6px;gap:8px;align-items:center"><span class="grow">عمولة ${esc(m)} اتصرفت ${esc(fmtD(x.ts))} · ليك تعترض لحد ${esc(dcFd(dayKey(x.ts+15*864e5)))}</span><button class="l s" onclick="dcObj('${esc(m)}')">اعترض</button></div>`).join('')}<p class="muted" style="font-size:12.5px;margin:6px 0 0">الاعتراض بيتبعت للمدير في المحادثات، وله مدة 15 يوم من الصرف حسب عقدك.</p></div>`; }
 async function dcObj(m){ const a=[...S.users.values()].find(u=>u.role==='admin'&&u.active!==false&&u.id!==ME); if(!a) return toast('مفيش مدير تبعتله'); log('اعتراض على كشف عمولة',m,''); await openDM(a.id); setTimeout(()=>{ const x=$('#chTxt'); if(x){ x.value=`اعتراض على كشف عمولة شهر ${m}: `; x.focus(); } },700); }
+window.dcObj=dcObj; window.dcOpenF=()=>{ DC.tab='f'; DC.d=null; go('docs'); };
 /* page for follow-ups */
 const dcUn=e=>esc(uname(e));
 function dcF(){ const R=dcFU(), e=DC.e, p=dcPay(e), t=today(), sec=(h,b)=>`<div class="card" style="margin-bottom:8px"><b>${h}</b>${b}</div>`, none='<p class="muted" style="margin:4px 0 0">مفيش.</p>';
