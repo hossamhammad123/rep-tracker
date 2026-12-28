@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="388">
+<meta name="build" content="389">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -242,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=388;
+const BUILD=389;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1068,6 +1068,12 @@ document.addEventListener('focusout',()=>{ if(nwLate) setTimeout(()=>{ if(nwLate
 function nwMine(e){ const H=new Set(), u=S.users.get(e); if(!u||P.role==='rep') return H; const V=u.role==='rep'?cuVis():null, n=arNorm(u.name), f=n.split(' ')[0], one=[...S.users.values()].filter(x=>x.active!==false&&arNorm(x.name||'').split(' ')[0]===f).length===1;
   for(const o of S.orders.values()) if(o&&o.customerId&&o.rep===e) H.add(o.customerId);
   for(const c of S.custs.values()){ const k=!c.tcc&&!c.rep&&c.repName?arNorm(c.repName):''; if(c.tcc===e||c.rep===e||(V&&V.get(c.id)?.has(e))||(k&&(k===n||(one&&k===f)))) H.add(c.id); } return H; }
+/* v389 (Hossam Dec 28, 12:15 PM): the customer's seller = the one in his file, else his telesales agent, else the seller of his last order, else the name in the old sheet (only when one active employee has it).
+   nwAuto fills an empty seller once for each customer (draft.repC); a seller chosen by hand stays, one filled this way follows the customer (draft.repA). An order that is being edited is left alone */
+function nwSeller(id){ const c=S.custs.get(id), U=[...S.users.values()].filter(u=>u.active!==false&&['rep','sales','admin'].includes(u.role)), ok=e=>!!e&&U.some(u=>u.id===e); if(!c) return ''; if(ok(c.rep)) return c.rep; if(ok(c.tcc)) return c.tcc;
+  let b=null; for(const o of S.orders.values()) if(o&&o.customerId===id&&o.status!=='cancelled'&&ok(o.rep)&&(!b||(+o.createdAt||0)>(+b.createdAt||0))) b=o; if(b) return b.rep;
+  const n=arNorm(c.repName||''); if(!n) return ''; const M=U.filter(u=>arNorm(u.name||'')===n), F=U.filter(u=>arNorm(u.name||'').split(' ')[0]===n); return M.length===1?M[0].id:F.length===1?F[0].id:''; }
+function nwAuto(){ const d=draft; if(!d||d.id||P.role==='rep'||!d.customerId||d.repC===d.customerId||!S.custs.get(d.customerId)) return; d.repC=d.customerId; if(d.rep&&!d.repA) return; d.rep=nwSeller(d.customerId); d.repA=!!d.rep; }
 let nwCu=null; const nwAr=new Intl.Collator('ar',{numeric:true});
 function cuPick(){ const box=$('#cuBox'), pop=$('#cuPop'), q=$('#cq'), res=$('#cres'); let L=[], A=[], at=-1, H=new Set(), hn=0;
   const row=(c,a)=>`<div data-c="${esc(c.id)}"${a?' style="opacity:.75"':''}><b>${a?'🗄️ ':''}${esc(c.name)}</b>${a?'':supTag(c)} <span class="muted">${esc([c.phone,c.area].filter(Boolean).join(' · '))}${a?' · مؤرشف، لو عملتله طلب هيرجع لوحده':''}</span></div>`;
@@ -1086,14 +1092,14 @@ function cuPick(){ const box=$('#cuBox'), pop=$('#cuPop'), q=$('#cq'), res=$('#c
 function cuShut(){ nwCu=null; const p=$('#cuPop'); if(p){ p.hidden=true; $('#cuBox').setAttribute('aria-expanded','false'); } }
 document.addEventListener('click',e=>{ if(nwCu&&e.target.isConnected&&!e.target.closest('#cuSel')) cuShut(); });
 function vNew(){ nwLate=0; const iq0=$('#iq')?.value||''; if(nwCu){ const q=$('#cq'); if(!q) nwCu=null; else nwCu.f=document.activeElement===q?[q.selectionStart,q.selectionEnd]:null; }
-  if(!draft) draft=newDraft();
+  if(!draft) draft=newDraft(); nwAuto();
   const c=S.custs.get(draft.customerId);
   if(draft.pay==='sup'&&!(c&&c.supId)) draft.pay='cash';
   const reps=[...S.users.values()].filter(u=>u.active!==false&&['rep','sales','admin'].includes(u.role));
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow" style="min-width:90px">${draft.id?`تعديل ${draft.type==='estimate'?'عرض سعر':'فاتورة'} #${draft.no}`:'طلبية جديدة'}</b><button class="l s" id="dback">${ordPg(draft.type)==='quotes'?'📝 عروض الأسعار':'🧾 الطلبيات المؤكدة'}</button>
     ${draft.id?'':P.role==='rep'?`<span class="pill">عرض سعر</span>`:`<select id="dtype" style="width:auto"><option value="estimate">عرض سعر</option><option value="invoice">فاتورة</option></select>`}
     ${draft.id?'<button class="l s" id="dcancel">إلغاء التعديل</button>':''}</div>
-   <div class="nwT">${P.role!=='rep'?`<div><label>البائع</label><select id="drep"><option value="">اختار البائع</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select></div>`:''}
+   <div class="nwT">${P.role!=='rep'?`<div><label>البائع${draft.repA&&draft.rep?'<span id="drepA"> · من ملف العميل</span>':''}</label><select id="drep"><option value="">اختار البائع</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select></div>`:''}
     <div class="cuSel" id="cuSel"><label>العميل</label><button type="button" class="cuBox" id="cuBox" aria-haspopup="listbox" aria-expanded="false"><span class="grow">${c?`<b>${esc(c.name)}</b>`:'اختار العميل'}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
      <div class="cuPop" id="cuPop" hidden><div class="row"><input id="cq" class="grow" placeholder="🔍 ابحث بالاسم أو التليفون" autocomplete="off"><button type="button" class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div></div></div></div>
    ${c?`<div class="muted" style="margin-top:6px">${supTag(c)} ${[c.phone,c.area,tierNm(c.tier)].filter(Boolean).map(esc).join(' · ')}</div>
@@ -1118,7 +1124,7 @@ function vNew(){ nwLate=0; const iq0=$('#iq')?.value||''; if(nwCu){ const q=$('#
   if($('#dtype')) $('#dtype').addEventListener('change',()=>drawInst());
   $('#ddt').value=draft.discType||'amt'; $('#ddt').onchange=e=>{draft.discType=e.target.value;drawLines()}; $('#ddisc').oninput=e=>{draft.discVal=+e.target.value||0;drawLines()};
   $('#dnote').oninput=e=>draft.note=e.target.value; vipFormBind();
-  if($('#drep')) $('#drep').onchange=e=>draft.rep=e.target.value;
+  if($('#drep')) $('#drep').onchange=e=>{ draft.rep=e.target.value; draft.repA=false; if($('#drepA')) $('#drepA').remove(); };
   cuPick();
   $('#iq').oninput=()=>{ const r=searchItems($('#iq').value);
     const iqv=$('#iq').value.trim(); $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)}${bkOf(i)?'':` · ${rpLbl(1)} ${money(i.priceR)}`} · عميل نهائي ${money(epOf(i))} · ${stockHTML(i)}</span>${exPill(i)?' '+exPill(i):''}${bkPill(i)?' '+bkPill(i):''}</div>`).join('')+(isA()&&iqv&&!r.length?`<div data-inew="1">➕ <b>كوّد صنف جديد</b> <span class="muted">«${esc(iqv)}»</span></div>`:'');
