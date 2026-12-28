@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="403">
+<meta name="build" content="404">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -242,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=403;
+const BUILD=404;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1105,6 +1105,7 @@ function vNew(){ nwLate=0; const iq0=$('#iq')?.value||''; if(nwCu){ const q=$('#
      <div class="cuPop" id="cuPop" hidden><div class="row"><input id="cq" class="grow" placeholder="🔍 ابحث بالاسم أو التليفون" autocomplete="off"><button type="button" class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div></div></div></div>
    ${c?`<div class="muted" style="margin-top:6px">${supTag(c)} ${[c.phone,c.area,tierNm(c.tier)].filter(Boolean).map(esc).join(' · ')}</div>
        <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>
+       ${(()=>{ const o=draft.lines.length?null:lastOrd(c.id,draft.id); return o?`<button type="button" class="t s" id="dAgain" style="margin-top:8px">🔁 نفس آخر طلب (${nItems(o.lines.length)}، ${dTxt(new Date(+o.createdAt||0).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}))})</button>`:''; })()}
        ${(()=>{const u=usualItems(c.id,12); return u.length?`<label>⭐ بيشتري عادةً (دوس للإضافة)</label><div class="chips">${u.map(x=>`<span class="chip" data-ui="${x.id}">${esc(x.name)} <span class="muted">×${x.n}</span></span>`).join('')}</div>`:'';})()}`
      :''}
   </div>
@@ -1137,7 +1138,7 @@ function vNew(){ nwLate=0; const iq0=$('#iq')?.value||''; if(nwCu){ const q=$('#
   $('#vqBtn').onclick=vqOpen;
   if($('#newItBtn')) $('#newItBtn').onclick=()=>itemQuick({},nid=>{ addLine(nid); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); });
   $('#scanBtn').onclick=()=>scanBarcode(code=>{ const i=[...S.items.values()].find(x=>x.barcode&&String(x.barcode)===String(code)); if(i){addLine(i.id);toast('اتضاف: '+i.name);} else toast('مفيش صنف بالباركود ده: '+code,3500); });
-  document.querySelectorAll('[data-ui]').forEach(c=>c.onclick=()=>{addLine(c.dataset.ui);toast('اتضاف');});
+  document.querySelectorAll('[data-ui]').forEach(c=>c.onclick=()=>{addLine(c.dataset.ui);toast('اتضاف');}); if($('#dAgain')) $('#dAgain').onclick=againFill;
   bindPromoStrip();
   drawLines();
   if(pendAdd){ const x=pendAdd; pendAdd=null; addLine(x); }
@@ -1409,7 +1410,7 @@ async function saveDraft(){
       const no=await nextNo(draft.type==='estimate'?'est':'inv');
       const now=Date.now();
       Object.assign(data,{no,status:draft.type==='estimate'?'estimate':'new',stages:draft.type==='estimate'?{}:{new:{ts:now,by:ME}},pays:[],createdAt:now,createdBy:ME,members:[...new Set([ME,data.rep].filter(Boolean))],...(c.cvis&&c.cvis.length?{cv:[...c.cvis]}:{})});
-      const ref=await addDoc(collection(db,'orders'),data); if(c.arch) custUnarch(c,'اتعمله طلب جديد',1); if(draft.type==='invoice') promoCount([],data.lines); if(data.vip) vipPush({...data,id:ref.id}); setTimeout(ctTick,2500);
+      const ref=await addDoc(collection(db,'orders'),data); olLoPut(c.id); if(c.arch) custUnarch(c,'اتعمله طلب جديد',1); if(draft.type==='invoice') promoCount([],data.lines); if(data.vip) vipPush({...data,id:ref.id}); setTimeout(ctTick,2500);
       if(!can('admin','sales')) pushTo(pushOffice(S.custAll.get(data.customerId)),{t:(data.type==='invoice'?'🧾 طلبية جديدة':'📄 عرض سعر جديد')+' من '+uname(ME),b:(data.customerName||'')+' · '+money(data.total),g:'neworder',u:'orders',k:'order',i:ref.id});
       log(draft.type==='estimate'?'عرض سعر جديد':'فاتورة جديدة',(draft.type==='estimate'?'est ':'inv ')+no,money(total));
       toast(draft.type==='estimate'?`اتسجل عرض سعر Q${no} (مستني موافقة العميل)`:`اتسجلت فاتورة رقم ${no}`); const pg170=ordPg(draft.type); draft=null; go(pg170); openOrder(ref.id);
@@ -3414,11 +3415,11 @@ async function olTake(r){ if(OL.run.has(r.id)) return; OL.run.add(r.id);
       tx.set(eref,{n:no}); tx.set(oref,{type:'estimate',customerId:c.id,customerName:c.name,phone:c.phone||ph,area:c.area||'',lines,discount:0,discType:'amt',discVal:0,discPct:0,total,pay:'cash',note:['طلب من العميل مباشرة',nt?'ملاحظة العميل: '+nt:'',ad?'عنوان التوصيل: '+[gov,ad].filter(Boolean).join('، '):'',ph?'رقم التواصل: '+ph:''].filter(Boolean).join(' · '),rep:'',
         no,status:'estimate',stages:{},pays:[],createdAt:now,createdBy:CUST_SRC,members:[CUST_SRC],src:CUST_SRC,ol,...(appt?{appt}:{})}); tx.update(rr,{st:'in',no,ft:total}); return no; });
     if(!no) return; const up={}; if(ph&&!normPhone(c.phone)) up.phone=ph; else if(ph&&!c.phone2&&normPhone(c.phone)!==normPhone(ph)) up.phone2=ph; if(ll&&!c.loc) up.loc=ll; if(Object.keys(up).length) updateDoc(doc(db,'customers',c.id),up).catch(()=>{}); if(c.arch) custUnarch(c,'عمل طلب بنفسه من اللينك',1);
-    log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`;
+    olLoPut(c.id); log('طلب من العميل مباشرة دخل عرض سعر','est '+no,c.name+' · '+money(total)); const tt=`${c.name} · ${money(total)} · عرض سعر Q${no}`;
     pushTo(pushAdmins(),{t:'🛒 طلب جديد من العميل مباشرة',b:tt,g:'custorder',u:'orders',k:'order',i:'ol_'+r.id,self:true,xd:window._pushId}); if(isA()){ toast('🛒 طلب جديد من العميل مباشرة: '+tt,8000); try{ sndPlay(); }catch(e){} } }
   catch(e){ console.warn('cust order',e); setTimeout(()=>{ OL.run.delete(r.id); olTake(r); },60000); } }
 const olGov=c=>{ if(c.gov) return plGov(c.gov); const a=Object.values((S.cfg.areas&&S.cfg.areas.m)||{}).find(x=>x&&plNorm(x.area)===plNorm(c.area||'')); return a&&a.gov?plGov(a.gov):''; };
-const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now(),exp:Date.now()+OL_DAYS*864e5,vp:tVp()}; };
+const olData=(c,on)=>{ const p=normPhone(c.phone); return {on,cid:c.id,cn:c.name||'',a:c.area||'',g:olGov(c),pm:p?phoneLocal(p).slice(-4):'',cs:OL.meta?OL.meta.s:'',ts:Date.now(),exp:Date.now()+OL_DAYS*864e5,vp:tVp(),...olLo(c.id)}; };
 /* v244 (Hossam Dec 24 4:28 PM): the link works 3 days from the last time it was sent. After that the customer asks from the page to open it again (olq/{key}_{hour}, st n = waiting, ok, x = refused);
    the managers, the call centre and his rep are notified, one press opens it for 3 more days, the customer gets a notification and the link can go to him on WhatsApp again. */
 const OL_DAYS=3, olTill=o=>o?(+o.exp||(+o.ts||0)+OL_DAYS*864e5):0, olOpen=o=>!!(o&&o.t&&o.on!==false&&olTill(o)>Date.now());
@@ -3439,7 +3440,7 @@ function oqStripUp(){ const h=$('#oqHome'); if(h) h.outerHTML=oqStrip(); }
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-oq]'); if(a) olForm(a.dataset.oq); });
 setInterval(oqSync,5000);
 /* open the link for 3 days from now. Waiting requests of this customer are answered with it */
-async function olRenew(c){ const o=c.oln, v={...o,on:true,ts:Date.now(),exp:Date.now()+OL_DAYS*864e5}; await updateDoc(doc(db,'oln',o.t),{on:true,exp:v.exp,ts:v.ts,vp:tVp()}); await updateDoc(doc(db,'customers',c.id),{oln:v}); c.oln=v; const R=oqOf(olTs(o)); for(const q of R){ if(q.t!==o.t) await updateDoc(doc(db,'oln',q.t),{on:true,exp:v.exp,ts:v.ts,vp:tVp()}); OQ.m.delete(q.id); updateDoc(doc(db,'olq',q.id),{st:'ok'}).catch(()=>{}); } oqStripUp(); return R.length; }
+async function olRenew(c){ const o=c.oln, v={...o,on:true,ts:Date.now(),exp:Date.now()+OL_DAYS*864e5}; await updateDoc(doc(db,'oln',o.t),{on:true,exp:v.exp,ts:v.ts,vp:tVp(),...olLo(c.id)}); await updateDoc(doc(db,'customers',c.id),{oln:v}); c.oln=v; const R=oqOf(olTs(o)); for(const q of R){ if(q.t!==o.t) await updateDoc(doc(db,'oln',q.t),{on:true,exp:v.exp,ts:v.ts,vp:tVp()}); OQ.m.delete(q.id); updateDoc(doc(db,'olq',q.id),{st:'ok'}).catch(()=>{}); } oqStripUp(); return R.length; }
 /* the window behind the button on the customer's page */
 function olForm(id,note){ const c=S.custs.get(id); if(!c) return; window._mRefresh=null; const o=c.oln||{}, has=olOpen(o), u=o.t?olLink(o.t):'', wa=waNum(c)?'https://wa.me/'+waNum(c):'', rq=oqOf(olTs(o))[0]||null, pt=rq?rq.t:o.t, tx=`أهلاً ${c.name}، ده لينك تعمل منه طلبك بنفسك من كتالوج ${CO.name}: تختار الأصناف والكميات وتشوف السعر، وتحدد ميعاد التوصيل اللي يناسبك.\nاللينك شغال لحد ${olWhen(Date.now()+OL_DAYS*864e5)}.\n${u}`;
   openM(`<div class="row"><b class="grow" style="font-size:18px">🛒 لينك الطلب: ${esc(c.name)}</b><button class="l s" id="ol_x">✕</button></div>
@@ -6470,6 +6471,14 @@ const lvCovers=(l,d)=>l.type!=='early'&&l.type!=='ot'&&l.status==='approved'&&d>
 function leaveTaken(e,year){ return lvTakenIn(e,year+'-01-01',year+'-12-31'); }
 const DECK={none:'بدون خصم من المرتب',full:'خصم كلي من المرتب',part:'خصم جزئي',annual:'من رصيد الإجازات السنوية'};
 const decTxt=l=>!l.dec?'':l.dec.k==='part'?`خصم جزئي ${+l.dec.pct||0}%`:(DECK[l.dec.k]||'');
+/* v404: the last order of a customer that was not cancelled, and the same lines again at today's prices */
+const lastOrd=(cid,not)=>{ let b=null; for(const o of S.orders.values()) if(o.customerId===cid&&o.status!=='cancelled'&&o.id!==not&&(o.lines||[]).length&&(!b||(+o.createdAt||0)>(+b.createdAt||0))) b=o; return b; };
+const nItems=n=>n===1?'صنف واحد':n===2?'صنفين':n<=10?n+' أصناف':n+' صنف';
+function againFill(){ const o=draft&&lastOrd(draft.customerId,draft.id); if(!o) return; const miss=[]; let n=0; for(const l of o.lines){ const i=S.items.get(l.itemId); if(!i||i.active===false){ miss.push(l.name||l.code||''); continue; } const pk=bkD(i), q=bkUp(Math.max(1,+l.qty||1),pk), ex=draft.lines.find(x=>x.itemId===i.id); if(ex){ ex.qty=q; lineReprice(ex); } else draft.lines.push({itemId:i.id,name:i.name,code:i.code||'',qty:q,...sellLine(i,q)}); n++; }
+  drawLines(); const b=$('#dAgain'); if(b&&n) b.remove(); toast(n?`اتضاف ${nItems(n)} بأسعار النهارده.${miss.length?' مابقاش عندنا: '+miss.join('، '):''}`:'أصناف الطلب ده مابقتش عندنا',miss.length?8000:3500); }
+/* what the customer's own link needs for its button: item ids and quantities only, no prices */
+const olLo=cid=>{ const o=lastOrd(cid), L=o?o.lines.filter(l=>l.itemId&&+l.qty>0).slice(0,150).map(l=>({i:l.itemId,q:+l.qty})):[]; return L.length?{lo:L,lot:+o.createdAt||0}:{}; };
+const olLoPut=cid=>setTimeout(()=>{ const c=S.custAll.get(cid), x=olLo(cid); if(!c||!c.oln||!c.oln.on||!x.lo) return; for(const k of olTs(c.oln)) updateDoc(doc(db,'oln',k),x).catch(()=>{}); },2500);
 function usualItems(cid,n=10){ const m={}; for(const o of S.orders.values()) if(o.customerId===cid&&o.status!=='cancelled') for(const l of o.lines||[]){ const x=m[l.itemId]=m[l.itemId]||{id:l.itemId,name:l.name,q:0,n:0,last:0}; x.q+=+l.qty||0; x.n++; x.last=Math.max(x.last,o.createdAt||0);} return Object.values(m).filter(x=>S.items.has(x.id)).sort((a,b)=>b.n-a.n||b.q-a.q).slice(0,n); }
 const taskOver=t=>t.status!=='done'&&t.status!=='review'&&t.due&&new Date(t.due).getTime()<Date.now();
 const dueTxt=t=>t.due?new Date(t.due).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}):'من غير ميعاد';
@@ -12980,7 +12989,7 @@ async function ccDrop(e,ids){ const O=ccOrd(), L=[...new Set(ids)].map(i=>S.cust
 const tePkSz=()=>(S.custs.size?1:0)+'|'+(tePkCc()?tePkMine().size:0);   // drawn again when the customers arrive after the page
 function tePkDraw(){ const box=$('#teR'); if(!box||!tePkOn()||!tePlD) return; tePkDraw.sz=tePkSz(); const W=tePkW(); delete box.dataset.l; const e=tePkAg(), d=tePkDay(), T=tePkT(), Q=T?.q||[], left=T?tePlLeft(T).length:0, F=teP, nm=uname(e), cc=tePkCc(), M=cc?tePkMine():new Map(), H=cc?tePkHeld():new Set(), dn=tePkDn(d), reps=[...new Set([...S.custs.values()].map(repOfC).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')), op=(v,l,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(l)}</option>`;
   if(!cc) F.src='co'; else if(!F.src&&S.custs.size) F.src=M.size?'mine':'co'; const mine=cc&&F.src==='mine';
-  box.innerHTML=W?'<div id="wmBox"></div>'+twEdHtml(e,d,tePlAgOpt(e))+twNowHtml(T,dn,F.now):`<button class="o" id="tkWm" style="width:100%;padding:13px;margin-bottom:10px">💬 اكتب رسالة واتساب وابعتها للعملاء</button><div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${cc?`${esc(nm)} بيشوف عملاءه بس: اللي تضيفهم هنا، وعملاء اللينك، واللي سجّلهم بنفسه. باقي عملاء الشركة مش ظاهرين له.`:`${esc(nm)} بيشوف كل عملاء الشركة، لأنه مش كول سنتر.`}</p>
+  box.innerHTML=W?'<div id="wmBox"></div><div id="wmRs"></div>'+twEdHtml(e,d,tePlAgOpt(e))+twNowHtml(T,dn,F.now):`<button class="o" id="tkWm" style="width:100%;padding:13px;margin-bottom:10px">💬 اكتب رسالة واتساب وابعتها للعملاء</button><div class="card"><b style="font-size:17px">✅ اختار عملاء التيلي سيلز</b><p class="muted" style="margin:4px 0 8px">${cc?`${esc(nm)} بيشوف عملاءه بس: اللي تضيفهم هنا، وعملاء اللينك، واللي سجّلهم بنفسه. باقي عملاء الشركة مش ظاهرين له.`:`${esc(nm)} بيشوف كل عملاء الشركة، لأنه مش كول سنتر.`}</p>
     <div class="row"><div class="grow"><label>الموظف</label><select id="tkA">${tePlAgOpt(e)}</select></div><div class="grow"><label>${teWO()?'اليوم':'يوم المكالمات'}</label><input type="date" id="tkD" min="${today()}" value="${d}"></div></div>${isOffDay(d)?'<div class="warn" style="margin-top:8px">اليوم ده إجازة.</div>':''}</div>
    <div class="card" id="tkNow"><b>📋 ${teWO()?'عملاء':'مكالمات'} ${esc(dn)}: ${Q.length} عميل</b>${Q.length?` <span class="muted">لسه ما اتواصلناش مع ${left}</span>`:''}
     ${(g=>g?`<div id="tkFr" style="margin-top:6px;line-height:2">${g}</div>`:'')(T?teFrG(tePlLeft(T),d):'')}<p class="muted" style="margin:6px 0 0">${teFill()?`السيستم بيكمّل القايمة لحد ${tePer(e)} عميل. تقدر توقف ده من ⚙️ القواعد.`:'بينزل له اللي تبعتهم هنا، ومعاهم الفولو أب المتفق عليه في اليوم ده.'} اللي مايتواصلش معاهم بيترحل لوحده ليوم الشغل اللي بعده.</p>${Q.length?`<button class="t" id="tkPk" style="width:100%;margin-top:8px;padding:12px">☑️ علّم على اللي لسه ما اتواصلناش معاهم وشيلهم</button>`:''}</div>`;
@@ -12999,7 +13008,7 @@ function tePkDraw(){ const box=$('#teR'); if(!box||!tePkOn()||!tePlD) return; te
     $('#tkL').querySelectorAll('[data-tkp]').forEach(i=>i.onchange=()=>{ i.checked?F.sel.add(i.dataset.tkp):F.sel.delete(i.dataset.tkp); cnt(); }); $('#tkL').querySelectorAll('[data-tkv]').forEach(b=>b.onclick=ev=>{ ev.preventDefault(); custView(b.dataset.tkv); }); if($('#tkMr')) $('#tkMr').onclick=()=>{ F.n+=100; list(); }; cnt(); };
   $('#tkA').onchange=x=>{ F.a=x.target.value; F.src=''; F.sel.clear(); F.n=100; tePkDraw(); }; $('#tkD').onchange=x=>{ F.d=x.target.value; tePkDay(); tePlD.m===F.d.slice(0,7)?tePkDraw():tePkOpen(); };
   box.querySelectorAll('[data-tks]').forEach(b=>b.onclick=()=>{ if(F.src===b.dataset.tks) return; F.src=b.dataset.tks; F.sel.clear(); F.n=100; tePkDraw(); });
-  if(W){ twEdBind(e); wmDraw(); box.querySelectorAll('[data-wme]').forEach(b=>b.onclick=()=>{ const m=twMs(T,b.dataset.wme); if(m) wmEdit(e,{T,m}); }); } if($('#tkWm')) $('#tkWm').onclick=()=>{ tePW.a=e; tePW.d=d; teTab='wmsg'; vTele(1); }; if(W&&$('#tkNow')) $('#tkNow').ontoggle=x=>{ F.now=x.target.open; }; $('#tkMore').ontoggle=x=>{ F.more=x.target.open; };
+  if(W){ twEdBind(e); wmDraw(); wmRsDraw(); box.querySelectorAll('[data-wme]').forEach(b=>b.onclick=()=>{ const m=twMs(T,b.dataset.wme); if(m) wmEdit(e,{T,m}); }); } if($('#tkWm')) $('#tkWm').onclick=()=>{ tePW.a=e; tePW.d=d; teTab='wmsg'; vTele(1); }; if(W&&$('#tkNow')) $('#tkNow').ontoggle=x=>{ F.now=x.target.open; }; $('#tkMore').ontoggle=x=>{ F.more=x.target.open; };
   $('#tkQ').oninput=x=>{ F.q=x.target.value; F.n=100; clearTimeout(tePkDraw.t); tePkDraw.t=setTimeout(()=>{ if($('#tkL')) list(); },150); };
   for(const k of ['gv','ar','ty','kd','mk','rp','lt']) $('#tk'+k).onchange=x=>{ F[k]=x.target.value; F.n=100; if(k==='gv'){ F.ar=''; $('#tkar').innerHTML='<option value="">كل المناطق</option>'+areaList(F.gv).map(g=>op(g,g,'')).join(''); } list(); };
   const mark=n=>{ const X=L.filter(x=>!mine||!x.pd); X.forEach(x=>F.sel.delete(x.c.id)); X.slice(0,n).forEach(x=>F.sel.add(x.c.id)); list(); }; $('#tk50').onclick=()=>mark(50); $('#tkAll').onclick=()=>mark(100); $('#tkEv').onclick=()=>mark(1e9); $('#tkNo').onclick=()=>{ F.sel.clear(); list(); }; if($('#tkPhn')) $('#tkPhn').onclick=()=>{ phQ=''; phPage(); };
@@ -13397,6 +13406,21 @@ const wmSent=(T,m)=>(T.ws||[]).filter(x=>x.m===m.id&&x.r==='ok').length, wmTm=ts
 /* a picture is read when its card is open; f(url) draws it */
 function wmPic(m,f,n=0){ if(!m.f||m.f.v||!twIsImg(m.f)) return; const F=twFile(m.f); if(F.url) return f(F.url); if(!F.bad&&n<80) setTimeout(()=>wmPic(m,f,n+1),250); }
 function wmFile(f,b,n=0){ const F=twFile(f), l=b.dataset.l||(b.dataset.l=b.textContent); if(F.file){ b.textContent=l; b.disabled=false; return twSave(F.file); } if(F.bad||n>80){ TWF.delete(f.id); b.textContent=l; b.disabled=false; return toast('المرفق مش بيتحمل. جرّب تاني'); } b.disabled=true; b.textContent='⏳ بيتحمّل...'; setTimeout(()=>wmFile(f,b,n+1),250); }
+/* v404 (Hossam Dec 28, 1:41 PM): what each message brought in the last 30 days. The same text sent on several days or by several people is one message.
+   An order belongs to the last message its customer got before it, within 14 days. Read once when the card opens, kept 10 minutes */
+const WR_D=30, WR_BUY=14, wmRs={open:false,at:0,D:null,busy:false};
+function wmResCalc(D,orders){ const G=new Map(), S1=new Map();
+  for(const T of D) for(const w of T.ws||[]){ if(w.r!=='ok'||!w.c||!w.m) continue; const m=(T.wm||[]).find(x=>x.id===w.m); if(!m) continue; const k=(m.t||'').replace(/\s+/g,' ').trim()+'|'+(m.f?.name||''); let g=G.get(k); if(!g) G.set(k,g={t:(m.t||'').trim()||'📎 '+(m.f?.name||'مرفق'),a:w.ts,z:w.ts,by:new Set(),n:new Set(),ans:new Set(),q:new Set(),inv:new Set(),sum:0});
+    g.a=Math.min(g.a,w.ts); g.z=Math.max(g.z,w.ts); g.by.add(T.by); g.n.add(w.c); if(twReal(w)&&w.a!=='wrong') g.ans.add(w.c); if(!S1.has(w.c)) S1.set(w.c,[]); S1.get(w.c).push([w.ts,g]); }
+  for(const L of S1.values()) L.sort((a,b)=>b[0]-a[0]);
+  for(const o of orders){ if(o.status==='cancelled') continue; const at=+o.createdAt||0, h=(S1.get(o.customerId)||[]).find(x=>x[0]<=at); if(!h||at-h[0]>WR_BUY*864e5) continue; const g=h[1]; if(o.type==='invoice'){ g.inv.add(o.customerId); g.sum+=+o.total||0; } else if(o.type==='estimate') g.q.add(o.customerId); }
+  const L=[...G.values()].sort((a,b)=>b.z-a.z), B=L.filter(g=>g.n.size>=20); if(B.length>1){ const top=[...B].sort((a,b)=>b.inv.size/b.n.size-a.inv.size/a.n.size||b.ans.size/b.n.size-a.ans.size/a.n.size)[0]; if(top.inv.size||top.ans.size) top.best=1; } return L; }
+function wmRsDraw(){ const box=$('#wmRs'); if(!box) return; if(!isA()){ box.innerHTML=''; return; } const R=wmRs, L=R.D?wmResCalc(R.D,S.orders.values()):null, dd=x=>new Date(x).toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo',day:'numeric',month:'long'}), pc=(a,b)=>b?Math.round(a/b*100)+'%':'';
+  const cell=(l,v,s)=>`<div style="flex:1 1 86px;background:#f6f8fa;border-radius:9px;padding:8px 10px"><div class="muted" style="font-size:12px">${l}</div><b class="num" style="font-size:18px;color:var(--n)">${v}</b>${s?` <span class="muted">${s}</span>`:''}</div>`;
+  box.innerHTML=`<details class="card" id="wmRsD" ${R.open?'open':''}><summary style="cursor:pointer"><b style="font-size:17px">📊 نتيجة الرسايل</b> <span class="muted">آخر ${WR_D} يوم</span></summary>${!L?'<p class="muted">⏳ بيحسب...</p>':!L.length?'<p class="muted">لسه مفيش رسالة اتبعتت.</p>':
+    L.map(g=>`<div data-wrs style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><span class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(g.t.length>110?g.t.slice(0,110)+'...':g.t)}</span>${g.best?'<span class="pill" style="background:#E6F6F3;color:#046a53">🏆 أحسن رسالة</span>':''}</div><div class="muted" style="font-size:12px;margin:2px 0 8px">${dd(g.a)}${dd(g.a)===dd(g.z)?'':' إلى '+dd(g.z)} · ${[...g.by].map(e=>esc(uname(e))).join('، ')}</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;align-items:stretch">${cell('اتبعتت لـ',g.n.size)}${cell('ردوا',g.ans.size,pc(g.ans.size,g.n.size))}${cell('طلبوا عرض سعر',g.q.size)}${cell('اشتروا',g.inv.size,pc(g.inv.size,g.n.size))}${cell('بمبلغ',money(g.sum))}</div></div>`).join('')+`<p class="muted" style="font-size:12px;margin:8px 0 0">«اشتروا» يعني اتعملت لهم فاتورة خلال ${WR_BUY} يوم من الرسالة. «ردوا» من اللي الموظفين سجّلوه.</p>`}</details>`;
+  const d=$('#wmRsD'); d.ontoggle=async()=>{ R.open=d.open; if(!d.open||R.busy||(R.D&&Date.now()-R.at<6e5)) return; R.busy=true; try{ const t=today(), A=[]; (await getDocs(query(collection(db,'tele'),where('date','>=',addDays(t,-WR_D)),where('date','<=',t)))).forEach(g=>{ const x=g.data(); if(x.by&&(x.ws||[]).length) A.push(x); }); R.D=A; R.at=Date.now(); }catch(e){ err(e); R.D=R.D||[]; } R.busy=false; if($('#wmRs')) wmRsDraw(); }; }
 function wmDraw(){ const box=$('#wmBox'); if(!box) return; const t=today(), cc=ccUsers(), L=teAgents().filter(u=>u.id!==ME).map(u=>({u,x:wmLast(u.id)})), H=L.filter(r=>r.x);
   box.innerHTML=H.map(({u,x:{T,m}})=>{ const n=wmSent(T,m), now=T.date===t, op=wmOp.get(u.id)??(H.length===1||cc.includes(u.id));
     return `<details class="card" data-wm="${esc(u.id)}" ${op?'open':''}><summary style="cursor:pointer"><b style="font-size:17px">📌 رسالة ${esc(u.name)}${now?' النهارده':''}</b>${now?'':` <span class="muted">آخر واحدة، يوم ${T.date}</span>`}</summary><p class="muted" style="margin:6px 0 8px">${[`كتبها ${esc(uname(m.by||u.id))}${m.ts?' '+wmTm(m.ts):''}`,n?`اتبعتت لـ ${n} عميل`:'لسه ماتبعتتش لحد',m.ets?`عدّلها ${esc(uname(m.eb))} ${wmTm(m.ets)}`:''].filter(Boolean).join(' · ')}</p><div data-wmp>${twBub(m,{name:'أبو أحمد'},u.id,'')}</div>
