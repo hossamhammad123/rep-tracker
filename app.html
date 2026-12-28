@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="402">
+<meta name="build" content="403">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -232,7 +232,7 @@ body .dcol i{background:var(--n)}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getCountFromServer, Timestamp, setDoc as setDoc0, updateDoc as updateDoc0, addDoc as addDoc0, deleteDoc as deleteDoc0, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch as writeBatch0, increment, getDocs, arrayUnion, arrayRemove, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromServer, getCountFromServer, Timestamp, Bytes, setDoc as setDoc0, updateDoc as updateDoc0, addDoc as addDoc0, deleteDoc as deleteDoc0, collection, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch as writeBatch0, increment, getDocs, arrayUnion, arrayRemove, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const fbApp = initializeApp({apiKey:"AIzaSyCMCYBKjRJ8uoIQbwusJSrjNZ3wim-hbIU",authDomain:"egy-rep-tracker.firebaseapp.com",projectId:"egy-rep-tracker",storageBucket:"egy-rep-tracker.firebasestorage.app",messagingSenderId:"67180231094",appId:"1:67180231094:web:ab4541e573f0e792cb6917"});
 const auth = getAuth(fbApp);
@@ -242,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=402;
+const BUILD=403;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1376,6 +1376,7 @@ async function saveDraft(){
   if(!draft.lines.length) return toast('ضيف صنف واحد على الأقل');
   if(P.role==='rep'){ for(const l of draft.lines){const i=S.items.get(l.itemId); if(i&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) return toast('المندوب مينفعش يبيع أقل من سعر الجملة (بعد الخصم)');} }
   { const dm=discCheck(); if(dm) return toast(dm,6000); }
+  if(P.role!=='rep'&&!draft.rep&&!draft._nrOk&&$('#drep')){ draft._nrOk=1; const s=$('#drep'); s.style.outline='3px solid var(--o)'; s.scrollIntoView({block:'center'}); $('#dsave').textContent='💾 احفظ من غير بائع'; return toast('ماحددتش البائع. اختاره من فوق، أو دوس حفظ تاني لو قاصد تسيبه فاضي.',6000); }
   const btn=$('#dsave'); btn.disabled=true;
   try{
     const total=draftTotal();
@@ -8541,7 +8542,7 @@ function vSettings(){
    ${waCard()}
    ${backupCard()}
    <div class="card"><b>لينك التطبيق</b><p dir="ltr" style="text-align:right">${esc(location.origin+location.pathname)}</p><button class="l s" id="ucopy">نسخ اللينك</button></div>`;
-  if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); rpBind(); epBind(); wcmBind(); pmBindS(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true);
+  if($('#unew')) $('#unew').onclick=()=>userForm(null); rlBind(); rpBind(); epBind(); wcmBind(); pmBindS(); $('#audit').onclick=showAudit; discBind(); crBind(); lfBind(); waCBind(); $('#bkNow').onclick=()=>backupNow(false); $('#bkFull').onclick=()=>backupNow(true); document.querySelectorAll('[data-bkd]').forEach(b=>b.onclick=()=>bkGet(b.dataset.bkd,b));
   $('#locsw').onclick=async()=>{ const off=!locSwOff(); try{ await setDoc(doc(db,'settings','loc'),{off,v:2,ts:Date.now(),by:ME}); S.cfg.loc={off,v:2}; log(off?'إيقاف قفل اللوكيشن':'تشغيل قفل اللوكيشن','',''); toast(off?'القفل اتوقف':'القفل اشتغل'); vSettings(); }catch(e){err(e)} };
   document.querySelectorAll('[data-u]').forEach(r=>r.onclick=()=>userForm(r.dataset.u));
   $('#ucopy').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('اتنسخ'));
@@ -9136,7 +9137,8 @@ function discBind(){ $('#discSave').onclick=async()=>{ const o={}; for(const r o
   try{ await setDoc(doc(db,'settings','disc'),{...o,ts:Date.now(),by:ME}); log('تعديل أقصى خصم','',JSON.stringify(o)); toast('اتحفظ'); }catch(e){err(e)} }; }
 /* ---- supplier returns ---- */
 /* ---- backup ---- */
-const backupStale=()=>{ const n=S.orders.size+S.items.size+S.custs.size; return n>0&&Date.now()-(S.cfg.backup?.ts||0)>7*864e5; };
+const bkLast=()=>Math.max(+S.cfg.backup?.ts||0,+S.cfg.backup?.auto?.ts||0);
+const backupStale=()=>{ const n=S.orders.size+S.items.size+S.custs.size; return n>0&&performance.now()>6e5&&Date.now()-bkLast()>3*864e5; };   // the daily copy makes itself, so this shows only when it failed for 3 days
 /* ---------- change an employee's email: the email is the key of his records, so everything is moved to the new one.
    The old account stays, stopped (movedTo), so old chat messages and the log keep his name. Safe to run again if it stops half way ---------- */
 const mvDeep=(v,o,n)=>{ if(v===o) return n; if(Array.isArray(v)){ let ch=false; const r=v.map(x=>{ const y=mvDeep(x,o,n); if(y!==x) ch=true; return y; }); return ch?r:v; }
@@ -9516,17 +9518,52 @@ async function backupNow(full){
   if(full) cols.push('empDocs','itemPhotos','custPhotos','purPh','chats','chatReads');
   toast('بيجهّز النسخة الاحتياطية...',6000); const out={_meta:{app:CO.name,build:BUILD,ts:Date.now(),by:ME,full:!!full}}, cnt={};
   for(const c of cols){ try{ if(c==='customers'&&S.custAll.size){ out[c]={}; for(const {id,...d} of S.custAll.values()) out[c][id]=d; cnt[c]=S.custAll.size; continue; }   /* v227: they are already on the device, no reads */
-      const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>{ if(!/(^|_0)waf_/.test(d.id)) out[c][d.id]=d.data(); }); cnt[c]=Object.keys(out[c]).length;
+      const sn=await getDocs(collection(db,c)); out[c]={}; sn.forEach(d=>{ if(!/(^|_0)waf_/.test(d.id)&&!(c==='empDocs'&&/^(auto|bk)_/.test(d.id))) out[c][d.id]=d.data(); }); cnt[c]=Object.keys(out[c]).length;
       if(c==='chats'&&full){ for(const d of sn.docs){ const m=await getDocs(collection(db,'chats',d.id,'msgs')); out['chats_msgs_'+d.id]=m.docs.map(x=>({id:x.id,...x.data()})); } } }catch(e){ cnt[c]='خطأ '+(e.code||e.message); } }
   try{ const a=await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(3000))); out.audit=a.docs.map(d=>d.data()); cnt.audit=out.audit.length; }catch(e){}
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`egy-backup-${today()}${full?'-full':''}.json`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
-  try{ await setDoc(doc(db,'settings','backup'),{ts:Date.now(),by:ME,counts:cnt,full:!!full,size:blob.size}); }catch(e){}
+  try{ await setDoc(doc(db,'settings','backup'),{ts:Date.now(),by:ME,counts:cnt,full:!!full,size:blob.size},{merge:true}); }catch(e){}
   log('نسخة احتياطية','',(blob.size/1048576).toFixed(1)+' MB'); toast('✅ اتحمّلت النسخة ('+(blob.size/1048576).toFixed(1)+' MB). احتفظ بيها في مكان آمن',7000); }
-function backupCard(){ const B=S.cfg.backup;
-  return `<div class="card"><b>💾 نسخة احتياطية</b>
-   <p class="muted">${B?`آخر نسخة: ${fmtD(B.ts)} بواسطة ${esc(uname(B.by))} (${((B.size||0)/1048576).toFixed(1)} MB${B.full?' · كاملة':''})`:'لسه مفيش نسخة اتعملت.'}${backupStale()?' <b style="color:var(--r)">⚠️ بقالها أكتر من أسبوع</b>':''}</p>
-   <div class="row"><button class="t s" id="bkNow">⬇️ نسخة احتياطية (بيانات التطبيق)</button><button class="l s" id="bkFull">⬇️ كاملة (+ صور الأصناف والمحادثات)</button></div>
-   <p class="muted" style="font-size:12px">بتنزل ملف على جهازك. احفظه على Drive أو فلاشة. الاسترجاع بيتم مني من الملف. النسخة التلقائية كل يوم محتاجة خطة Blaze في Firebase، فالتنبيه هنا بيفكّرك كل أسبوع. ملفات المحادثات المرفقة مش داخلة.</p></div>`; }
+/* v403 (Hossam Dec 28, 1:41 PM): a copy of the data every day without anyone asking. The first manager whose app is open 3 minutes makes it, once a day for the company.
+   empDocs/auto_{day}_{time} and its parts _000... (managers only by the rules): gzip of {col:{collection:{id:doc}}}, {__ts:[s,ns]} = a time, {__b} = bytes, {__g} = a place.
+   It is read back from the server before it counts. Kept: the last 7, then one a week for about 5 weeks. Only names in settings/backup.auto.list are ever deleted */
+const BK_COLS=['users','items','itemCosts','customers','orders','suppliers','purchases','pos','counters','settings','plans','attendance','leaves','tasks','loans','deducts','pay','rcash','cexp','csch','tele','fin'], BK_MORE=['oln','cnt','sadj','stx','supPo'], BK_PART=900*1024;
+const bkEnc=v=>{ if(!v||typeof v!=='object') return v; if(Array.isArray(v)) return v.map(bkEnc); if(typeof v.toMillis==='function') return {__ts:[v.seconds,v.nanoseconds]}; if(typeof v.toUint8Array==='function') return {__b:v.toBase64()}; if(typeof v.latitude==='number'&&typeof v.isEqual==='function') return {__g:[v.latitude,v.longitude]}; const o={}; for(const k in v) if(v[k]!==undefined) o[k]=bkEnc(v[k]); return o; };
+const bkZip=async t=>new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+const bkId=(id,i)=>id+'_'+String(i).padStart(3,'0');
+async function bkRead(id,n){ const L=[]; for(let i=0;i<n;i++){ const s=await getDocFromServer(doc(db,'empDocs',bkId(id,i))); if(!s.exists()) throw new Error('جزء من النسخة ناقص'); L.push(s.data().d.toUint8Array()); } return new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+function bkKeep(L){ const S0=[...L].sort((a,b)=>b.ts-a.ts), W=new Set(); return S0.filter((x,i)=>{ if(i<7) return true; const w=Math.floor((x.ts/864e5+4)/7); if(Date.now()-x.ts>45*864e5||W.has(w)) return false; W.add(w); return true; }); }
+let bkBusy=false;
+async function bkAuto(){ if(bkBusy||!isA()||!ME||navigator.onLine===false||typeof CompressionStream==='undefined'||!S._cfgL||((S._ld||0)&15)!==15||S.cfg.backup?.auto?.day===today()) return 0;
+  bkBusy=true; const day=today(), now=new Date(), ref=doc(db,'settings','backup'), id='auto_'+day.replace(/-/g,'')+'_'+String(now.getHours()).padStart(2,'0')+String(now.getMinutes()).padStart(2,'0'); let made=0, mine=false;
+  try{ mine=await runTransaction(db,async tx=>{ const s=await tx.get(ref), a=(s.exists()&&s.data().auto)||{}; if(a.day===day||a.cl&&Date.now()-a.cl.ts<15*6e4) return false; tx.set(ref,{auto:{cl:{ts:Date.now(),by:ME}}},{merge:true}); return true; }); if(!mine) return 0;
+    const col={}, cnt={};
+    for(const c of [...BK_COLS,...BK_MORE]){ const o={};
+      if(c==='customers'){ for(const {id:k,th2,th,...d} of S.custAll.values()) o[k]=bkEnc(d); }
+      else try{ (await getDocs(collection(db,c))).forEach(d=>{ if(!/(^|_0)waf_/.test(d.id)) o[d.id]=bkEnc(d.data()); }); }catch(e){ if(BK_MORE.includes(c)&&e.code==='permission-denied') continue; throw e; }
+      col[c]=o; cnt[c]=Object.keys(o).length; }
+    col.empDocs={}; for(const k of ['co_lines','co_mails']){ const s=await getDoc(doc(db,'empDocs',k)); if(s.exists()) col.empDocs[k]=bkEnc(s.data()); }
+    { const a={}; (await getDocs(query(collection(db,'audit'),orderBy('ts','desc'),limit(2000)))).forEach(d=>{ a[d.id]=bkEnc(d.data()); }); col.audit=a; cnt.audit=Object.keys(a).length; }
+    if(!cnt.customers||!cnt.items||!cnt.users) throw new Error('البيانات ماتحملتش كلها');
+    const txt=JSON.stringify({v:1,ts:+now,by:ME,build:BUILD,col}), z=await bkZip(txt), n=Math.ceil(z.length/BK_PART);
+    for(let i=0;i<n;i++){ await setDoc(doc(db,'empDocs',bkId(id,i)),{d:Bytes.fromUint8Array(z.slice(i*BK_PART,(i+1)*BK_PART))}); made=i+1; }
+    if(await bkRead(id,n)!==txt) throw new Error('النسخة طلعت مش مطابقة');
+    await setDoc(doc(db,'empDocs',id),{auto:1,n,ts:+now,by:ME,size:z.length,cnt,build:BUILD});
+    const all=[...(S.cfg.backup?.auto?.list||[]).filter(x=>x.id!==id),{id,n,ts:+now,by:ME,size:z.length}], keep=bkKeep(all);
+    await setDoc(ref,{auto:{day,ts:+now,by:ME,size:z.length,cnt,list:keep,cl:null,err:''}},{merge:true}); made=0;
+    for(const x of all) if(!keep.includes(x)&&/^auto_\d{8}_\d{4}$/.test(x.id)){ for(let i=0;i<x.n;i++) await deleteDoc(doc(db,'empDocs',bkId(x.id,i))); await deleteDoc(doc(db,'empDocs',x.id)); }
+    log('نسخة احتياطية تلقائية','',(z.length/1048576).toFixed(1)+' MB'); return 1; }
+  catch(e){ console.warn('bkAuto',e); for(let i=0;i<made;i++) deleteDoc(doc(db,'empDocs',bkId(id,i))).catch(()=>{}); if(mine) setDoc(ref,{auto:{err:String(e.message||e.code||e).slice(0,120),ets:Date.now()}},{merge:true}).catch(()=>{}); return 0; }
+  finally{ bkBusy=false; } }
+setInterval(()=>{ if(performance.now()>18e4) bkAuto(); },6e4);
+async function bkGet(id,b){ const x=(S.cfg.backup?.auto?.list||[]).find(y=>y.id===id); if(!x) return; if(b) b.disabled=true; toast('⏳ النسخة بتتحمّل...',30000);
+  try{ const blob=new Blob([await bkRead(id,x.n)],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`egy-backup-${id.slice(5)}.json`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); toast('✅ اتحمّلت النسخة ('+(blob.size/1048576).toFixed(1)+' MB). احتفظ بيها في مكان آمن',6000); }catch(e){ err(e); } finally{ if(b) b.disabled=false; } }
+function backupCard(){ const B=S.cfg.backup||{}, A=B.auto||{}, L=[...(A.list||[])].sort((a,b)=>b.ts-a.ts), nn=k=>(A.cnt?.[k]||0).toLocaleString('en-US'), mb=s=>((s||0)/1048576).toFixed(1)+' MB';
+  return `<div class="card" id="bkCard"><b>💾 النسخة الاحتياطية</b>
+   <p style="margin:8px 0;background:${A.ts&&!backupStale()?'#E6F6F3':'#FFF6DC'};border-radius:9px;padding:8px 10px">${A.ts?`<b>آخر نسخة لوحدها:</b> ${fmtD(A.ts)}<br><span class="muted">فيها ${nn('customers')} عميل، ${nn('items')} صنف، ${nn('orders')} طلب وعرض سعر</span>`:'التطبيق بيعمل نسخة لوحده كل يوم. أول نسخة هتتعمل لما التطبيق يفضل مفتوح عند أي مدير 3 دقايق.'}${A.err&&(A.ets||0)>(A.ts||0)?`<br><b style="color:var(--r)">⚠️ آخر محاولة ماكملتش: ${esc(A.err)}. هيجرّب تاني لوحده.</b>`:''}</p>
+   ${L.length?`<details><summary style="cursor:pointer;padding:4px 0">النسخ المحفوظة (${L.length})</summary>${L.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${fmtD(x.ts)} <span class="muted">${mb(x.size)}</span></span><button class="l s" data-bkd="${esc(x.id)}">⬇️ نزّلها</button></div>`).join('')}</details>`:''}
+   <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="t s" id="bkNow">⬇️ نزّل نسخة على جهازك دلوقتي</button><button class="l s" id="bkFull">⬇️ كاملة (+ الصور والمحادثات)</button></div>
+   <p class="muted" style="font-size:12px">النسخ اليومية بتفضل محفوظة على السيرفر عند المديرين بس: آخر 7 أيام، وواحدة من كل أسبوع قبلهم. الصور والمحادثات مش فيها، دي في «كاملة».${B.ts?` آخر مرة نزّلت على جهاز: ${fmtD(B.ts)}.`:''} لو احتجت ترجّع حاجة، الاسترجاع بيتم مني.</p></div>`; }
 
 /* ---------------- v56: floating chat bubble + mini panel ---------------- */
 let chatPanel=false;
@@ -11750,7 +11787,7 @@ function drawPushBar(){
     else if(st==='ios') h=`<span class="grow">📲 على الآيفون: دوس زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الأيقونة عشان تفعّل الإشعارات.</span>`;
     else if(pushDefer&&!isStandalone()) h=`<span class="grow">📲 ثبّت التطبيق على الجهاز عشان يفتح زي أي تطبيق.</span><button class="o s" id="pbIn">ثبّت</button>`;
   }
-  if(!h&&!snooze&&isA()&&backupStale()) h=`<span class="grow">💾 بقالك أكتر من أسبوع من غير نسخة احتياطية.</span><button class="o s" id="pbBk">اعمل نسخة</button>`;
+  if(!h&&!snooze&&isA()&&backupStale()) h=`<span class="grow">💾 بقالك أكتر من 3 أيام من غير نسخة احتياطية.</span><button class="o s" id="pbBk">اعمل نسخة</button>`;
   if(updSeen) h=`<span class="grow">🆕 فيه تحديث جديد للتطبيق.</span><button class="o s" id="pbUp">حدّث دلوقتي</button>`;
   el.innerHTML=h?`<div class="row" style="background:#FFF6E5;border-bottom:1px solid var(--line);padding:8px 12px;font-size:13px">${h}<button class="l s" id="pbX">✕</button></div>`:'';
   if($('#pbOn')) $('#pbOn').onclick=async()=>{ const r=await pushSub(true); pushToastState(r); };
@@ -12711,7 +12748,14 @@ const teClock=(T,id)=>`<b class="num" data-tec="${T.stTs}" ${id||''}>${teSec((Da
 /* v397 (Hossam Dec 28, 1:06 PM): his photo, his activity and his specialty stand next to his name in the day's table and on his page. tePh = the small photo kept in his file (th2), tePhBig = the full one, read only when it is pressed */
 const TENO='<span class="muted">مش متسجل</span>';
 const tePh=(c,s)=>{ const st=`width:${s}px;height:${s}px;flex:0 0 ${s}px;border-radius:${s>60?12:9}px;background:#eef1f5;`; return c.th2?`<img src="${esc(c.th2)}" alt="" decoding="sync" style="${st}object-fit:cover;display:block">`:`<span aria-hidden="true" style="${st}display:flex;align-items:center;justify-content:center;font-size:${Math.round(s*.45)}px;color:#9aa5b1">${c.hasPh?'📷':'👤'}</span>`; };
-const tePhB=(c,s)=>c.hasPh||c.th2?`<button type="button" data-tph="${esc(c.id)}" aria-label="كبّر صورة ${esc(c.name)}" title="كبّر الصورة" style="padding:0;border:0;background:none;cursor:zoom-in;flex:0 0 ${s}px">${tePh(c,s)}</button>`:tePh(c,s);
+const tePhB=(c,s)=>c.hasPh||c.th2?`<button type="button" data-tph="${esc(c.id)}" aria-label="كبّر صورة ${esc(c.name)}" title="كبّر الصورة" style="padding:0;border:0;background:none;cursor:zoom-in;flex:0 0 ${s}px">${tePh(c,s)}</button>`:s>60&&c.id?`<button type="button" data-tpa="${esc(c.id)}" title="أضف صورة العميل" style="width:${s}px;height:${s}px;flex:0 0 ${s}px;padding:4px;border:1.5px dashed #9aa5b1;border-radius:12px;background:#f6f8fa;color:var(--n);font-size:13px;line-height:1.5;cursor:pointer"><span aria-hidden="true" style="display:block;font-size:24px">📷</span>أضف صورة</button>`:tePh(c,s);
+/* v403: the agent adds his photo from here (a picture sent on WhatsApp, or the camera on a phone). Only the picture changes on the page, so a note being written stays */
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tpa]'); if(!b||b.disabled) return; const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange=()=>{ if(i.files[0]) tePhAdd(b.dataset.tpa,i.files[0]); }; i.click(); });
+async function tePhAdd(id,f){ const c=S.custs.get(id), B=()=>document.querySelectorAll('[data-tpa="'+CSS.escape(id)+'"]'); if(!c) return; B().forEach(b=>{ b.disabled=true; b.textContent='⏳ بتتحفظ'; });
+  try{ const d=await resizeImg(f,900,.75), th2=await thumbOf(d), w=writeBatch(db); w.set(doc(db,'custPhotos',id),{d,by:ME,ts:Date.now()}); w.update(doc(db,'customers',id),{hasPh:1,th2}); await w.commit(); log('صورة عميل',c.name); toast('اتحفظت الصورة ✓');
+    const n={...(S.custs.get(id)||c),hasPh:1,th2}; B().forEach(b=>{ b.outerHTML=tePhB(n,84); }); document.querySelectorAll('[data-tph="'+CSS.escape(id)+'"]').forEach(b=>b.onclick=()=>tePhBig(id));
+    document.querySelectorAll('[data-tq="'+CSS.escape(id)+'"] span[aria-hidden]').forEach(s=>{ const z=parseInt(s.style.width); if(z>30) s.outerHTML=tePh(n,z); }); }
+  catch(x){ err(x); B().forEach(b=>{ b.disabled=false; b.textContent='📷 جرّب تاني'; }); } }
 const teKs=c=>{ const x=[c.kind?'🏪 '+esc(c.kind):'',c.spec?'🔧 '+esc(c.spec):''].filter(Boolean).join(' · '); return x?`<div data-tks style="font-size:13px;line-height:1.6;color:var(--n)">${x}</div>`:'<div data-tks class="muted" style="font-size:12px">النشاط والتخصص مش متسجلين</div>'; };
 async function tePhBig(id){ const c=S.custs.get(id); if(!c) return; openM(`<div class="row"><b class="grow">${esc(c.name)}</b><button class="l s" id="tph_x">✕</button></div><div style="text-align:center;margin-top:8px"><img id="tph_i" alt="صورة ${esc(c.name)}" ${c.th2?`src="${esc(c.th2)}"`:''} style="max-width:100%;max-height:70vh;border-radius:12px"><div class="muted" id="tph_t">⏳ الصورة الكبيرة بتتحمّل...</div></div>`); window._mRefresh=null; $('#tph_x').onclick=closeM;
   try{ const sn=await getDoc(doc(db,'custPhotos',id)), d=sn.exists()?sn.data().d:'', im=$('#tph_i'); if(!im) return; if(d) im.src=d; $('#tph_t').textContent=d?'':'مفيش صورة كبيرة للعميل ده.'; }catch(e){ if($('#tph_t')) $('#tph_t').textContent='الصورة الكبيرة ماتحملتش. جرّب تاني.'; } }
@@ -12945,7 +12989,8 @@ function tePkDraw(){ const box=$('#teR'); if(!box||!tePkOn()||!tePlD) return; te
     <details id="tkMore" ${F.more?'open':''} style="margin-top:6px"><summary class="muted" style="cursor:pointer">فلاتر أكتر</summary><div class="row" style="margin-top:6px;flex-wrap:wrap"><select id="tkkd" class="grow"><option value="">كل الأنشطة</option>${optL(CKINDS,F.kd)}</select><select id="tkmk" class="grow"><option value="">كل ماركات العربيات</option>${cmMkOpts(F.mk)}</select><select id="tkrp" class="grow"><option value="">كل المندوبين</option>${reps.map(g=>op(g,g,F.rp)).join('')}</select><select id="tklt" class="grow">${[['',W?'أي ميعاد رسالة':'أي ميعاد تواصل'],['no',W?'ماوصلتوش رسالة قبل كده':'ماتكلمش قبل كده'],['7','من أكتر من أسبوع'],['30','من أكتر من شهر'],['90','من أكتر من 3 شهور']].map(x=>op(x[0],x[1],F.lt)).join('')}</select></div></details>
     <div id="tkBar" style="position:sticky;top:${$('header')?.offsetHeight||0}px;z-index:4;background:#fff;padding:8px 0;border-bottom:1px solid var(--line);margin-top:6px"><div class="row" style="flex-wrap:wrap"><span class="grow muted" id="tkC"></span><b id="tkMk">علّم على:</b><button class="l s" id="tk50">50</button><button class="l s" id="tkAll">100</button><button class="l s" id="tkEv"></button><button class="l s" id="tkNo">شيل العلامات</button></div><div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="o" id="tkGo" style="flex:2 1 200px;padding:12px"></button><button class="l" id="tkGo2" style="flex:1 1 150px;padding:12px"></button></div>${W?'<div class="warn" id="twWn" style="display:none">واتساب ممكن يوقف الرقم اللي بيبعت لناس كتير ماعندهمش رقمه. الأحسن تقسّم العدد على كذا يوم، وتبدأ بالعملاء اللي بيتعاملوا معانا.</div>':''}</div>
     ${W?`<p class="muted" style="margin:6px 0 0">${(n=>n?`<b>${n}</b> عميل ما عندهمش واتساب أو رقمهم غلط، مش ظاهرين هنا. <button class="l s" id="tkPhn">شوفهم</button> `:'')([...S.custs.values()].filter(c=>!c.arch&&waWhy(c)).length)}اللي طلب مايوصلهوش رسايل مش ظاهر كمان.</p>`:''}<div id="tkL"></div></div>`;
-  let L=[]; const cnt=()=>{ const n=F.sel.size, ev=L.filter(x=>!mine||!x.pd).length, g=$('#tkGo'), g2=$('#tkGo2'); $('#tkC').textContent=`${L.length} عميل`; [['#tkMk',0],['#tkEv',0],['#tk50',50],['#tkAll',100]].forEach(([k,m])=>{ $(k).style.display=ev>m?'':'none'; }); $('#tkEv').textContent=`الكل (${ev})`; $('#tkNo').style.display=n?'':'none';
+  let L=[]; const cnt=()=>{ const n=F.sel.size, ev=L.filter(x=>!mine||!x.pd).length, g=$('#tkGo'), g2=$('#tkGo2'); { const LT=new Map(L.map(x=>[x.c.id,x.lt])), K=[0,0,0]; for(const i of n?F.sel:LT.keys()){ const c=S.custs.get(i); if(c) K[c.ctype==='متعامل'?0:LT.get(i)||(c.vlog||[]).length?1:2]++; }
+      $('#tkC').innerHTML=`${n?`علّمت على <b>${n}</b>`:`${L.length} عميل`}: <span id="tkK" style="white-space:nowrap">${K[0]} متعامل · ${K[1]?K[1]+' كلمناهم قبل كده · ':''}<b style="color:${W&&n&&K[2]>20?'var(--r)':'inherit'}">${K[2]} جداد</b></span>${W&&n&&K[2]>20?'<br><span style="color:var(--r)">الأحسن 20 جداد بس في اليوم، عشان رقم الواتساب مايقفش.</span>':''}`; } [['#tkMk',0],['#tkEv',0],['#tk50',50],['#tkAll',100]].forEach(([k,m])=>{ $(k).style.display=ev>m?'':'none'; }); $('#tkEv').textContent=`الكل (${ev})`; $('#tkNo').style.display=n?'':'none';
     delete g2.dataset.s; g.disabled=g2.disabled=!n; g2.style.display=n&&cc&&!W?'':'none'; g2.style.color=mine?'var(--r)':'';
     if(W){ g.textContent=!n?'علّم على العملاء اللي عايز تبعتلهم':e===ME&&d===today()?`💬 ابدأ ابعت لـ ${n} عميل دلوقتي`:`💬 ابعت لـ ${n} عميل عن طريق ${nm} ${dn}`; if($('#twWn')) $('#twWn').style.display=n>40?'':'none'; twEdBind.pv&&twEdBind.pv(); return; }
     g.textContent=!n?'علّم على العملاء اللي عايزهم':cc&&!mine?`➕ ضيف ${n} لعملاء ${nm}`:teWO()?`💬 ابعت ${n} لجدول ${dn}`:`📞 ابعت ${n} لمكالمات ${dn}`; g2.textContent=mine?`✕ شيل ${n} من عملائه`:teWO()?`💬 ضيفهم وابعتهم لجدول ${dn}`:`📞 ضيفهم وابعتهم لمكالمات ${dn}`; };
