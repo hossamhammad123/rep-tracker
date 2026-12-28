@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="406">
+<meta name="build" content="407">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -72,6 +72,7 @@ main{padding:12px;max-width:none;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grow{flex:1;min-width:140px}
+.lpR td{border-top:0;padding-top:0;font-size:13px;line-height:1.7}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
 .kpi b{display:block;font-size:22px}.kpi span{font-size:13px;color:var(--g)}
@@ -242,7 +243,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=406;
+const BUILD=407;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1249,7 +1250,7 @@ function drawLines(){
   $('#lines').innerHTML=draft.lines.length?`<table><tr><th>الصنف</th><th style="width:64px">الكمية</th><th style="width:86px">السعر</th><th style="width:62px">خصم %</th><th>الإجمالي</th><th></th></tr>${draft.lines.map((l,k)=>{const i=S.items.get(l.itemId);const av=+i?.qty||0;
     if(i&&l.qty>av) w.push(`${l.name}: المطلوب ${l.qty} والمتاح ${av}`);
     if(i&&P.role==='rep'&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) w.push(`${l.name}: السعر بعد الخصم أقل من سعر الجملة (${money(i.priceW)})`);
-    return `<tr><td>${esc(l.name)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<br><span class="muted">${esc(l.code)} · متاح ${av}</span>${bkRow(l)}${rtRow(l,k)}</td><td><input type="number" min="${bkD(i)||1}" step="${bkD(i)||1}" value="${l.qty}" data-q="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.price}" data-p="${k}"></td><td><input type="number" min="0" max="100" step="0.5" value="${+l.disc?+(+l.disc).toFixed(2):''}" placeholder="0" data-d="${k}"></td><td class="num">${money(lineNet(l))}</td><td><button class="l s" data-x="${k}">✕</button></td></tr>`}).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
+    return `<tr><td>${esc(l.name)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<br><span class="muted">${esc(l.code)} · متاح ${av}</span>${bkRow(l)}${rtRow(l,k)}</td><td><input type="number" min="${bkD(i)||1}" step="${bkD(i)||1}" value="${l.qty}" data-q="${k}"></td><td><input type="number" min="0" step="0.5" value="${l.price}" data-p="${k}"></td><td><input type="number" min="0" max="100" step="0.5" value="${+l.disc?+(+l.disc).toFixed(2):''}" placeholder="0" data-d="${k}"></td><td class="num">${money(lineNet(l))}</td><td><button class="l s" data-x="${k}">✕</button></td></tr>${isA()?`<tr class="lpR"><td colspan="6" data-lp="${k}"></td></tr>`:''}`}).join('')}</table>`:'<p class="muted">لسه مفيش أصناف.</p>';
   document.querySelectorAll('[data-q]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.q]; l.qty=bkUp(Math.max(1,+e.value||1),bkD(S.items.get(l.itemId))); lineReprice(l); drawLines()});
   document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const l=draft.lines[e.dataset.p];rtwOff(l);delete l.tq;delete l.pw;l.price=+e.value||0;l.manual=true;l.pt=ptGuess(l);drawLines()});
   document.querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.lines.splice(+e.dataset.x,1);drawLines()});
@@ -1496,7 +1497,7 @@ function openOrder(id){
     ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
     <table style="margin-top:6px"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
-    ${(o.lines||[]).map(l=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span>${rtNote(l)}</td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${pct1(l.disc)}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>`).join('')}
+    ${(LP=>(o.lines||[]).map((l,k)=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span>${rtNote(l)}</td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${pct1(l.disc)}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>${LP?`<tr class="lpR"><td colspan="4" data-lp="${k}">${lineProfHtml(LP[k],mTgt())}</td></tr>`:''}`).join(''))(isA()&&['invoice','estimate'].includes(o.type)?lineProfs(o.lines,o.total,sellerOf(o),o.type==='invoice'?l=>retQty(o,l.itemId):null):null)}
     ${o.discount&&o.discType!=='lines'?`<tr><td colspan="3">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td class="num">-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="3" class="muted">نسبة الخصم على الفاتورة: ${o.discPct}% (${money(o.discount)})</td><td></td></tr>`:''}
     <tr><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${money(o.total)}</b></td></tr>
     ${ret?`<tr><td colspan="3">مرتجع</td><td class="num">-${money(ret)}</td></tr><tr><td colspan="3"><b>صافي الفاتورة بعد المرتجع</b></td><td class="num"><b>${money((+o.total||0)-ret)}</b></td></tr>`:''}
@@ -1526,8 +1527,8 @@ function openOrder(id){
       ${editable&&can('admin','sales','rep')&&vis('new')?'<button class="l" id="edit">✏️ تعديل</button>':''}
       ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
       ${o.status!=='cancelled'&&can('admin','sales')&&may('ordx')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
-    </div>${ordProfCard(o)}`);
-    if(!ordShow(o,H,again,LB)) return; pkBind(o);
+    </div>${ordProfCard(o,editable)}`);
+    if(!ordShow(o,H,again,LB)) return; pkBind(o); ptBind(()=>openOrder(o.id));
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const to=acts[+b.dataset.a].to; if(to==='out'&&o.type==='invoice') return outStep(o,short,b); advance(o,to,short); });
     if(OUTS&&OUTS.id===o.id&&o.status==='sorted'&&acts.some(x=>x.to==='out')) outStep(o,short,null,true);
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
@@ -4996,7 +4997,7 @@ function rpBind(){ if(!$('#rp_s')) return; $('#rp_s').onclick=async()=>{ const r
   try{ await setDoc(doc(db,'settings','price'),{rp,q,auto:$('#rp_a').checked,hint:($('#rp_h')?$('#rp_h').value:'').trim().slice(0,160),pl:($('#rp_l')?$('#rp_l').value:'').trim().slice(0,120),by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),rp,q,auto:$('#rp_a').checked,hint:($('#rp_h')?$('#rp_h').value:'').trim().slice(0,160),pl:($('#rp_l')?$('#rp_l').value:'').trim().slice(0,120)}; log('إعداد سعر الكمية الصغيرة','',`الجملة + ${rp}% لأقل من ${q}${$('#rp_a').checked?' · تلقائي في الفاتورة':''}`); toast('اتحفظ'); rpSync(); }catch(e){ err(e); } }; }
 /* invoice price of a line: retail customers always pay the small-quantity price; wholesale customers too below q pieces when the manager turned that on */
 /* ---- profit of an invoice: value, %, commission and what stays after it ---- */
-const pfClr=p=>p<10?'#C0392B':p<=14?'#E67E22':'#1E8449';
+const pfClr=p=>p<mTgt()-4?'#C0392B':p<mTgt()-0.05?'#E67E22':'#1E8449';
 const pfPill=(v,pc)=>`<span style="background:${pfClr(pc)};color:#fff;border-radius:999px;padding:2px 10px;font-weight:700;white-space:nowrap">${money(v)} · ${(Math.round(pc*10)/10).toFixed(1)}%</span>`;
 function profOf(lines,total,seller,retOfL){ const PM=S.cfg.promos?.m||{}, gross=(lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, ratio=(+total||0)/gross; let cost=0, miss=0, inc=0, net=0;
   for(const l of lines||[]){ const q=Math.max(0,(+l.qty||0)-(retOfL?retOfL(l):0)); if(!q) continue; const c=+S.costs.get(l.itemId)?.cost||0; if(!c&&l.itemId) miss++; cost+=c*q;
@@ -5007,15 +5008,38 @@ function profHtml(R,seller,title){ return `<div class="row" style="flex-wrap:wra
     <span>الربح ${pfPill(R.p,R.pp)}</span>
     <span>العمولة${R.rate?` ${R.rate}%${seller?' لـ '+esc(uname(seller)):''}`:''}: <b class="num">${money(R.comm)}</b></span>${R.inc>0.009?`<span>حوافز العروض: <b class="num">${money(R.inc)}</b></span>`:''}
     <span>الربح بعد العمولة${R.inc>0.009?' والحوافز':''} ${pfPill(R.p2,R.pp2)}</span></div>
-   <div class="muted" style="font-size:12px;margin-top:4px">التكلفة ${money(R.cost)} من ${money(R.net)} · النسبة = الربح ÷ قيمة الفاتورة · 🔴 أقل من 10% · 🟠 من 10 لـ 14% · 🟢 فوق 14%${R.miss?` · <b style="color:var(--r)">⚠️ ${R.miss} بند من غير تكلفة، فالربح فيه أعلى من الحقيقي</b>`:''}</div>`; }
+   <div class="muted" style="font-size:12px;margin-top:4px">التكلفة ${money(R.cost)} من ${money(R.net)} · النسبة = الربح ÷ قيمة الفاتورة · 🔴 أقل من ${Math.max(0,mTgt()-4)}% · 🟠 من ${Math.max(0,mTgt()-4)} لـ ${mTgt()}% · 🟢 ${mTgt()}% وفوق${R.miss?` · <b style="color:var(--r)">⚠️ ${R.miss} بند من غير تكلفة، فالربح فيه أعلى من الحقيقي</b>`:''}</div>`; }
+/* v407 (Hossam Dec 28, 4:00 PM): managers see the cost and the profit under every line, and which line pulls the average of the whole invoice down.
+   His target is 14% of the invoice value AFTER the commission (settings/price.mt, changed from the same card). Everything here is counted, nothing is guessed. Costs are readable by managers only (rules), and none of this is in the printed papers or the customer's link */
+const mTgt=()=>{ const v=S.cfg.price?.mt; return v==null||v===''||isNaN(+v)?14:Math.max(0,Math.min(80,+v)); };
+const pc1=v=>`<bdi dir="ltr">${(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'')}%</bdi>`;
+function lineProfs(lines,total,seller,retOfL){ const PM=S.cfg.promos?.m||{}, gross=(lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, ratio=(+total||0)/gross, rate=seller&&seller!=='web'&&seller!=='cust'?+(payOf(seller).comm??2):0;
+  return (lines||[]).map((l,k)=>{ const q=Math.max(0,(+l.qty||0)-(retOfL?retOfL(l):0)), c=+S.costs.get(l.itemId)?.cost||0, net=lineNet(l)*ratio*q/(+l.qty||1), P1=l.promo&&PM[l.promo], ip=P1&&P1.incKind==='pct'?(+P1.incV||0):0, ie=P1&&P1.incKind==='egp'?q*(+P1.incV||0):0, cost=c*q, p=net-cost-net*(rate+ip)/100-ie;
+    return {k,l,q,c,cost,net,ip,ie,rate,p,pp:net>0?p/net*100:(cost>0?-100:0),ok:c>0,f:(+l.qty>0&&q>0)?ratio*q*(1-(+l.disc||0)/100):0}; }); }
+function lineProfHtml(x,T){ if(!x) return ''; if(!x.q) return '<span class="muted">رجع كله</span>'; if(!x.ok) return '<b style="color:var(--o)">⚠️ مالوش تكلفة متسجلة، فربحيته مش معروفة</b>'; const col=x.p<0?'var(--r)':x.pp<T-0.05?'#a35c00':'#046a53';
+  return `<span class="muted">تكلفة القطعة</span> <b class="num">${money(x.c)}</b> · <span class="muted">${x.p<0?'خسارة':'ربح'} البند</span> <b class="num" style="color:${col}">${money(Math.abs(x.p))} (${pc1(x.pp)})</b>${x.p<0?' <b style="color:var(--r)">⛔ مخسّر</b>':x.pp<T-0.05?' <b style="color:#a35c00">⬇️ بينزّل المتوسط</b>':''}`; }
+/* tot0(rest) = the total without the lines taken out: a discount written in pounds stays as it is, any other one follows the lines */
+function profTip(lines,total,seller,o){ const T=mTgt(), X=lineProfs(lines,total,seller,o.ret), K=X.filter(x=>x.ok&&x.q>0), R=profOf(lines,total,seller,o.ret), miss=X.filter(x=>!x.ok&&x.q>0).length, gross=(lines||[]).reduce((a,l)=>a+lineNet(l),0)||1, fix=o.fix?gross-(+total||0):0, ratio=(+total||0)/gross;
+  const wo=ks=>{ const L=lines.filter((l,k)=>!ks.has(k)), g=L.reduce((a,l)=>a+lineNet(l),0); return L.length?profOf(L,Math.max(0,o.fix?g-fix:g*ratio),seller,o.ret):null; }, good=R.pp2>=T-0.05, bad=K.filter(x=>x.p<0||x.pp<T-0.05).sort((a,b)=>(a.p<0?0:1)-(b.p<0?0:1)||(a.p<0?a.p-b.p:a.pp-b.pp));
+  const up=x=>{ const d=(100-T-x.rate-x.ip)/100, w=d>0&&x.f>0?Math.ceil((x.cost+x.ie)/d/x.f-1e-9):0; return w>(+x.l.price||0)?w:0; };
+  const show=o.edit?bad.slice(0,3):[], rows=show.map(x=>{ const A=wo(new Set([x.k])), w=up(x), nm=esc(x.l.name||''); let s=`<b>${nm}</b>: ${x.p<0?`بيخسّرك <b style="color:var(--r)">${money(-x.p)}</b>`:`ربحه ${pc1(x.pp)} بس`}. `;
+      if(A) s+=`لو شلته، ${o.what} تبقى <b>${pc1(A.pp2)}</b> بدل ${pc1(R.pp2)}، والمكسب ${A.p2>=R.p2-0.004?`يزيد ${money(A.p2-R.p2)}`:`<b>يقل ${money(R.p2-A.p2)}</b>`}.`; if(w) s+=` ${A&&A.p2<R.p2?'الأحسن ترفع سعره':'أو ارفع سعره'} لـ <b>${money(w)}</b> عشان يوصل لـ ${T}%.`;
+      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div>💡 ${s}</div>${o.live?`<div class="row" style="flex-wrap:wrap;margin-top:6px">${A?`<button type="button" class="l s" data-ptx="${x.k}">🗑️ شيل البند</button>`:''}${w?`<button type="button" class="l s" data-ptw="${x.k}" data-w="${w}">⬆️ خلّي السعر ${money(w)}</button>`:''}</div>`:''}</div>`; }).join('');
+  const L0=bad.filter(x=>x.p<0), all=o.edit&&L0.length>1?wo(new Set(L0.map(x=>x.k))):null;
+  return `<div id="pfTip" style="margin-top:8px;padding:10px 12px;border-radius:12px;background:${good?'#E6F6F3':'#FFF6DC'}"><div class="row" style="flex-wrap:wrap"><b class="grow">🧠 ${good?`${o.what} ${pc1(R.pp2)} بعد العمولة، فوق الهدف`:`${o.what} ${pc1(R.pp2)} بعد العمولة، أقل من الهدف`}</b><span id="pfTg"><span class="muted">الهدف ${pc1(T)}</span> <button type="button" class="l s" data-ptt>غيّره</button></span></div>
+    ${rows}${o.edit&&bad.length>3?`<p class="muted" style="margin:6px 0 0">وفيه ${bad.length-3===1?'بند تاني':bad.length-3===2?'بندين تانيين':(bad.length-3)+' بنود تانية'} تحت الهدف، متعلّم عليهم فوق.</p>`:''}${all?`<div style="padding:8px 0 0;border-top:1px solid var(--line)">لو شلت الـ ${L0.length} بنود المخسّرين كلهم، الربحية تبقى <b>${pc1(all.pp2)}</b> والمكسب يزيد <b>${money(all.p2-R.p2)}</b>.</div>`:''}
+    ${o.edit&&!bad.length&&K.length?'<p style="margin:6px 0 0">كل البنود اللي ليها تكلفة ماشية مع الهدف.</p>':''}${miss?`<p style="margin:6px 0 0;color:#a35c00">⚠️ ${miss===1?'فيه بند مالوش تكلفة':miss===2?'فيه بندين مالهمش تكلفة':`فيه ${miss} بنود مالهاش تكلفة`}، فالربحية الحقيقية أقل من المكتوب. اكتب التكلفة في صفحة الصنف.</p>`:''}</div>`; }
+function ptBind(again){ document.querySelectorAll('[data-ptt]').forEach(b=>b.onclick=()=>{ const g=$('#pfTg'); if(!g) return; g.innerHTML=`<input id="pfTi" type="number" min="0" max="80" step="0.5" value="${mTgt()}" style="width:84px" dir="ltr" aria-label="الهدف %"> <button type="button" class="o s" id="pfTs">احفظ</button>`; $('#pfTi').focus(); $('#pfTs').onclick=async()=>{ const v=+$('#pfTi').value; if($('#pfTi').value===''||!(v>=0&&v<=80)) return toast('اكتب نسبة من 0 لـ 80'); try{ await setDoc(doc(db,'settings','price'),{mt:v,by:ME,ts:Date.now()},{merge:true}); S.cfg.price={...(S.cfg.price||{}),mt:v}; log('هدف ربحية الفاتورة','',v+'% بعد العمولة'); toast('اتحفظ الهدف الجديد'); again(); }catch(e){ err(e); } }; }); }
 function drawProf(tot){ const el=$('#dprof'); if(!el) return; if(!isA()||!draft||!draft.lines.length){ el.innerHTML=''; return; }
-  const seller=draft.rep||ME, R=profOf(draft.lines,tot,seller);
-  el.innerHTML=`<div style="margin-top:8px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller)}</div>`; }
+  const seller=draft.rep||ME, R=profOf(draft.lines,tot,seller), T=mTgt(), X=lineProfs(draft.lines,tot,seller); document.querySelectorAll('[data-lp]').forEach(d=>{ d.innerHTML=lineProfHtml(X[+d.dataset.lp],T); });
+  el.innerHTML=`<div style="margin-top:8px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller)}</div>${profTip(draft.lines,tot,seller,{edit:true,live:true,fix:!lineDisc()&&draft.discType!=='pct',what:draft.type==='invoice'?'ربحية الفاتورة':'ربحية العرض'})}`;
+  el.querySelectorAll('[data-ptx]').forEach(b=>b.onclick=()=>{ const l=draft.lines[+b.dataset.ptx]; if(!l) return; draft.lines.splice(+b.dataset.ptx,1); drawLines(); toast('اتشال «'+l.name+'»'); });
+  el.querySelectorAll('[data-ptw]').forEach(b=>b.onclick=()=>{ const l=draft.lines[+b.dataset.ptw]; if(!l) return; rtwOff(l); delete l.tq; delete l.pw; l.price=+b.dataset.w; l.manual=true; l.pt=ptGuess(l); drawLines(); toast('السعر بقى '+money(l.price)); }); ptBind(()=>drawLines()); }
 function ordProfRow(o){ if(!isA()||o.type!=='invoice'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,o.total,seller,l=>retQty(o,l.itemId));
   return `<tr><td colspan="4" style="background:#F7FAFC">${profHtml(R,seller)}</td></tr>`; }
 /* v185 (Hossam 9:46 PM): the profit sits at the very bottom of the invoice / quote window, under the print and PDF buttons */
-function ordProfCard(o){ if(!isA()||!['invoice','estimate'].includes(o.type)||o.status==='cancelled'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,o.total,seller,o.type==='invoice'?l=>retQty(o,l.itemId):null);
-  return `<div id="ordProf" style="margin-top:14px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'')}</div>`; }
+function ordProfCard(o,ed){ if(!isA()||!['invoice','estimate'].includes(o.type)||o.status==='cancelled'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,o.total,seller,o.type==='invoice'?l=>retQty(o,l.itemId):null);
+  return `<div id="ordProf" style="margin-top:14px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'')}</div>${profTip(o.lines,o.total,seller,{edit:!!ed,fix:!!(+o.discount>0)&&o.discType==='amt',what:o.type==='estimate'?'ربحية العرض':'ربحية الفاتورة',ret:o.type==='invoice'?l=>retQty(o,l.itemId):null})}`; }
 function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&e!=='cust'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
   return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${v.c-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
 
