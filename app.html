@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="384">
+<meta name="build" content="385">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -89,6 +89,9 @@ th{color:var(--g);font-weight:600;font-size:13px}
 .res{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 .res div{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .res div:hover{background:var(--bg)}
+.nwT{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px}.cuSel{position:relative;min-width:0}
+.cuBox{display:flex;border-radius:12px;align-items:center;gap:8px;width:100%;padding:9px 10px;background:#fff;color:var(--n);border:1px solid var(--line);font-size:15px;font-weight:400;text-align:start}.cuBox .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cuBox svg{flex:none;transition:transform .2s}.cuBox[aria-expanded="true"] svg{transform:rotate(180deg)}
+.cuPop{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(20,33,61,.22);padding:8px}.cuPop .row{flex-wrap:nowrap;margin-bottom:6px}.cuPop .grow{min-width:0}.cuPop .res{max-height:min(290px,42vh)}.cuPop .res div.on{background:var(--bg)}
 .bar{display:flex;gap:2px;margin:8px 0 4px;position:relative}
 .bar i{flex:1;height:20px;border-radius:5px;background:#E4E0D5}
 .bar .bl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,33,61,.78);color:#fff;font-size:12px;font-weight:800;line-height:16px;padding:0 9px;border-radius:9px;pointer-events:none;white-space:nowrap}
@@ -239,7 +242,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=384;
+const BUILD=385;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1053,20 +1056,40 @@ function ordList(E){
 
 /* ---------------- NEW / EDIT ORDER ---------------- */
 function newDraft(){ return {id:null,type:'estimate',customerId:'',lines:[],note:'',pay:'cash',rep:P.role==='rep'?ME:'',discType:'amt',discVal:0,vip:null}; }
-function vNew(){
+/* v385 (Hossam Dec 28, 11:53 AM): the seller comes first; the customer is a closed box like the seller's, the list opens on a tap with the search inside it.
+   nwCu = the open list {q,n,st}: other people's changes redraw this screen, so an open list comes back as it was */
+let nwCu=null; const nwAr=new Intl.Collator('ar',{numeric:true});
+function cuPick(){ const box=$('#cuBox'), pop=$('#cuPop'), q=$('#cq'), res=$('#cres'); let L=[], A=[], at=-1;
+  const row=(c,a)=>`<div data-c="${esc(c.id)}"${a?' style="opacity:.75"':''}><b>${a?'🗄️ ':''}${esc(c.name)}</b>${a?'':supTag(c)} <span class="muted">${esc([c.phone,c.area].filter(Boolean).join(' · '))}${a?' · مؤرشف، لو عملتله طلب هيرجع لوحده':''}</span></div>`;
+  const draw=()=>{ res.innerHTML=L.slice(0,nwCu.n).map(c=>row(c)).join('')+(L.length>nwCu.n?'':A.map(c=>row(c,1)).join(''))||'<p class="muted" style="padding:0 10px">مفيش عميل بالاسم أو الرقم ده.</p>'; mark(at); };
+  const mark=i=>{ const D=res.querySelectorAll('[data-c]'); at=Math.max(-1,Math.min(D.length-1,i)); D.forEach((d,k)=>d.classList.toggle('on',k===at)); if(at>=0) D[at].scrollIntoView({block:'nearest'}); };
+  const find=()=>{ nwCu.q=q.value; L=searchCusts(q.value,1e9).sort((a,b)=>nwAr.compare(a.name||'',b.name||'')); A=searchArch(q.value); at=-1; draw(); };
+  const show=()=>{ pop.hidden=false; box.setAttribute('aria-expanded','true'); q.value=nwCu.q; find(); };
+  const pick=id=>{ nwCu=null; if(id!==draft.customerId){ draft.customerId=id; repriceAll(); } vNew(); };
+  box.onclick=()=>{ if(nwCu) return cuShut(); nwCu={q:'',n:40,st:0}; show(); if(matchMedia('(pointer:fine)').matches) q.focus(); };
+  q.oninput=()=>{ nwCu.n=40; find(); res.scrollTop=0; };
+  q.onkeydown=e=>{ if(e.key==='Escape'){ cuShut(); box.focus(); } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); mark(at+(e.key==='ArrowDown'?1:-1)); } else if(e.key==='Enter'){ e.preventDefault(); const D=res.querySelectorAll('[data-c]'), d=at>=0?D[at]:q.value.trim()?D[0]:null; if(d) pick(d.dataset.c); } };
+  res.onclick=e=>{ const d=e.target.closest('[data-c]'); if(d) pick(d.dataset.c); };
+  res.onscroll=()=>{ if(!nwCu) return; nwCu.st=res.scrollTop; if(L.length>nwCu.n&&res.scrollTop+res.clientHeight>res.scrollHeight-200){ nwCu.n+=40; draw(); } };
+  $('#qadd').onclick=()=>{ const v=q.value; cuShut(); custForm(null,pick,v); };
+  if(nwCu){ const st=nwCu.st; show(); res.scrollTop=st; if(nwCu.f){ q.focus(); try{ q.setSelectionRange(...nwCu.f); }catch(e){} } } }
+function cuShut(){ nwCu=null; const p=$('#cuPop'); if(p){ p.hidden=true; $('#cuBox').setAttribute('aria-expanded','false'); } }
+document.addEventListener('click',e=>{ if(nwCu&&e.target.isConnected&&!e.target.closest('#cuSel')) cuShut(); });
+function vNew(){ if(nwCu){ const q=$('#cq'); if(!q) nwCu=null; else nwCu.f=document.activeElement===q?[q.selectionStart,q.selectionEnd]:null; }
   if(!draft) draft=newDraft();
   const c=S.custs.get(draft.customerId);
   if(draft.pay==='sup'&&!(c&&c.supId)) draft.pay='cash';
   const reps=[...S.users.values()].filter(u=>u.active!==false&&['rep','sales','admin'].includes(u.role));
-  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">${draft.id?`تعديل ${draft.type==='estimate'?'عرض سعر':'فاتورة'} #${draft.no}`:'طلبية جديدة'}</b><button class="l s" id="dback">${ordPg(draft.type)==='quotes'?'📝 عروض الأسعار':'🧾 الطلبيات المؤكدة'}</button>
+  $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow" style="min-width:90px">${draft.id?`تعديل ${draft.type==='estimate'?'عرض سعر':'فاتورة'} #${draft.no}`:'طلبية جديدة'}</b><button class="l s" id="dback">${ordPg(draft.type)==='quotes'?'📝 عروض الأسعار':'🧾 الطلبيات المؤكدة'}</button>
     ${draft.id?'':P.role==='rep'?`<span class="pill">عرض سعر</span>`:`<select id="dtype" style="width:auto"><option value="estimate">عرض سعر</option><option value="invoice">فاتورة</option></select>`}
     ${draft.id?'<button class="l s" id="dcancel">إلغاء التعديل</button>':''}</div>
-   <label>العميل</label>
-   ${c?`<div class="row"><b class="grow">${esc(c.name)}${supTag(c)} <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · ${tierNm(c.tier)}</span></b><button class="l s" id="chc">تغيير</button></div>
+   <div class="nwT">${P.role!=='rep'?`<div><label>البائع</label><select id="drep"><option value="">اختار البائع</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select></div>`:''}
+    <div class="cuSel" id="cuSel"><label>العميل</label><button type="button" class="cuBox" id="cuBox" aria-haspopup="listbox" aria-expanded="false"><span class="grow">${c?`<b>${esc(c.name)}</b>`:'اختار العميل'}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+     <div class="cuPop" id="cuPop" hidden><div class="row"><input id="cq" class="grow" placeholder="🔍 ابحث بالاسم أو التليفون" autocomplete="off"><button type="button" class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div></div></div></div>
+   ${c?`<div class="muted" style="margin-top:6px">${supTag(c)} ${[c.phone,c.area,tierNm(c.tier)].filter(Boolean).map(esc).join(' · ')}</div>
        <div class="muted">الرصيد الحالي: <b class="num">${money(custBalance(c.id))}</b>${+c.creditLimit?` · حد الائتمان ${money(c.creditLimit)}`:''}</div>
        ${(()=>{const u=usualItems(c.id,12); return u.length?`<label>⭐ بيشتري عادةً (دوس للإضافة)</label><div class="chips">${u.map(x=>`<span class="chip" data-ui="${x.id}">${esc(x.name)} <span class="muted">×${x.n}</span></span>`).join('')}</div>`:'';})()}`
-     :`<div class="row"><input id="cq" class="grow" placeholder="اكتب اسم العميل أو تليفونه"><button class="t s" id="qadd">+ عميل جديد</button></div><div class="res" id="cres"></div>`}
-   ${P.role!=='rep'?`<label>المندوب / البائع</label><select id="drep"><option value="">—</option>${draft.rep==='web'?'<option value="web" selected>الموقع</option>':''}${reps.map(u=>`<option value="${esc(u.id)}" ${draft.rep===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
+     :''}
   </div>
   ${promoStrip()}
   <div class="card"><div class="row"><label class="grow">إضافة صنف (اسم، كود، OEM، ماركة، موديل عربية)</label><button class="l s" id="vqBtn">🎤 اطلب بالصوت</button><button class="l s" id="catBtn">📚 الكتالوج</button>${isA()?'<button class="l s" id="newItBtn">➕ صنف جديد</button>':''}<button class="l s" id="scanBtn">📷 باركود</button></div><input id="iq" placeholder="مثال: فلتر هواء لانسر"><div class="res" id="ires"></div>
@@ -1086,10 +1109,7 @@ function vNew(){
   $('#ddt').value=draft.discType||'amt'; $('#ddt').onchange=e=>{draft.discType=e.target.value;drawLines()}; $('#ddisc').oninput=e=>{draft.discVal=+e.target.value||0;drawLines()};
   $('#dnote').oninput=e=>draft.note=e.target.value; vipFormBind();
   if($('#drep')) $('#drep').onchange=e=>draft.rep=e.target.value;
-  if($('#chc')) $('#chc').onclick=()=>{draft.customerId='';vNew()};
-  if($('#cq')){ const drawC=()=>{$('#cres').innerHTML=searchCusts($('#cq').value).map(c=>`<div data-c="${c.id}"><b>${esc(c.name)}</b>${supTag(c)} <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')}</span></div>`).join('')+searchArch($('#cq').value).map(c=>`<div data-c="${c.id}" style="opacity:.75"><b>🗄️ ${esc(c.name)}</b> <span class="muted">${esc(c.phone||'')} · ${esc(c.area||'')} · مؤرشف، لو عملتله طلب هيرجع لوحده</span></div>`).join('');
-      document.querySelectorAll('[data-c]').forEach(d=>d.onclick=()=>{draft.customerId=d.dataset.c; repriceAll(); vNew();});};
-    $('#cq').oninput=drawC; drawC(); $('#qadd').onclick=()=>custForm(null,id=>{draft.customerId=id;repriceAll();vNew();},$('#cq').value); }
+  cuPick();
   $('#iq').oninput=()=>{ const r=searchItems($('#iq').value);
     const iqv=$('#iq').value.trim(); $('#ires').innerHTML=r.map(i=>`<div data-i="${i.id}"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.code||'')} ${(i.oems||[]).length?'· OEM '+esc(i.oems.join('، ')):''} · جملة ${money(i.priceW)}${bkOf(i)?'':` · ${rpLbl(1)} ${money(i.priceR)}`} · عميل نهائي ${money(epOf(i))} · ${stockHTML(i)}</span>${exPill(i)?' '+exPill(i):''}${bkPill(i)?' '+bkPill(i):''}</div>`).join('')+(isA()&&iqv&&!r.length?`<div data-inew="1">➕ <b>كوّد صنف جديد</b> <span class="muted">«${esc(iqv)}»</span></div>`:'');
     document.querySelectorAll('[data-inew]').forEach(d=>d.onclick=()=>itemQuick(itemPreQ(iqv),nid=>{ addLine(nid); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); }));
