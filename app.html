@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="424">
+<meta name="build" content="425">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -181,6 +181,7 @@ body .dcol i{background:var(--n)}
 .ono{text-align:left;font-size:14px}.on1{font-size:22px;font-weight:800;color:#2C4E7C;line-height:1.4;white-space:nowrap}.on1 span{color:#BC8614}
 .oi{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;padding:14px 0 16px;font-size:14.5px}.oi>div+div{border-right:1px solid #9FB0C8;padding-right:20px}.oi>div>div{overflow-wrap:anywhere}.oi span{color:#4A6288}.ocn b{font-size:21px;line-height:1.4}#o_rep{white-space:nowrap;font-size:13px;margin-inline-start:6px}
 .ol th{border:1px solid #2C4E7C;color:#2C4E7C;font-weight:800;text-align:center;padding:9px 6px;white-space:nowrap}.ol td{border:1px solid #9FB0C8;text-align:center;padding:11px 8px;font-size:14.5px;line-height:1.6;vertical-align:middle}.ol td.nm{text-align:right;padding-inline:12px}.ol .num{white-space:nowrap}.ol small{font-size:11px}.ol .cd{font-size:13px;white-space:nowrap}.ol .nt{font-size:12px;color:#4A6288}.ol .s{display:none}
+.stL,.stS{display:flex;flex-wrap:wrap;gap:6px}.stL{margin-top:6px}.ol .lpR.stR td{background:#fff}.stR .stL{margin:0}.stS{margin:0 0 10px}.stT{border-radius:8px;padding:2px 9px;font-size:13px;font-weight:700;line-height:1.7}.stS .stT{font-size:14px;padding:4px 12px}.stT.a{background:#E6F6F3;color:#046a53}.stT.b{background:#EEF4FF;color:#1d4ed8}.stT.b a{color:inherit;text-decoration:underline}.stT.c{background:#FBEAEA;color:#b3261e}
 .ol .lpR td{background:#F4F7FB;border-top:0;padding:8px 12px;font-size:13.5px;text-align:right}
 .ot{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:16px}.os{flex:1;min-width:0;font-size:14px}.onote{margin-top:10px;border:1px solid #9FB0C8;border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.ot table{flex:0 0 320px;width:320px}.ot td{padding:8px 4px;border-bottom:1px solid #9FB0C8;font-size:14.5px}.ot td+td{text-align:left;white-space:nowrap}.ot .big td{font-weight:800;font-size:18px;color:#2C4E7C}.ot .gd td{color:#96690a}
 .ordL{margin-top:14px;gap:8px}#mbox:has(>#ordM)>.steps{margin:4px 0 6px}
@@ -284,7 +285,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=424;
+const BUILD=425;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1521,7 +1522,22 @@ function repForm(id){ const o=S.orders.get(id); if(!o||!isA()) return; const old
       if(old&&old!==WEB) hrPush(old,'🧾 '+ordLbl(o)+' اتنقلت لـ '+nm(nw),(o.customerName||'')+' · '+money(o.total),x);
       toast('✅ البائع بقى '+nm(nw)); openOrder(id); }catch(e){ err(e); $('#rp_ok').disabled=false; } }; }
 /* v410 (Hossam Dec 29, 1:24 PM): the open quote / invoice has the look of the printed paper: logo, number, customer and seller, a full grid, the totals box. Same colours as the paper (IVC). Cost and profit (managers only) sit in a light strip under each line, they are not on the real paper */
-function ordPaper(o){ const est=o.type==='estimate', LP=isA()&&['invoice','estimate'].includes(o.type)?lineProfs(o.lines,o.total,sellerOf(o),o.type==='invoice'?l=>retQty(o,l.itemId):null):null, c=S.custs.get(o.customerId), L=o.lines||[], ret=retOf(o), T=mTgt();
+/* v425: every line of an invoice that is still here: what is in the warehouse for it, what a purchase order brings, what nobody ordered.
+   Invoices that come first (ordAhead) take first, from the stock and then from the purchase orders, the oldest order first */
+function lineStk(o){ if(!openRes(o)) return null; const used={}, off=can('admin','sales','warehouse'), PO=off?poOpenList().sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
+  for(const x of S.orders.values()) if(openRes(x)&&x.id!==o.id&&ordAhead(x,o)) for(const l of x.lines||[]) used[l.itemId]=(used[l.itemId]||0)+(+l.qty||0);
+  return (o.lines||[]).map(l=>{ const q=+l.qty||0, i=S.items.get(l.itemId), R={q,here:0,po:[],way:0,miss:0}; if(!i||!q) return {...R,none:1};
+    let from=used[l.itemId]||0, need=q; used[l.itemId]=from+q; const take=n=>{ const s=Math.min(from,n); from-=s; const g=Math.min(need,n-s); need-=g; return g; };
+    R.here=take(Math.max(0,sellQ(i)));
+    for(const p of PO){ if(!need) break; const n=(p.lines||[]).reduce((a,x)=>a+(x.itemId===l.itemId?poRem(x):0),0), g=n>0?take(n):0; if(g){ R.po.push({id:p.id,no:p.no,q:g,e:poEta(p)}); R.way+=g; } }
+    if(!off&&need&&o.status==='supply'){ R.way=need; need=0; } R.miss=need; return R; }); }
+const stkTag=(c,h)=>`<span class="stT ${c}">${h}</span>`;
+function stkLine(x){ if(!x||x.none) return ''; const all=x.here>=x.q, late=e=>e&&e.d<today();
+  return `<div class="stL">${x.here?stkTag('a',all?'✅ موجود':`✅ موجود ${num(x.here)}`):''}${x.po.map(p=>stkTag('b',`🚚 تحت التوريد ${num(p.q)} · <a href="#" data-stpo="${p.id}"><bdi dir="ltr">PO-${p.no}</bdi></a>${p.e?` · ${late(p.e)?'كان متوقع':'متوقع'} ${etaTxt(p.e.d)}`:''}`)).join('')}${x.way&&!x.po.length?stkTag('b',`🚚 تحت التوريد ${num(x.way)}`):''}${x.miss?stkTag('c',`🔴 ناقص ${num(x.miss)}${can('admin','sales','warehouse')?'، لسه ماتطلبش':''}`):''}</div>`; }
+function stkSum(K){ if(!K||!K.length) return ''; const L=K.filter(x=>!x.none), a=L.filter(x=>x.here>=x.q).length, b=L.filter(x=>x.way).length, c=L.filter(x=>x.miss).length, w=n=>n===1?'بند واحد':n===2?'بندين':n<11?n+' بنود':n+' بند';
+  if(!L.length) return ''; if(a===L.length) return `<div class="stS">${stkTag('a','✅ كل البنود موجودة في المخزن')}</div>`;
+  return `<div class="stS">${a?stkTag('a','✅ موجود كامل: '+w(a)):''}${b?stkTag('b','🚚 تحت التوريد: '+w(b)):''}${c?stkTag('c','🔴 ناقص: '+w(c)):''}</div>`; }
+function ordPaper(o){ const est=o.type==='estimate', SK=lineStk(o), LP=isA()&&['invoice','estimate'].includes(o.type)?lineProfs(o.lines,o.total,sellerOf(o),o.type==='invoice'?l=>retQty(o,l.itemId):null):null, c=S.custs.get(o.customerId), L=o.lines||[], ret=retOf(o), T=mTgt();
   const ph=String(o.phone||c?.phone||'').trim(), ar=o.area||c?.area||'', eg=n=>`${num(n)}<small> ج.م</small>`, f=(k,v)=>`<div><span>${k}:</span> <b>${v}</b></div>`;
   const tr=(k,v,x)=>`<tr${x?` class="${x}"`:''}><td>${k}</td><td class="num">${v}</td></tr>`;
   let tt=''; if(o.discount&&o.discType!=='lines') tt+=tr('المجموع',money(L.reduce((a,l)=>a+lineNet(l),0)))+tr(`خصم${o.discPct?` (${o.discPct}%)`:''}`,'− '+money(o.discount));
@@ -1532,8 +1548,8 @@ function ordPaper(o){ const est=o.type==='estimate', LP=isA()&&['invoice','estim
      <div class="ono"><div class="on1">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span></div><div>${ivDate(o.createdAt)}</div><div>الدفع: <b>${payTxt(o)}</b></div></div></div>
     <div class="oi"><div>${`<div class="ocn"><span>العميل:</span> <b class="cnm">${esc(o.customerName)||'—'}</b></div>`}${ph?f('التليفون',`<bdi dir="ltr">${esc(ph)}</bdi>`):''}${ar?f('المنطقة',esc(ar)):''}</div>
      <div>${o.rep||isA()?`<div><span>البائع:</span> <b>${o.rep?esc(uname(o.rep)):'—'}</b>${isA()&&o.status!=='cancelled'?` <a href="#" id="o_rep">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}</div>`:''}${o.createdBy!==o.rep?f('سجّلها',esc(uname(o.createdBy))):''}${o.driver?f('التوصيل',esc(uname(o.driver))):''}</div></div>
-    <table class="ol"><thead><tr><th class="w">#</th><th>الصنف</th><th class="w">الكود</th><th>الكمية</th><th class="w">نوع السعر</th><th>سعر القطعة</th><th>الإجمالي</th></tr></thead><tbody>
-    ${L.map((l,k)=>{ const ty=PT_TXT[ivPT(l,o)]||''; return `<tr><td class="w">${k+1}</td><td class="nm"><b>${esc(l.name)}</b>${l.code?`<div class="s" dir="ltr">${esc(l.code)}</div>`:''}${rtNote(l)}</td><td class="w cd" dir="ltr">${esc(l.code||'—')}</td><td><b>${num(l.qty)}</b></td><td class="w">${ty}</td><td class="num">${eg(l.price)}${+l.disc?`<div class="nt">خصم ${pct1(l.disc)}%</div>`:''}<div class="s">${ty}</div></td><td class="num"><b>${eg(lineNet(l))}</b></td></tr>${LP?`<tr class="lpR"><td class="w"></td><td colspan="6" data-lp="${k}">${lineProfHtml(LP[k],T)}</td></tr>`:''}`; }).join('')}</tbody></table>
+    ${stkSum(SK)}<table class="ol"><thead><tr><th class="w">#</th><th>الصنف</th><th class="w">الكود</th><th>الكمية</th><th class="w">نوع السعر</th><th>سعر القطعة</th><th>الإجمالي</th></tr></thead><tbody>
+    ${L.map((l,k)=>{ const ty=PT_TXT[ivPT(l,o)]||''; return `<tr><td class="w">${k+1}</td><td class="nm"><b>${esc(l.name)}</b>${l.code?`<div class="s" dir="ltr">${esc(l.code)}</div>`:''}${rtNote(l)}${SK&&SK[k].here>=SK[k].q?stkLine(SK[k]):''}</td><td class="w cd" dir="ltr">${esc(l.code||'—')}</td><td><b>${num(l.qty)}</b></td><td class="w">${ty}</td><td class="num">${eg(l.price)}${+l.disc?`<div class="nt">خصم ${pct1(l.disc)}%</div>`:''}<div class="s">${ty}</div></td><td class="num"><b>${eg(lineNet(l))}</b></td></tr>${SK&&!SK[k].none&&SK[k].here<SK[k].q?`<tr class="lpR stR"><td class="w"></td><td colspan="6">${stkLine(SK[k])}</td></tr>`:''}${LP?`<tr class="lpR"><td class="w"></td><td colspan="6" data-lp="${k}">${lineProfHtml(LP[k],T)}</td></tr>`:''}`; }).join('')}</tbody></table>
     <div class="ot"><div class="os"><div>عدد الأصناف: <b>${L.length}</b> · عدد القطع: <b>${num(L.reduce((a,l)=>a+(+l.qty||0),0))}</b></div>${o.note?`<div class="onote"><b>ملاحظات:</b> ${esc(o.note)}</div>`:''}</div><table>${tt}</table></div></div>`; }
 /* the profit in four boxes instead of one long line */
 function profTiles(R,seller,title){ const b=(k,v,x,c)=>`<div${c?` style="border-top-color:${c}"`:''}><span>${k}</span><b class="num">${v}</b>${x?`<i${c?` style="color:${c}"`:''}>${x}</i>`:''}</div>`, T=mTgt();
@@ -1553,7 +1569,6 @@ function openOrder(id){
     ${o.type==='invoice'?stepsHTML(o):''}
     ${mgrBox(o)}${olBox(o)}
     ${o.creditHold?`<div class="warn">العميل هيعدّي حد الائتمان بالفاتورة دي. محتاجة موافقة المدير.${isA()?' <button class="t s" id="approve">موافقة</button>':''}</div>`:''}
-    ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
     ${ordPaper(o)}
     ${pkCan(o)?'':pkBox(o)}
@@ -1586,6 +1601,7 @@ function openOrder(id){
     if($('#approve')) $('#approve').onclick=()=>updateDoc(doc(db,'orders',o.id),{creditHold:false,creditApprovedBy:ME,creditApprovedAt:Date.now()}).then(()=>{toast('اتوافق');log('موافقة حد ائتمان','inv '+o.no)}).catch(err);
     if($('#pm')) $('#pm').onchange=e=>$('#chqf').style.display=e.target.value==='cheque'?'flex':'none';
     if($('#shgo')) $('#shgo').onclick=()=>shipForm(o.id);
+    document.querySelectorAll('#mbox [data-stpo]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); poView(a.dataset.stpo); });
     if($('#o_rep')) $('#o_rep').onclick=ev=>{ ev.preventDefault(); repForm(o.id); };
     if($('#pcol')) $('#pcol').onclick=()=>collectForm(ME,()=>openOrder(o.id),o.customerId);
     lfBindBox(o); offBind(o);
