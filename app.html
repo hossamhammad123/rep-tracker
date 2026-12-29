@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="415">
+<meta name="build" content="416">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -284,7 +284,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=415;
+const BUILD=416;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -11547,6 +11547,41 @@ function poNewForm(){ const ss=[...S.sups.values()].sort((a,b)=>a.name.localeCom
     if($('#pn_new')) $('#pn_new').onclick=()=>supQuick({back:()=>$('#poNew')?$('#poNew').click():closeM(),cb:s=>start(s.name).catch(err)});
     $('#pn_go').onclick=async e=>{ const sup=$('#pn_sup').value||($('#pn_name')?.value||'').trim(); if(!sup) return toast('اختار المورد'); e.target.disabled=true;
       try{ await start(sup); }catch(x){ e.target.disabled=false; err(x); } }; }
+/* what did not arrive on an open order: back to the shortages, or over to another purchase order. What was received stays as it is */
+async function poMoveSave(id,M,to){ const no=to?(to.po?S.pos.get(to.po).no:await nextNo('po')):0, ref=to?(to.po?doc(db,'pos',to.po):doc(collection(db,'pos'))):null;
+  const res=await runTransaction(db,async tx=>{ const r=doc(db,'pos',id), s=await tx.get(r), g=to&&to.po?await tx.get(ref):null, now=Date.now();
+    if(!s.exists()||s.data().st!=='open') throw new Error('الأمر ده مابقاش مفتوح'); if(g&&(!g.exists()||g.data().st!=='open')) throw new Error('أمر الشراء التاني مابقاش مفتوح');
+    const p=s.data(), left={...M}, mv=[], chk={...(p.chk||{})}, L=(p.lines||[]).map(l0=>{ const l={...l0}, q=Math.min(+left[l.itemId]||0,poRem(l)); if(q>0){ left[l.itemId]-=q; l.qty=(+l.qty||0)-q; mv.push({l:l0,q}); delete chk[l.itemId]; } return l; });
+    if(!mv.length) throw new Error('البنود دي اتستلمت خلاص، مفيش متبقي'); const K=L.filter(l=>+l.qty>0), st=K.some(l=>poRem(l)>0)?'open':K.length?'done':'cancelled', items=mv.map(x=>({itemId:x.l.itemId,name:x.l.name||'',q:x.q}));
+    tx.update(r,{lines:K.length?K:p.lines,chk,st,upd:now,moved:[...(p.moved||[]),{ts:now,by:ME,items,...(to?{no,id:ref.id}:{})}]});
+    if(to){ const same=to.sid===p.supplierId, T=g?(g.data().lines||[]).map(l=>({...l})):[], from={ts:now,by:ME,items,no:p.no,id,from:1};
+      for(const {l,q} of mv){ const e=T.find(x=>x.itemId===l.itemId); if(e) e.qty=(+e.qty||0)+q; else T.push({itemId:l.itemId,name:l.name||'',code:l.code||'',brand:l.brand||'',unit:l.unit||'',qty:q,got:0,inv:0,...(same&&l.c0!=null?{c0:l.c0,dp:l.dp||0,...(l.cost!=null?{cost:l.cost}:{})}:{})}); }
+      if(g) tx.update(ref,{lines:T,upd:now,moved:[...(g.data().moved||[]),from]}); else tx.set(ref,{no,supplierName:to.sup,supplierId:to.sid,lines:T,st:'open',recv:[],ts:now,by:ME,moved:[from]}); }
+    return {items,st,no:p.no}; });
+  log('نقل المتبقي من أمر شراء PO-'+res.no,to?'إلى PO-'+no+' · '+to.sup:'رجع النواقص',res.items.map(x=>x.name+' × '+x.q).join('، ')); return {...res,to:ref&&ref.id,tn:no}; }
+function poMoveForm(id,keep){ const p=S.pos.get(id); if(!p||p.st!=='open') return; const R=(p.lines||[]).filter(l=>poRem(l)>0); if(!R.length) return poView(id);
+  const cov=poCover(), CK=rcChk(p), SH=new Map(shortages().map(s=>[s.id,s.need])), Q=keep?.Q||{}, back=(l,q)=>Math.max(0,Math.min(q,(SH.get(l.itemId)||0)-((cov[l.itemId]||0)-q)));
+  const SS=[...S.sups.values()].sort((x,y)=>String(x.name).localeCompare(String(y.name),'ar')), cnt={}; R.forEach(l=>{ const s=poSupId(supMain(S.items.get(l.itemId))); if(s&&s!==p.supplierId) cnt[s]=(cnt[s]||0)+1; }); const def=keep?.sid||Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
+  window._mRefresh=null;
+  openM(`<div class="row"><b class="grow" style="font-size:17px">↪️ المتبقي من PO-${p.no}</b><button class="l s" id="pm_x">✕</button></div><div class="muted">🏭 ${esc(p.supplierName)} · اللي اتستلم هيفضل زي ما هو، والنقل على اللي ماوصلش بس.</div>
+   <div class="shG" style="display:block;margin:8px 0 0">${R.map((l,k)=>`<div class="shR"><input type="checkbox" id="pm_c${k}" data-pmc="${k}" ${Q[k]===0?'':'checked'}><label class="shN" for="pm_c${k}" style="margin:0;cursor:pointer;font-weight:400"><b>${esc(l.name)}</b><span class="muted">مطلوب ${+l.qty||0} · وصل ${+l.got||0} · متبقي ${poRem(l)}</span>${CK[l.itemId]?`<span style="font-size:12px;color:#b00020;font-weight:700">⚠️ المخزن معلّم إن ${+CK[l.itemId].q||0} وصلوا ولسه مادخلوش، اتأكد الأول</span>`:''}<span class="muted" id="pm_n${k}"></span></label><input type="number" inputmode="numeric" min="1" max="${poRem(l)}" value="${Q[k]||poRem(l)}" data-pmq="${k}" aria-label="الكمية" style="width:72px;margin:0;text-align:center;font-weight:700"></div>`).join('')}</div>
+   <button class="o" id="pm_need" style="width:100%;margin-top:12px"></button>
+   <div class="card" style="margin:12px 0 0;background:#F7FAFC"><b>🧾 أو انقله لأمر شراء تاني</b><select id="pm_sup" style="margin-top:6px"><option value="">— اختار المورد —</option>${SS.map(s=>`<option value="${esc(s.id)}" ${s.id===def?'selected':''}>${esc(s.name)}${s.id===p.supplierId?' (نفس المورد)':''}</option>`).join('')}</select>${isA()?'<button class="l s" id="pm_new" style="margin-top:6px">➕ مورد جديد</button>':''}<div id="pm_ex"></div><button class="t" id="pm_go" style="width:100%;margin-top:8px"></button></div>
+   ${p.pay&&p.pay.m?'<div class="warn" style="margin-top:8px">الأمر ده متحدد له طريقة دفع. بعد النقل راجع «الدفع والسداد» عشان القيمة هتقل.</div>':''}`);
+  const qOf=k=>$(`[data-pmc="${k}"]`).checked?Math.min(poRem(R[k]),Math.max(0,Math.floor(+$(`[data-pmq="${k}"]`).value||0))):0, all=()=>{ const M={}; R.forEach((l,k)=>{ const q=qOf(k); if(q) M[l.itemId]=(M[l.itemId]||0)+q; }); return M; };
+  const upd=()=>{ const n=Object.keys(all()).length; R.forEach((l,k)=>{ const q=qOf(k), b=back(l,q); $('#pm_n'+k).textContent=!q?'هيفضل في الأمر ده':b>=q?'الفواتير المفتوحة محتاجاه كله':b?`الفواتير محتاجة ${b} بس، و${q-b} زيادة مش هيظهروا في النواقص`:'مفيش فاتورة مفتوحة محتاجاه، فمش هيظهر في النواقص لو رجع'; });
+    $('#pm_need').textContent=`↩️ رجّعه النواقص (${n})`; $('#pm_go').textContent=`➡️ انقله لأمر الشراء (${n})`; $('#pm_need').disabled=$('#pm_go').disabled=!n; };
+  const opn=()=>{ const sid=$('#pm_sup').value; return sid?poOpenList().filter(x=>x.id!==id&&(x.supplierId||poSupId(x.supplierName))===sid):[]; };
+  const ex=()=>{ const O=opn(); $('#pm_ex').innerHTML=O.length?`<label style="display:flex;gap:6px;align-items:center;margin:8px 0 0;cursor:pointer"><input type="radio" name="pm_m" value="" checked style="width:auto;margin:0"> 🆕 أمر شراء جديد</label>${O.map(x=>`<label style="display:flex;gap:6px;align-items:center;margin:6px 0 0;cursor:pointer"><input type="radio" name="pm_m" value="${esc(x.id)}" style="width:auto;margin:0"> ➕ ضيفه على PO-${x.no} (${(x.lines||[]).length} بند)</label>`).join('')}`:''; };
+  const typed=()=>Object.fromEntries(R.map((l,k)=>[k,qOf(k)]));
+  document.querySelectorAll('[data-pmc],[data-pmq]').forEach(e=>e.oninput=upd); document.querySelectorAll('[data-pmq]').forEach(e=>e.onchange=()=>{ const k=+e.dataset.pmq; e.value=Math.min(poRem(R[k]),Math.max(1,Math.floor(+e.value||0))); upd(); });
+  $('#pm_x').onclick=()=>poView(id); $('#pm_sup').onchange=ex; ex(); upd();
+  if($('#pm_new')) $('#pm_new').onclick=()=>{ const T=typed(); supQuick({back:()=>poMoveForm(id,{Q:T}),cb:s=>poMoveForm(id,{Q:T,sid:s.id})}); };
+  const run=async(to)=>{ const M=all(); if(!Object.keys(M).length) return toast('علّم على بند الأول'); const inN=R.reduce((a,l,k)=>a+(back(l,qOf(k))>0?1:0),0); $('#pm_need').disabled=$('#pm_go').disabled=true;
+    try{ const x=await poMoveSave(id,M,to); const end=x.st==='done'?` · PO-${x.no} اتقفل على اللي وصل`:x.st==='cancelled'?` · PO-${x.no} اتلغى لأنه بقى فاضي`:'';
+      if(to){ toast(`➡️ اتنقل لأمر شراء PO-${x.tn}${end}`,6000); poView(x.to,'send'); } else { toast((inN?`↩️ رجع النواقص ${pkN(inN)}`:'اتشال من الأمر، ومفيش فاتورة محتاجاه')+end,6000); poView(id); } }catch(e){ err(e); if($('#pm_need')) upd(); } };
+  $('#pm_need').onclick=()=>run(null);
+  $('#pm_go').onclick=()=>{ const s=S.sups.get($('#pm_sup').value); if(!s) return toast('اختار المورد'); run({sid:s.id,sup:s.name,po:document.querySelector('input[name="pm_m"]:checked')?.value||''}); }; }
 /* v185 (Hossam 9:44 PM): the purchase order window is simple and organized: supplier, the items with quantities and the total, a few buttons. Changing the lines is behind "✏️ عدّل البنود"; prices to update, payment, other options and the receiving log fold under arrows. Receiving moved to the warehouses (📥 بنود اتطلبت ومتوقع وصولها) */
 function poView(id,mode){
   if(mode==='all'||mode==='part'){ incFocus=id; closeM(); go('inc'); return; }
@@ -11567,7 +11602,7 @@ function poView(id,mode){
     const edTop=ed?`<div class="row" style="margin-top:10px"><input id="po_q" class="grow" placeholder="ضيف صنف: اسم أو كود"><button class="l s" id="po_cat">📚 ضيف من الكتالوج</button></div><div class="res" id="po_res"></div>`:'';
     const etaH=isOpen?`<div class="row" style="margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap"><b>📅 متوقع يوصل:</b>${canEd?`<input type="date" id="po_eta" value="${esc(p.eta||'')}" style="width:auto">`:`<span>${eta?esc(etaTxt(eta.d)):'مش متحدد'}</span>`}${!p.eta&&eta?`<span class="muted">${canEd?'لو سبته فاضي: ':''}${esc(etaTxt(eta.d))} (يوم توريد المورد)</span>`:''}</div>`:'';
     const rcvH=isOpen&&R.length?`<div class="muted" style="margin-top:6px">📥 استلام البضاعة من المخازن، في «بنود اتطلبت ومتوقع وصولها».${vis('inc')?' <a id="po_inc" style="cursor:pointer;color:var(--t);font-weight:700">افتحها</a>':''}${nC?` <span class="pill" style="background:#E6F6F3">✔️ متعلّم ${pkN(nC)} مستني يدخل المخزن</span>`:''}</div>`:'';
-    const btns=`<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">${stepM?'':'<button class="l" id="po_pdf">📄 PDF</button><button class="l" id="po_wa">💬 واتساب للمورد</button>'}${PR&&R.length&&!stepM?'<button class="l" id="po_rcv">🖨️ أمر استلام للسواق</button>':''}${isA()&&toInv.length?'<button class="o" id="po_inv">🧾 سجّل فاتورة شراء باللي وصل</button>':''}${canEd?(ed?'<button class="t" id="po_edd">✓ خلصت التعديل</button>':'<button class="l" id="po_ed">✏️ عدّل البنود</button>'):''}</div>`;
+    const btns=`<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">${stepM?'':'<button class="l" id="po_pdf">📄 PDF</button><button class="l" id="po_wa">💬 واتساب للمورد</button>'}${PR&&R.length&&!stepM?'<button class="l" id="po_rcv">🖨️ أمر استلام للسواق</button>':''}${isA()&&toInv.length?'<button class="o" id="po_inv">🧾 سجّل فاتورة شراء باللي وصل</button>':''}${canEd?(ed?'<button class="t" id="po_edd">✓ خلصت التعديل</button>':'<button class="l" id="po_ed">✏️ عدّل البنود</button>'):''}${canEd&&R.length&&!stepM&&!ed?`<button class="l" id="po_mv">↪️ المتبقي: انقله أو رجّعه النواقص (${R.length})</button>`:''}</div>`;
     const spH=!sp.length?'':ed?`<div class="card" style="margin-top:8px;background:#FAFAF5"><b>💲 أسعار بيع محتاجة تتحدث (${sp.length})</b>${sp.join('')}</div>`:foldCard('poSp',`💲 أسعار بيع محتاجة تتحدث (${sp.length})`,`<div class="muted" style="font-size:12px">سعر الشراء في الأمر ده غير التكلفة الحالية للصنف. حدّث سعر البيع أو سيبه زي ما هو.</div>${sp.join('')}`,{style:'margin-top:10px'});
     const payH=PR?foldCard('poPayF',`💳 الدفع والسداد ${poPayPill(p)}`,`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="l" id="po_pay">💳 ${p.pay&&p.pay.m?(p.pay.m==='cash'?'الدفع: كاش':'الدفع: آجل · '+(p.pay.n||0)+' دفعة'):'الدفع: كاش ولا آجل؟'}</button>${(x=>x.next?`<button class="t" id="po_dp">💸 ادفع ${money(x.next.left)}</button>`:'')(poPay(p))}</div>`,{style:'margin-top:8px',id:'po_payst'}):'';
     const more=[canEd&&!noSup&&!(p.purNos||[]).length&&S.sups.size?`<div class="row" style="align-items:center;gap:6px"><b style="white-space:nowrap">🏭 غيّر المورد:</b><select id="po_sup2" class="grow">${!S.sups.get(p.supplierId)?`<option value="">${esc(p.supplierName||'— اختار —')}</option>`:''}${supOpts.map(x=>`<option value="${esc(x.id)}" ${x.id===p.supplierId?'selected':''}>${esc(x.name)}</option>`).join('')}</select>${isA()?'<button class="l s" id="po_snew2">➕ مورد جديد</button>':''}</div>`:'',
@@ -11575,10 +11610,11 @@ function poView(id,mode){
       canEd&&!anyGot?'<div><button class="r" id="po_cancel">إلغاء الأمر</button></div>':''].filter(Boolean);
     const moreH=more.length?foldCard('poMore','⚙️ خيارات تانية',`<div style="display:flex;flex-direction:column;gap:10px">${more.join('')}</div>`,{style:'margin-top:8px'}):'';
     const logH=(p.recv||[]).length?foldCard('poLog',`📜 سجل الاستلام (${p.recv.length})`,p.recv.slice().reverse().map(r=>`<div class="muted" style="padding:3px 0">${fmtD(r.ts)} · ${esc(uname(r.by))}${r.pur?` (فاتورة شراء #${r.pur})`:''}${r.wh&&whAll().length>1?` · 🏬 ${esc(whName(r.wh))}`:''}: ${r.items.map(x=>`${esc(L.find(l=>l.itemId===x.itemId)?.name||'')} × ${x.q}`).join('، ')}</div>`).join(''),{style:'margin-top:8px'}):'';
+    const mvH=(p.moved||[]).length?foldCard('poMvL',`↪️ بنود اتنقلت (${p.moved.length})`,p.moved.slice().reverse().map(m=>`<div class="muted" style="padding:3px 0">${fmtD(m.ts)} · ${esc(uname(m.by))} · ${m.no?`${m.from?'جت من':'اتنقلت إلى'} <a data-pomv="${esc(m.id)}" style="cursor:pointer;color:var(--t);font-weight:700">PO-${m.no}</a>`:'رجعت النواقص'}: ${m.items.map(x=>esc(x.name)+' × '+x.q).join('، ')}</div>`).join(''),{style:'margin-top:8px'}):'';
     poOpen(`<div class="row"><b class="grow" id="poM" style="font-size:18px">🧾 أمر شراء PO-${p.no}</b><button class="l s" onclick="closeM()">✕</button></div>
      <div style="margin-top:2px"><b style="font-size:16px">🏭 ${esc(p.supplierName)}</b>${s&&s.phone?` <span class="muted" dir="ltr">${esc(s.phone)}</span>`:''}</div>
      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><span class="muted">${fmtD(p.ts)}</span>${poStPill(p)}${(p.purNos||[]).length?`<span class="muted">فواتير شراء: ${p.purNos.map(n=>'#'+n).join('، ')}</span>`:''}</div>
-     ${poAskHtml(p,mode,isOpen)}${noSupH}${pfPoBox(p)}${edTop}${tbl}${spH}${etaH}${rcvH}${btns}${payH}${moreH}${logH}`);
+     ${poAskHtml(p,mode,isOpen)}${noSupH}${pfPoBox(p)}${edTop}${tbl}${spH}${etaH}${rcvH}${btns}${payH}${moreH}${mvH}${logH}`);
     const save=async(lines,extra)=>{ try{ await updateDoc(doc(db,'pos',id),{lines,upd:Date.now(),...(extra||{})}); }catch(e){err(e)} };
     const clone=()=>JSON.parse(JSON.stringify(L));
     document.querySelectorAll('[data-poq]').forEach(e=>e.onchange=()=>{ const n=clone(); n[+e.dataset.poq].qty=Math.max(+n[+e.dataset.poq].got||0,+e.value||0); save(n); });
@@ -11614,6 +11650,8 @@ function poView(id,mode){
     if($('#po_close')) $('#po_close').onclick=e=>{ if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='متأكد؟ دوس تاني'; return; } save(clone().map(l=>({...l,qty:Math.max(+l.got||0,0)})).filter(l=>l.qty>0),{st:'done'}); log('قفل أمر شراء PO-'+p.no,p.supplierName,''); };
     if($('#po_cancel')) $('#po_cancel').onclick=e=>{ if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='متأكد؟ دوس تاني'; return; } save(L,{st:'cancelled'}); log('إلغاء أمر شراء PO-'+p.no,p.supplierName,''); closeM(); };
     if($('#po_ed')) $('#po_ed').onclick=()=>{ ed=true; draw(); };
+    if($('#po_mv')) $('#po_mv').onclick=()=>poMoveForm(id);
+    document.querySelectorAll('[data-pomv]').forEach(a=>a.onclick=()=>poView(a.dataset.pomv));
     if($('#po_edd')) $('#po_edd').onclick=()=>{ ed=false; draw(); };
     if($('#po_eta')) $('#po_eta').onchange=e=>{ const v=e.target.value||''; updateDoc(doc(db,'pos',id),{eta:v,upd:Date.now()}).then(()=>{ log('ميعاد وصول أمر شراء PO-'+p.no,p.supplierName,v||'مش متحدد'); toast(v?'📅 اتحفظ ميعاد الوصول':'اتشال ميعاد الوصول'); }).catch(err); };
     if($('#po_inc')) $('#po_inc').onclick=()=>{ incFocus=id; closeM(); go('inc'); };
