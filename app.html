@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="409">
+<meta name="build" content="410">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -172,6 +172,20 @@ body.hm #page{z-index:0}body.hm .kpi{border:0;border-top:3px solid var(--gold);b
 body .dcol i{background:var(--n)}
 @media print{:root{--n:#14213D;--bg:#F6F4EE;--line:#E4E0D5;--g:#6B7280;--t:#1F9E8F;--r:#D64545;--o:#F28C28;--gt:#B8860B}body.hm main:before{display:none}.card,.kpi,body.hm .kpi{border:1px solid var(--line);border-radius:14px;box-shadow:none}body .dcol i{background:var(--o)}.bar i{background:#E4E0D5}#page{overflow:visible}}
 @media screen{.chwrap{height:calc(100vh - 90px)}}@media screen and (max-width:900px){.chwrap{height:calc(100vh - 153px);height:calc(100dvh - 149px - env(safe-area-inset-bottom))}}
+/* v410: the open quote / invoice */
+#mbox:has(>#ordM){max-width:900px;padding:0 20px 20px}
+#ordM{position:sticky;top:-20px;z-index:3;background:#fff;display:flex;gap:10px;align-items:flex-start;padding:14px 0 12px;border-radius:16px 16px 0 0}
+.ordB{flex:1;display:flex;flex-wrap:wrap;gap:8px}.ordB button,.ordX{min-height:42px}.ordE{background:var(--n);color:#fff;border:0;font-weight:800;padding-inline:20px}.ordX{flex:none;min-width:42px}
+.osh{border:1px solid #9FB0C8;border-radius:10px;padding:20px;margin:10px 0 4px;color:#001D3E;background:#fff;line-height:1.7}
+.oh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:14px;border-bottom:2px solid #BC8614}.obr{text-align:center;font-size:12px;font-weight:700;color:#2C4E7C}.obr img{height:44px;display:block;margin:0 auto 4px}
+.ono{text-align:left;font-size:14px}.on1{font-size:22px;font-weight:800;color:#2C4E7C;line-height:1.4;white-space:nowrap}.on1 span{color:#BC8614}
+.oi{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;padding:14px 0 16px;font-size:14.5px}.oi>div+div{border-right:1px solid #9FB0C8;padding-right:20px}.oi>div>div{overflow-wrap:anywhere}.oi span{color:#4A6288}.ocn b{font-size:21px;line-height:1.4}#o_rep{white-space:nowrap;font-size:13px;margin-inline-start:6px}
+.ol th{border:1px solid #2C4E7C;color:#2C4E7C;font-weight:800;text-align:center;padding:9px 6px;white-space:nowrap}.ol td{border:1px solid #9FB0C8;text-align:center;padding:11px 8px;font-size:14.5px;line-height:1.6;vertical-align:middle}.ol td.nm{text-align:right;padding-inline:12px}.ol .num{white-space:nowrap}.ol small{font-size:11px}.ol .cd{font-size:13px;white-space:nowrap}.ol .nt{font-size:12px;color:#4A6288}.ol .s{display:none}
+.ol .lpR td{background:#F4F7FB;border-top:0;padding:8px 12px;font-size:13.5px;text-align:right}
+.ot{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:16px}.os{flex:1;min-width:0;font-size:14px}.onote{margin-top:10px;border:1px solid #9FB0C8;border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.ot table{flex:0 0 320px;width:320px}.ot td{padding:8px 4px;border-bottom:1px solid #9FB0C8;font-size:14.5px}.ot td+td{text-align:left;white-space:nowrap}.ot .big td{font-weight:800;font-size:18px;color:#2C4E7C}.ot .gd td{color:#96690a}
+.ordL{margin-top:14px;gap:8px}#mbox:has(>#ordM)>.steps{margin:4px 0 6px}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}.opt>div{background:#fff;border:1px solid var(--line);border-top:3px solid #9FB0C8;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.opt span{font-size:13px;color:var(--g)}.opt b{font-size:17px}.opt i{font-style:normal;font-weight:800;font-size:14px}
+@media(max-width:700px){#ordM{position:static}#mbox:has(>#ordM){padding:0 10px 14px}.osh{padding:12px 10px}.oh{gap:8px}.obr img{height:32px}.obr{font-size:10px}.on1{font-size:18px}.ono{font-size:12.5px}.oi{grid-template-columns:1fr;gap:8px;padding:12px 0}.oi>div+div{border-right:0;border-top:1px solid #dbe3ee;padding:8px 0 0}.ol .w{display:none}.ol .s{display:block;font-size:12px;color:#4A6288}.ol td.nm .s{text-align:right}.ol td{padding:9px 5px;font-size:13.5px}.ol th{padding:7px 3px;font-size:12px}.ol td.nm{padding-inline:7px}.ol .lpR td{padding:7px;font-size:13px}.ot{flex-direction:column-reverse;gap:12px}.ot table{flex:none;width:100%}.os{width:100%}.ordB{gap:6px}.ordB button{padding:8px 11px;font-size:14px}.opt{grid-template-columns:1fr 1fr;gap:8px}}
 /* invoice A5 */
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#001D3E;font-size:11px;direction:rtl}
 .inv h1{margin:0;font-size:20px}.inv .hd{display:flex;justify-content:space-between;border-bottom:1.5px solid #BC8614;padding-bottom:6px;margin-bottom:6px}.inv h1,.inv .hd b{color:#2C4E7C}
@@ -245,7 +259,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=409;
+const BUILD=410;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -1480,6 +1494,25 @@ function repForm(id){ const o=S.orders.get(id); if(!o||!isA()) return; const old
       if(nw&&nw!==WEB) hrPush(nw,'🧾 '+ordLbl(o)+' بقت باسمك',(o.customerName||'')+' · '+money(o.total)+(o.type==='invoice'?'. عمولتها هتتحسبلك':''),x);
       if(old&&old!==WEB) hrPush(old,'🧾 '+ordLbl(o)+' اتنقلت لـ '+nm(nw),(o.customerName||'')+' · '+money(o.total),x);
       toast('✅ البائع بقى '+nm(nw)); openOrder(id); }catch(e){ err(e); $('#rp_ok').disabled=false; } }; }
+/* v410 (Hossam Dec 29, 1:24 PM): the open quote / invoice has the look of the printed paper: logo, number, customer and seller, a full grid, the totals box. Same colours as the paper (IVC). Cost and profit (managers only) sit in a light strip under each line, they are not on the real paper */
+function ordPaper(o){ const est=o.type==='estimate', LP=isA()&&['invoice','estimate'].includes(o.type)?lineProfs(o.lines,o.total,sellerOf(o),o.type==='invoice'?l=>retQty(o,l.itemId):null):null, c=S.custs.get(o.customerId), L=o.lines||[], ret=retOf(o), T=mTgt();
+  const ph=String(o.phone||c?.phone||'').trim(), ar=o.area||c?.area||'', eg=n=>`${num(n)}<small> ج.م</small>`, f=(k,v)=>`<div><span>${k}:</span> <b>${v}</b></div>`;
+  const tr=(k,v,x)=>`<tr${x?` class="${x}"`:''}><td>${k}</td><td class="num">${v}</td></tr>`;
+  let tt=''; if(o.discount&&o.discType!=='lines') tt+=tr('المجموع',money(L.reduce((a,l)=>a+lineNet(l),0)))+tr(`خصم${o.discPct?` (${o.discPct}%)`:''}`,'− '+money(o.discount));
+  if(o.discType==='lines'&&o.discPct) tt+=tr(`إجمالي الخصم (${o.discPct}%)`,money(o.discount));
+  tt+=tr('الإجمالي',money(o.total),'big'); if(ret) tt+=tr('مرتجع','− '+money(ret))+tr('صافي الفاتورة بعد المرتجع',money((+o.total||0)-ret),'big');
+  if(o.type==='invoice'&&isDelivered(o)) tt+=tr('المدفوع',money(paidOf(o)))+tr('المتبقي',money(dueOf(o)),'big gd');
+  return `<div class="osh"><div class="oh"><div class="obr"><img src="${LOGO}" alt="EGY FILTER"><div>${esc(CO.tag)}</div></div>
+     <div class="ono"><div class="on1">${ivKind(o)} <span dir="ltr">${ivNo(o)}</span></div><div>${ivDate(o.createdAt)}</div><div>الدفع: <b>${payTxt(o)}</b></div></div></div>
+    <div class="oi"><div>${`<div class="ocn"><span>العميل:</span> <b class="cnm">${esc(o.customerName)||'—'}</b></div>`}${ph?f('التليفون',`<bdi dir="ltr">${esc(ph)}</bdi>`):''}${ar?f('المنطقة',esc(ar)):''}</div>
+     <div>${o.rep||isA()?`<div><span>البائع:</span> <b>${o.rep?esc(uname(o.rep)):'—'}</b>${isA()&&o.status!=='cancelled'?` <a href="#" id="o_rep">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}</div>`:''}${o.createdBy!==o.rep?f('سجّلها',esc(uname(o.createdBy))):''}${o.driver?f('التوصيل',esc(uname(o.driver))):''}</div></div>
+    <table class="ol"><thead><tr><th class="w">#</th><th>الصنف</th><th class="w">الكود</th><th>الكمية</th><th class="w">نوع السعر</th><th>سعر القطعة</th><th>الإجمالي</th></tr></thead><tbody>
+    ${L.map((l,k)=>{ const ty=PT_TXT[ivPT(l,o)]||''; return `<tr><td class="w">${k+1}</td><td class="nm"><b>${esc(l.name)}</b>${l.code?`<div class="s" dir="ltr">${esc(l.code)}</div>`:''}${rtNote(l)}</td><td class="w cd" dir="ltr">${esc(l.code||'—')}</td><td><b>${num(l.qty)}</b></td><td class="w">${ty}</td><td class="num">${eg(l.price)}${+l.disc?`<div class="nt">خصم ${pct1(l.disc)}%</div>`:''}<div class="s">${ty}</div></td><td class="num"><b>${eg(lineNet(l))}</b></td></tr>${LP?`<tr class="lpR"><td class="w"></td><td colspan="6" data-lp="${k}">${lineProfHtml(LP[k],T)}</td></tr>`:''}`; }).join('')}</tbody></table>
+    <div class="ot"><div class="os"><div>عدد الأصناف: <b>${L.length}</b> · عدد القطع: <b>${num(L.reduce((a,l)=>a+(+l.qty||0),0))}</b></div>${o.note?`<div class="onote"><b>ملاحظات:</b> ${esc(o.note)}</div>`:''}</div><table>${tt}</table></div></div>`; }
+/* the profit in four boxes instead of one long line */
+function profTiles(R,seller,title){ const b=(k,v,x,c)=>`<div${c?` style="border-top-color:${c}"`:''}><span>${k}</span><b class="num">${v}</b>${x?`<i${c?` style="color:${c}"`:''}>${x}</i>`:''}</div>`, T=mTgt();
+  return `<b style="font-size:16px">${title}</b><div class="opt">${b('التكلفة',money(R.cost),'')}${b('الربح',money(R.p),pc1(R.pp),pfClr(R.pp))}${b(`العمولة${R.rate?` ${pc1(R.rate)}`:''}`,money(R.comm),seller&&R.rate?esc(uname(seller)):'')}${R.inc>0.009?b('حوافز العروض',money(R.inc),''):''}${b(`الربح بعد العمولة${R.inc>0.009?' والحوافز':''}`,money(R.p2),pc1(R.pp2),pfClr(R.pp2))}</div>
+   ${R.miss?`<p style="margin:8px 0 0;color:var(--r);font-weight:700">⚠️ ${R.miss} بند من غير تكلفة، فالربح فيه أعلى من الحقيقي</p>`:''}<p class="muted" style="font-size:12px;margin:8px 0 0">النسبة = الربح ÷ قيمة الفاتورة · 🔴 أقل من ${Math.max(0,T-4)}% · 🟠 من ${Math.max(0,T-4)} لـ ${T}% · 🟢 ${T}% وفوق</p>`; }
 function openOrder(id){
   const draw=again=>{ const o=S.orders.get(id); if(!o){closeM();return;}
     const paid=paidOf(o), ret=retOf(o), rem=dueOf(o);
@@ -1490,22 +1523,16 @@ function openOrder(id){
     const editable=o.type==='estimate'||(['new','confirmed','notready','supply','arrived'].includes(o.status)&&!o.stockOut);
     const live=o.type==='invoice'&&o.status!=='cancelled';
     const inst=instDue(o), LB=lfBox(o);
-    const H=(`<div class="row" id="ordM"><b class="grow" style="font-size:18px">${ordLbl(o)}</b><button class="l s" onclick="closeM()">✕</button></div>
-    <div class="muted">${fmtD(o.createdAt)} · سجّلها ${esc(uname(o.createdBy))}${o.rep?` · المندوب ${esc(uname(o.rep))}`:''}${isA()&&o.status!=='cancelled'?` · <a href="#" id="o_rep" style="white-space:nowrap">✏️ ${o.rep?'غيّر البائع':'حدد البائع'}</a>`:''}${o.driver?` · التوصيل ${esc(uname(o.driver))}`:''} · ${payTxt(o)}</div>
-    <div style="margin:6px 0"><b class="cnm" style="font-size:22px">${esc(o.customerName)}</b> <span class="muted">${esc(o.phone)} · ${esc(o.area)}</span></div>
+    const H=(`<div id="ordM"><div class="ordB">${editable&&can('admin','sales','rep')&&vis('new')?'<button id="edit" class="ordE">✏️ تعديل</button>':''}<button class="o" id="prn">🖨️ طباعة</button><button class="l" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}</div><button class="l ordX" onclick="closeM()" aria-label="اقفل">✕</button></div>
     ${o.type==='invoice'?stepsHTML(o):''}
-    ${mgrBox(o)}${olBox(o)}${LB}
+    ${mgrBox(o)}${olBox(o)}
     ${o.creditHold?`<div class="warn">العميل هيعدّي حد الائتمان بالفاتورة دي. محتاجة موافقة المدير.${isA()?' <button class="t s" id="approve">موافقة</button>':''}</div>`:''}
     ${short.length&&live?`<div class="warn"><b>نواقص:</b> ${short.map(l=>`${esc(l.name)} (ناقص ${l.qty-l.av})`).join('، ')}</div>`:''}
     ${pkCan(o)?pkBox(o):''}
-    <table style="margin-top:6px"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
-    ${(LP=>(o.lines||[]).map((l,k)=>`<tr><td>${esc(l.name)}<br><span class="muted">${esc(l.code||'')}</span>${rtNote(l)}</td><td>${l.qty}</td><td class="num">${money(l.price)}${+l.disc?`<br><span class="muted">خصم ${pct1(l.disc)}%</span>`:''}</td><td class="num">${money(lineNet(l))}</td></tr>${LP?`<tr class="lpR"><td colspan="4" data-lp="${k}">${lineProfHtml(LP[k],mTgt())}</td></tr>`:''}`).join(''))(isA()&&['invoice','estimate'].includes(o.type)?lineProfs(o.lines,o.total,sellerOf(o),o.type==='invoice'?l=>retQty(o,l.itemId):null):null)}
-    ${o.discount&&o.discType!=='lines'?`<tr><td colspan="3">خصم${o.discPct?` (${o.discPct}%)`:''}</td><td class="num">-${money(o.discount)}</td></tr>`:''}${o.discType==='lines'&&o.discPct?`<tr><td colspan="3" class="muted">نسبة الخصم على الفاتورة: ${o.discPct}% (${money(o.discount)})</td><td></td></tr>`:''}
-    <tr><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${money(o.total)}</b></td></tr>
-    ${ret?`<tr><td colspan="3">مرتجع</td><td class="num">-${money(ret)}</td></tr><tr><td colspan="3"><b>صافي الفاتورة بعد المرتجع</b></td><td class="num"><b>${money((+o.total||0)-ret)}</b></td></tr>`:''}
-    ${o.type==='invoice'&&isDelivered(o)?`<tr><td colspan="3">المدفوع</td><td class="num">${money(paid)}</td></tr><tr><td colspan="3"><b>المتبقي</b></td><td class="num"><b>${money(rem)}</b></td></tr>`:''}</table>
+    ${ordPaper(o)}
     ${pkCan(o)?'':pkBox(o)}
-    ${o.stockOut&&o.wh&&whAll().length>1?`<p class="muted">🏬 طلعت من مخزن «${esc(whName(o.wh))}»</p>`:''}${o.note?`<p class="muted">ملاحظات: ${esc(o.note)}</p>`:''}
+    ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;margin-top:12px"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
+    ${o.stockOut&&o.wh&&whAll().length>1?`<p class="muted">🏬 طلعت من مخزن «${esc(whName(o.wh))}»</p>`:''}
     ${o.proof?`<div class="ok">اتسلمت لـ ${esc(o.proof.name||'—')} · ${fmtD(o.proof.ts)}${o.proof.photo?`<br><img src="${o.proof.photo}" style="max-width:160px;border-radius:8px;margin-top:4px">`:''}</div>`:''}
     ${acts.length&&!pkCan(o)?`<div class="card" style="margin-top:8px"><b>الخطوة الجاية</b>
       ${o.status==='sorted'?`<label>مين هيوصّل؟</label><select id="drv"><option value="">—</option>${drivers.map(u=>`<option value="${esc(u.id)}" ${o.driver===u.id?'selected':''}>${esc(u.name)} (${roleName(u)})</option>`).join('')}</select>`:''}
@@ -1522,13 +1549,10 @@ function openOrder(id){
       ${inst.length?`<table><tr><th>التاريخ</th><th>المبلغ</th><th>المتبقي منه</th></tr>${inst.map(x=>`<tr><td>${esc(x.d)}${x.down?' <b style="color:var(--o)">(مقدمة)</b>':''}${x.left>0.009&&offWhy(x.d)?` <span class="pill" title="${esc(offWhy(x.d))}">⚠️ إجازة</span>`:''}</td><td class="num">${money(x.a)}</td><td class="num" style="color:${x.left>0.009?(x.d<=today()?'var(--r)':'inherit'):'var(--t)'}">${x.left>0.009?money(x.left):'✅'}</td></tr>`).join('')}</table>`:'<p class="muted">مفيش مواعيد لسه.</p>'}
       ${can('admin','sales')?`<div class="row"><div class="grow"><label>عدد الدفعات</label><input id="in_n" type="number" min="1" value="${inst.length||3}"></div><div class="grow"><label>أول ميعاد</label><input id="in_d" type="date" value="${inst[0]?.d||today()}"></div><div class="grow"><label>كل كام يوم</label><input id="in_g" type="number" min="1" value="${crGap()}"></div></div>${crRuleTxt()?`<div class="muted">🔒 ${esc(crRuleTxt())}</div>`:''}
         <button class="l s" id="in_make" style="margin-top:6px">قسّم المتبقي (${money(rem)}) على المواعيد</button><div id="in_warn"></div>`:''}</div>`:''}
-    ${trkBox(o)}${qtrkBox(o)}
-    <div class="row" style="margin-top:10px">
-      <button class="o" id="prn">🖨️ طباعة</button><button class="l" id="pdf">📄 PDF</button><button class="l" id="wa">💬 واتساب</button><button class="l" id="ochat">🗨️ محادثة الطلب</button>${navigator.share?'<button class="l" id="share">📤 مشاركة PDF</button>':''}
-      ${o.type==='estimate'&&can('admin','sales','rep')?(o.declined?'<span class="muted">العميل رفض العرض ده.</span><button class="l" id="reopen">↩️ رجّعه مفتوح</button>':'<div class="card" style="background:#FFFBEA;width:100%"><b>⏳ عرض سعر مستني موافقة العميل</b><div class="muted">مش فاتورة ومالوش رقم فاتورة ولا بيحجز مخزون. اتفق مع العميل الأول، ولما يوافق دوس اعتماد وهيخد رقم فاتورة.</div><div class="row" style="margin-top:6px"><button class="t" id="conv">✅ العميل وافق: اعتمد وحوّلها فاتورة</button><button class="l" id="decl">❌ العميل رفض</button></div></div>'):''}
-      ${editable&&can('admin','sales','rep')&&vis('new')?'<button class="l" id="edit">✏️ تعديل</button>':''}
+    ${LB}${trkBox(o)}${qtrkBox(o)}
+    <div class="row ordL">
       ${live&&o.stockOut&&(can('admin','sales')||(can('delivery','rep')&&o.status==='out'))?`<button class="l" id="retb">↩️ ${o.status==='out'?'مرتجع عند التوصيل':'مرتجع'}</button>`:''}
-      ${o.status!=='cancelled'&&can('admin','sales')&&may('ordx')&&!['delivered','collected'].includes(o.status)?'<button class="r" id="cancel">إلغاء</button>':''}
+      ${o.status!=='cancelled'&&can('admin','sales')&&may('ordx')&&!['delivered','collected'].includes(o.status)?'<button class="r s" id="cancel">🚫 '+(o.type==='estimate'?'إلغاء العرض':'إلغاء الفاتورة')+'</button>':''}
     </div>${ordProfCard(o,editable)}`);
     if(!ordShow(o,H,again,LB)) return; pkBind(o); ptBind(()=>openOrder(o.id));
     document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const to=acts[+b.dataset.a].to; if(to==='out'&&o.type==='invoice') return outStep(o,short,b); advance(o,to,short); });
@@ -5041,7 +5065,7 @@ function ordProfRow(o){ if(!isA()||o.type!=='invoice'||!(o.lines||[]).length) re
   return `<tr><td colspan="4" style="background:#F7FAFC">${profHtml(R,seller)}</td></tr>`; }
 /* v185 (Hossam 9:46 PM): the profit sits at the very bottom of the invoice / quote window, under the print and PDF buttons */
 function ordProfCard(o,ed){ if(!isA()||!['invoice','estimate'].includes(o.type)||o.status==='cancelled'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,o.total,seller,o.type==='invoice'?l=>retQty(o,l.itemId):null);
-  return `<div id="ordProf" style="margin-top:14px;padding:8px 10px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profHtml(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'')}</div>${profTip(o.lines,o.total,seller,{edit:!!ed,fix:!!(+o.discount>0)&&o.discType==='amt',what:o.type==='estimate'?'ربحية العرض':'ربحية الفاتورة',ret:o.type==='invoice'?l=>retQty(o,l.itemId):null})}`; }
+  return `<div id="ordProf" style="margin-top:16px;padding:14px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profTiles(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'💹 ربحية الفاتورة')}</div>${profTip(o.lines,o.total,seller,{edit:!!ed,fix:!!(+o.discount>0)&&o.discType==='amt',what:o.type==='estimate'?'ربحية العرض':'ربحية الفاتورة',ret:o.type==='invoice'?l=>retQty(o,l.itemId):null})}`; }
 function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&e!=='cust'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
   return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${v.c-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
 
