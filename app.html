@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="414">
+<meta name="build" content="415">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -208,6 +208,9 @@ body .dcol i{background:var(--n)}
 #catS .ctg{display:flex;flex-wrap:wrap;gap:3px 6px;font-size:11px}#catS .pill{font-size:11px;padding:1px 7px}#catS .cpr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}#catS .cpr>span{white-space:nowrap}#catS .cft{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}#catS .cft .cqty{flex:0 0 132px;width:132px;margin:0;padding:0}#catS .cft .cqty .cqb{flex:0 0 34px;width:34px;height:32px}#catS .cft .cqty .cqi{height:32px;font-size:15px}
 @media(max-width:900px){.catT{flex-wrap:wrap;padding:8px 10px;gap:6px}.catT>b{flex:1}.catT #catq{order:5;flex:1 1 55%}.catT #catFB{display:inline-block;order:6}.catB{display:flex;flex-direction:column}#catF{display:none;max-height:56%;flex:none;border:0;border-bottom:2px solid var(--gold);padding:0 10px 10px}#catW.fo #catF{display:block}#catS{flex:1;min-height:0;padding:6px 10px 16px}}
 @media(max-width:600px){#catS .catg{grid-template-columns:1fr;gap:6px}#catS .ccard{grid-template-columns:44px 1fr;align-items:start;gap:4px 8px}#catS .ccard img,#catS .ccard .noimg{width:44px;height:44px;flex:none}#catS .cft .cqty .cqb{height:36px}#catS .cft .cqty .cqi{height:36px}}
+/* shortages by supplier */
+.shG{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start;margin-bottom:10px}.shG>.card{margin:0}.shT{display:flex;align-items:center;gap:8px;padding-bottom:8px;flex-wrap:wrap}.shT label{display:flex;align-items:center;gap:7px;margin:0;font-weight:700;cursor:pointer;flex:1;white-space:nowrap}.shG input[type=checkbox]{width:20px;height:20px;margin:0;flex:none}
+.shR{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-weight:400}.shR.vip{background:#FFF5F5}.shN{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.shN .muted{font-size:12px}.shN a{font-weight:700;padding:2px;display:inline-block;direction:ltr}.shR,.shT label{color:#12305C}.shQ{min-width:40px;text-align:center;font-size:12px;background:#FFF4DC;border-radius:8px;padding:3px 6px;flex:none}.shQ b{font-size:17px}
 /* invoice A5 */
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#001D3E;font-size:11px;direction:rtl}
 .inv h1{margin:0;font-size:20px}.inv .hd{display:flex;justify-content:space-between;border-bottom:1.5px solid #BC8614;padding-bottom:6px;margin-bottom:6px}.inv h1,.inv .hd b{color:#2C4E7C}
@@ -281,7 +284,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=414;
+const BUILD=415;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -11476,17 +11479,25 @@ let shSel=new Set();
 function shHtml(sh,ask,poBy,refsH,shVip){
   const poL=id=>(poBy[id]||[]).map(p=>`<a data-po="${p.id}" style="cursor:pointer;color:var(--t);font-weight:800">PO-${p.no}</a>`).join('، ');
   const sub=s=>`<div class="muted" style="font-size:11.5px;font-weight:400">${esc(s.i?.code||'')}${s.i?.brand?' · '+esc(s.i.brand):''}${supMain(s.i)?' · المورد الأساسي: '+esc(supMain(s.i)):''}</div>`;
-  const n=sh.filter(s=>shSel.has(s.id)).length, all=!!sh.length&&n===sh.length;
-  const top=`<div class="card"><b>🟠 النواقص</b><p class="muted" style="margin:4px 0 0">كل صنف ناقص للفواتير المفتوحة في سطر واحد، وكميته مجمّعة من كل الفواتير (بعد اللي في المخزن واللي اتطلب في أوامر شراء مفتوحة). علّم على اللي عايزه واعمل بيهم أمر شراء.</p></div>`;
-  const todo=sh.length?`<div class="card" id="shCard"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700"><input type="checkbox" id="sh_all" style="width:20px;height:20px;margin:0" ${all?'checked':''}> علّم الكل</label><span class="grow"></span><span class="muted" id="sh_n">${n?`متعلّم ${n} من ${sh.length}`:`${sh.length} صنف لسه ماتطلبش`}</span><button class="t" id="sh_po" ${n?'':'disabled'}>🧾 اعمل أمر شراء${n?` (${n})`:''}</button></div>
-    <table style="margin-top:6px"><tr><th style="width:34px"></th><th>الصنف</th><th style="width:76px">الناقص</th><th>الفواتير</th></tr>${sh.map((s,k)=>`<tr style="${shVip(s)?'background:#FFF5F5':''}"><td><input type="checkbox" id="shk_${k}" data-shk="${esc(s.id)}" style="width:20px;height:20px;margin:0" ${shSel.has(s.id)?'checked':''}></td><td><label for="shk_${k}" style="cursor:pointer;margin:0;font-weight:700;display:block">${shVip(s)?'<span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span> ':''}${esc(s.i?.name||'?')}${sub(s)}</label></td><td><b>${s.left}</b> ${esc(s.i?.unit||'')}${s.cov>0?`<div class="muted" style="font-size:11px">واتطلب ${s.cov} في ${poL(s.id)}</div>`:''}</td><td>${refsH(s)}</td></tr>`).join('')}</table></div>`:'<div class="card center">مفيش نواقص لسه ماتطلبتش 👍</div>';
+  const G=shGroups(sh,shVip); if(shSup!==null&&!G.some(g=>g.n===shSup)) shSup=null;
+  const top=`<div class="card"><b>🟠 النواقص</b><p class="muted" style="margin:4px 0 0">كل مورد وأصنافه الناقصة لوحده، والكمية مجمّعة من كل الفواتير المفتوحة. اعمل أمر شراء بكل أصناف المورد، أو علّم على اللي عايزه بس.</p>${G.length>1?`<div class="chips" id="shSupC" style="margin-top:8px"><button class="chip ${shSup===null?'on':''}" data-shg="-1">كل الموردين ${sh.length}</button>${G.map((g,k)=>`<button class="chip ${shSup===g.n?'on':''}" data-shg="${k}">${esc(g.n||'من غير مورد')} ${g.L.length}</button>`).join('')}</div>`:''}</div>`;
+  const line=s=>`<label class="shR${shVip(s)?' vip':''}"><input type="checkbox" data-shk="${esc(s.id)}" ${shSel.has(s.id)?'checked':''}><span class="shQ"><b>${s.left}</b> ${esc(s.i?.unit||'')}</span><span class="shN"><b>${shVip(s)?'<span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span> ':''}${esc(s.i?.name||'?')}</b><span class="muted">${[s.i?.code,s.i?.brand].filter(Boolean).map(esc).join(' · ')}${s.i?.code||s.i?.brand?' · ':''}فواتير ${refsH(s)}</span>${s.cov>0?`<span class="muted">واتطلب ${s.cov} في ${poL(s.id)}</span>`:''}</span></label>`;
+  const todo=sh.length?`<div class="shG" id="shCard">${G.map((g,k)=>shSup!==null&&shSup!==g.n?'':foldCard('shs_'+(g.n||'-'),`<b>🏭 ${esc(g.n||'من غير مورد')}</b> <span class="pill">${g.L.length} ${g.L.length>2&&g.L.length<11?'أصناف':'صنف'}</span>${g.L.some(shVip)?' <span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span>':''}`,`<div class="shT"><label><input type="checkbox" data-sha="${k}"> علّم الكل</label><button class="t" data-shp="${k}"></button></div>${g.L.map(line).join('')}`,{open:1})).join('')}</div>`:'<div class="card center">مفيش نواقص لسه ماتطلبتش 👍</div>';
   const done=ask.length?foldCard('shAsk',`<b>✅ تم الطلب (${ask.length})</b>`,`<div class="muted">اتعمل بيهم أمر شراء ومستنيين البضاعة. أول ما تتستلم في المخزن بيختفوا من هنا، والفواتير بتتحول "وصلت المخزن" لوحدها.</div>
     <table style="margin-top:6px"><tr><th>الصنف</th><th style="width:76px">الناقص</th><th>الفواتير</th><th>أمر الشراء</th></tr>${ask.map(s=>`<tr><td><b>${esc(s.i?.name||'?')}</b>${sub(s)}</td><td>${s.need} ${esc(s.i?.unit||'')}</td><td>${refsH(s)}</td><td><span class="pill" style="background:#DFF5EC;color:#0b6b4a">✅ تم الطلب</span> ${poL(s.id)}</td></tr>`).join('')}</table>`,{id:'shAsk',style:'background:#F1FAF7'}):'';
   return top+todo+done; }
-function shBind(sh){ const upd=()=>{ const n=sh.filter(s=>shSel.has(s.id)).length, b=$('#sh_po'), c=$('#sh_n'), al=$('#sh_all'); if(b){ b.disabled=!n; b.textContent='🧾 اعمل أمر شراء'+(n?` (${n})`:''); } if(c) c.textContent=n?`متعلّم ${n} من ${sh.length}`:`${sh.length} صنف لسه ماتطلبش`; if(al) al.checked=!!sh.length&&n===sh.length; };
+/* one group for every main supplier: VIP first, then the biggest; items without a supplier come last */
+let shSup=null;
+function shGroups(sh,vip){ const m=new Map(); sh.forEach(s=>{ const n=supMain(s.i); m.has(n)?m.get(n).push(s):m.set(n,[s]); });
+  const v=g=>g.L.some(vip)?1:0; return [...m].map(([n,L])=>({n,L})).sort((a,b)=>(a.n?0:1)-(b.n?0:1)||v(b)-v(a)||b.L.length-a.L.length||a.n.localeCompare(b.n,'ar')); }
+function shBind(sh,vip){ const G=shGroups(sh,vip), on=g=>g.L.filter(s=>shSel.has(s.id));
+  const upd=()=>{ document.querySelectorAll('[data-shp]').forEach(b=>{ const g=G[+b.dataset.shp], n=on(g).length; b.textContent=n&&n<g.L.length?`🧾 أمر شراء باللي متعلّم (${n})`:`🧾 أمر شراء بالكل (${g.L.length})`; });
+    document.querySelectorAll('[data-sha]').forEach(b=>{ const g=G[+b.dataset.sha]; b.checked=on(g).length===g.L.length; }); };
   document.querySelectorAll('[data-shk]').forEach(x=>x.onchange=()=>{ if(x.checked) shSel.add(x.dataset.shk); else shSel.delete(x.dataset.shk); upd(); });
-  if($('#sh_all')) $('#sh_all').onchange=e=>{ const on=e.target.checked; sh.forEach(s=>on?shSel.add(s.id):shSel.delete(s.id)); document.querySelectorAll('[data-shk]').forEach(x=>x.checked=on); upd(); };
-  if($('#sh_po')) $('#sh_po').onclick=()=>{ const rows=sh.filter(s=>shSel.has(s.id)); if(!rows.length) return toast('علّم على الأصناف الأول'); shPoForm(rows); }; }
+  document.querySelectorAll('[data-sha]').forEach(x=>x.onchange=()=>{ const ids=new Set(G[+x.dataset.sha].L.map(s=>s.id)); ids.forEach(id=>x.checked?shSel.add(id):shSel.delete(id)); document.querySelectorAll('[data-shk]').forEach(c=>{ if(ids.has(c.dataset.shk)) c.checked=x.checked; }); upd(); });
+  document.querySelectorAll('[data-shp]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.shp], s=on(g); shPoForm(s.length?s:g.L,[...S.sups.values()].some(x=>x.name===g.n)?g.n:undefined); });
+  document.querySelectorAll('[data-shg]').forEach(b=>b.onclick=()=>{ const k=+b.dataset.shg; shSup=k<0?null:G[k].n; refresh(); });
+  document.querySelectorAll('.shR a').forEach(a=>a.addEventListener('click',e=>e.preventDefault())); upd(); }
 /* pick the supplier for the ticked items: suggested = the most common main supplier among them; a supplier with an open order can get a new order (default) or the items added to it */
 function shPoForm(rows,pre){ const names=[...S.sups.values()].map(s=>s.name).filter(Boolean).sort((x,y)=>x.localeCompare(y,'ar'));
   const cnt={}; rows.forEach(s=>{ const n=supPick[s.id]||supMain(s.i); if(n) cnt[n]=(cnt[n]||0)+1; });
@@ -11524,7 +11535,7 @@ function vSupply(){
   ${open.length?(()=>{ const nr=open.filter(p=>!poProg(p).gq), pr=open.filter(p=>poProg(p).gq>0); return (nr.length?`<div class="card" style="background:#FFF7E8"><b>⏳ لسه ماتستلمش خالص (${nr.length})</b></div>${nr.map(poCard).join('')}`:'')+(pr.length?`<div class="card" style="background:#EEF4FF"><b>📦 اتستلم جزء منها (${pr.length})</b><div class="muted">فاضل فيها بنود لسه ماوصلتش.</div></div>${pr.map(poCard).join('')}`:''); })():'<div class="card center muted">مفيش أوامر شراء مفتوحة.</div>'}`:''}
   ${T==='done'?`<div class="card"><b>✅ أوامر الشراء اللي اتستلمت بالكامل</b><div class="muted">الأمر اللي بيوصل كله بيتنقل هنا لوحده وبيخرج من الأوامر المفتوحة${isA()?'، وعليه حالة السداد لحد ما يتسدد بالكامل':''}.</div>${supDoneChips(doneL)}</div>${doneF.length?doneF.map(poCard).join(''):`<div class="card center muted">${doneL.length?'مفيش أوامر في الاختيار ده.':'لسه مفيش أوامر اتستلمت بالكامل.'}</div>`}${cxL.length?`<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">🚫 أوامر اتلغت (${cxL.length})</summary>${cxL.map(poCard).join('')}</details>`:''}`:''}`;
   bindOrderCards();
-  shBind(sh);
+  shBind(sh,shVip);
   document.querySelectorAll('[data-po]').forEach(c=>c.onclick=()=>poView(c.dataset.po)); document.querySelectorAll('[data-poall]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); poView(b.dataset.poall,'all'); }); document.querySelectorAll('[data-popart]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); poView(b.dataset.popart,'part'); });
   supBarBind(); if($('#sup_inc')) $('#sup_inc').onclick=()=>go('inc');
 }
