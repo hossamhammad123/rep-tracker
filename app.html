@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="408">
+<meta name="build" content="409">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -141,6 +141,8 @@ body.lrn{overflow:hidden}#lrnW{position:fixed;inset:0;z-index:45;background:#001
 #flyPanel .ph .chip{background:rgba(255,255,255,.16);color:#fff;border-color:transparent;cursor:pointer}#flyPanel .ph .chip.on{background:#fff;color:var(--n)}
 #flyHost{flex:1;min-height:0;overflow:auto;padding:8px}
 @media(max-width:900px){#tkFab{bottom:144px}#aiFab{bottom:198px}#flyPanel{bottom:144px;inset-inline-end:10px;height:min(540px,calc(100dvh - 210px))}}
+@media(max-width:900px){body.fbRm main{padding-bottom:calc(254px + env(safe-area-inset-bottom))}
+body:has(main textarea:focus,main input:not([type=checkbox]):not([type=radio]):not([type=file]):focus) :is(.flyFab,#chFab){display:none!important}}
 @media print{.flyFab,#flyPanel{display:none!important}}
 @media print{#trnRep .ponly{display:block!important}}
 .ponly{display:none}
@@ -176,8 +178,8 @@ body .dcol i{background:var(--n)}
 .inv table td,.inv table th{font-size:10.5px;padding:4px;border-bottom:1px solid #9FB0C8}.inv table th{color:#2C4E7C;border-bottom:1.2px solid #2C4E7C}
 .inv .tot td{font-weight:700;font-size:12px}
 .inv .ft{margin-top:10px;font-size:10px;color:#4A6288;border-top:1px solid #BC8614;padding-top:6px;text-align:center}
-.chwrap{display:grid;grid-template-columns:320px 1fr;gap:10px;height:calc(100vh - 86px);min-height:420px}
-@media(max-width:900px){.chwrap{height:calc(100vh - 146px);height:calc(100dvh - 142px - env(safe-area-inset-bottom));min-height:360px}}
+.chwrap{display:grid;grid-template-columns:320px 1fr;gap:10px;height:calc(100vh - 86px - var(--chx,0px));min-height:420px}
+@media(max-width:900px){.chwrap{height:calc(100vh - 146px - var(--chx,0px));height:calc(100dvh - 142px - var(--chx,0px) - env(safe-area-inset-bottom));min-height:360px}}
 .chside{overflow:auto;margin:0}.chmain{display:flex;flex-direction:column;margin:0;padding:0;overflow:hidden}
 .chi{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer}.chi:hover{background:var(--bg)}.chi.on{background:#FFF1E2}
 .chav{width:42px;height:42px;border-radius:50%;background:var(--n);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:none}
@@ -243,7 +245,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=408;
+const BUILD=409;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -5243,12 +5245,16 @@ function drawFly(){
     document.getElementById('flyX').onclick=()=>{ flyOpen=false; drawFly(); }; }
   const base=!!(P&&ME&&document.getElementById('app')&&document.getElementById('app').children.length), cT=base&&flyCan('tasks'), cA=base&&flyCan('ai');
   if(flyOpen&&!(flyTab==='tasks'?cT:cA)) flyOpen=false;
-  const any=chatPanel||flyOpen, mine=cT?flyMine():[], over=mine.filter(taskOver).length;
+  const any=chatPanel||flyOpen||(route==='chat'&&!!chatOpen), mine=cT?flyMine():[], over=mine.filter(taskOver).length;
   tk.style.display=cT&&!any&&route!=='tasks'?'block':'none'; tk.innerHTML='✅'+(mine.length?`<span class="bdg"${over?' style="background:#C0392B"':' style="background:#E67E22"'}>${mine.length>99?'99+':mine.length}</span>`:'');
   ai.style.display=cA&&!any&&route!=='ai'?'block':'none';
   pn.style.display=base&&flyOpen?'flex':'none';
   pn.querySelectorAll('[data-flyt]').forEach(c=>{ c.classList.toggle('on',c.dataset.flyt===flyTab); c.style.display=(c.dataset.flyt==='tasks'?cT:cA)?'':'none'; });
-  if(flyOpen&&flyTab==='tasks'&&flyTkSig()!==flySig) flyRender(); }
+  if(flyOpen&&flyTab==='tasks'&&flyTkSig()!==flySig) flyRender(); fbRoom(); }
+/* v409: only a page that already scrolls gets the room, a page that fits the phone stays as it is */
+function chFit(){ const m=document.querySelector('main'), h=document.querySelector('header'); if(!m||!h||route!=='chat') return; const x=Math.max(0,Math.round(m.getBoundingClientRect().top+scrollY-h.offsetHeight))+'px', R=document.documentElement; if(R.style.getPropertyValue('--chx')!==x) R.style.setProperty('--chx',x); }
+function fbRoom(){ try{ chFit(); }catch(e){} const b=document.body, on=b.classList.contains('fbRm'), sh=innerWidth<=900&&route!=='chat'&&['tkFab','aiFab','chFab'].some(i=>{ const e=document.getElementById(i); return e&&e.style.display==='block'; });
+  const want=sh&&document.documentElement.scrollHeight-(on?178:0)-innerHeight>2; if(want!==on) b.classList.toggle('fbRm',want); }
 function flyToggle(t){ if(flyOpen&&flyTab===t){ flyOpen=false; drawFly(); return; } if(chatPanel){ chatPanel=false; try{ stopMsgs(); }catch(e){} try{ drawFab(); }catch(e){} } flyTab=t; flyOpen=true; flySig=''; flyRender(); drawFly(); }
 function flyRender(){ const h=document.getElementById('flyHost'); if(!h) return; if(flyTab==='ai') flyAI(h); else flyTasks(h); }
 function flyTasks(h){ const L=flyList(), all=[...S.tasks.values()], mine=flyMine(); flySig=flyTkSig();
@@ -9056,7 +9062,7 @@ function bindChatHead(c){
 
 function vChat(){
   const notif=('Notification' in window)?notifPerm():'unsupported';
-  if(route==='chat'&&chatPanel){ chatPanel=false; drawFab(); }
+  if(route==='chat'&&chatPanel){ chatPanel=false; drawFab(); } if(route==='chat'){ if(chatOpen) flyOpen=false; try{ drawFly(); }catch(e){} }   /* v409: the circles covered «إرسال» */
   (chatPanel&&$('#chHost')?$('#chHost'):$('#main')).innerHTML=`
   <div class="chwrap${chatOpen?' open':''}">
    <div class="chside card">
