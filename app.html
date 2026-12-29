@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="413">
+<meta name="build" content="414">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -197,6 +197,17 @@ body .dcol i{background:var(--n)}
 .wr .lpR{display:block;border:1px solid #9FB0C8;border-top:0;border-radius:0 0 10px 10px;background:#F4F7FB}.wr .lpR td:not(.w){display:block;border:0;background:none;padding:8px 10px}#lines .ot table{width:100%}}
 /* v411: catalog filter */
 .catH{font-size:12.5px;font-weight:700;color:var(--g);margin:8px 0 3px}#catMB{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px;background:#F7FAFC}#catML{max-height:300px;overflow:auto;margin-top:8px}.catG{padding:6px 0;border-top:1px solid var(--line)}.catG>b{font-size:14px}button.chip{font:inherit;font-size:13px}
+/* v413: the catalog on the whole screen */
+#modal:has(#catW){overflow:hidden;padding:10px}#mbox:has(>#catW){max-width:none;height:calc(100vh - 20px);height:calc(100dvh - 20px);padding:0;overflow:hidden}
+#catW{height:100%;display:flex;flex-direction:column}.catT{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.catT>b{font-size:17px;white-space:nowrap}.catT #catq{flex:1;min-width:0;margin:0}.catT button{white-space:nowrap;min-height:40px}#catFB{display:none}
+.catB{flex:1;min-height:0;display:grid;grid-template-columns:290px 1fr}#catF{overflow:auto;padding:4px 14px 20px;border-inline-end:1px solid var(--line);background:#F7FAFC}#catS{overflow:auto;padding:8px 14px 20px;min-width:0}
+#catF .chips{gap:5px;margin:3px 0 6px}#catF .chip{padding:4px 9px;font-size:12.5px}#catF .xh{display:none}#catF .xb{background:none;border-style:dashed;color:#2C4E7C}#catF #catMB{padding:8px;background:#fff}#catF .catH{margin:10px 0 2px}
+.catI{gap:6px;min-height:26px;flex-wrap:wrap}#catOn{display:flex;flex-wrap:wrap;gap:5px}#catOn .chip{padding:3px 9px;font-size:12.5px;background:#FFF9EA;border-color:var(--gold)}
+#catS .catg{grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:8px;margin-top:4px}#catS .ccard{display:grid;grid-template-columns:52px 1fr;gap:4px 9px;padding:8px;align-content:start;grid-template-rows:1fr auto}#catS .ccard:has(.cqty.on){border-color:var(--gold);background:#FFFDF6}
+#catS .ccard img,#catS .ccard .noimg{width:52px;height:52px;aspect-ratio:auto;font-size:22px}#catS .cci{gap:2px;font-size:12.5px;min-width:0;line-height:1.5}#catS .cn{font-size:13.5px;overflow-wrap:anywhere}#catS .cp{font-size:15px}#catS .cci .muted{font-size:11.5px}#catS .cco{color:#7a4b00;background:#FFF6DC;border-radius:7px;padding:1px 7px;width:fit-content}
+#catS .ctg{display:flex;flex-wrap:wrap;gap:3px 6px;font-size:11px}#catS .pill{font-size:11px;padding:1px 7px}#catS .cpr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}#catS .cpr>span{white-space:nowrap}#catS .cft{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}#catS .cft .cqty{flex:0 0 132px;width:132px;margin:0;padding:0}#catS .cft .cqty .cqb{flex:0 0 34px;width:34px;height:32px}#catS .cft .cqty .cqi{height:32px;font-size:15px}
+@media(max-width:900px){.catT{flex-wrap:wrap;padding:8px 10px;gap:6px}.catT>b{flex:1}.catT #catq{order:5;flex:1 1 55%}.catT #catFB{display:inline-block;order:6}.catB{display:flex;flex-direction:column}#catF{display:none;max-height:56%;flex:none;border:0;border-bottom:2px solid var(--gold);padding:0 10px 10px}#catW.fo #catF{display:block}#catS{flex:1;min-height:0;padding:6px 10px 16px}}
+@media(max-width:600px){#catS .catg{grid-template-columns:1fr;gap:6px}#catS .ccard{grid-template-columns:44px 1fr;align-items:start;gap:4px 8px}#catS .ccard img,#catS .ccard .noimg{width:44px;height:44px;flex:none}#catS .cft .cqty .cqb{height:36px}#catS .cft .cqty .cqi{height:36px}}
 /* invoice A5 */
 .inv{width:148mm;min-height:200mm;padding:8mm;background:#fff;color:#001D3E;font-size:11px;direction:rtl}
 .inv h1{margin:0;font-size:20px}.inv .hd{display:flex;justify-content:space-between;border-bottom:1.5px solid #BC8614;padding-bottom:6px;margin-bottom:6px}.inv h1,.inv .hd b{color:#2C4E7C}
@@ -270,7 +281,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=413;
+const BUILD=414;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -7563,12 +7574,53 @@ const catMK=mk=>arNorm(catML(mk)?.ar||mk);
 const catFam=(mk,md)=>{ const M=catML(mk), k=arNorm(md), y=M&&(M.models||[]).find(z=>z.n===md)||M&&(M.models||[]).find(z=>arNorm(z.n)===k||arNorm(z.ar)===k), a=String(y&&y.ar||md||''), w=(carClean(a,M)||a).split(' ').filter(Boolean);
   if(w.length&&/[\u0600-\u06FF]/.test(w[0])) while(w.length>1&&/^[A-Za-z0-9.+\-]+$/.test(w[w.length-1])) w.pop(); return w.join(' ')||String(md||''); };
 const catYrs=c=>{ const f=+c.from||0, t=+c.to||0; if(f||t) return {f:f||t,t:t||9999}; return carYrsAny(c.model)||carYrsAny(mdAr(c.make,c.model))||null; };
+/* v413 (Hossam Dec 29, 1:41 PM: «نيسان 1» while the search finds many): an item with no cars in its file is placed in the catalog filter by its own name. Only for the filter, nothing is written in the item.
+   [make in English, make in Arabic, other spellings, models "name=spelling/spelling"; a model starting with * counts only beside its make] */
+const NM_T=[['Hyundai','هيونداي','هونداي/هيوندي/hyundai','النترا=النترا/cn7/*hd/*md/*ad,اكسنت=اكسنت/*rb,فيرنا=فيرنا,توسان=توسان/nx4,ماتريكس=ماتريكس,جيتز=جيتز/جيتس,i10=i10,كريتا=كريتا,سوناتا=سوناتا'],
+ ['Kia','كيا','كيل/kia','سيراتو=سيراتو,ريو=ريو,بيكانتو=بيكانتو,سبورتاج=سبورتاج,سول=سول/صول,كارينز=كارينز,سيفيا=سيفيا,برايد=برايد'],
+ ['Toyota','تويوتا','toyota','كورولا=كورولا/كرولا/كورلا,ياريس=ياريس/يارس,فورتشنر=فورتشنر/فورشنر,هايلكس=هايلكس/هاي لوكس,افانزا=افانزا,ايكو=ايكو,ميكروباص=*ميكروباص'],
+ ['Nissan','نيسان','nissan','صني=صني/n16/n17,سنترا=سنترا,قشقاي=قشقاي/قاشقاي,تيدا=تيدا,جوك=جوك,اكس تريل=اكس تريل/x trail/xtrail'],
+ ['Mitsubishi','ميتسوبيشي','ميستوبيشي/متسوبيشي/mitsubishi','لانسر=لانسر/بومه,باجيرو=باجيرو,شارك=شارك,اكسباندر=اكسباندر,اكليبس كروس=اكليبس,اتراج=اتراج'],
+ ['Chevrolet','شيفروليه','شيفورليه/شيفوليه/شيفرليه/chevrolet','اوبترا=اوبترا/اوبتر,لانوس=لانوس,افيو=افيو,كروز=كروز,كابتيفا=كابتيفا,N200=n200,N300=n300,ديماكس=ديماكس/ديمكس'],
+ ['Daewoo','دايو','daewoo','لانوس=لانوس,نوبيرا=نوبيرا/نوبيره'],
+ ['Renault','رينو','renault','لوجان=لوجان,ميجان=ميجان,كليو=كليو,داستر=داستر,سانديرو=سانديرو,فلوانس=فلوانس'],
+ ['Fiat','فيات','fiat','تيبو=تيبو,شاهين=شاهين,بونتو=بونتو,128=*128'],
+ ['Peugeot','بيجو','peugeot','301=*301,508=*508,2008=*2008,3008=*3008,405=*405'],['Citroen','ستروين','سيتروين/citroen',''],
+ ['Skoda','سكودا','اسكودا/skoda','اوكتافيا=اوكتافيا/*a7/*a5/*a8,فابيا=فابيا,رابيد=رابيد'],
+ ['MG','إم جي','mg/ام جي/mg5/mg6/mg3/mg7/mgzs/mghs/rx5','MG5=mg5/*5,ZS=mgzs/*zs,HS=mghs/*hs,MG6=mg6/*6,RX5=rx5/*rx 5,MG3=mg3/*3'],
+ ['Jeep','جيب','jeep','شيروكي=شيروكي,ليبرتي=ليبرتي,رينيجيد=رينيجيد/رينجيد'],
+ ['Chery','شيري','اسبرانزا/سبرانزا/chery','تيجو=تيجو,اريزو=اريزو,انفي=انفي,اسبرانزا=اسبرانزا/سبرانزا'],
+ ['Geely','جيلي','geely','ايمجراند=ايمجراند,امبريال=*امبريال,باندينو=باندينو'],['BYD','بي واي دي','byd','F3=*f3'],
+ ['Suzuki','سوزوكي','suzuki','سويفت=سويفت,سياز=سياز,ديزاير=ديزاير,اسبريسو=اسبريسو,التو=*التو,فان=*فان'],
+ ['Mazda','مازدا','mazda',''],['BMW','بي إم دبليو','bmw/بي ام دبليو/بي ام',''],['Mercedes','مرسيدس','ميرسيدس/mercedes',''],
+ ['Opel','أوبل','opel','فيكترا=فيكترا,استرا=استرا,كورسا=كورسا,موكا=موكا,انسجنيا=انسجنيا/انسجني'],['Volkswagen','فولكس','vw/volkswagen','باسات=باسات,جيتا=جيتا,جولف=جولف,بولو=بولو'],['Audi','أودي','audi',''],
+ ['SsangYong','سانج يونج','ssangyong','تيفولي=تيفولي,توريس=توريس'],['Haval','هافال','haval','جوليان=جوليان'],['Changan','شانجان','changan',''],['Jetour','جيتور','jetour',''],['Ford','فورد','ford',''],
+ ['Daihatsu','دايهاتسو','daihatsu','تيريوس=تيريوس,جراند ماكس=جراند ماكس'],['Lada','لادا','lada',''],['Subaru','سوبارو','subaru',''],['Honda','هوندا','honda','سيفيك=سيفيك,سيتي=*سيتي,اكورد=اكورد']]
+ .map(([en,ar,al,ms])=>({en,ar,al:[ar,...al.split('/')].filter(Boolean),ms:ms?ms.split(',').map(x=>{ const [n,a]=x.split('='); return {n,a:a.split('/')}; }):[]}));
+const nmZ=s=>' '+sNz(String(s||'').replace(/ڤ/g,'ف').replace(/\(\d\)\s*$/,'').replace(/(\d)\.(\d)/g,'$1p$2')).replace(/[^0-9a-z\u0600-\u06FF]+/g,' ').trim()+' ';
+let NM_L=null, NM_K=null;   /* spellings ready for the search, with the models of the car list added; made again when the list changes */
+function nmTab(){ const L=carList(); if(NM_L&&NM_K===L) return NM_L; NM_K=L;
+  const T=NM_T.map(t=>({...t,M:catML(t.en)||catML(t.ar)})).map(t=>({mk:t.M?t.M.mk:t.ar,M:t.M,al:t.al.map(nmZ),ms:t.ms.map(m=>({n:m.n,a:m.a.map(x=>({b:x[0]==='*',z:nmZ(x)}))}))}));
+  for(const M of L) if(!T.some(t=>t.M===M)) T.push({mk:M.mk,M,al:[M.ar,M.mk].filter(Boolean).map(nmZ),ms:[]});
+  for(const t of T) if(t.M) for(const m of t.M.models||[]){ const f=catFam(t.M.mk,m.n), z=nmZ(f); if(z.trim().length<2||t.al.includes(z)||t.ms.some(x=>x.a.some(y=>y.z===z))) continue; t.ms.push({n:f,a:[{b:!/^ [\u0600-\u06FF ]{4,}$/.test(z),z}]}); }
+  return NM_L=T; }
+const NM_C=new WeakMap();
+function nmCars(i){ const T=nmTab(), c0=NM_C.get(i); if(c0&&c0[0]===i.name&&c0[1]===T) return c0[2]; const s=nmZ(i.name), y=carYrsAny(i.name), H=T.map(t=>({t,mk:t.al.some(a=>s.includes(a))})), any=H.some(h=>h.mk), out=[];
+  for(const h of H){ let ms=h.t.ms.filter(m=>m.a.some(a=>(h.mk||!a.b)&&s.includes(a.z))); if(!h.mk&&!ms.length) continue;
+    if(!h.mk&&any&&ms.every(m=>H.some(g=>g.mk&&g.t.ms.some(x=>x.a.some(a=>s.includes(a.z)&&m.a.some(b=>b.z===a.z)))))) continue;   /* the model belongs to the make that is written */
+    if(ms.length>1) ms=ms.filter(m=>m.n!=='اسبرانزا'); const mk=h.t.mk;
+    if(ms.length) for(const m of ms) out.push({make:mk,model:m.n,from:y?y.f:'',to:y&&y.t<9999?y.t:''}); else out.push({make:mk,model:'',from:'',to:''}); }
+  NM_C.set(i,[i.name,T,out]); return out; }
 function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>draft?.lines.find(x=>x.itemId===id)?.qty||0), cPrice=o.price||(i=>sellLine(i).price), cSet=o.set||(o.add?((id,n)=>{ let c=+cCount(id)||0, g=0; while(c<n&&g++<5000){ cAdd(id); const c2=+cCount(id)||0; if(c2<=c) break; c=c2; } }):setLine), cMin=o.min||(()=>0), cSt=id=>{ const i=S.items.get(id); return o.add?(o.pack?bkOf(i):0):bkD(i); };
-  const items=[...S.items.values()].filter(i=>i.active!==false); let lim=150;
   const FK=new Map(), fk=(mk,md)=>{ const k=mk+'|'+md; if(!FK.has(k)) FK.set(k,arNorm(catFam(mk,md))); return FK.get(k); }, MKc=new Map(), mkk=v=>{ if(!MKc.has(v)) MKc.set(v,catMK(v)); return MKc.get(v); }, top=m=>[...m.entries()].sort((x,y)=>y[1]-x[1])[0][0];
-  const cars=i=>(i.cars||[]).filter(c=>c&&typeof c==='object'&&c.make);
+  const cars=i=>{ const L=(i.cars||[]).filter(c=>c&&typeof c==='object'&&c.make); return L.length||i.allCars?L:nmCars(i); };
+  /* v413 (Hossam Dec 29, 1:42 PM: more products, the whole screen, little scrolling, the cost for the manager): the filters stand beside the products, each side scrolls alone; on a phone they open from a button */
+  const all=[...S.items.values()].filter(i=>i.active!==false); let lim=150, fams=[], mRest=0, fOn=()=>false, ok1=()=>true;
+  const CX=catF.x||(catF.x={}), N8=8, xh=(k,L,x,on)=>{ if(CX[k]||on||L.length<=N8+1) return ''; const T=[...L].sort((p,q)=>q.n-p.n).slice(0,N8); return T.includes(x)?'':'xh'; }, xb=(k,L)=>L.length>N8+1?`<button type="button" class="chip xb" data-xb="${k}">${CX[k]?'أقل ▴':`+${L.length-N8} كمان ▾`}</button>`:'';
+  const side=()=>{
   const mK=catF.mk?mkk(catF.mk):'', fA=catF.md?arNorm(catF.md):'', fB=catF.md&&catF.mk?fk(catF.mk,catF.md):'', Y=+catF.yr||0;
   const cMk=c=>!!mK&&mkk(c.make)===mK, cFam=c=>!catF.md||[fA,fB].includes(fk(c.make,c.model)), cYr=c=>{ if(!Y) return true; const y=catYrs(c); return !y||(y.f<=Y&&Y<=y.t); };
+  const tkQ=sNz(catF.q).split(' ').filter(Boolean), okQ=i=>{ if(!tkQ.length) return true; const t=i._t||(i._t=sNz(itemText(i))); return tkQ.every(k=>t.includes(k)); }, items=all.filter(okQ);
   const okT=i=>!catF.cat||catTK(i.cat)===catTK(catF.cat), okB=i=>!catF.brand||i.brand===catF.brand;
   const okCar=i=>catF.mk==='*'?!!i.allCars:!catF.mk||!!i.allCars||cars(i).some(c=>cMk(c)&&cFam(c)&&cYr(c));
   const tG=new Map(); for(const i of items) if(i.cat&&okCar(i)){ const k=catTK(i.cat); let g=tG.get(k); if(!g) tG.set(k,g={n:0,s:new Map()}); g.n++; g.s.set(i.cat,(g.s.get(i.cat)||0)+1); }
@@ -7579,7 +7631,7 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
   for(const i of items) if(okT(i)&&okB(i)) for(const v of new Set(cars(i).map(c=>c.make))){ const k=mkk(v); let g=mG.get(k); if(!g) mG.set(k,g={ids:new Set(),s:new Map()}); g.ids.add(i.id); g.s.set(v,(g.s.get(v)||0)+(LK.has(v)?1000:1)); }
   const mks=[...mG.entries()].map(([k,g])=>{ const v=carList().find(x=>mkk(x.mk)===k)?.mk||top(g.s); return {k,v,l:mkAr(v),n:g.ids.size}; }); const nAll=items.filter(i=>i.allCars&&okT(i)&&okB(i)).length; if(catF.mk&&catF.mk!=='*'&&!mG.has(mK)) mks.push({k:mK,v:catF.mk,l:mkAr(catF.mk),n:0}); mks.sort((x,y)=>x.l.localeCompare(y.l,'ar'));
   const fG=new Map(); if(catF.mk) for(const i of items) if(okT(i)&&okB(i)) for(const c of cars(i)) if(cMk(c)){ const k=fk(c.make,c.model); let g=fG.get(k); if(!g) fG.set(k,g={ids:new Set(),s:new Map(),md:new Set()}); g.ids.add(i.id); const l=catFam(c.make,c.model); g.s.set(l,(g.s.get(l)||0)+1); g.md.add(c.model); }
-  const fams=[...fG.entries()].map(([k,g])=>({k,l:top(g.s),n:g.ids.size,md:g.md})), fOn=f=>!!catF.md&&(f.k===fA||f.k===fB);
+  fams=[...fG.entries()].map(([k,g])=>({k,l:top(g.s),n:g.ids.size,md:g.md})); fOn=f=>!!catF.md&&(f.k===fA||f.k===fB);
   if(catF.md&&!fams.some(fOn)) fams.push({k:fA,l:catF.md,n:0,md:new Set()}); fams.sort((x,y)=>x.l.localeCompare(y.l,'ar'));
   /* v411: all the car models together, the biggest ones as buttons, the rest under a box with a search, grouped by make */
   const aG=new Map(); if(!catF.mk) for(const i of items) if(okT(i)&&okB(i)) for(const c of cars(i)){ if(!c.model) continue; const mk=mkk(c.make), k=mk+'|'+fk(c.make,c.model); let g=aG.get(k); if(!g) aG.set(k,g={mk,ids:new Set(),s:new Map(),t:new Set()}); g.ids.add(i.id); const l=catFam(c.make,c.model); g.s.set(l,(g.s.get(l)||0)+1); g.t.add(c.model); g.t.add(c.make); }
@@ -7587,39 +7639,50 @@ function catalog(o){ o=o||{}; const cAdd=o.add||addLine, cCount=o.count||(id=>dr
   const cH=t=>`<div class="catH">${t}</div>`;
   const yS=new Set(), yTop=new Date().getFullYear()+1; if(catF.md) for(const i of items) if(okT(i)&&okB(i)) for(const c of cars(i)) if(cMk(c)&&cFam(c)){ const y=catYrs(c); if(y) for(let k=Math.max(1970,y.f);k<=Math.min(yTop,y.t);k++) yS.add(k); }
   if(Y) yS.add(Y); const yrs=[...yS].sort((x,y)=>y-x), cnt=n=>` <small style="opacity:.7;font-weight:600">${n}</small>`;
-  openM(`<div class="row"><b class="grow">📚 الكتالوج</b>${isA()&&!o.noNew?'<button class="l s" id="catNew">➕ صنف جديد</button>':''}<button class="o s" id="catDone">✓ خلصت</button></div>
-   <input id="catq" placeholder="بحث: اسم، كود، OEM، موديل عربية" value="${esc(catF.q)}" style="margin-top:6px">
-    ${cH('نوع الصنف')}<div class="chips"><span class="chip ${!catF.cat?'on':''}" data-cc="">كل الأنواع</span>${cats.map(c=>`<span class="chip ${catF.cat&&catTK(c.v)===catTK(catF.cat)?'on':''}" data-cc="${esc(c.v)}">${esc(c.v)}${cnt(c.n)}</span>`).join('')}</div>
-    ${brands.length>1||catF.brand?`${cH('ماركة الفلتر')}<div class="chips"><span class="chip ${!catF.brand?'on':''}" data-cb="">كل الماركات</span>${brands.map(b=>`<span class="chip ${catF.brand===b.v?'on':''}" data-cb="${esc(b.v)}">${esc(b.v)}${cnt(b.n)}</span>`).join('')}</div>`:''}
-    ${mks.length||nAll?`${cH('ماركة العربية')}<div class="chips"><span class="chip ${!catF.mk?'on':''}" data-cm="">الكل</span>${nAll||catF.mk==='*'?`<span class="chip ${catF.mk==='*'?'on':''}" data-cm="*">🚗 كل العربيات${cnt(nAll)}</span>`:''}${mks.map(m=>`<span class="chip ${m.k===mK?'on':''}" data-cm="${esc(m.v)}">${esc(m.l)}${cnt(m.n)}</span>`).join('')}</div>`:''}
+  mRest=aL.length-aT.length; ok1=i=>okT(i)&&okB(i)&&okCar(i)&&okQ(i); const F=$('#catF'), sc=F.scrollTop, ml=$('#catML')?.scrollTop||0;
+  F.innerHTML=`${cH('نوع الصنف')}<div class="chips"><span class="chip ${!catF.cat?'on':''}" data-cc="">كل الأنواع</span>${cats.map(c=>`<span class="chip ${xh("c",cats,c,catF.cat&&catTK(c.v)===catTK(catF.cat))} ${catF.cat&&catTK(c.v)===catTK(catF.cat)?'on':''}" data-cc="${esc(c.v)}">${esc(c.v)}${cnt(c.n)}</span>`).join('')}${xb('c',cats)}</div>
+    ${brands.length>1||catF.brand?`${cH('ماركة الفلتر')}<div class="chips"><span class="chip ${!catF.brand?'on':''}" data-cb="">كل الماركات</span>${brands.map(b=>`<span class="chip ${xh("b",brands,b,catF.brand===b.v)} ${catF.brand===b.v?'on':''}" data-cb="${esc(b.v)}">${esc(b.v)}${cnt(b.n)}</span>`).join('')}${xb('b',brands)}</div>`:''}
+    ${mks.length||nAll?`${cH('ماركة العربية')}<div class="chips"><span class="chip ${!catF.mk?'on':''}" data-cm="">الكل</span>${nAll||catF.mk==='*'?`<span class="chip ${catF.mk==='*'?'on':''}" data-cm="*">🚗 كل العربيات${cnt(nAll)}</span>`:''}${mks.map(m=>`<span class="chip ${xh("m",mks,m,m.k===mK)} ${m.k===mK?'on':''}" data-cm="${esc(m.v)}">${esc(m.l)}${cnt(m.n)}</span>`).join('')}${xb('m',mks)}</div>`:''}
     ${!catF.mk&&aL.length?`${cH('موديل العربية')}<div class="chips"><span class="chip on">كل الموديلات</span>${aT.map(x=>aC(x,1)).join('')}${aL.length>aT.length?`<button type="button" class="chip" id="catMA" aria-expanded="${!!catF.mo}">🚗 ${catF.mo?'اقفل الموديلات ▴':`باقي الموديلات (${aL.length-aT.length}) ▾`}</button>`:''}</div>
      ${aL.length>aT.length?`<div id="catMB" ${catF.mo?'':'hidden'}><input id="catMQ" placeholder="🔍 اكتب الموديل: النترا، لانسر، كورولا" autocomplete="off"><div id="catML">${mks.map(m=>{ const G=aL.filter(x=>x.mk===m.v).sort((x,y)=>x.l.localeCompare(y.l,'ar')); return G.length?`<div class="catG"><b>${esc(m.l)}</b><div class="chips">${G.map(x=>aC(x)).join('')}</div></div>`:''; }).join('')}<p class="muted" id="catM0" hidden>مفيش موديل بالاسم ده.</p></div></div>`:''}`:''}
-    ${catF.mk&&fams.length?`${cH('موديل العربية')}<div class="chips"><span class="chip ${!catF.md?'on':''}" data-cd="">كل موديلات ${esc(mkAr(catF.mk))}</span>${fams.map(f=>`<span class="chip ${fOn(f)?'on':''}" data-cd="${esc(f.l)}">${esc(f.l)}${cnt(f.n)}</span>`).join('')}</div>`:''}
+    ${catF.mk&&fams.length?`${cH('موديل العربية')}<div class="chips"><span class="chip ${!catF.md?'on':''}" data-cd="">كل موديلات ${esc(mkAr(catF.mk))}</span>${fams.map(f=>`<span class="chip ${xh("d",fams,f,fOn(f))} ${fOn(f)?'on':''}" data-cd="${esc(f.l)}">${esc(f.l)}${cnt(f.n)}</span>`).join('')}${xb('d',fams)}</div>`:''}
    ${catF.md&&yrs.length>1?`<div class="row" style="gap:6px;align-items:center;margin:4px 0"><label style="margin:0">سنة الموديل</label><select id="catyr" style="width:auto"><option value="">كل السنين</option>${yrs.map(y=>`<option value="${y}" ${y===Y?'selected':''}>${y}</option>`).join('')}</select></div>`:''}
-   <div id="catl" class="catg"></div>`);
+`; F.scrollTop=sc; if($('#catML')) $('#catML').scrollTop=ml;
+  const on=[[catF.cat,'cat'],[catF.brand,'brand'],[catF.md?mkAr(catF.mk)+' '+catF.md+(Y?' '+Y:''):catF.mk==='*'?'كل العربيات':catF.mk?mkAr(catF.mk):'','mk']].filter(x=>x[0]); $('#catFB').innerHTML=`⚙️ الفلاتر${on.length?` (${on.length})`:''}`;
+  $('#catOn').innerHTML=on.map(([t,k])=>`<button type="button" class="chip" data-cz="${k}" aria-label="شيل ${esc(t)}">${esc(t)} ✕</button>`).join('')+(on.length>1?'<button type="button" class="chip" data-cz="all">امسح الكل</button>':'');
+  bindSide(); };
+  openM(`<div id="catW"><div class="catT"><b>📚 الكتالوج</b><input id="catq" placeholder="بحث: اسم، كود، OEM، موديل عربية" value="${esc(catF.q)}"><button class="l s" id="catFB" aria-expanded="false">⚙️ الفلاتر</button>${isA()&&!o.noNew?'<button class="l s" id="catNew">➕ صنف جديد</button>':''}<button class="o s" id="catDone">✓ خلصت</button></div>
+   <div class="catB"><div id="catF"></div><div id="catS"><div class="row catI"><span id="catN" class="muted"></span><span id="catOn"></span></div><div id="catl" class="catg"></div></div></div></div>`);
   $('#catDone').onclick=()=>{ const ae=document.activeElement; if(ae&&ae.classList&&ae.classList.contains('cqi')) ae.blur(); closeM(); o.done&&o.done(); };
   if($('#catNew')) $('#catNew').onclick=()=>{ const pre=itemPreQ(catF.q); if(catF.cat) pre.cat=catF.cat; if(catF.brand) pre.brand=catF.brand;
     if(catF.mk==='*') pre.allCars=true; else if(catF.mk){ const f=fams.find(fOn), L=f?[...f.md]:[], md=!catF.md?'':L.includes(catF.md)?catF.md:L.length===1?L[0]:!L.length?catF.md:''; pre.cars=[{make:catF.mk,model:md,from:'',to:''}]; }
     itemQuick(pre,nid=>{ cAdd(nid); catalog(o); toast('✅ الصنف الجديد اتكوّد واتضاف',4000); }); };
-  const draw=()=>{ let l=items.filter(i=>okT(i)&&okB(i)&&okCar(i));
-    if(catF.q.trim()){ const tk=sNz(catF.q).split(' '); l=l.filter(i=>{const t=i._t||(i._t=sNz(itemText(i))); return tk.every(k=>t.includes(k));}); }
+  const draw=()=>{ let l=all.filter(ok1);
     l.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    $('#catN').textContent=l.length?nItems(l.length):'';
     $('#catl').innerHTML=(l.slice(0,lim).map(i=>{ const n=cCount(i.id); const q=o.pl?(+i.qty||0):avOf(i,draft?.id);
-      return `<div class="ccard">${i.thumb?`<img src="${i.thumb}" alt="">`:'<div class="noimg">📦</div>'}<div class="cci"><b>${esc(i.name)}</b><span class="muted">${esc(i.code||'')}</span>${i.allCars&&!String(i.name||'').includes('لكل العربيات')?'<span style="font-size:11px">🚗 لكل العربيات</span>':''}${supTxt(i)?`<span style="font-size:11px">${supTxt(i)}</span>`:''}${exPill(i)?`<span>${exPill(i)}</span>`:''}${cSt(i.id)?`<span>${bkPill(i)}</span>`:''}
-       <span>${o.noPrice?'':`${o.pl?o.pl+' ':(promoOf(i,draft?.rep||ME)?'🔥 ':'')}<b class="num">${money(cPrice(i))}</b> · ${!o.pl&&!o.price&&!['r','e'].includes(S.custs.get(draft?.customerId)?.tier)&&+i.priceR>0&&!cSt(i.id)?`<span class="muted" style="font-size:11px">${rpLbl(1)} ${money(i.priceR)}</span> · `:''}`}<span class="${q<=0&&!i.ond?'qty0':''}">${q<=0&&i.ond?odPill(i):q<=0?(o.pl?'رصيد 0':'خلصان (هيتورّد)'):(o.pl?'رصيد ':'متاح ')+q}</span></span></div>
-       ${catQty(i.id,n,cMin(i.id))}</div>`; }).join('')||'<p class="muted">مفيش أصناف بالفلتر ده.</p>')+(l.length>lim?`<div class="muted" style="grid-column:1/-1;padding:6px 0">ظاهر أول ${lim} صنف من ${l.length}. ضيّق الفلتر أو <button class="l s" id="catAll">اعرض الـ ${l.length} كلهم</button></div>`:'');
+      const cst=isA()&&!o.pl&&!o.price?+S.costs.get(i.id)?.cost||0:null, tg=[i.code?`<span class="muted" dir="ltr">${esc(i.code)}</span>`:'',i.allCars&&!String(i.name||'').includes('لكل العربيات')?'<span>🚗 لكل العربيات</span>':'',exPill(i).replace(/مورد خارجي: /,''),supTxt(i)?`<span>${supTxt(i)}</span>`:'',cSt(i.id)?bkPill(i):''].filter(Boolean).join('');
+      return `<div class="ccard">${i.thumb?`<img src="${i.thumb}" alt="" loading="lazy">`:'<div class="noimg">📦</div>'}<div class="cci"><b class="cn">${esc(i.name)}</b>${tg?`<div class="ctg">${tg}</div>`:''}
+        ${o.noPrice?'':`<div class="cpr"><span>${o.pl?o.pl+' ':(promoOf(i,draft?.rep||ME)?'🔥 ':'')}<b class="num cp">${money(cPrice(i))}</b></span>${cst===null?'':`<span class="cco">${cst>0?`التكلفة <b class="num">${num(cst)}</b>`:'⚠️ من غير تكلفة'}</span>`}</div>${!o.pl&&!o.price&&!['r','e'].includes(S.custs.get(draft?.customerId)?.tier)&&+i.priceR>0&&!cSt(i.id)?`<span class="muted">${rpLbl(1)} ${money(i.priceR)}</span>`:''}`}</div>
+        <div class="cft"><span class="${q<=0&&!i.ond?'qty0':''}">${q<=0&&i.ond?odPill(i):q<=0?(o.pl?'رصيد 0':'خلصان (هيتورّد)'):(o.pl?'رصيد ':'متاح ')+q}</span>${catQty(i.id,n,cMin(i.id))}</div></div>`; }).join('')||'<p class="muted">مفيش أصناف بالفلتر ده.</p>')+(l.length>lim?`<div class="muted" style="grid-column:1/-1;padding:6px 0">ظاهر أول ${lim} صنف من ${l.length}. ضيّق الفلتر أو <button class="l s" id="catAll">اعرض الـ ${l.length} كلهم</button></div>`:'');
     if($('#catAll')) $('#catAll').onclick=()=>{ lim=Infinity; draw(); };
     catQtyBind(cCount,cSet,cMin,cSt); };
-  $('#catq').oninput=e=>{catF.q=e.target.value;lim=150;draw()};
-  document.querySelectorAll('[data-cc]').forEach(c=>c.onclick=()=>{catF.cat=c.dataset.cc;catF.brand='';catalog(o)});
-  document.querySelectorAll('[data-cb]').forEach(c=>c.onclick=()=>{catF.brand=c.dataset.cb;catalog(o)});
-  document.querySelectorAll('[data-cm]').forEach(c=>c.onclick=()=>{catF.mk=c.dataset.cm;catF.md='';catF.yr='';catalog(o)});
-  document.querySelectorAll('[data-cd]').forEach(c=>c.onclick=()=>{catF.md=c.dataset.cd;catF.yr='';catalog(o)});
-  document.querySelectorAll('[data-mcar]').forEach(c=>c.onclick=()=>{catF.mk=c.dataset.mcar;catF.md=c.dataset.cv;catF.yr='';catF.mo=false;catalog(o)});
-  if($('#catMA')) $('#catMA').onclick=()=>{ catF.mo=!catF.mo; $('#catMB').hidden=!catF.mo; $('#catMA').setAttribute('aria-expanded',String(!!catF.mo)); $('#catMA').textContent=catF.mo?'🚗 اقفل الموديلات ▴':`🚗 باقي الموديلات (${aL.length-aT.length}) ▾`; };
+  let qT=0; const redo=()=>{ lim=150; side(); draw(); $('#catS').scrollTop=0; };
+  $('#catq').oninput=e=>{ catF.q=e.target.value; clearTimeout(qT); qT=setTimeout(()=>{ if($('#catW')) redo(); },160); };
+  $('#catFB').onclick=()=>{ const w=$('#catW').classList.toggle('fo'); $('#catFB').setAttribute('aria-expanded',String(w)); };
+  const bindSide=()=>{
+  document.querySelectorAll('[data-xb]').forEach(c=>c.onclick=()=>{ CX[c.dataset.xb]=!CX[c.dataset.xb]; side(); });
+  document.querySelectorAll('[data-cz]').forEach(c=>c.onclick=()=>{ const k=c.dataset.cz; if(k==='cat'||k==='all') catF.cat=''; if(k==='brand'||k==='all') catF.brand=''; if(k==='mk'||k==='all'){ catF.mk=''; catF.md=''; catF.yr=''; } redo(); });
+  document.querySelectorAll('[data-cc]').forEach(c=>c.onclick=()=>{catF.cat=c.dataset.cc;catF.brand='';redo()});
+  document.querySelectorAll('[data-cb]').forEach(c=>c.onclick=()=>{catF.brand=c.dataset.cb;redo()});
+  document.querySelectorAll('[data-cm]').forEach(c=>c.onclick=()=>{catF.mk=c.dataset.cm;catF.md='';catF.yr='';redo()});
+  document.querySelectorAll('[data-cd]').forEach(c=>c.onclick=()=>{catF.md=c.dataset.cd;catF.yr='';redo()});
+  document.querySelectorAll('[data-mcar]').forEach(c=>c.onclick=()=>{catF.mk=c.dataset.mcar;catF.md=c.dataset.cv;catF.yr='';catF.mo=false;redo()});
+  if($('#catMA')) $('#catMA').onclick=()=>{ catF.mo=!catF.mo; $('#catMB').hidden=!catF.mo; $('#catMA').setAttribute('aria-expanded',String(!!catF.mo)); $('#catMA').textContent=catF.mo?'🚗 اقفل الموديلات ▴':`🚗 باقي الموديلات (${mRest}) ▾`; };
   if($('#catMQ')) $('#catMQ').oninput=e=>{ const tk=sNz(e.target.value).split(' ').filter(Boolean); let any=0; document.querySelectorAll('#catML .catG').forEach(g=>{ let n=0; g.querySelectorAll('[data-mcar]').forEach(c=>{ const ok=tk.every(k=>c.dataset.ct.includes(k)); c.style.display=ok?'':'none'; if(ok) n++; }); g.hidden=!n; any+=n; }); $('#catM0').hidden=!!any; };
-  if($('#catyr')) $('#catyr').onchange=e=>{catF.yr=e.target.value;catalog(o)};
-  draw();
+  if($('#catyr')) $('#catyr').onchange=e=>{catF.yr=e.target.value;redo()};
+  };
+  side(); draw();
 }
 
 /* ---------------- v4: lateness/HR rules, rep treasury, receiving, cars ---------------- */
