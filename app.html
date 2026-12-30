@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="441">
+<meta name="build" content="443">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -186,7 +186,7 @@ body .dcol i{background:var(--n)}
 .cbH{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;line-height:1.7}.cbH>b{font-size:17px;min-width:130px}.cbP{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:#4A6288}.ga{color:#046a53!important}.gr{color:#b3261e!important}.gt{color:#7a5200;font-weight:700}
 .cbT{width:100%;border-collapse:collapse}.cbT th{background:#F7FAFC;color:#2C4E7C;font-size:13px;padding:8px 6px;border:1px solid #DCE4EF;text-align:center;white-space:nowrap}.cbT td{border:1px solid #DCE4EF;padding:8px 6px;text-align:center;font-size:14.5px;vertical-align:middle}.cbT td.cbN,.cbT th:first-child{text-align:right;padding-inline:10px}.cbT a{color:inherit;text-decoration:none;display:block}.cbT td a:hover{text-decoration:underline}.cbN a{color:#2C4E7C}.cbC{min-width:104px}.cbC button{margin-top:2px}.cbK tbody tr{cursor:pointer}.cbK tbody tr:hover{background:#F7FAFC}.cbT a .s2{display:block;color:inherit;opacity:.85}.cbP small{font-size:12.5px}.cbT .s2{font-size:12px;color:#4A6288;font-weight:400}.stT.n{background:#EEF1F6;color:#4A6288}
 @media(max-width:700px){.cbT .w{display:none}.cbT th{font-size:11.5px;padding:6px 2px;white-space:normal}.cbT td{padding:7px 3px;font-size:13px}.cbT td.cbN{padding-inline:6px}.cbC{min-width:74px}.cbC button{padding:5px 8px;font-size:12px}.cbT .stT{font-size:11.5px;padding:2px 5px;display:inline-block}}
-.stL,.stS{display:flex;flex-wrap:wrap;gap:6px}.stL{margin-top:6px}.ol .lpR.stR td{background:#fff}.stR .stL{margin:0}.stS{margin:0 0 10px}.stT{border-radius:8px;padding:2px 9px;font-size:13px;font-weight:700;line-height:1.7}.stS .stT{font-size:14px;padding:4px 12px}.stT.a{background:#E6F6F3;color:#046a53}.stT.b{background:#EEF4FF;color:#1d4ed8}.stT.b a{color:inherit;text-decoration:underline}.stT.c{background:#FBEAEA;color:#b3261e}
+.stL,.stS{display:flex;flex-wrap:wrap;gap:6px}.stL{margin-top:6px}.ol .lpR.stR td{background:#fff}.stR .stL{margin:0}.stS{margin:0 0 10px}.stT{border-radius:8px;padding:2px 9px;font-size:13px;font-weight:700;line-height:1.7}.stS .stT{font-size:14px;padding:4px 12px}.stT.a{background:#E6F6F3;color:#046a53}.stT.b{background:#EEF4FF;color:#1d4ed8}.stT.b a{color:inherit;text-decoration:underline}.stT.c{background:#FBEAEA;color:#b3261e}.stT.d{background:#FFF6DC;color:#7a4b00}.stT.d a{color:inherit;text-decoration:underline}
 .ol .lpR td{background:#F4F7FB;border-top:0;padding:8px 12px;font-size:13.5px;text-align:right}
 .ot{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:16px}.os{flex:1;min-width:0;font-size:14px}.onote{margin-top:10px;border:1px solid #9FB0C8;border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.ot table{flex:0 0 320px;width:320px}.ot td{padding:8px 4px;border-bottom:1px solid #9FB0C8;font-size:14.5px}.ot td+td{text-align:left;white-space:nowrap}.ot .big td{font-weight:800;font-size:18px;color:#2C4E7C}.ot .gd td{color:#96690a}
 .ordL{margin-top:14px;gap:8px}#mbox:has(>#ordM)>.steps{margin:4px 0 6px}
@@ -290,7 +290,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=441;
+const BUILD=443;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -863,8 +863,14 @@ function lfAddDays(ts,days,skip){ let end=ts+days*864e5; if(!skip) return end; l
 function lfVipEnd(o){ const v=o.vip; if(!v) return 0; const base=Math.max(lfStart(o),+v.ts||0)||Date.now(); return cairoTs(addDays(dayKey(base),+v.d?1:0),'23:59'); }
 const vipOpen=o=>!!(o&&o.vip&&o.type==='invoice'&&!['delivered','collected','cancelled'].includes(o.status));
 const vipCmp=(a,b)=>(vipOpen(b)?1:0)-(vipOpen(a)?1:0);
-/* is x served from the stock before o? VIP invoices first, then the older invoice */
-const ordAhead=(x,o)=>vipOpen(x)!==vipOpen(o)?vipOpen(x):(x.createdAt||0)<(o.createdAt||0);
+/* is x served from the stock before o? v441: goods already put aside stay with their invoice, then the invoice that was there first. VIP no longer takes goods that came for another invoice (every website order is VIP): it only goes first in preparing and delivery.
+   A quote counts from the moment it became an invoice */
+const stAside=o=>['arrived','ready','sorted','out'].includes(o.status), invAt=o=>+o.convertedAt||+o.createdAt||0;
+const ordCmp=(a,b)=>(stAside(b)?1:0)-(stAside(a)?1:0)||invAt(a)-invAt(b)||(+a.no||0)-(+b.no||0);
+const ordAhead=(x,o)=>ordCmp(x,o)<0;
+/* walks the open invoices in that order and gives each one its goods. An invoice that still misses something keeps what came for it. each(o, {item: missing}) */
+function stkWalk(av,each){ for(const o of [...S.orders.values()].filter(o=>openRes(o)&&!['delivered','collected'].includes(o.status)).sort(ordCmp)){ const nd={}, ms={}; for(const l of o.lines||[]) nd[l.itemId]=(nd[l.itemId]||0)+(+l.qty||0);
+    for(const [id,q] of Object.entries(nd)){ const g=Math.min(q,Math.max(0,av[id]??0)); av[id]=(av[id]??0)-g; if(q-g>0) ms[id]=q-g; } each(o,ms,nd); } }
 function lfInfo(o,now){ if(!o||o.type!=='invoice'||o.status==='cancelled') return null; const C=lfCfg(); if(C.on===false&&!o.vip&&!+o.dueAt) return null;
   const st=lfStart(o); if(!st) return null; let end,zone='',days=0,src='auto';
   if(+o.dueAt){ end=+o.dueAt; src='man'; } else if(o.vip){ end=lfVipEnd(o); src='vip'; } else { zone=lfZone(o); days=zone==='far'?C.far:C.near; end=lfAddDays(st,days,C.skipOff!==false); }
@@ -1300,7 +1306,7 @@ function setLine(id,n){ const i=S.items.get(id); if(!i||!draft) return; n=bkUp(M
 const bkRow=l=>{ const p=bkD(S.items.get(l.itemId)); return p?`<div style="font-size:12px;color:#8a5a00;margin-top:3px">📦 ${bkTxt(p)}${l.qty%p?'':`: <b>${bkN(l.qty,p)}</b>`}</div>`:''; };
 function drawLines(){
   const w=[];
-  $('#lines').innerHTML=draft.lines.length?`<table class="ol wr"><thead><tr><th class="w">#</th><th>الصنف</th><th class="w w2">الكود</th><th>الكمية</th><th class="w w2">نوع السعر</th><th>سعر القطعة</th><th>خصم %</th><th>الإجمالي</th><th class="w">حذف</th></tr></thead><tbody>${draft.lines.map((l,k)=>{const i=S.items.get(l.itemId);const av=+i?.qty||0;
+  $('#lines').innerHTML=draft.lines.length?`<table class="ol wr"><thead><tr><th class="w">#</th><th>الصنف</th><th class="w w2">الكود</th><th>الكمية</th><th class="w w2">نوع السعر</th><th>سعر القطعة</th><th>خصم %</th><th>الإجمالي</th><th class="w">حذف</th></tr></thead><tbody>${draft.lines.map((l,k)=>{const i=S.items.get(l.itemId);const av=i?Math.max(0,avOf(i,draft.id)):0;
     if(i&&l.qty>av) w.push(`${l.name}: المطلوب ${l.qty} والمتاح ${av}`);
     if(i&&P.role==='rep'&&lineNet(l)/(l.qty||1)<(+i.priceW||0)-0.005) w.push(`${l.name}: السعر بعد الخصم أقل من سعر الجملة (${money(i.priceW)})`);
     const kd=PT_TXT[ivPT(l,draft)]||''; return `<tr><td class="w">${k+1}</td><td class="nm">${itLk(l,k)}${l.promo?' <span class="pill" style="background:#FFE9D6">🔥 عرض</span>':''}<div class="av">${l.code?`<span class="s2"><bdi dir="ltr">${esc(l.code)}</bdi> · </span>`:''}<span${i&&l.qty>av?' style="color:var(--r);font-weight:700"':''}>متاح ${num(av)}</span><span class="s2"> · ${kd}</span></div>${bkRow(l)}${rtRow(l,k)}</td><td class="w w2 cd" dir="ltr">${esc(l.code||'—')}</td><td data-l="الكمية"><input type="number" inputmode="numeric" min="${bkD(i)||1}" step="${bkD(i)||1}" value="${l.qty}" data-q="${k}" aria-label="الكمية"></td><td class="w w2">${kd}</td><td data-l="سعر القطعة"><input type="number" inputmode="decimal" min="0" step="0.5" value="${l.price}" data-p="${k}" aria-label="سعر القطعة"></td><td data-l="خصم %"><input type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${+l.disc?+(+l.disc).toFixed(2):''}" placeholder="0" data-d="${k}" aria-label="خصم %"></td><td class="num" data-l="الإجمالي"><b>${num(lineNet(l))}<small> ج.م</small></b></td><td class="dx"><button class="l s" data-x="${k}" aria-label="شيل البند">✕</button></td></tr>${isA()?`<tr class="lpR"><td class="w"></td><td colspan="8" data-lp="${k}"></td></tr>`:''}`}).join('')}</tbody></table><div class="ot" id="dsum"></div>`:'<p class="muted">لسه مفيش أصناف.</p>';
@@ -1536,16 +1542,16 @@ function repForm(id){ const o=S.orders.get(id); if(!o||!isA()) return; const old
 /* v410 (Hossam Dec 29, 1:24 PM): the open quote / invoice has the look of the printed paper: logo, number, customer and seller, a full grid, the totals box. Same colours as the paper (IVC). Cost and profit (managers only) sit in a light strip under each line, they are not on the real paper */
 /* v425: every line of an invoice that is still here: what is in the warehouse for it, what a purchase order brings, what nobody ordered.
    Invoices that come first (ordAhead) take first, from the stock and then from the purchase orders, the oldest order first */
-function lineStk(o){ if(!openRes(o)) return null; const used={}, off=can('admin','sales','warehouse'), PO=off?poOpenList().sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
-  for(const x of S.orders.values()) if(openRes(x)&&x.id!==o.id&&ordAhead(x,o)) for(const l of x.lines||[]) used[l.itemId]=(used[l.itemId]||0)+(+l.qty||0);
+function lineStk(o){ if(!openRes(o)) return null; const used={}, hold={}, off=can('admin','sales','warehouse'), PO=off?poOpenList().sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
+  for(const x of S.orders.values()) if(openRes(x)&&x.id!==o.id&&ordAhead(x,o)) for(const l of x.lines||[]){ used[l.itemId]=(used[l.itemId]||0)+(+l.qty||0); (hold[l.itemId]=hold[l.itemId]||new Map()).set(x.id,x.no); }
   return (o.lines||[]).map(l=>{ const q=+l.qty||0, i=S.items.get(l.itemId), R={q,here:0,po:[],way:0,miss:0}; if(!i||!q) return {...R,none:1};
     let from=used[l.itemId]||0, need=q; used[l.itemId]=from+q; const take=n=>{ const s=Math.min(from,n); from-=s; const g=Math.min(need,n-s); need-=g; return g; };
-    R.here=take(Math.max(0,sellQ(i)));
+    const inS=Math.max(0,sellQ(i)); R.here=take(inS); if(R.here<q&&inS>R.here&&hold[l.itemId]) R.hold={q:inS-R.here,of:[...hold[l.itemId]]};
     for(const p of PO){ if(!need) break; const n=(p.lines||[]).reduce((a,x)=>a+(x.itemId===l.itemId?poRem(x):0),0), g=n>0?take(n):0; if(g){ R.po.push({id:p.id,no:p.no,q:g,e:poEta(p)}); R.way+=g; } }
     if(!off&&need&&o.status==='supply'){ R.way=need; need=0; } R.miss=need; return R; }); }
 const stkTag=(c,h)=>`<span class="stT ${c}">${h}</span>`;
 function stkLine(x){ if(!x||x.none) return ''; const all=x.here>=x.q, late=e=>e&&e.d<today();
-  return `<div class="stL">${x.here?stkTag('a',all?'✅ موجود':`✅ موجود ${num(x.here)}`):''}${x.po.map(p=>stkTag('b',`🚚 تحت التوريد ${num(p.q)} · <a href="#" data-stpo="${p.id}"><bdi dir="ltr">PO-${p.no}</bdi></a>${p.e?` · ${late(p.e)?'كان متوقع':'متوقع'} ${etaTxt(p.e.d)}`:''}`)).join('')}${x.way&&!x.po.length?stkTag('b',`🚚 تحت التوريد ${num(x.way)}`):''}${x.miss?stkTag('c',`🔴 ناقص ${num(x.miss)}${can('admin','sales','warehouse')?'، لسه ماتطلبش':''}`):''}</div>`; }
+  return `<div class="stL">${x.here?stkTag('a',all?'✅ موجود':`✅ موجود ${num(x.here)}`):''}${x.po.map(p=>stkTag('b',`🚚 تحت التوريد ${num(p.q)} · <a href="#" data-stpo="${p.id}"><bdi dir="ltr">PO-${p.no}</bdi></a>${p.e?` · ${late(p.e)?'كان متوقع':'متوقع'} ${etaTxt(p.e.d)}`:''}`)).join('')}${x.way&&!x.po.length?stkTag('b',`🚚 تحت التوريد ${num(x.way)}`):''}${x.hold&&can('admin','sales','warehouse')?stkTag('d',`🔒 في المخزن ${num(x.hold.q)} محجوز لـ ${x.hold.of.slice(0,3).map(([id,no])=>`<a href="#" data-stor="${esc(id)}">فاتورة #${esc(no)}</a>`).join('، ')}${x.hold.of.length>3?' وغيرهم':''}`):''}${x.miss?stkTag('c',`🔴 ناقص ${num(x.miss)}${can('admin','sales','warehouse')?'، لسه ماتطلبش':''}`):''}</div>`; }
 function stkSum(K){ if(!K||!K.length) return ''; const L=K.filter(x=>!x.none), a=L.filter(x=>x.here>=x.q).length, b=L.filter(x=>x.way).length, c=L.filter(x=>x.miss).length, w=n=>n===1?'بند واحد':n===2?'بندين':n<11?n+' بنود':n+' بند';
   if(!L.length) return ''; if(a===L.length) return `<div class="stS">${stkTag('a','✅ كل البنود موجودة في المخزن')}</div>`;
   return `<div class="stS">${a?stkTag('a','✅ موجود كامل: '+w(a)):''}${b?stkTag('b','🚚 تحت التوريد: '+w(b)):''}${c?stkTag('c','🔴 ناقص: '+w(c)):''}</div>`; }
@@ -1631,7 +1637,7 @@ function openOrder(id){
     $('#pdf').onclick=()=>makePDF(o,'save'); if($('#prn')) $('#prn').onclick=()=>invPrn([o]);
     if($('#share')) $('#share').onclick=()=>makePDF(o,'share');
     $('#wa').onclick=()=>openWA(o);
-    $('#ochat').onclick=()=>openOrderChat(o); ordItBind(o);
+    $('#ochat').onclick=()=>openOrderChat(o); ordItBind(o); document.querySelectorAll('#mbox [data-stor]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openOrder(a.dataset.stor); $('#modal').scrollTop=0; });
     if($('#conv')) $('#conv').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد إن العميل وافق؟ دوس تاني';return;} convertEst(o); };
     if($('#decl')) $('#decl').onclick=e=>{ if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='متأكد؟ دوس تاني';return;} declineEst(o).then(()=>openOrder(o.id)); };
     if($('#reopen')) $('#reopen').onclick=()=>updateDoc(doc(db,'orders',o.id),{declined:false}).then(()=>openOrder(o.id)).catch(err);
@@ -2846,13 +2852,10 @@ function vCal(){
 }
 
 /* ---------------- SUPPLY (التوريد) ---------------- */
-function shortages(){
-  const open=[...S.orders.values()].filter(o=>o.type==='invoice'&&!o.stockOut&&!['cancelled','delivered','collected'].includes(o.status));
-  const dem={}, refs={};
-  for(const o of open) for(const l of o.lines||[]){ dem[l.itemId]=(dem[l.itemId]||0)+l.qty; if(['notready','supply'].includes(o.status)) (refs[l.itemId]=refs[l.itemId]||[]).push(o); }
-  const out=[];
-  for(const [id,q] of Object.entries(dem)){ if(!refs[id])continue; const i=S.items.get(id); const av=Math.max(0,sellQ(i)); if(q>av) out.push({id,i,need:q-av,refs:refs[id],asked:refs[id].every(o=>o.status==='supply')}); }
-  return out;
+function shortages(){ /* v441: only what is really missing for each waiting invoice, after the ones before it took theirs */
+  const av={}, M={}; for(const i of S.items.values()) av[i.id]=Math.max(0,sellQ(i));
+  stkWalk(av,(o,ms)=>{ if(['notready','supply'].includes(o.status)) for(const [id,q] of Object.entries(ms)){ const x=M[id]=M[id]||{n:0,refs:[]}; x.n+=q; x.refs.push(o); } });
+  return Object.entries(M).map(([id,x])=>({id,i:S.items.get(id),need:x.n,refs:x.refs,asked:x.refs.every(o=>o.status==='supply')}));
 }
 /* supplier order on A4 paper: one table per item type, a "تم التحضير" box on every line, centred cells, the supplier's name big,
    no company phone at the top, QR + phone of the supply officer at the bottom (the manager when nobody is set), black and white only */
@@ -8072,14 +8075,10 @@ function collectForm(e,back,pre){ window._mRefresh=null;
    One waiting for the credit approval stops at «وصلت المخزن». The caller runs flipDone() after its commit: the customer's link and the notification, as when it is pressed by hand */
 let flipL=[];
 function flipWaiting(b,newQty){
-  const W=['notready','supply','arrived'], av={}; for(const i of S.items.values()) av[i.id]=newQty[i.id]??(+i.qty||0);
-  for(const o of S.orders.values()) if(o.type==='invoice'&&!o.stockOut&&!['cancelled','delivered','collected',...W].includes(o.status)) for(const l of o.lines||[]) av[l.itemId]=(av[l.itemId]??0)-l.qty;
-  flipL=[]; const now=Date.now(), ar=o=>o.status==='arrived'?0:1;
-  for(const o of [...S.orders.values()].filter(o=>o.type==='invoice'&&W.includes(o.status)&&!o.stockOut).sort((a,b)=>ar(a)-ar(b)||vipCmp(a,b)||a.createdAt-b.createdAt)){
-    const nd={}; for(const l of o.lines||[]) nd[l.itemId]=(nd[l.itemId]||0)+(+l.qty||0); const E=Object.entries(nd), all=E.length>0&&E.every(([id,q])=>(av[id]??0)>=q);
-    if(all||!ar(o)) for(const [id,q] of E) av[id]=(av[id]??0)-q; if(!all) continue;
-    if(o.creditHold){ if(ar(o)) b.update(doc(db,'orders',o.id),{status:'arrived','stages.arrived':{ts:now,by:ME}}); continue; }
-    b.update(doc(db,'orders',o.id),{status:'ready','stages.ready':{ts:now,by:ME,auto:1},...(ar(o)?{'stages.arrived':{ts:now,by:ME}}:{})}); flipL.push(o); }
+  const W=['notready','supply','arrived'], av={}, now=Date.now(); for(const i of S.items.values()) av[i.id]=(newQty[i.id]??(+i.qty||0))-Math.max(0,(+i.qty||0)-sellQ(i)); flipL=[];
+  stkWalk(av,(o,ms)=>{ if(!W.includes(o.status)||!(o.lines||[]).length||Object.keys(ms).length) return; const nw=o.status!=='arrived';
+    if(o.creditHold){ if(nw) b.update(doc(db,'orders',o.id),{status:'arrived','stages.arrived':{ts:now,by:ME}}); return; }
+    b.update(doc(db,'orders',o.id),{status:'ready','stages.ready':{ts:now,by:ME,auto:1},...(nw?{'stages.arrived':{ts:now,by:ME}}:{})}); flipL.push(o); });
   return flipL.length;
 }
 async function flipDone(){ const L=flipL; flipL=[]; for(const o of L){ try{ const u={}; await trkOnReady({...o,status:'ready'},u); if(u.trk) await updateDoc(doc(db,'orders',o.id),u); }catch(e){ console.warn('flipDone',e); }
@@ -10632,15 +10631,15 @@ function dpAreas(){ const g=new Map(); const put=(a,ll)=>{ a=plNorm(a); if(a&&ll
   for(const c of S.custs.values()) if(c.area) put(c.area,parseLL(c.loc)); for(const s of S.sups.values()) if(s.area) put(s.area,supLL(s));
   const md=L=>{ const x=L.slice().sort((a,b)=>a-b); return x[x.length>>1]; }, out=new Map();
   for(const [a,L] of g){ const m={lat:md(L.map(x=>x.lat)),lng:md(L.map(x=>x.lng)),n:L.length}; if(md(L.map(x=>dpKm(m,x)))<=12) out.set(a,m); } return out; }
-/* which open purchase order brings each missing item: stock first (VIP, then the older invoice), then the purchase orders */
+/* which open purchase order brings each missing item: stock first (the invoice that was there first, it keeps what came for it), then the purchase orders */
 function dpNeeds(){ const av={}, rem=[]; for(const i of S.items.values()) av[i.id]=Math.max(0,sellQ(i));
-  const open=[...S.orders.values()].filter(o=>liveInv(o)&&!o.stockOut&&!isDelivered(o)); for(const o of open) if(!['notready','supply'].includes(o.status)) for(const l of o.lines||[]) av[l.itemId]=Math.max(0,(av[l.itemId]||0)-(+l.qty||0));
+  const open=[...S.orders.values()].filter(o=>liveInv(o)&&!o.stockOut&&!isDelivered(o)); 
   for(const p of poOpenList().sort((a,b)=>(a.ts||0)-(b.ts||0))) for(const l of p.lines||[]) if(poRem(l)>0) rem.push({p,id:l.itemId,q:poRem(l)});
-  const out=new Map(); for(const o of open.filter(o=>['notready','supply'].includes(o.status)).sort((a,b)=>vipCmp(a,b)||(a.createdAt||0)-(b.createdAt||0))){
+  const out=new Map(); for(const o of open.sort(ordCmp)){ if(!['notready','supply'].includes(o.status)){ for(const l of o.lines||[]) av[l.itemId]=Math.max(0,(av[l.itemId]||0)-(+l.qty||0)); continue; }
     const ta=[], tr=[], need=[], miss=[]; for(const l of o.lines||[]){ let q=+l.qty||0; const a=Math.min(q,av[l.itemId]||0); if(a>0){ av[l.itemId]-=a; ta.push([l.itemId,a]); q-=a; }
       for(const r of rem){ if(q<=0) break; if(r.id!==l.itemId||r.q<=0) continue; const x=Math.min(q,r.q); r.q-=x; tr.push([r,x]); q-=x; need.push({p:r.p,id:l.itemId,n:l.name,q:x}); }
       if(q>0) miss.push({n:l.name,q}); }
-    if(miss.length){ ta.forEach(([k,a])=>av[k]+=a); tr.forEach(([r,x])=>r.q+=x); } out.set(o.id,{need,miss}); }
+    out.set(o.id,{need,miss}); }
   return out; }
 function dpSup(p){ const s=S.sups.get(p.supplierId)||[...S.sups.values()].find(x=>x.name===p.supplierName); return {k:'s:'+(s?s.id:'n:'+p.supplierName),s,n:(s&&s.name)||p.supplierName||'مورد'}; }
 /* who can be in the day and who waits, with the reason */
