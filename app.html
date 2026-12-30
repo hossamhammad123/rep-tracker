@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="437">
+<meta name="build" content="438">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -290,7 +290,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=437;
+const BUILD=438;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -3129,7 +3129,11 @@ async function piMake(id){ const fresh=S.pos.get(id); if(!fresh||piRun.has(id)||
 async function piTick(){ try{ if(!P||!isA()||(S._ld&2)!==2||!S.pos.size||!S.sups.size||!S.costs.size) return; const now=Date.now();
   for(const p of [...S.pos.values()]){ const R=piRecv(p); if(!R.length||now-Math.max(...R.map(x=>+x.ts||0))<PI_WAIT) continue; const L=piLines(p); if(!L.length||(piWhy(p,L)&&R.every(x=>x.ask))) continue; await piMake(p.id); } }catch(e){ console.warn('piTick',e); } }
 setInterval(piTick,30000); setTimeout(piTick,20000);
-const piNote=p=>{ const L=piLines(p); if(!isA()||!L.length) return ''; const w=piWhy(p,L); return `<div class="muted" id="piN" style="margin-top:8px${w?';color:#9A6100':''}">🧾 ${w?`فاتورة الشراء ماتسجلتش لوحدها: ${esc(w)}. كمّل الناقص وهتتسجل، أو سجّلها من الزرار.`:'فاتورة الشراء بتتسجل لوحدها خلال دقيقة من آخر استلام، بأسعار الأمر.'}</div>`; };
+const piNote=p=>{ const L=piLines(p); if(!isA()||!L.length) return ''; const w=piWhy(p,L); return `<div class="muted" id="piN" style="margin-top:8px${w?';color:#9A6100':''}">🧾 ${w?`فاتورة الشراء ماتسجلتش لوحدها: ${esc(w)}. ${piSid(p)?'اكتب سعر شراء القطعة بعد الخصم وهتتسجل لوحدها.':'سجّل المورد وهتتسجل لوحدها، أو سجّلها من الزرار.'}`:'فاتورة الشراء بتتسجل لوحدها خلال دقيقة من آخر استلام، بأسعار الأمر.'}</div>${w&&L.some(l=>!(l.cost>0))?`<div id="piP" data-p="${esc(p.id)}">${L.filter(l=>!(l.cost>0)).map(l=>`<div class="row" style="margin-top:6px;gap:8px"><span class="grow">${esc(l.name)} <span class="muted">× ${l.qty}</span></span><input type="number" min="0" step="any" inputmode="decimal" data-pipr="${esc(l.itemId)}" placeholder="سعر القطعة" style="width:120px"></div>`).join('')}<button class="t s" id="piS" style="margin-top:8px">💾 احفظ الأسعار</button></div>`:''}`; };
+document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('#piS'); if(!b||!isA()) return; const id=$('#piP').dataset.p, V={}; document.querySelectorAll('[data-pipr]').forEach(i=>{ const v=r2(i.value); if(v>0) V[i.dataset.pipr]=v; });
+  if(!Object.keys(V).length) return toast('اكتب سعر الشراء الأول'); b.disabled=true;
+  try{ let no=0; await runTransaction(db,async tx=>{ const x=doc(db,'pos',id), s=await tx.get(x); if(!s.exists()) return; no=s.data().no; tx.update(x,{lines:(s.data().lines||[]).map(l=>V[l.itemId]&&!(poLc(l).net>0)?{...l,c0:V[l.itemId],dp:0,cost:V[l.itemId]}:l),upd:Date.now()}); });
+    log('سعر شراء على أمر شراء PO-'+no,S.pos.get(id)?.supplierName||'',Object.entries(V).map(([k,v])=>`${S.items.get(k)?.name||''}: ${money(v)}`).join('، ')); toast('✅ السعر اتحفظ'); setTimeout(piTick,600); }catch(x){ b.disabled=false; err(x); } });
 const purNew=p=>!!p.auto&&!p.rev;
 /* ---- purchase invoices: ask before closing, add to a recent one, edit within 48 hours ---- */
 const PUR_ED=48*3600e3;
