@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="431">
+<meta name="build" content="434">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -290,7 +290,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=431;
+const BUILD=434;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -2963,7 +2963,7 @@ function pNew(){
     <div class="row" style="margin-top:8px">${isA()?'<button class="l s" id="pd_snew">➕ مورد جديد</button>':''}<button class="l s" id="pd_short">📥 ضيف نواقص المورد ده من التوريد</button></div></div>
    <div class="card"><div class="row"><label class="grow">إضافة صنف</label><button class="l s" id="pd_cat">📚 الكتالوج</button></div><input id="pd_q" placeholder="اسم أو كود"><div class="res" id="pd_res"></div><div id="pd_lines" style="margin-top:8px"></div><div id="pd_po"></div></div>
    ${isA()?'<div class="card" id="pd_ph"></div>':''}<div class="card"><label>ملاحظات</label><input id="pd_note" value="${esc(pdraft.note)}"><div id="pd_terms"></div><div class="row" style="margin-top:10px"><b class="grow">الإجمالي: <span id="pd_tot"></span></b><button class="o" id="pd_save">💾 استلام البضاعة وحفظ</button></div>
-   <p class="muted">الحفظ بيزوّد المخزن، ويحدّث متوسط التكلفة، ويزوّد رصيد المورد، والفواتير المستنية البضاعة دي بتتحول "وصلت المخزن" لوحدها.</p></div>`;
+   <p class="muted">الحفظ بيزوّد المخزن، ويحدّث متوسط التكلفة، ويزوّد رصيد المورد، والفواتير المستنية البضاعة دي بتتحول "جاهزة" لوحدها لما كل بنودها توصل.</p></div>`;
   if($('#pd_snew')) $('#pd_snew').onclick=()=>supQuick({cb:s=>{ if(pdraft){ pdraft.supplierId=s.id; pdraft.addTo=''; } closeM(); }});
   $('#pd_sup').onchange=e=>{ pdraft.supplierId=e.target.value; pdraft.addTo=''; purAddHint(); }; if($('#pd_wh')) $('#pd_wh').onchange=e=>{ pdraft.wh=e.target.value; }; $('#pd_ref').oninput=e=>pdraft.ref=e.target.value; $('#pd_note').oninput=e=>pdraft.note=e.target.value;
   const add=(id,q)=>{const i=S.items.get(id); if(!i)return; const ex=pdraft.lines.find(l=>l.itemId===id); if(ex) ex.qty+=q||1; else pdraft.lines.push({itemId:id,name:i.name,code:i.code||'',qty:q||1,cost:+S.costs.get(id)?.cost||0}); drawL();};
@@ -2989,7 +2989,7 @@ function pNew(){
       else if(pdraft.poAuto!==false) poAllocApply(b,poAllocPlan(s.id,pdraft.lines),no);
       // flip waiting invoices that can now be fully served (oldest first)
       const flipped=flipWaiting(b,newQty);
-      await b.commit(); log('فاتورة شراء #'+no,s.name,money(total)); await purTermsApply(s.id,pref.id,no,total,pdraft); purPhPut(pref.id,no,(pdraft.ph||[]).slice()); pdraft=null; toast(`اتسجلت فاتورة شراء #${no}${whOn()?` ودخلت مخزن «${whName(pwh)}»`:''}${flipped?` و${flipped} فاتورة بقت "وصلت المخزن"`:''}`,4000); purTab='list'; vPurch();
+      await b.commit(); flipDone(); log('فاتورة شراء #'+no,s.name,money(total)); await purTermsApply(s.id,pref.id,no,total,pdraft); purPhPut(pref.id,no,(pdraft.ph||[]).slice()); pdraft=null; toast(`اتسجلت فاتورة شراء #${no}${whOn()?` ودخلت مخزن «${whName(pwh)}»`:''}${flipped?` و${flipped} فاتورة بقت "جاهزة"`:''}`,4000); purTab='list'; vPurch();
     }catch(x){ e.target.disabled=false; err(x); } };
 }
 function pList(){
@@ -3139,9 +3139,9 @@ async function purAddSave(btn){ const p=S.purch.get(pdraft.addTo);
     const lines=JSON.parse(JSON.stringify(p.lines||[])); for(const l of pdraft.lines){ const ex=lines.find(x=>x.itemId===l.itemId&&Math.abs((+x.cost||0)-(+l.cost||0))<0.005); if(ex) ex.qty=(+ex.qty||0)+(+l.qty||0); else lines.push({itemId:l.itemId,name:l.name,code:l.code||'',qty:+l.qty,cost:+l.cost}); }
     const add=purSum(pdraft.lines), total=purSum(lines), ref=[p.ref,(pdraft.ref||'').trim()].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' / '), note=[p.note,(pdraft.note||'').trim()].filter(Boolean).join(' · ');
     b.update(doc(db,'purchases',p.id),{lines,total,ref,note,adds:[...(p.adds||[]),{ts:Date.now(),by:ME,n:pdraft.lines.length,a:add}].slice(-30),upd:Date.now()});
-    purPO(b,pdraft,p.no); if(!pdraft.poId&&pdraft.poAuto!==false) poAllocApply(b,poAllocPlan(p.supplierId,pdraft.lines),p.no); const flipped=flipWaiting(b,newQty); await b.commit();
+    purPO(b,pdraft,p.no); if(!pdraft.poId&&pdraft.poAuto!==false) poAllocApply(b,poAllocPlan(p.supplierId,pdraft.lines),p.no); const flipped=flipWaiting(b,newQty); await b.commit(); flipDone();
     log('إضافة بنود على فاتورة شراء #'+p.no,p.supplierName,money(add)); await purTermsApply(p.supplierId,p.id,p.no,add,pdraft); purPhPut(p.id,p.no,(pdraft.ph||[]).slice()); const n=pdraft.lines.length; pdraft=null;
-    toast(`اتضاف ${n} بند على فاتورة الشراء #${p.no} (الإجمالي بقى ${money(total)})${flipped?` و${flipped} فاتورة بقت "وصلت المخزن"`:''}`,4500); purTab='list'; vPurch();
+    toast(`اتضاف ${n} بند على فاتورة الشراء #${p.no} (الإجمالي بقى ${money(total)})${flipped?` و${flipped} فاتورة بقت "جاهزة"`:''}`,4500); purTab='list'; vPurch();
   }catch(x){ btn.disabled=false; err(x); } }
 function purView(id){ const p=S.purch.get(id); if(!p) return; window._mRefresh=null; const ed=purEditable(p), la=(p.adds||[]).slice(-1)[0], le=(p.edits||[]).slice(-1)[0];
   openM(`<div class="row"><b class="grow" style="font-size:18px">فاتورة شراء #${p.no}</b><button class="l s" onclick="closeM()">✕</button></div><div class="muted">${esc(p.supplierName)} · ${fmtD(p.ts)} · ${esc(uname(p.by))}${p.ref?` · فاتورة المورد ${esc(p.ref)}`:''}</div>
@@ -3189,7 +3189,7 @@ function purEdit(id){ const p0=S.purch.get(id); if(!purEditable(p0)) return toas
       b.update(doc(db,'purchases',id),{lines:E.lines.map(l=>({itemId:l.itemId,name:l.name,code:l.code||'',qty:+l.qty,cost:+l.cost})),total,ref,note,upd:Date.now(),
         edits:[...(p.edits||[]),{ts:Date.now(),by:ME,from:{total:p.total,ref:p.ref||'',lines:(p.lines||[]).map(l=>({itemId:l.itemId,name:l.name,qty:l.qty,cost:l.cost}))}}].slice(-10)});
       const f=ch?flipWaiting(b,newQty):0;
-      try{ await b.commit(); log('تعديل فاتورة شراء #'+p.no,p.supplierName,money(p.total)+' ← '+money(total)); toast('اتعدلت الفاتورة'+(f?` و${f} فاتورة بقت "وصلت المخزن"`:''),4000); purView(id); }catch(x){ e.target.disabled=false; err(x); } }; };
+      try{ await b.commit(); if(f) flipDone(); log('تعديل فاتورة شراء #'+p.no,p.supplierName,money(p.total)+' ← '+money(total)); toast('اتعدلت الفاتورة'+(f?` و${f} فاتورة بقت "جاهزة"`:''),4000); purView(id); }catch(x){ e.target.disabled=false; err(x); } }; };
   draw(); }
 
 
@@ -4361,9 +4361,9 @@ async function rcSave(id,btn,rq){ const p=S.pos.get(id); if(!p) return; const C=
   if(!items.length) return toast('علّم على البنود اللي وصلت الأول'); btn.disabled=true;
   try{ const b=writeBatch(db), nq={}, now=Date.now(), wh=whPick('[data-rcwh="'+id+'"]',rcWhOf(id)); for(const x of items){ if(!S.items.has(x.itemId)) continue; b.update(doc(db,'items',x.itemId),{qty:increment(x.q),recvNoInv:increment(x.q),...whInc(wh,x.q),qtyBy:ME,qtyAt:now}); nq[x.itemId]=(+S.items.get(x.itemId)?.qty||0)+x.q; }
     const all=n.every(l=>!poRem(l)), stay=n.reduce((a,l)=>a+poRem(l),0), tot=items.reduce((a,x)=>a+x.q,0);
-    b.update(doc(db,'pos',id),{lines:n,chk:{},recv:[...(p.recv||[]),{ts:now,by:ME,items,...(wh!==WH_M||whOn()?{wh}:{})}],st:all?'done':'open',upd:now}); const f=flipWaiting(b,nq); await b.commit(); for(const x of items) delete rq[x.itemId]; const sh=all?0:poShortPush(p,n,items);
+    b.update(doc(db,'pos',id),{lines:n,chk:{},recv:[...(p.recv||[]),{ts:now,by:ME,items,...(wh!==WH_M||whOn()?{wh}:{})}],st:all?'done':'open',upd:now}); const f=flipWaiting(b,nq); await b.commit(); flipDone(); for(const x of items) delete rq[x.itemId]; const sh=all?0:poShortPush(p,n,items);
     log('استلام على أمر شراء PO-'+p.no,p.supplierName,items.map(x=>`${S.items.get(x.itemId)?.name}: ${x.q}`).join('، ')+(stay?` · فاضل ${stay} تحت التوريد`:''));
-    toast(`📥 دخل ${whOn()?'مخزن «'+whName(wh)+'»':'المخزن'} ${tot} قطعة${stay?` · فاضل ${stay} تحت التوريد`:' · الأمر اتستلم كله'}${f?` · ${f} فاتورة بقت "وصلت المخزن"`:''}${sh?' · 🔔 اتبلغت التوريدات إن الكمية أقل من المطلوب':''}`,6000); }catch(x){ btn.disabled=false; err(x); } }
+    toast(`📥 دخل ${whOn()?'مخزن «'+whName(wh)+'»':'المخزن'} ${tot} قطعة${stay?` · فاضل ${stay} تحت التوريد`:' · الأمر اتستلم كله'}${f?` · ${f} فاتورة بقت "جاهزة"`:''}${sh?' · 🔔 اتبلغت التوريدات إن الكمية أقل من المطلوب':''}`,6000); }catch(x){ btn.disabled=false; err(x); } }
 /* the open order's card: what is still coming, quick buttons */
 function poCardRest(p){ if(p.st!=='open') return ''; const R=(p.lines||[]).filter(l=>poRem(l)>0); if(!R.length) return ''; const nC=Object.keys(rcChk(p)).length, ce=can('admin','sales','warehouse');
   return `<div class="muted" style="margin-top:6px">🚚 تحت التوريد: ${R.slice(0,4).map(l=>'<bdi>'+esc(l.name)+'</bdi> ×'+poRem(l)).join('، ')}${R.length>4?` و${R.length-4} بند كمان`:''}</div><div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap">${incEtaPill(p)}${nC?`<span class="pill" style="background:#E6F6F3">✔️ متعلّم ${pkN(nC)} مستني يدخل المخزن</span>`:''}</div>`; }
@@ -4393,7 +4393,7 @@ function vInc(){ const fa=document.activeElement, fk=(fa&&fa.dataset&&fa.dataset
   const G=P0.map(p=>({p,L:(p.lines||[]).filter(l=>poRem(l)>0&&hit(p,l))})).filter(g=>g.L.length);
   const AL=P0.flatMap(p=>(p.lines||[]).filter(l=>poRem(l)>0)), pcs=AL.reduce((a,l)=>a+poRem(l),0), late=P0.filter(incLate).length;
   $('#main').innerHTML=`<div class="row" style="align-items:center"><h2 class="grow" style="margin:0">📥 بنود اتطلبت ومتوقع وصولها</h2>${vis('supply')?'<button class="l s" id="inc_sup">🚚 التوريدات وأوامر الشراء</button>':''}</div>
-   <p class="muted">البضاعة اللي اتطلبت من الموردين ولسه ماوصلتش المخزن. لما توصل: طابق وعلّم على اللي وصل، ودوس «📥 دخّل المتعلّم عليه المخزن». اللي ماوصلش بيفضل هنا لحد ما يوصل، والفواتير المستنية بتتحول "وصلت المخزن" لوحدها.</p>
+   <p class="muted">البضاعة اللي اتطلبت من الموردين ولسه ماوصلتش المخزن. لما توصل: طابق وعلّم على اللي وصل، ودوس «📥 دخّل المتعلّم عليه المخزن». اللي ماوصلش بيفضل هنا لحد ما يوصل، والفواتير المستنية بتتحول "جاهزة" لوحدها لما كل بنودها توصل.</p>
    ${P0.length?`<div class="inc-kp">${[[P0.length,'أمر شراء مستني'],[AL.length,'بند'],[pcs,'قطعة'],[late,'أمر متأخر']].map(([n,x],k)=>`<div class="card" style="margin:0;padding:8px;text-align:center${k===3&&n?';border-color:#E57373;background:#FFF5F5':''}"><b style="font-size:20px${k===3&&n?';color:#b00020':''}">${n}</b><div class="muted" style="font-size:12px">${x}</div></div>`).join('')}</div>
    <input id="inc_q" placeholder="🔎 دوّر على صنف أو كود أو ماركة أو مورد أو رقم أمر" value="${esc(incQ)}" style="margin-top:8px">`:''}
    <div id="incL">${G.length?G.map(g=>incGroup(g.p,g.L,ce)).join(''):`<div class="card center muted" style="margin-top:8px">${P0.length?'مفيش بنود بالبحث ده.':'✅ مفيش بضاعة مستنية توصل دلوقتي.'}</div>`}</div>`;
@@ -8015,21 +8015,29 @@ function collectForm(e,back,pre){ window._mRefresh=null;
 }
 
 /* ----- receiving asked shortages ----- */
+/* v432: straight to «جاهزة» (it was «وصلت المخزن», then someone had to press). Invoices left on «وصلت المخزن» from before go too, and first: the goods are theirs.
+   One waiting for the credit approval stops at «وصلت المخزن». The caller runs flipDone() after its commit: the customer's link and the notification, as when it is pressed by hand */
+let flipL=[];
 function flipWaiting(b,newQty){
-  const av={}; for(const i of S.items.values()) av[i.id]=newQty[i.id]??(+i.qty||0);
-  for(const o of S.orders.values()) if(o.type==='invoice'&&!o.stockOut&&!['cancelled','delivered','collected','notready','supply'].includes(o.status)) for(const l of o.lines||[]) av[l.itemId]=(av[l.itemId]??0)-l.qty;
-  let n=0; const now=Date.now();
-  for(const o of [...S.orders.values()].filter(o=>o.type==='invoice'&&['notready','supply'].includes(o.status)&&!o.stockOut).sort((a,b)=>vipCmp(a,b)||a.createdAt-b.createdAt))
-    if((o.lines||[]).every(l=>(av[l.itemId]??0)>=l.qty)){ for(const l of o.lines) av[l.itemId]-=l.qty; b.update(doc(db,'orders',o.id),{status:'arrived','stages.arrived':{ts:now,by:ME}}); n++; }
-  return n;
+  const W=['notready','supply','arrived'], av={}; for(const i of S.items.values()) av[i.id]=newQty[i.id]??(+i.qty||0);
+  for(const o of S.orders.values()) if(o.type==='invoice'&&!o.stockOut&&!['cancelled','delivered','collected',...W].includes(o.status)) for(const l of o.lines||[]) av[l.itemId]=(av[l.itemId]??0)-l.qty;
+  flipL=[]; const now=Date.now(), ar=o=>o.status==='arrived'?0:1;
+  for(const o of [...S.orders.values()].filter(o=>o.type==='invoice'&&W.includes(o.status)&&!o.stockOut).sort((a,b)=>ar(a)-ar(b)||vipCmp(a,b)||a.createdAt-b.createdAt)){
+    const nd={}; for(const l of o.lines||[]) nd[l.itemId]=(nd[l.itemId]||0)+(+l.qty||0); const E=Object.entries(nd), all=E.length>0&&E.every(([id,q])=>(av[id]??0)>=q);
+    if(all||!ar(o)) for(const [id,q] of E) av[id]=(av[id]??0)-q; if(!all) continue;
+    if(o.creditHold){ if(ar(o)) b.update(doc(db,'orders',o.id),{status:'arrived','stages.arrived':{ts:now,by:ME}}); continue; }
+    b.update(doc(db,'orders',o.id),{status:'ready','stages.ready':{ts:now,by:ME,auto:1},...(ar(o)?{'stages.arrived':{ts:now,by:ME}}:{})}); flipL.push(o); }
+  return flipL.length;
 }
+async function flipDone(){ const L=flipL; flipL=[]; for(const o of L){ try{ const u={}; await trkOnReady({...o,status:'ready'},u); if(u.trk) await updateDoc(doc(db,'orders',o.id),u); }catch(e){ console.warn('flipDone',e); }
+    log('مرحلة: '+ST.ready,'inv '+o.no,'لوحدها: كل البنود اتستلمت'); pushTo(o.members,{t:'🧾 فاتورة #'+o.no+' · '+ST.ready,b:(o.customerName||'')+' · كل البنود وصلت المخزن',g:'o'+o.id,u:'orders',k:'order',i:o.id}); } }
 async function receiveItems(list){
   list=list.filter(x=>x.q>0); if(!list.length) return toast('اكتب الكمية اللي وصلت');
   try{ const b=writeBatch(db); const nq={};
     for(const {id,q} of list){ b.update(doc(db,'items',id),{qty:increment(q),recvNoInv:increment(q),qtyBy:ME,qtyAt:Date.now()}); nq[id]=(+S.items.get(id)?.qty||0)+q; }
-    const n=flipWaiting(b,nq); await b.commit();
+    const n=flipWaiting(b,nq); await b.commit(); flipDone();
     log('وصل من التوريد','',list.map(x=>`${S.items.get(x.id)?.name}: ${x.q}`).join('، '));
-    toast(`المخزن زاد${n?` و${n} فاتورة بقت "وصلت المخزن"`:''}`,4000); }catch(e){err(e)}
+    toast(`المخزن زاد${n?` و${n} فاتورة بقت "جاهزة"`:''}`,4000); }catch(e){err(e)}
 }
 
 /* ----- unified car models ----- */
@@ -11496,7 +11504,7 @@ function shHtml(sh,ask,poBy,refsH,shVip){
   const top=`<div class="card"><b>🟠 النواقص</b><p class="muted" style="margin:4px 0 0">كل مورد وأصنافه الناقصة لوحده، والكمية مجمّعة من كل الفواتير المفتوحة. اعمل أمر شراء بكل أصناف المورد، أو علّم على اللي عايزه بس.</p>${G.length>1?`<div class="chips" id="shSupC" style="margin-top:8px"><button class="chip ${shSup===null?'on':''}" data-shg="-1">كل الموردين ${sh.length}</button>${G.map((g,k)=>`<button class="chip ${shSup===g.n?'on':''}" data-shg="${k}">${esc(g.n||'من غير مورد')} ${g.L.length}</button>`).join('')}</div>`:''}</div>`;
   const line=s=>`<label class="shR${shVip(s)?' vip':''}"><input type="checkbox" data-shk="${esc(s.id)}" ${shSel.has(s.id)?'checked':''}><span class="shQ"><b>${s.left}</b> ${esc(s.i?.unit||'')}</span><span class="shN"><b>${shVip(s)?'<span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span> ':''}${esc(s.i?.name||'?')}</b><span class="muted">${[s.i?.code,s.i?.brand].filter(Boolean).map(esc).join(' · ')}${s.i?.code||s.i?.brand?' · ':''}فواتير ${refsH(s)}</span>${s.cov>0?`<span class="muted">واتطلب ${s.cov} في ${poL(s.id)}</span>`:''}</span></label>`;
   const todo=sh.length?`<div class="shG" id="shCard">${G.map((g,k)=>shSup!==null&&shSup!==g.n?'':foldCard('shs_'+(g.n||'-'),`<b>🏭 ${esc(g.n||'من غير مورد')}</b> <span class="pill">${g.L.length} ${g.L.length>2&&g.L.length<11?'أصناف':'صنف'}</span>${g.L.some(shVip)?' <span class="pill" style="background:#b00020;color:#fff">🚨 VIP</span>':''}`,`<div class="shT"><label><input type="checkbox" data-sha="${k}"> علّم الكل</label><button class="t" data-shp="${k}"></button></div>${g.L.map(line).join('')}`,{open:1})).join('')}</div>`:'<div class="card center">مفيش نواقص لسه ماتطلبتش 👍</div>';
-  const done=ask.length?foldCard('shAsk',`<b>✅ تم الطلب (${ask.length})</b>`,`<div class="muted">اتعمل بيهم أمر شراء ومستنيين البضاعة. أول ما تتستلم في المخزن بيختفوا من هنا، والفواتير بتتحول "وصلت المخزن" لوحدها.</div>
+  const done=ask.length?foldCard('shAsk',`<b>✅ تم الطلب (${ask.length})</b>`,`<div class="muted">اتعمل بيهم أمر شراء ومستنيين البضاعة. أول ما تتستلم في المخزن بيختفوا من هنا، والفواتير بتتحول "جاهزة" لوحدها لما كل بنودها توصل.</div>
     <table style="margin-top:6px"><tr><th>الصنف</th><th style="width:76px">الناقص</th><th>الفواتير</th><th>أمر الشراء</th></tr>${ask.map(s=>`<tr><td><b>${esc(s.i?.name||'?')}</b>${sub(s)}</td><td>${s.need} ${esc(s.i?.unit||'')}</td><td>${refsH(s)}</td><td><span class="pill" style="background:#DFF5EC;color:#0b6b4a">✅ تم الطلب</span> ${poL(s.id)}</td></tr>`).join('')}</table>`,{id:'shAsk',style:'background:#F1FAF7'}):'';
   return top+todo+done; }
 /* one group for every main supplier: VIP first, then the biggest; items without a supplier come last */
