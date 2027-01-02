@@ -1,0 +1,159 @@
+<script>
+/* EGY FILTER store look. Runs before the theme's Vue app mounts, so everything added inside #app is plain HTML
+   and clicks are handled on document. Remove both code boxes in YouCan to get the old look back. */
+(function () {
+  var TEL = '01070139489', WA = 'https://wa.me/201141127461';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var el = function (h) { var t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+  var esc = function (s) { return s.replace(/[&<>"{}]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var P = {
+    air: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.500 2.500 0 1 1-2.500 2.500"/>',
+    oil: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>',
+    ac: '<path d="M12 2v20M4 7l16 10M20 7L4 17M12 6l-2.500-2M12 6l2.500-2M12 18l-2.500 2M12 18l2.500 2"/>',
+    brk: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 5.500v1M12 17.500v1M5.500 12h1M17.500 12h1"/>',
+    ins: '<rect x="7" y="3" width="10" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h10"/>',
+    home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+    car: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.500" cy="16.500" r="1.800"/><circle cx="16.500" cy="16.500" r="1.800"/>',
+    srch: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    cart: '<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="10" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
+    wa: '<path d="M4 20l1.300-4A8 8 0 1 1 8.300 19zM9 9c0 3 3 6 6 6l1-2-2-1-1 1c-1 0-2-1-2-2l1-1-1-2z"/>',
+    tel: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'
+  };
+  var ic = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[k] + '</svg>'; };
+  var PARTS = [
+    ['air', 'فلتر هواء', '/collections/fltr-hoaaa'],
+    ['oil', 'فلتر زيت', '/collections/fltr-zyt'],
+    ['ins', 'حشوة زيت', '/collections/hsho-z-yt'],
+    ['ac', 'فلتر تكييف', '/collections/fltr-tkyyf'],
+    ['brk', 'تيل فرامل', '/search?q=' + encodeURIComponent('تيل فرامل')]
+  ];
+  var step = function (f) { try { f(); } catch (e) { if (window.console) console.warn('ef', e); } };
+
+  // logo, search and phone in the header
+  step(function () {
+    $$('.header-brand,.navigation-brand,.checkout-brand').forEach(function (b) { b.innerHTML = '<span class="ef-logo" role="img" aria-label="EGY FILTER"></span>'; });
+    var hw = $('#header-wrapper .header-container');
+    if (hw) hw.appendChild(el(
+      '<div class="ef-sbar"><div class="container"><form class="ef-search" action="/search"><input name="q" type="search" required placeholder="ابحث باسم الصنف أو العربية" aria-label="بحث"><button type="submit" aria-label="بحث">' + ic('srch') + '</button></form><a class="ef-tel" href="tel:' + TEL + '">' + ic('tel') + '<b>' + TEL + '</b></a></div></div>'));
+    var q = new URLSearchParams(location.search).get('q');
+    if (q && hw) $('.ef-search input').setAttribute('value', q);
+  });
+
+  // side menu
+  step(function () {
+    var n = $('.navigation-list');
+    if (!n) return;
+    PARTS.map(function (p) { return [p[1], p[2]]; }).concat([['اختار ماركة عربيتك', '/#ef-makes'], ['اتصل بينا ' + TEL, 'tel:' + TEL], ['واتساب', WA]]).forEach(function (x) {
+      n.appendChild(el('<li><a href="' + x[1] + '"><span>' + x[0] + '</span></a></li>'));
+    });
+  });
+
+  // homepage: car picker and part types
+  step(function () {
+    var slider = $('.slider-container'), secs = $$('.categories-list-section');
+    if (!slider || !secs[0]) return;
+    secs[0].id = 'ef-makes';
+    var q = function (t) { return '/search?q=' + encodeURIComponent(t); };
+    var L = { 'فلتر هواء': PARTS[0][2], 'فلتر زيت': PARTS[1][2], 'فلتر تكييف': PARTS[3][2], 'تيل فرامل': PARTS[4][2], 'فلتر بنزين': q('فلتر بنزين'), 'فلتر فتيس': q('فلتر فتيس') };
+    var tags = function (a) { return '<div class="ef-tags">' + a.map(function (t) { return '<a href="' + L[t] + '" data-t="' + t + '">' + t + '</a>'; }).join('') + '</div>'; };
+    var hero = el('<section class="ef-hero"><div class="container ef-hg"><div class="ef-ht"><h1>فلاتر عربيتك بالماركة والموديل</h1><p>دوس على ماركة عربيتك، واختار عربيتك من الصور، وهنوريك اللي يركب عليها بسعره. اطلب من الموقع وادفع لما تستلم.</p><a class="ef-gold" href="#ef-makes">اختار ماركة عربيتك</a></div><div class="ef-stage">' + tags(['فلتر هواء', 'فلتر تكييف', 'فلتر بنزين']) + '<svg viewBox="0 0 900 400" role="img" aria-label="رسم عربية من الجنب عليه أماكن الفلاتر وتيل الفرامل"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6cab"/><stop offset="1" stop-color="#1d4279"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe3f7"/><stop offset="1" stop-color="#6f9ac9"/></linearGradient><clipPath id="bc"><path d="M40 278C38 236 62 214 122 202L262 180C326 122 398 88 506 86 612 84 684 116 748 176L836 192C864 200 872 230 868 282L846 304H56Z"/></clipPath></defs><ellipse cx="455" cy="366" rx="425" ry="15" fill="#071a38"/><path d="M40 278C38 236 62 214 122 202L262 180C326 122 398 88 506 86 612 84 684 116 748 176L836 192C864 200 872 230 868 282L846 304H56Z" fill="url(#b)"/><g clip-path="url(#bc)"><path d="M30 262H880V320H30Z" fill="#16335f"/><path d="M118 206 262 183C326 125 398 91 506 89 612 87 684 119 748 179L836 195" fill="none" stroke="#8fb6e3" stroke-width="5"/><path d="M70 226 120 214 292 196V262H60Z" fill="#0c2345" stroke="#8fb6e3" stroke-width="2" stroke-dasharray="7 6"/></g><path d="M300 178C350 132 408 110 484 108V178Z" fill="url(#g)"/><path d="M502 108C594 104 654 128 704 176L502 178Z" fill="url(#g)"/><path d="M350 178 412 122 440 115 376 178ZM560 177 536 109 556 109 584 177Z" fill="#fff" opacity=".35"/><path d="M493 180V296M300 184 310 296M716 182C700 214 684 226 676 240" fill="none" stroke="#132e57" stroke-width="3"/><path d="M424 206h42M636 206h42" stroke="#a9c8ec" stroke-width="7" stroke-linecap="round"/><path d="M46 236C62 224 82 220 98 220L92 240 44 252Z" fill="#fff3cf"/><path d="M866 222 838 214 842 242 869 248Z" fill="#e2504a"/><path d="M134 304A76 76 0 0 1 286 304ZM624 304A76 76 0 0 1 776 304Z" fill="#071a38"/><g id="w"><circle cx="210" cy="304" r="62" fill="#0a1220"/><circle cx="210" cy="304" r="42" fill="#b9c4d2"/><circle cx="210" cy="304" r="34" fill="#6d7b8e"/><path d="M210 304V266M210 304 246 292M210 304 232 335M210 304 188 335M210 304 174 292" stroke="#dfe6ee" stroke-width="9"/><circle cx="210" cy="304" r="9" fill="#33425a"/></g><use href="#w" x="490"/><g class="part" stroke="#fff4d0" stroke-width="2" fill="#efb62f"><g data-p="فلتر هواء"><rect x="156" y="212" width="66" height="22" rx="4"/><path d="M168 212v22M179 212v22M190 212v22M201 212v22M212 212v22" stroke="#7a5200"/></g><g data-p="فلتر تكييف"><path d="M268 206 300 196 304 236 272 246Z"/><path d="M276 204l4 40M284 201l4 40M292 199l4 40" stroke="#7a5200"/></g><g data-p="فلتر بنزين"><rect x="560" y="262" width="58" height="24" rx="12"/><path d="M546 274h14M618 274h14" stroke-width="5"/></g><g data-p="فلتر زيت"><rect x="84" y="242" width="32" height="44" rx="5"/><path d="M84 253h32" stroke="#7a5200"/></g><g data-p="فلتر فتيس"><path d="M300 276H366L356 298H310Z"/><path d="M318 287h30" stroke="#7a5200" stroke-dasharray="4 4"/></g><g data-p="تيل فرامل"><path d="M722 268A42 42 0 0 1 741 312L727 309A28 28 0 0 0 714 280Z"/></g></g><g class="lead" fill="none" stroke="#efb62f" stroke-width="2.5"><path d="M150 0V120L188 210"/><path d="M450 0V60L288 196"/><path d="M750 0V120L594 260"/><path d="M150 400V384L100 288"/><path d="M450 400V384L340 300"/><path d="M750 400V384L734 314"/></g></svg>' + tags(['فلتر زيت', 'فلتر فتيس', 'تيل فرامل']) + '</div></div></section>');
+    slider.before(hero);
+    hero.after(secs[0]);
+    var h = $('.heading-primary', secs[0]); if (h) h.textContent = 'عربيتك ماركتها إيه؟';
+    secs[secs.length - 1].after(el('<section class="ef-steps"><div class="container"><h2>الطلب في 3 خطوات</h2><ol><li><b>اختار عربيتك</b>الماركة باللوجو، وبعدها عربيتك من الصور.</li><li><b>اطلب من الموقع</b>ضيف اللي محتاجه للسلة واكتب عنوانك.</li><li><b>ادفع لما تستلم</b>هنكلمك نأكد الطلب وميعاد التوصيل.</li></ol></div></section>'));
+  });
+  var lit = function (e) {
+    var a = e.target.closest && e.target.closest('.ef-tags a'), g = $('.ef-stage .part'); if (!g) return;
+    $$('[data-p]', g).forEach(function (x) { x.classList.toggle('on', !!a && x.getAttribute('data-p') === a.getAttribute('data-t')); });
+    g.classList.toggle('dim', !!a);
+  };
+  document.addEventListener('mouseover', lit); document.addEventListener('focusin', lit);
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target : null, p;
+    if (!t) return;
+    if ((p = t.closest('.ef-stage [data-p]'))) { var a = $('.ef-tags a[data-t="' + p.getAttribute('data-p') + '"]'); if (a) location.href = a.href; }
+    else if (t.closest('.ef-ts')) { e.preventDefault(); scrollTo(0, 0); $('.ef-search input').focus(); }
+  });
+
+  // section «كل العربيات» (parts that fit any car): shown on the homepage and in the menu once the app has made it
+  window.addEventListener('load', function () {
+    var U = '/collections/all-cars', T = 'كل العربيات', g = $('#ef-makes .categories-style-1'), n = $('.navigation-list');
+    if (!g && !n) return;
+    var show = function () {
+      if (n) n.appendChild(el('<li><a href="' + U + '"><span>' + T + '</span></a></li>'));
+      if (g) g.insertBefore(el('<div class="category-item"><a class="category-thumbnail" href="' + U + '"><img alt="" src="https://hossamhammad123.github.io/rep-tracker/logos/all-cars.png"></a><h3 class="category-details"><a class="category-title" href="' + U + '">' + T + '</a></h3></div>'), g.firstChild);
+    }, k = 'efAll', v = null;
+    try { v = sessionStorage.getItem(k); } catch (e) {}
+    if (v) return v === '1' ? step(show) : 0;
+    fetch(U, { method: 'HEAD' }).then(function (r) { try { sessionStorage.setItem(k, r.ok ? '1' : '0'); } catch (e) {} if (r.ok) step(show); }).catch(function () {});
+  });
+
+  // make pages: headings, and our logo where a model has no picture
+  step(function () {
+    var s = $('.sub-categories'), g = $('.products-grid');
+    if (s) { s.before(el('<h2 class="ef-h">اختار عربيتك</h2>')); if (g) g.before(el('<h2 class="ef-h">كل الأصناف</h2>')); }
+    $$('.category-thumbnail img').forEach(function (i) {
+      if (/product-default/.test(i.getAttribute('data-src') || i.src)) {
+        i.parentNode.classList.add('ef-noimg');
+        i.setAttribute('data-src', getComputedStyle(document.documentElement).getPropertyValue('--lg').replace(/^\s*url\(["']?|["']?\)\s*$/g, ''));
+      }
+    });
+  });
+
+  // product page: brand, car, code and OEM as a table above the full description.
+  // The product is drawn by Vue, so wait for it and put ours back if it redraws.
+  var product = function () {
+    var d = $('.single-description'); if (!d || d.closest('.product-details').querySelector('.ef-ask')) return;
+    var t = d.textContent.replace(/\s+/g, ' '), r = [], m;
+    if ((m = t.match(/ماركة (.{2,40}?) مناسب/))) r.push(['الماركة', m[1]]);
+    if ((m = t.match(/لسيارة ([^.]{2,60})\./))) r.push(['العربية', m[1]]);
+    if ((m = t.match(/كود[^:.]{0,20}: ?([\w-]+)/))) r.push(['الكود', m[1]]);
+    if ((m = t.match(/OEM[^:.]{0,20}: ?([\w\-\/,، ]{4,80})/))) r.push(['رقم OEM', m[1].trim()]);
+    if (r.length > 1) d.before(el('<table class="ef-spec"><tbody>' + r.map(function (x) { return '<tr><th>' + x[0] + '</th><td><bdi>' + esc(x[1]) + '</bdi></td></tr>'; }).join('') + '</tbody></table>'));
+    var w = d.closest('.product-details'), name = ($('.single-title', w) || {}).textContent || document.title;
+    w.appendChild(el('<a class="ef-ask" target="_blank" rel="noopener" href="' + WA + '?text=' + encodeURIComponent('عايز أسأل عن: ' + name.trim() + '\n' + location.origin + location.pathname) + '">' + ic('wa') + ' اسأل عن الصنف واتساب</a>'));
+  };
+  if (/^\/products\//.test(location.pathname)) window.addEventListener('load', function () {
+    var n = 0, iv = setInterval(function () { step(product); if (++n > 40) clearInterval(iv); }, 250);
+  });
+
+  // footer and phone bottom bar
+  step(function () {
+    var f = $('footer.footer .container');
+    if (f) f.innerHTML = '<div class="ef-ft"><span class="ef-logo" role="img" aria-label="EGY FILTER"></span><p>فلاتر موثوقة من مصدر مضمون<br><a href="/pages/confidentiality" style="display:inline-block;padding:6px 10px;color:#fff!important;font-size:14px;text-decoration:underline;text-underline-offset:4px">سياسة الخصوصية</a><a href="/pages/return-policy" style="display:inline-block;padding:6px 10px;color:#fff!important;font-size:14px;text-decoration:underline;text-underline-offset:4px">الاستبدال والاسترجاع</a></p><p class="ef-fb"><a href="tel:' + TEL + '">' + ic('tel') + ' ' + TEL + '</a><a href="' + WA + '" target="_blank" rel="noopener">' + ic('wa') + ' واتساب</a></p></div>';
+    var p = location.pathname, on = p === '/' ? 0 : /^\/(collections|products)/.test(p) ? 1 : p === '/search' ? 2 : p === '/cart' ? 3 : -1;
+    if (/^\/checkout/.test(p)) document.documentElement.classList.add('ef-co');
+    else document.body.appendChild(el('<nav class="ef-tab" aria-label="روابط سريعة">' + [['home', 'الرئيسية', '/'], ['car', 'العربيات', '/#ef-makes'], ['srch', 'بحث', '/search', 'ef-ts'], ['cart', 'السلة', '/cart'], ['wa', 'واتساب', WA]].map(function (x, i) {
+      return '<a class="' + (x[3] || '') + (i === on ? ' on' : '') + '" href="' + x[2] + '">' + ic(x[0]) + x[1] + '</a>';
+    }).join('') + '</nav>'));
+    document.body.appendChild(el('<a class="ef-wa" aria-label="واتساب" target="_blank" rel="noopener" href="' + WA + '">' + ic('wa') + '</a>'));
+  });
+  if (location.hash === '#ef-makes') window.addEventListener('load', function () { setTimeout(function () { var s = $('#ef-makes'); if (s) s.scrollIntoView(); }, 300); });
+})();
+</script>
+<script>
+/* EGY FILTER: «اعرف قطعة غيارك». A quiet row under the makes, a side menu line, and the page itself. Delete this block to remove the feature. */
+(function () {
+  var U = '/pages/know-your-part', B = 'https://cdn.jsdelivr.net/gh/hossamhammad123/rep-tracker@97c0f40df39f0e2fd76d5769cd300f494917c03c/parts-finder/';
+  var el = function (h) { var t = document.createElement('template'); t.innerHTML = h; return t.content.firstChild; };
+  if (location.pathname.replace(/\/$/, '') === U) {
+    var d = document, r = d.documentElement; r.style.visibility = 'hidden';
+    var page = fetch(B + 'index.html').then(function (x) { if (!x.ok) throw 0; return x.text(); });
+    var ready = new Promise(function (ok) { if (d.readyState === 'complete') ok(); else window.addEventListener('load', ok); });
+    Promise.all([page, ready]).then(function (a) {
+      d.open();
+      d.write(a[0].replace('<head>', '<head><script>window.EF_PARTS="' + B + '"<\/script>').replace('src="logo.png"', 'src="' + B + 'logo.png"'));
+      d.close(); d.documentElement.style.visibility = '';
+    }).catch(function () { r.style.visibility = ''; });
+    return;
+  }
+  try {
+    var n = document.querySelector('.navigation-list'), m = document.querySelector('#ef-makes');
+    if (n) n.appendChild(el('<li><a href="' + U + '"><span>اعرف قطعة غيارك</span></a></li>'));
+    var st = document.createElement('style'); st.textContent = '#ef-know{padding:8px 0 30px}#ef-know .k{display:flex;align-items:center;gap:14px;border:1px solid #d5dce8;border-radius:12px;padding:14px;color:#10264c;background:#fff;text-decoration:none}#ef-know img{width:104px;height:auto;flex:none}#ef-know .t{flex:1;min-width:0}#ef-know b{display:block;font-size:18px;font-weight:800;line-height:1.4}#ef-know i{display:block;font-style:normal;font-size:14px;line-height:1.6;color:#46566f}#ef-know .b{display:none}@media(min-width:800px){#ef-know .k{padding:16px 24px;gap:28px}#ef-know img{width:170px}#ef-know b{font-size:22px}#ef-know i{font-size:16px}#ef-know .b{display:block;border:1.5px solid #10264c;border-radius:8px;padding:10px 24px;font-weight:700}}'; document.head.appendChild(st);
+    if (m) m.after(el('<section id="ef-know"><div class="container"><a class="k" href="' + U + '"><img alt="" width="340" height="163" src="data:image/webp;base64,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"><span class="t"><b>اعرف قطعة غيارك</b><i>شوف كل قطعة في عربيتك: مكانها ورقمها.</i></span><span class="b">اعرف قطعتك</span></a></div></section>'));
+  } catch (e) {}
+})();
+</script>
+<script async src="https://hossamhammad123.github.io/rep-tracker/web-chat.js"></script>
