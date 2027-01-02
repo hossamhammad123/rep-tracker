@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="446">
+<meta name="build" content="449">
 <script>/* Android app sign-in: Chrome page hands the Google answer back to the app */
 (function(){var h=location.hash;if(/(^#|&)state=egyapp(&|$)/.test(h)&&!/EGYAndroidApp/.test(navigator.userAgent)){var u='egyfilter://auth#'+h.slice(1);try{location.replace(u)}catch(e){}
 var b='<div style="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#14213D;font:18px sans-serif;text-align:center;padding:60px 24px;direction:rtl"><p style="margin:0 0 20px">فاضل خطوة واحدة</p><a href="'+u.replace(/"/g,'')+'" style="display:block;max-width:320px;margin:0 auto;background:#14213D;color:#D4AF37;padding:18px 28px;border-radius:12px;text-decoration:none;font-weight:700">ارجع للتطبيق وكمّل الدخول</a></div>';
@@ -290,7 +290,7 @@ const auth = getAuth(fbApp);
 let pushPend=(()=>{ try{ const q=new URLSearchParams(location.search), n=q.get('n'); if(!n) return null; q.delete('n'); const r=q.toString();
   history.replaceState(null,'',location.pathname+(r?'?'+r:'')+location.hash);
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(n.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); }catch(e){ return null; } })();
-const BUILD=446;
+const BUILD=449;
 const DEV=(()=>{ let d=""; try{ d=localStorage.getItem("egyDev")||""; if(!d){ d=Math.random().toString(36).slice(2,8); localStorage.setItem("egyDev",d); } }catch(e){ d="x"+Math.random().toString(36).slice(2,6); } return d; })();
 const devOff=()=>!!((S.users.get(ME)||{}).offDev||{})[DEV]; let updSeen=0, updLast=0;
 /* v373 (Hossam Dec 26: «عايز يظهر علي طول في اي وقت»): inside our Android app. While a rep's location is recorded the app keeps the page "shown" with the phone locked, so document.hidden alone does not say whether the person is looking */
@@ -2589,14 +2589,15 @@ function vColl(){
 
 /* ---------------- commission eligibility + rep dues + income ---------------- */
 // per payment index: amount that earns commission (portion paid within due date + 1 day)
+// v447: the delivery charge (sfee) earns nothing. The first money collected covers it, whatever comes after is goods, so a later return never moves it. result.sh = the delivery inside each payment
 function commSplit(o){
-  const pays=o.pays||[], out=pays.map(()=>0), inst=(o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>({d:x.d,left:+x.a||0}));
+  let sl=sfOf(o); const pays=o.pays||[], sh=pays.map(()=>0), net=(k,c)=>{ const g=Math.min(sl,c); sl-=g; sh[k]+=g; return c-g; }, out=pays.map(()=>0), inst=(o.inst||[]).slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>({d:x.d,left:+x.a||0}));
   let rp=retOf(o); for(const x of inst){ const c=Math.min(x.left,rp); x.left-=c; rp-=c; }
   const idx=pays.map((p,k)=>k).filter(k=>pays[k].chq?.st!=='bounced').sort((a,b)=>(pays[a].ts||0)-(pays[b].ts||0));
   for(const k of idx){ const p=pays[k], pd=dayKey(p.ts||0); let a=+p.a||0;
-    for(const x of inst){ if(a<=0.0001) break; if(x.left<=0.0001) continue; const c=Math.min(x.left,a); x.left-=c; a-=c; if(pd<=addDays(x.d,1)) out[k]+=c; }
-    out[k]+=Math.max(0,a); }
-  return out.map(v=>Math.round(v*100)/100);
+    for(const x of inst){ if(a<=0.0001) break; if(x.left<=0.0001) continue; const c=Math.min(x.left,a); x.left-=c; a-=c; const g=net(k,c); if(pd<=addDays(x.d,1)) out[k]+=g; }
+    out[k]+=net(k,Math.max(0,a)); }
+  const R=out.map(v=>Math.round(v*100)/100); R.sh=sh.map(v=>Math.round(v*100)/100); return R;
 }
 function leaveCov(o,d){ const r=o.rep||o.createdBy, t=today(); for(const l of S.leaves.values()) if(l.by===r&&l.status==='approved'&&l.sub&&l.subSt==='accepted'&&l.from<=d&&d<=(l.to||l.from)&&t<=(l.to||l.from)) return l; return null; }
 function duesFor(e){ const t=today(), out=[];
@@ -2743,11 +2744,12 @@ function compLed(e,month,dr){ const R={in:0,nw:0,raw:0,take:0,out:0}, all=[...S.
     R.in=c; R.raw=r2(now.reduce((s,d)=>s+dedAmt(d,dr),0)); R.nw=r2(now.reduce((s,d)=>s+compV(d,dr),0)); R.take=r2(dr>0?Math.min(R.in+R.nw,(PEN_MAX-pen)*dr):R.in+R.nw); c=R.out=r2(R.in+R.nw-R.take); }
   return R; }
 const compTxt=c=>`تعويض العهدة أو الفلوس: ${c.in>0.009?`مرحّل من شهور فاتت ${money(c.in)}، `:''}اتخصم الشهر ده ${money(c.take)}${c.out>0.009?`، والباقي ${money(c.out)} بيترحّل للشهور الجاية. التعويض والجزاءات مع بعض أقصاهم ${PEN_MAX} أيام في الشهر (قانون العمل، مادة 140 و151).`:'.'}${c.raw-c.nw>0.009?` فيه ${money(r2(c.raw-c.nw))} فوق أجر شهرين، مابيتخصمش من المرتب.`:''}`;
+const shNote=(v,br=1)=>v>0.009?`${br?'<br>':''}<span class="muted" style="font-size:12px">منهم ${money(v)} توصيل، من غير عمولة</span>`:'';
 function incomeOf(e,month){
   const u=payOf(e), rate=+(u.comm??2), sal=+u.salary||0, dr=dayRateOf(e);
-  let coll=0, collE=0; const cut=commCut(e);
+  let coll=0, collE=0, collS=0; const cut=commCut(e);
   for(const o of S.orders.values()){ if(o.type!=='invoice'||(o.rep||o.createdBy)!==e) continue; const ce=commSplit(o);
-    (o.pays||[]).forEach((p,k)=>{ const dk=dayKey(p.ts||0); if(p.chq?.st!=='bounced'&&dk.startsWith(month)){ coll+=+p.a||0; if(!(cut&&dk>cut)) collE+=ce[k]; } }); }
+    (o.pays||[]).forEach((p,k)=>{ const dk=dayKey(p.ts||0); if(p.chq?.st!=='bounced'&&dk.startsWith(month)){ coll+=+p.a||0; collS+=ce.sh[k]; if(!(cut&&dk>cut)) collE+=ce[k]; } }); }
   const L=lateStats(e,month), H0=hrCfg(), an=+H0.absNo||0, attDays=Math.max(0,L.ded-L.absNo*an+L.absNo*Math.max(0,an-1)), DC=dayCounts(e,month), paidDays=DC.paid, base=sal>0?r2(sal*paidDays/30):r2(dr*paidDays), attEgp=Math.round(attDays*dr*100)/100, lvEgp=Math.round(L.lvDed*dr*100)/100, lvRows=L.rows.filter(x=>x.k==='lvdec');
   const man=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled&&!d.bon&&!d.waive), bon=[...S.deducts.values()].filter(d=>d.u===e&&d.month===month&&!d.cancelled&&d.bon);
   const bonEgp=Math.round(bon.reduce((s,d)=>s+(d.kind==='days'?(+d.v||0)*dr:(+d.v||0)),0)*100)/100;
@@ -2756,7 +2758,7 @@ function incomeOf(e,month){
   const ln=loanRows(e,month), lnEgp=Math.round(ln.reduce((s,x)=>s+x.part,0)*100)/100;
   const PE=promoEarn(e,month), OT=otStats(e,month), NB=ncbList(e,month);
   const net=r2(base+comm+PE.tot+OT.egp+NB.tot+bonEgp-attEgp-manEgp-lnEgp), rest=sal>0?r2(sal*(DC.full-DC.paid)/30):r2(dr*(DC.full-DC.paid));
-  return {bon,bonEgp,comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,NB,nb:NB.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,comm,lostComm:Math.round((coll-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,cap,cp,dr,net};
+  return {bon,bonEgp,comm0,retC,retRows:CA.rows,retIn:CA.in,retOut:CA.out,rest,netF:r2(net+rest),PE,OT,ot:OT.egp,promo:PE.tot,NB,nb:NB.tot,ln,lnEgp,sal,base,paidDays,DC,rate,coll,collE,collS:r2(collS),comm,lostComm:Math.round((coll-collS-collE)*rate/100*100)/100,attDays,attEgp,lvEgp,lvDed:L.lvDed,lvRows,abs:L.absNo,late:L.late,early:L.early,man,manEgp,cap,cp,dr,net};
 }
 const capTxt=c=>`وصل لأقصى خصم في الشهر: ${PEN_MAX} أيام، بسبب قانون العمل (رقم 14 لسنة 2025، مادة 143). اللي زاد ${money(c.cut)} مش هيتخصم ومش هيترحّل.`;
 /* a manager's open app: once a month per employee, tells the employee and the managers that the maximum was reached */
@@ -5165,7 +5167,7 @@ function ordProfRow(o){ if(!isA()||o.type!=='invoice'||!(o.lines||[]).length) re
 function ordProfCard(o,ed){ if(!isA()||!['invoice','estimate'].includes(o.type)||o.status==='cancelled'||!(o.lines||[]).length) return ''; const seller=sellerOf(o), R=profOf(o.lines,gT(o),seller,o.type==='invoice'?l=>retQty(o,l.itemId):null);
   return `<div id="ordProf" style="margin-top:16px;padding:14px;border-radius:12px;background:#F7FAFC;border:1px solid var(--line)">${profTiles(R,seller,o.type==='estimate'?'💹 ربحية عرض السعر':'💹 ربحية الفاتورة')}</div>${sfOf(o)?`<p class="muted" style="margin:8px 0 0">🚚 الشحن (${money(sfOf(o))}) مش داخل في حساب الربح.</p>`:''}${profTip(o.lines,gT(o),seller,{edit:!!ed,fix:!!(+o.discount>0)&&o.discType==='amt',what:o.type==='estimate'?'ربحية العرض':'ربحية الفاتورة',ret:o.type==='invoice'?l=>retQty(o,l.itemId):null})}`; }
 function dshComm(byRep){ const L=Object.entries(byRep).filter(([e,v])=>e&&e!=='web'&&e!=='cust'&&(v.s||v.c)).sort((a,b)=>(b[1].c||0)-(a[1].c||0)||(b[1].s||0)-(a[1].s||0)); if(!L.length) return '';
-  return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${v.c-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
+  return `<div class="card" style="overflow:auto"><b>💵 العمولة على المحصّل</b><table><tr><th>البائع</th><th>فواتير</th><th>المبيعات</th><th>المحصّل</th><th>العمولة</th></tr>${L.map(([e,v])=>{ const rate=+(payOf(e).comm??2), ce=+v.ce||0; return `<tr><td>${esc(uname(e))}</td><td>${v.n||0}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money(ce*rate/100)} <span class="muted">(${rate}%)</span>${shNote(v.cs)}${v.c-(v.cs||0)-ce>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-(v.cs||0)-ce)} اتحصّل متأخر، من غير عمولة</span>`:''}</td></tr>`; }).join('')}</table><p class="muted" style="font-size:12px">العمولة على المحصّل في ميعاده بس، زي صفحة العمولات.</p></div>`; }
 
 /* ---------------- v163 (Hossam, Dec 23 3:51-3:56 AM): the small-quantity price goes on invoice lines by itself, with an "order 10 pieces" line,
    a discount that brings a line back to wholesale and shows on the invoice, a line on printed price lists; work hours and days off per warehouse ----------------
@@ -5282,7 +5284,7 @@ function incomeCard(I,e,full){
    <table>
    <tr><td>المرتب الشهري</td><td class="num">${I.sal?money(I.sal):'<span class="muted">لسه متسجلش</span>'}</td></tr>
    ${I.DC.old?`<tr><td colspan="2" class="muted">✅ ${oldMsg()}</td></tr>`:''}${I.sal||I.base>0?`<tr><td>أجر الحضور${I.DC.left?' لحد النهارده':''} (${I.paidDays} يوم × ${money(I.dr)} · الإجازة الأسبوعية والرسمية مدفوعة)</td>${pos(I.base)}</tr>`:''}
-   <tr><td>💵 العمولة (${I.rate}% من ${money(I.collE)} اتحصّلوا في ميعادهم)</td>${pos(I.comm0??I.comm)}</tr>
+   <tr><td>💵 العمولة (${I.rate}% من ${money(I.collE)} اتحصّلوا في ميعادهم${I.collS>0.009?`، غير ${money(I.collS)} توصيل من غير عمولة`:''})</td>${pos(I.comm0??I.comm)}</tr>
    <tr data-ir="promo"><td>🔥 المستحق من العروض${(P0.rows||[]).length?`<br><span class="muted">${P0.rows.slice(0,4).map(r=>`${esc(r.p.name||promoScopeTxt(r.p))}: ${r.q} قطعة`).join('، ')}</span>`:''}</td>${pos(P0.inc)}</tr>
    <tr data-ir="bon"><td>🎁 المكافآت والحوافز${bonL.length?`<br><span class="muted">${bonL.join('، ')}</span>`:''}</td>${pos(r2((+P0.bonus||0)+(+I.bonEgp||0)))}</tr>
    <tr data-ir="nb"><td>🌟 قيمة إضافة عملاء جداد الشهر ده (${I.NB?.n||0} عميل${I.NB?.rate?` · ${money(I.NB.rate)} للعميل`:''})${I.NB?.n?`<br><span class="muted">${I.NB.rows.slice(0,6).map(x=>'<bdi>'+esc(x.c.name)+'</bdi>').join('، ')}${I.NB.n>6?` و${I.NB.n-6} كمان`:''}</span>`:''}</td>${pos(I.nb)}</tr>
@@ -5545,7 +5547,7 @@ function eprCalc(e,m,X,AG){ X=X||{vis:{},tele:null}; AG=AG||eprAgg(m);
   // collection
   let bounced=0; for(const o of S.orders.values()) if(o.type==='invoice'&&sellerOf(o)===e) for(const p of o.pays||[]) if(p.chq?.st==='bounced'&&inMon(p.ts,m)) bounced++;
   const FU=seller?followUps(e):[];
-  const C={coll:r2(I.coll),onTime:pct(I.collE,I.coll),lost:I.lostComm,bounced,lapsed:FU.filter(f=>f.lapsed).length,lateAmt:r2(FU.reduce((a,f)=>a+(+f.late||0),0)),tC,pC:pct(I.coll,tC)};
+  const C={coll:r2(I.coll),onTime:pct(I.collE,I.coll-I.collS),lost:I.lostComm,bounced,lapsed:FU.filter(f=>f.lapsed).length,lateAmt:r2(FU.reduce((a,f)=>a+(+f.late||0),0)),tC,pC:pct(I.coll,tC)};
   C.score=tC>0?cap(I.coll/(tC*pace)*100):null;
   // visits
   const VR=X.vis&&X.vis[e], V=VR?{planned:VR.planned,visited:VR.visited,sold:VR.sold,missed:VR.missed,closed:VR.closed,adh:VR.adh,pending:VR.pending}:null; if(V) V.score=V.planned>0?V.adh:null;
@@ -6336,7 +6338,7 @@ function vReports(){
       const cat=it?.cat||'أخرى'; byCat[cat]=(byCat[cat]||0)+lineNet(l)*ratio;
       if(isA()){ const c=+S.costs.get(l.itemId)?.cost||0; if(!c) miss++; prof+=lineNet(l)*ratio-c*l.qty; } } }
   for(const o of myOrds()){ if(o.type!=='invoice')continue;
-    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(inR(p.ts)&&p.chq?.st!=='bounced'){ coll+=+p.a||0; const r=R(o.rep||o.createdBy); r.c+=+p.a||0; r.ce=(r.ce||0)+ce[k]; } });
+    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(inR(p.ts)&&p.chq?.st!=='bounced'){ coll+=+p.a||0; const r=R(o.rep||o.createdBy); r.c+=+p.a||0; r.ce=(r.ce||0)+ce[k]; r.cs=(r.cs||0)+ce.sh[k]; } });
     for(const r of o.returns||[]) if(inR(r.ts)){ ret+=+r.total||0; if(isA()) for(const l of r.lines){ const c=+S.costs.get(l.itemId)?.cost||0; prof-=(l.price-c)*l.qty; } } }
   const top=(obj,f,n=15)=>Object.entries(obj).sort((a,b)=>f(b[1])-f(a[1])).slice(0,n);
   $('#main').innerHTML=`<div class="card"><div class="row"><div class="grow"><label>من</label><input type="date" id="rf" value="${rFrom}"></div><div class="grow"><label>إلى</label><input type="date" id="rt" value="${rTo}"></div></div>
@@ -6344,7 +6346,7 @@ function vReports(){
   <div class="kpis"><div class="kpi"><span>المبيعات</span><b class="num">${money(sales)}</b></div><div class="kpi"><span>عدد الفواتير</span><b>${invs.length}</b></div><div class="kpi"><span>متوسط الفاتورة</span><b class="num">${money(invs.length?sales/invs.length:0)}</b></div>
    <div class="kpi"><span>المرتجعات</span><b class="num">${money(ret)}</b></div><div class="kpi"><span>صافي المبيعات</span><b class="num">${money(sales-ret)}</b></div><div class="kpi"><span>التحصيل</span><b class="num">${money(coll)}</b></div>
    ${isA()?`<div class="kpi"><span>مجمل الربح (تقريبي)</span><b class="num">${money(prof)}</b>${miss?`<span>${miss} بند من غير تكلفة</span>`:''}</div>`:''}</div>
-  <div class="card"><b>حسب المندوب / البائع</b><table><tr><th>الاسم</th><th>فواتير</th><th>مبيعات</th><th>محصّل</th><th>عمولة (على المحصّل)</th></tr>${top(byRep,v=>v.s,50).map(([e,v])=>{const rate=+(S.users.get(e)?.comm??2);return `<tr><td>${esc(uname(e))}</td><td>${v.n}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money((v.ce||0)*rate/100)} <span class="muted">(${rate}%)</span>${v.c-(v.ce||0)>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-(v.ce||0))} اتأخر، من غير عمولة</span>`:''}</td></tr>`}).join('')}</table></div>
+  <div class="card"><b>حسب المندوب / البائع</b><table><tr><th>الاسم</th><th>فواتير</th><th>مبيعات</th><th>محصّل</th><th>عمولة (على المحصّل)</th></tr>${top(byRep,v=>v.s,50).map(([e,v])=>{const rate=+(S.users.get(e)?.comm??2);return `<tr><td>${esc(uname(e))}</td><td>${v.n}</td><td class="num">${money(v.s)}</td><td class="num">${money(v.c)}</td><td class="num">${money((v.ce||0)*rate/100)} <span class="muted">(${rate}%)</span>${shNote(v.cs)}${v.c-(v.cs||0)-(v.ce||0)>0.009?`<br><span style="color:var(--r);font-size:12px">${money(v.c-(v.cs||0)-(v.ce||0))} اتأخر، من غير عمولة</span>`:''}</td></tr>`}).join('')}</table></div>
   <div class="card"><b>أكتر العملاء</b><table><tr><th>العميل</th><th>فواتير</th><th>مبيعات</th></tr>${top(byCust,v=>v.s).map(([,v])=>`<tr><td>${esc(v.name)}</td><td>${v.n}</td><td class="num">${money(v.s)}</td></tr>`).join('')}</table></div>
   <div class="card"><b>أكتر الأصناف</b><table><tr><th>الصنف</th><th>الكمية</th><th>المبيعات</th></tr>${top(byItem,v=>v.s).map(([,v])=>`<tr><td>${esc(v.name)}</td><td>${v.q}</td><td class="num">${money(v.s)}</td></tr>`).join('')}</table></div>
   <div class="card"><b>حسب النوع</b><table><tr><th>النوع</th><th>المبيعات</th></tr>${top(byCat,v=>v,30).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td></tr>`).join('')}</table></div>`;
@@ -6704,9 +6706,9 @@ const dueTxt=t=>t.due?new Date(t.due).toLocaleString('ar-EG',{timeZone:'Africa/C
 function vMe(){
   const t=today(), m1=t.slice(0,8)+'01', inM=ts=>dayKey(ts)>=m1;
   const mine=[...S.orders.values()].filter(o=>o.type==='invoice'&&(o.rep||o.createdBy)===ME);
-  let sales=0,n=0,coll=0,collE=0,open=0,due=0;
+  let sales=0,n=0,coll=0,collE=0,collS=0,open=0,due=0;
   for(const o of mine){ if(o.status!=='cancelled'&&inM(o.createdAt)){sales+=+o.total||0;n++;} if(o.status!=='cancelled'){ if(!['collected','delivered'].includes(o.status))open++; if(isDelivered(o)) due+=Math.max(0,dueOf(o)); }
-    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(inM(p.ts)&&p.chq?.st!=='bounced'){ coll+=+p.a||0; collE+=ce[k]; } }); }
+    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(inM(p.ts)&&p.chq?.st!=='bounced'){ coll+=+p.a||0; collE+=ce[k]; collS+=ce.sh[k]; } }); }
   const rate=+(P.comm??2); const INC=incomeOf(ME,t.slice(0,7)); const DUE=duesFor(ME);
   const a=S.att.get(ME+'_'+t);
   const onLeave=[...S.leaves.values()].find(l=>l.by===ME&&lvCovers(l,t));
@@ -6734,7 +6736,7 @@ function vMe(){
   <div class="kpis">
    <div class="kpi"><span>مبيعاتي الشهر ده</span><b class="num">${money(sales)}</b><span>${n} فاتورة</span></div>
    <div class="kpi"><span>اتحصّل الشهر ده</span><b class="num">${money(coll)}</b></div>
-   <div class="kpi"><span>عمولتي (${rate}% على المحصّل في ميعاده)</span><b class="num">${money(INC.comm)}</b>${INC.retC>0.009?`<span style="color:var(--r)">بعد خصم ${money(INC.retC)} عمولة مرتجعات</span>`:''}${coll-collE>0.009?`<span style="color:var(--r)">${money(coll-collE)} اتحصّل متأخر من غير عمولة</span>`:''}</div>
+   <div class="kpi"><span>عمولتي (${rate}% على المحصّل في ميعاده)</span><b class="num">${money(INC.comm)}</b>${INC.retC>0.009?`<span style="color:var(--r)">بعد خصم ${money(INC.retC)} عمولة مرتجعات</span>`:''}${shNote(collS,0)}${coll-collS-collE>0.009?`<span style="color:var(--r)">${money(coll-collS-collE)} اتحصّل متأخر من غير عمولة</span>`:''}</div>
    <div class="kpi"><span>فلوس لسه عند عملائي</span><b class="num">${money(due)}</b></div>
    <div class="kpi"><span>طلبياتي المفتوحة</span><b>${open}</b></div>
    <div class="kpi"><span>رصيد إجازاتي</span><b>${bal==null?'—':bal}</b><span>${taken?`أخدت ${taken} يوم السنة دي`:''}</span></div>
@@ -6948,7 +6950,7 @@ async function hrPerfFill(m){
   for(const u of sel){ const os=orders.filter(o=>liveInv(o)&&sellerOf(o)===u.id&&inMon(o.createdAt,m)); const sales=r2(os.reduce((a,o)=>a+(+o.total||0),0)); const I=incomeOf(u.id,m); const fu=followUps(u.id);
     const lapsed=fu.filter(f=>f.lapsed).length, lateAmt=r2(fu.reduce((a,f)=>a+(f.late||0),0)); let vis='—',mis='—',sold='—';
     if(trkOf(u.id)){ const R=perfCalc(u.id,from,to,await perfPts(u.id,from,to)); if(R.planned){ vis=`${R.visited} من ${R.planned}`; mis=R.missed+R.closed; sold=R.sold; } else vis='0'; } if(tok!==hrTok) return;
-    selR.push(td([`<b>${esc(u.name)}</b>`,vis,sold,mis?`<span style="color:var(--r)">${mis}</span>`:mis,os.length,money(sales),money(I.coll),I.coll?Math.round(I.collE/I.coll*100)+'%':'—',lapsed?`<span style="color:var(--r)">${lapsed}</span>`:0,lateAmt?`<span style="color:var(--r)">${money(lateAmt)}</span>`:'—'])); }
+    selR.push(td([`<b>${esc(u.name)}</b>`,vis,sold,mis?`<span style="color:var(--r)">${mis}</span>`:mis,os.length,money(sales),money(I.coll),I.coll-I.collS>0.009?Math.round(I.collE/(I.coll-I.collS)*100)+'%':'—',lapsed?`<span style="color:var(--r)">${lapsed}</span>`:0,lateAmt?`<span style="color:var(--r)">${money(lateAmt)}</span>`:'—'])); }
   // warehouse / delivery
   const wr=us.filter(u=>['warehouse','delivery'].includes(u.role)).map(u=>{ let rc=0,rn=0; for(const p of S.pos.values()) for(const r of p.recv||[]) if(r.by===u.id&&inMon(r.ts,m)){ rn++; rc+=(r.items||[]).reduce((a,x)=>a+(+x.q||0),0); }
     for(const p of S.purch.values()) if(p.by===u.id&&inMon(p.ts||p.createdAt,m)&&!p.poId){ rn++; rc+=(p.lines||[]).reduce((a,x)=>a+(+x.qty||0),0); }
@@ -8971,7 +8973,7 @@ function commLedger(e){ const t=today(); if(commMemoD!==t){ commMemo.clear(); co
     const rets=(o.returns||[]).filter(r=>r.ts).sort((a,b)=>a.ts-b.ts); if(!rets.length) continue;
     const T=+o.total||0, ps=pays.map((p,k)=>({p,k})).filter(x=>x.p.chq?.st!=='bounced'&&x.p.ts).sort((a,b)=>a.p.ts-b.p.ts); let R=0;
     for(const r of rets){ const before=R; R+=+r.total||0; const pb=ps.filter(x=>x.p.ts<=r.ts), paid=pb.reduce((s,x)=>s+(+x.p.a||0),0), ex0=Math.max(0,paid-(T-before)), amt=r2(Math.max(0,paid-(T-R))-ex0); if(amt<=0.009) continue;
-      let need=amt, skip=ex0, el=0; for(const x of pb.slice().reverse()){ let a=+x.p.a||0; if(a<=0) continue; const f=cut&&dayKey(x.p.ts)>cut?0:ce[x.k]/a, s=Math.min(a,skip); a-=s; skip-=s; const c=Math.min(a,need); el+=c*f; need-=c; if(need<=0.0001) break; }
+      let need=amt, skip=ex0, el=0; for(const x of pb.slice().reverse()){ let a=r2((+x.p.a||0)-ce.sh[x.k]); if(a<=0) continue; const f=cut&&dayKey(x.p.ts)>cut?0:ce[x.k]/a, s=Math.min(a,skip); a-=s; skip-=s; const c=Math.min(a,need); el+=c*f; need-=c; if(need<=0.0001) break; }
       const c=r2(el*rate/100); if(c<=0.009) continue; let m=dayKey(r.ts).slice(0,7); for(let i=0;i<24&&PD[m]&&(+PD[m].ts||0)<r.ts;i++) m=addMonth(m,1);
       (claw[m]=claw[m]||[]).push({o:o.id,no:o.no,cn:o.customerName||'',ts:r.ts,amt,el:r2(el),c}); if(m<first) first=m; if(m>lastM) lastM=m; } }
   const M={}; let carry=0; for(let m=first,i=0;m<=lastM&&i<600;m=addMonth(m,1),i++){ const g=r2((col[m]||0)*rate/100), rows=claw[m]||[], cl=r2(rows.reduce((s,x)=>s+x.c,0)), need=r2(cl+carry), ded=r2(Math.min(g,need)); M[m]={g,cl,in:carry,ded,net:r2(g-ded),out:r2(need-ded),rows}; carry=r2(need-ded); }
@@ -10216,7 +10218,7 @@ function vDashS(){
     const bc=byCust[o.customerId]=byCust[o.customerId]||{k:o.customerName,v:0,n:0}; bc.v+=os; bc.n++; }
   let coll=0, ret=0;
   for(const o of myOrds()){ if(!liveInv(o)) continue; if(F.rep&&(o.rep||o.createdBy)!==F.rep) continue; if(F.cust&&o.customerId!==F.cust) continue;
-    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&inR(p.ts)){ coll+=+p.a||0; const e=o.rep||o.createdBy, r=byRep[e]=byRep[e]||{s:0,p:0,n:0,c:0}; r.c+=+p.a||0; r.ce=(r.ce||0)+(+ce[k]||0); } });
+    const ce=commSplit(o); (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&inR(p.ts)){ coll+=+p.a||0; const e=o.rep||o.createdBy, r=byRep[e]=byRep[e]||{s:0,p:0,n:0,c:0}; r.c+=+p.a||0; r.ce=(r.ce||0)+(+ce[k]||0); r.cs=(r.cs||0)+ce.sh[k]; } });
     for(const r of o.returns||[]) if(inR(r.ts)) ret+=+r.total||0; }
   const days=[]; { let d=F.from; let g=0; while(d<=F.to&&g<400){ days.push(d); d=addDays(d,1); g++; } }
   const monthly=days.length>62, series=monthly?Object.entries(days.reduce((m,d)=>{m[d.slice(0,7)]=(m[d.slice(0,7)]||0)+(byDay[d]||0);return m;},{})):days.map(d=>[d,byDay[d]||0]);
@@ -11266,7 +11268,7 @@ function commRow(e,month){ const I=incomeOf(e,month); let sales=0,ret=0,n=0; con
   for(const o of S.orders.values()){ if(o.type!=='invoice'||sellerOf(o)!==e) continue;
     if(o.status!=='cancelled'&&dayKey(o.createdAt).startsWith(month)){ sales+=+o.total||0; n++; cu.add(o.customerId); }
     for(const r of o.returns||[]) if(dayKey(r.ts).startsWith(month)) ret+=+r.total||0;
-    const ce=commSplit(o); let c=0,el=0; (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&dayKey(p.ts||0).startsWith(month)){ c+=+p.a||0; el+=ce[k]; } }); if(c>0) inv.push({o,c,el}); }
+    const ce=commSplit(o); let c=0,el=0,sh=0; (o.pays||[]).forEach((p,k)=>{ if(p.chq?.st!=='bounced'&&dayKey(p.ts||0).startsWith(month)){ c+=+p.a||0; el+=ce[k]; sh+=ce.sh[k]; } }); if(c>0) inv.push({o,c,el,sh}); }
   const first={}; for(const o of S.orders.values()) if(liveInv(o)&&(!first[o.customerId]||o.createdAt<first[o.customerId].createdAt)) first[o.customerId]=o;
   const newC=Object.values(first).filter(o=>sellerOf(o)===e&&dayKey(o.createdAt).startsWith(month)).length;
   const visits=[...S.plans.values()].filter(p=>p.rep===e&&String(p.date).startsWith(month)).reduce((a,p)=>a+(p.list||[]).length,0);
@@ -11277,9 +11279,9 @@ function vComm(){
   const T=k=>rows.reduce((a,r)=>a+k(r),0);
   const st=r=>r.paid?`<span class="pill" style="background:#E6F6F3">اتصرفت ${money(r.paid.a)}</span><br><span class="muted">${fmtD(r.paid.ts)}</span>${r.tot-r.paid.a>0.009?`<br><span style="color:var(--r)">باقي ${money(r.tot-r.paid.a)}</span>`:''}`:(r.tot>0.009?'<span class="pill" style="background:#FFF3CD">مستحقة</span>':'<span class="muted">—</span>');
   $('#main').innerHTML=`<div class="card"><div class="row"><b class="grow">💵 ${isA()?'عمولات البياعين':'عمولتي'}</b><input type="month" id="cmM" value="${commMonth}" style="width:auto">${isA()?'<button class="l s" id="cmPdf">📄 اطبع الكشف PDF</button>':''}</div>
-    <p class="muted">العمولة على المحصّل بس، والدفعة اللي اتأخرت أكتر من يوم عن ميعادها من غير عمولة. لو بضاعة رجعت بعد ما فلوسها اتحصلت، عمولتها بتتخصم من عمولة شهر المرتجع أو اللي بعده. حوافز العروض بتتحسب لما الفاتورة تتسلّم. دوس على الاسم للتقرير التفصيلي.</p></div>
+    <p class="muted">العمولة على المحصّل بس، والدفعة اللي اتأخرت أكتر من يوم عن ميعادها من غير عمولة. ومصاريف التوصيل مش داخلة في العمولة. لو بضاعة رجعت بعد ما فلوسها اتحصلت، عمولتها بتتخصم من عمولة شهر المرتجع أو اللي بعده. حوافز العروض بتتحسب لما الفاتورة تتسلّم. دوس على الاسم للتقرير التفصيلي.</p></div>
    <div class="card" style="overflow:auto"><table><tr><th>البياع</th><th>المبيعات</th><th>المحصّل</th><th>في ميعاده</th><th>النسبة</th><th>العمولة</th><th>حوافز العروض</th><th>المستحق</th><th>الحالة</th>${isA()?'<th></th>':''}</tr>
-    ${rows.map(r=>`<tr><td data-cmr="${esc(r.e)}" style="cursor:pointer;color:var(--t)"><b>${esc(uname(r.e))}</b><br><span class="muted">${r.n} فاتورة · ${r.cu} عميل</span></td><td class="num">${money(r.sales-r.ret)}</td><td class="num">${money(r.I.coll)}</td><td class="num">${money(r.I.collE)}</td><td>${r.I.rate}%</td><td class="num">${money(r.I.comm)}${r.I.retC>0.009?`<br><span style="color:var(--r);font-size:12px">بعد خصم ${money(r.I.retC)} مرتجعات</span>`:''}${r.I.retOut>0.009?`<br><span class="muted" style="font-size:12px">باقي ${money(r.I.retOut)} للشهور الجاية</span>`:''}</td><td class="num">${money(r.I.promo)}</td><td class="num"><b>${money(r.tot)}</b></td><td>${st(r)}</td>
+    ${rows.map(r=>`<tr><td data-cmr="${esc(r.e)}" style="cursor:pointer;color:var(--t)"><b>${esc(uname(r.e))}</b><br><span class="muted">${r.n} فاتورة · ${r.cu} عميل</span></td><td class="num">${money(r.sales-r.ret)}</td><td class="num">${money(r.I.coll)}${shNote(r.I.collS)}</td><td class="num">${money(r.I.collE)}</td><td>${r.I.rate}%</td><td class="num">${money(r.I.comm)}${r.I.retC>0.009?`<br><span style="color:var(--r);font-size:12px">بعد خصم ${money(r.I.retC)} مرتجعات</span>`:''}${r.I.retOut>0.009?`<br><span class="muted" style="font-size:12px">باقي ${money(r.I.retOut)} للشهور الجاية</span>`:''}</td><td class="num">${money(r.I.promo)}</td><td class="num"><b>${money(r.tot)}</b></td><td>${st(r)}</td>
       ${isA()?`<td>${r.paid?`<button class="l s" data-cmu="${esc(r.e)}">↩️</button>`:''}${r.tot-(r.paid?.a||0)>0.009?`<button class="t s" data-cmp="${esc(r.e)}">✅ اعتمد واتصرفت</button>`:''}</td>`:''}</tr>`).join('')||`<tr><td colspan="10" class="center muted">مفيش بيانات للشهر ده.</td></tr>`}
     ${isA()&&rows.length>1?`<tr><th>الإجمالي</th><th class="num">${money(T(r=>r.sales-r.ret))}</th><th class="num">${money(T(r=>r.I.coll))}</th><th class="num">${money(T(r=>r.I.collE))}</th><th></th><th class="num">${money(T(r=>r.I.comm))}</th><th class="num">${money(T(r=>r.I.promo))}</th><th class="num">${money(T(r=>r.tot))}</th><th class="num">اتصرف ${money(T(r=>r.paid?.a||0))}</th><th></th></tr>`:''}</table></div>`;
   $('#cmM').onchange=e=>{commMonth=e.target.value||thisMonth();vComm()};
@@ -11289,12 +11291,12 @@ function vComm(){
   document.querySelectorAll('[data-cmu]').forEach(b=>b.onclick=async()=>{ if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='إلغاء الصرف؟'; return; }
     try{ await setDoc(doc(db,'pay',b.dataset.cmu),{commPaid:{[commMonth]:deleteField()}},{merge:true}); log('إلغاء صرف عمولة '+commMonth,uname(b.dataset.cmu),''); hrPush(b.dataset.cmu,'↩️ صرف عمولة شهر '+commMonth+' اتلغى','العمولة رجعت مستحقة ليك'); toast('رجعت مستحقة'); }catch(e){err(e)} });
   if($('#cmPdf')) $('#cmPdf').onclick=()=>pdfFrom(pdfWrap('كشف عمولات البياعين','شهر '+commMonth,`<table style="width:100%;border-collapse:collapse;margin-top:10px"><tr>${['البياع','المبيعات','المحصّل','في ميعاده','النسبة','العمولة','حوافز العروض','المستحق','الحالة'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>
-    ${rows.map(r=>`<tr>${[esc(uname(r.e)),money(r.sales-r.ret),money(r.I.coll),money(r.I.collE),r.I.rate+'%',money(r.I.comm),money(r.I.promo),'<b>'+money(r.tot)+'</b>',r.paid?'اتصرفت '+money(r.paid.a):'مستحقة'].map(v=>`<td style="${TD}">${v}</td>`).join('')}</tr>`).join('')}
+    ${rows.map(r=>`<tr>${[esc(uname(r.e)),money(r.sales-r.ret),money(r.I.coll)+shNote(r.I.collS),money(r.I.collE),r.I.rate+'%',money(r.I.comm),money(r.I.promo),'<b>'+money(r.tot)+'</b>',r.paid?'اتصرفت '+money(r.paid.a):'مستحقة'].map(v=>`<td style="${TD}">${v}</td>`).join('')}</tr>`).join('')}
     <tr style="color:${IVC.n}">${['<b>الإجمالي</b>',money(T(r=>r.sales-r.ret)),money(T(r=>r.I.coll)),money(T(r=>r.I.collE)),'',money(T(r=>r.I.comm)),money(T(r=>r.I.promo)),'<b>'+money(T(r=>r.tot))+'</b>',''].map(v=>`<td style="${TD}">${v}</td>`).join('')}</tr></table>`),`عمولات-${commMonth}.pdf`);
 }
 function commReport(e,month){ const r=commRow(e,month), PE=r.I.PE;
   const body=(pdf)=>{ const td=pdf?` style="${TD}"`:''; return `<table${pdf?' style="width:100%;border-collapse:collapse;margin-top:8px"':''}><tr><th${td}>الفاتورة</th><th${td}>العميل</th><th${td}>اتحصّل</th><th${td}>في ميعاده</th><th${td}>العمولة</th></tr>
-    ${r.inv.sort((a,b)=>a.o.no-b.o.no).map(x=>`<tr><td${td}>#${x.o.no}</td><td${td}>${esc(x.o.customerName)}</td><td${td} class="num">${money(x.c)}</td><td${td} class="num">${money(x.el)}</td><td${td} class="num">${money(x.el*r.I.rate/100)}</td></tr>`).join('')||`<tr><td${td} colspan="5">مفيش تحصيل في الشهر ده.</td></tr>`}
+    ${r.inv.sort((a,b)=>a.o.no-b.o.no).map(x=>`<tr><td${td}>#${x.o.no}</td><td${td}>${esc(x.o.customerName)}</td><td${td} class="num">${money(x.c)}${shNote(x.sh)}</td><td${td} class="num">${money(x.el)}</td><td${td} class="num">${money(x.el*r.I.rate/100)}</td></tr>`).join('')||`<tr><td${td} colspan="5">مفيش تحصيل في الشهر ده.</td></tr>`}
     <tr><th${td} colspan="2">الإجمالي</th><th${td} class="num">${money(r.I.coll)}</th><th${td} class="num">${money(r.I.collE)}</th><th${td} class="num">${money(r.I.comm0??r.I.comm)}</th></tr></table>
     ${commRetHtml(r.I,pdf)}
     ${PE.rows.length?`<p style="margin:8px 0 2px"><b>حوافز العروض</b></p><table${pdf?' style="width:100%;border-collapse:collapse"':''}><tr><th${td}>العرض</th><th${td}>اتسلّم</th><th${td}>المبيعات</th><th${td}>الحافز</th></tr>${PE.rows.map(x=>`<tr><td${td}>${esc(x.p.name||promoScopeTxt(x.p))}</td><td${td}>${x.q}</td><td${td} class="num">${money(x.amt)}</td><td${td} class="num">${money(x.inc)}</td></tr>`).join('')}</table>`:''}
